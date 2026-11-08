@@ -136,6 +136,7 @@ function GetAbandonQuestName() return "Brotherhood of Thieves" end
 function StaticPopup_Show(which) calls[#calls + 1] = "popup " .. which end
 WatchFrame = CreateFrame()
 function IsShiftKeyDown() return false end
+function IsControlKeyDown() return nil end
 
 NS.TrackerFrame.Build()
 local tf = NS.TrackerFrame.frame
@@ -208,6 +209,13 @@ check("abandon", table.concat(calls, ",") == "select 3,abandon,popup ABANDON_QUE
 -- Left-click focuses the quest
 questRow.scripts.OnClick(questRow, "LeftButton")
 check("focus", T.focus == 18)
+-- Ctrl-click does what its setting says: here Pin or Unpin
+function IsControlKeyDown() return 1 end
+NS.db.tracker.ctrlClick = "pin"
+questRow.scripts.OnClick(questRow, "LeftButton")
+check("ctrl-click pins", NS.charDB.pinned[18] == true and T.focus == 18)
+NS.charDB.pinned[18] = nil
+function IsControlKeyDown() return nil end
 
 -- The quest's usable item gets a secure button beside the tracker
 local function ItemButtons()

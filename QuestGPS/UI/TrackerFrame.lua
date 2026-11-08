@@ -232,6 +232,38 @@ end
 
 ------------------------------------------------------------------------ rows
 
+-- What a click on a quest does, by the tracker's Click, Shift-Click and Ctrl-Click settings
+TF.CLICK_ACTIONS = {
+    focus = function(qid) T.SetFocus(T.focus ~= qid and qid or nil) end,
+    link = LinkQuest,
+    map = function()
+        ShowUIPanel(WorldMapFrame)
+        SetMapToCurrentZone()
+    end,
+    log = function(qid)
+        local entry = NS.Player.state.entries[qid]
+        if entry then
+            QuestLog_OpenToQuest(entry.index)
+        end
+    end,
+    pin = function(qid)
+        NS.charDB.pinned[qid] = not NS.charDB.pinned[qid] or nil
+        TF.Refresh()
+    end,
+    route = function(qid)
+        local option = TF.RouteOption(qid)
+        if not option.disabled then
+            option.action()
+        end
+    end,
+    none = function() end,
+}
+
+local function ClickAction(s)
+    local key = (IsShiftKeyDown() and s.shiftClick) or (IsControlKeyDown() and s.ctrlClick) or s.click
+    return TF.CLICK_ACTIONS[key] or TF.CLICK_ACTIONS.none
+end
+
 local function OnRowClick(self, button)
     local r = self.row
     if r.kind == "header" then
@@ -239,12 +271,10 @@ local function OnRowClick(self, button)
         TF.Refresh()
     elseif r.kind == "route" then
         OpenMenu(self, TF.RouteMenuOptions())
-    elseif IsShiftKeyDown() then
-        LinkQuest(r.qid)
     elseif button == "RightButton" then
         OpenMenu(self, TF.MenuOptions(r.qid))
     else
-        T.SetFocus(T.focus ~= r.qid and r.qid or nil)
+        ClickAction(Settings())(r.qid)
     end
 end
 

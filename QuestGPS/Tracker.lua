@@ -14,7 +14,7 @@ NS.Tracker = T
 T.defaults = {
     enabled = true, mode = "all", width = 260, maxHeight = 420, titleSize = 12, objectiveSize = 10, opacity = 0.6,
     locked = false, minimized = false, fade = 4, anchor = "auto", levels = true, finished = "full",
-    inCombat = "show", inDungeon = "show",
+    inCombat = "show", inDungeon = "show", click = "focus", shiftClick = "link", ctrlClick = "map",
 }
 
 -- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished

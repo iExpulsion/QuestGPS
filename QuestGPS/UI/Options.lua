@@ -143,6 +143,16 @@ local function Accepting()
     return Automation().accept
 end
 
+local CLICK_CHOICES = {
+    { value = "focus", text = "Focus" },
+    { value = "link", text = "Link to Chat" },
+    { value = "map", text = "Show on Map" },
+    { value = "log", text = "Open in Quest Log" },
+    { value = "pin", text = "Pin or Unpin" },
+    { value = "route", text = "Route Its Zone" },
+    { value = "none", text = "Nothing" },
+}
+
 -- A sound picker; picking one plays it
 local function SoundPick(label, tip, field)
     return Dropdown(label, tip, Sounds, field, NS.Sounds.LIST, "off",
@@ -238,6 +248,13 @@ O.PAGES = {
                 { value = "minimize", text = "Fold to Its Title" },
                 { value = "hide", text = "Hide" },
             }, "show", TrackerChanged, TrackerOn),
+            Section("Clicks on a Quest"),
+            Dropdown("Click", "What clicking a quest does. Right-click always opens its menu.", Tracker, "click",
+                CLICK_CHOICES, "focus", function() end, TrackerOn),
+            Dropdown("Shift-Click", "What clicking a quest with Shift held does.", Tracker, "shiftClick",
+                CLICK_CHOICES, "link", function() end, TrackerOn),
+            Dropdown("Ctrl-Click", "What clicking a quest with Ctrl held does.", Tracker, "ctrlClick", CLICK_CHOICES,
+                "map", function() end, TrackerOn),
             Section("Look"),
             Check("Level Badges", "Each quest's level in a badge before its title.", Tracker, "levels",
                 TrackerChanged, TrackerOn),
