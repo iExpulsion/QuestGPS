@@ -542,5 +542,17 @@ function RT.Soon()
     end
 end
 
+-- An objective stop's label is its quest log line ("Kobold Vermin slain: 3/8"), read again as the count goes up;
+-- the route itself is only planned again once a stop is done
+function RT.RefreshLabels(state)
+    for _, stop in ipairs(RT.active and RT.route or {}) do
+        local targets = stop.kind == "objective" and stop.target and state.log[stop.qid]
+            and NS.Objectives.Targets(stop.qid)
+        local line = targets and targets[stop.target] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
+        stop.label = line and line.text or stop.label
+    end
+end
+
+NS.On("QGPS_STATE_CHANGED", function() RT.RefreshLabels(NS.Player.state) end)
 NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)

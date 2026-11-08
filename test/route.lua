@@ -231,3 +231,12 @@ end
 check("no turn-in while unfinished", not HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
 frostmaw.log[1136] = S.COMPLETE
 check("turn-in once done", HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
+
+-- An objective stop's label follows the quest log as the count goes up, without planning the route again
+local labelState = { log = { [7] = S.INCOMPLETE }, objectives = { [7] = {
+    { text = "Kobold Vermin slain: 0/8", type = "monster", done = false } } } }
+RT.active, RT.route = true, { { key = "o7:1", kind = "objective", qid = 7, target = 1, label = "Kobold Vermin slain: 0/8" } }
+labelState.objectives[7][1].text = "Kobold Vermin slain: 3/8"
+RT.RefreshLabels(labelState)
+check("label follows count", RT.route[1].label == "Kobold Vermin slain: 3/8", RT.route[1].label)
+RT.active, RT.route = false, {}
