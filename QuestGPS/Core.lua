@@ -51,6 +51,22 @@ function NS.QuestBadge(qid)
     return text, ring
 end
 
+-- A color of its own for each quest, { r, g, b }, the same every session: hues a golden-ratio step apart by quest
+-- ID, so quests near each other in ID still look different. Made once per quest.
+local questColors = {}
+function NS.QuestColor(qid)
+    local c = questColors[qid]
+    if not c then
+        local h = (qid * 0.618033988749895) % 1 * 6
+        local i, f = math.floor(h), h - math.floor(h)
+        local s = 0.7
+        local p, q, t = 1 - s, 1 - s * f, 1 - s * (1 - f)
+        c = ({ { 1, t, p }, { q, 1, p }, { p, 1, t }, { p, q, 1 }, { t, p, 1 }, { 1, p, q } })[i + 1]
+        questColors[qid] = c
+    end
+    return c
+end
+
 function NS.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33bbffQuestGPS|r " .. msg)
 end

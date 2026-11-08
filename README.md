@@ -11,10 +11,11 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 
   Hover a marker to see the giver's quests, colored by difficulty. Each zone map shows its own zone only: givers and targets just across its border stay on their own zone's map, and so do routes. Continent maps show every zone's markers, and Azeroth's world map shows those of Kalimdor, the Eastern Kingdoms and Northrend.
 - **Objective markers** for the quests in your log, gone once an objective is done:
-  - red dots on creatures to kill, blue on objects to use, yellow where quest items drop (with the drop chance) or are sold, green on places to explore;
-  - a purple ring on Blizzard's objective area when the target can't be placed, such as creatures a script summons.
+  - each quest in a color of its own, the same every session, so you can tell one quest's markers from another's; its card in the tracker carries the same color;
+  - the shape says what to do: a dot on creatures to kill, a diamond where quest items drop (with the drop chance) or are sold, a square on objects to use, a ring on places to explore;
+  - a large ring on Blizzard's objective area when the target can't be placed, such as creatures a script summons.
 
-  Nearby targets share one marker. Hover it for the creatures there and your progress.
+  Nearby targets of one quest share a marker. Hover it for the creatures there and your progress.
 
 - **World events** from the in-game calendar: holiday quests, and givers that only appear during a holiday (such as the Darkmoon Faire), show while the calendar says it's running. Because the calendar shows what the server sends, this follows the server's own holiday schedule. Events that aren't calendar holidays aren't known yet.
 

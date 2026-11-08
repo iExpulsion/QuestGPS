@@ -183,6 +183,8 @@ for _, f in ipairs(CREATED_FRAMES) do
     end
 end
 check("card", questRow.difficulty.shown and questRow.bg.shown and questRow.badge.shown and not questRow.icon.shown)
+-- The quest row shows its quest's color as a swatch, matching its markers on the map
+check("quest swatch", questRow.swatch.shown == true)
 check("turn-in check", koboldTurnIn.icon.shown and koboldTurnIn.bg.shown)
 check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
 -- The last line of a card takes its bottom padding

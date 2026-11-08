@@ -30,6 +30,7 @@ local function SizeFont(fs, kind, size)
     fs:SetFont(face, size, flags)
 end
 local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
+local SWATCH = 8
 local ROUTE_ROWS = 3
 local ITEM_SIZE = 18
 -- the scroll bar's width and its gap from the rows
@@ -322,6 +323,10 @@ local function NewRow()
     b.badge:SetJustifyH("CENTER")
     b.badge:SetPoint("TOPLEFT", b.badgeBg)
     b.badge:SetPoint("BOTTOMRIGHT", b.badgeBg)
+    -- the quest's own color, as its objective markers on the map have it
+    b.swatch = b:CreateTexture(nil, "ARTWORK")
+    b.swatch:SetTexture("Interface\\AddOns\\QuestGPS\\Media\\Dot")
+    b.swatch:SetSize(SWATCH, SWATCH)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetTexture(CHECK_ICON)
     b.icon:SetSize(12, 12)
@@ -340,7 +345,8 @@ local function NewRow()
     b.fill:SetPoint("LEFT", b.track, "LEFT")
     b.slice = { b.bg, b.difficulty, b.tint }
     b.card = NewCard(b)
-    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.icon, b.toggle, b.rule, b.track, b.fill }
+    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.swatch, b.icon, b.toggle, b.rule, b.track,
+        b.fill }
     b:SetScript("OnClick", OnRowClick)
     b:EnableMouseWheel(true)
     b:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
@@ -454,7 +460,12 @@ local function DrawRow(b, r, s, width, rowH)
         -- a fixed height keeps long titles to one line, cut with an ellipsis
         b.text:SetHeight(rowH)
         b.right:SetHeight(rowH)
-        b.right:SetPoint("TOPRIGHT", -PAD - 4, top)
+        local qc = NS.QuestColor(r.qid)
+        b.swatch:ClearAllPoints()
+        b.swatch:SetPoint("RIGHT", b, "TOPRIGHT", -PAD - 4, top - rowH / 2)
+        b.swatch:SetVertexColor(qc[1], qc[2], qc[3])
+        b.swatch:Show()
+        b.right:SetPoint("TOPRIGHT", -PAD - 8 - SWATCH, top)
         b.text:SetPoint("TOPLEFT", titleX, top)
         b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
     else

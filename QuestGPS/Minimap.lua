@@ -61,7 +61,8 @@ local function Mark(area, pin, look, giver, size)
     if giver then
         m.r, m.g, m.b, m.size = look[3], look[4], look[5], size
     else
-        m.r, m.g, m.b, m.size = look[2], look[3], look[4], size * look[5]
+        local c = NS.QuestColor(pin.qid)
+        m.r, m.g, m.b, m.size = c[1], c[2], c[3], size * look[2]
     end
 end
 

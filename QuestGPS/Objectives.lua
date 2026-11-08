@@ -117,15 +117,16 @@ end
 
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 
--- Markers for one zone map: { {x, y, kind, count, sources = {name = note}, entries = { {qid, text, kind} }} };
--- with pinnedOnly, only for pinned quests
+-- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
+-- each quest gets markers of its own, in its color. With pinnedOnly, only for pinned quests.
 function O.Collect(state, area, mapKey, events, pinnedOnly)
     local cells, list = {}, {}
     local function Add(x, y, kind, qid, text, sourceName, note)
         local key = math.floor(x / O.CELL) .. ":" .. math.floor(y / O.CELL) .. ":" .. (kind == K.AREA and "a" or "o")
+            .. ":" .. qid
         local cell = cells[key]
         if not cell then
-            cell = { sx = 0, sy = 0, count = 0, kind = kind, sources = {}, entries = {}, seen = {} }
+            cell = { sx = 0, sy = 0, count = 0, kind = kind, qid = qid, sources = {}, entries = {}, seen = {} }
             cells[key] = cell
             list[#list + 1] = cell
         end

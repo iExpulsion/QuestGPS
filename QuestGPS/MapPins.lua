@@ -108,13 +108,14 @@ local function HideTooltip()
 end
 
 local OK, MEDIA = NS.Objectives.KIND, "Interface\\AddOns\\QuestGPS\\Media\\"
--- texture, r, g, b, size multiplier
+-- Objective markers take their quest's color (NS.QuestColor) and a shape for what to do there: texture, size
+-- multiplier. A dot to kill, a diamond to collect, a square to use, a ring to explore or for an objective area.
 local OBJECTIVE_LOOK = {
-    [OK.KILL] = { MEDIA .. "Dot", 1, 0.25, 0.2, 0.7 },
-    [OK.OBJECT] = { MEDIA .. "Dot", 0.3, 0.6, 1, 0.7 },
-    [OK.LOOT] = { MEDIA .. "Dot", 1, 0.85, 0.2, 0.7 },
-    [OK.EXPLORE] = { MEDIA .. "Dot", 0.3, 1, 0.4, 0.8 },
-    [OK.AREA] = { MEDIA .. "Ring", 0.8, 0.5, 1, 1.6 },
+    [OK.KILL] = { MEDIA .. "Dot", 0.7 },
+    [OK.OBJECT] = { MEDIA .. "Square", 0.8 },
+    [OK.LOOT] = { MEDIA .. "Diamond", 0.85 },
+    [OK.EXPLORE] = { MEDIA .. "Ring", 0.8 },
+    [OK.AREA] = { MEDIA .. "Ring", 1.6 },
 }
 
 P.LOOK, P.OBJECTIVE_LOOK = LOOK, OBJECTIVE_LOOK
@@ -126,9 +127,9 @@ function P.FillObjective(tip, pin)
         names[#names + 1] = note == true and name or (name .. " |cff999999(" .. note .. ")|r")
     end
     table.sort(names)
-    -- Targets in their dot's color, a little lighter so they read on the dark tooltip
-    local look = OBJECTIVE_LOOK[pin.kind] or OBJECTIVE_LOOK[OK.KILL]
-    local r, g, b = 0.4 + look[2] * 0.6, 0.4 + look[3] * 0.6, 0.4 + look[4] * 0.6
+    -- Targets in their marker's quest color, a little lighter so they read on the dark tooltip
+    local c = NS.QuestColor(pin.qid)
+    local r, g, b = 0.4 + c[1] * 0.6, 0.4 + c[2] * 0.6, 0.4 + c[3] * 0.6
     for i = 1, math.min(#names, 4) do
         tip:AddLine(names[i], r, g, b)
     end
@@ -281,9 +282,9 @@ function P.Draw()
             end, mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             for _, pin in ipairs(marks) do
-                local look = OBJECTIVE_LOOK[pin.kind]
+                local look, c = OBJECTIVE_LOOK[pin.kind], NS.QuestColor(pin.qid)
                 local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
-                Place(pin, w, h, size * look[5] * grow, look[1], false, look[2], look[3], look[4], 3, ShowObjectiveTooltip)
+                Place(pin, w, h, size * look[2] * grow, look[1], false, c[1], c[2], c[3], 3, ShowObjectiveTooltip)
             end
         end
         -- Givers above objectives, and the important kinds last so they sit on top

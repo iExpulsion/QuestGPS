@@ -64,3 +64,19 @@ check("objective area fallback", n4 == 1, n4)
 -- ...centered on the area's points, near Goldshire
 local gx, gy = NS.Spawns.ToZone(elwynn, -9460, 70)
 check("area centered", m4 and math.abs(m4.x - gx) < 0.01 and math.abs(m4.y - gy) < 0.01)
+
+-- With two quests in the log, every marker belongs to one quest: its entries are that quest's alone
+local two = Char({ [7] = S.INCOMPLETE, [18] = S.INCOMPLETE }, {
+    [7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } },
+    [18] = { { text = "Red Burlap Bandana: 2/12", type = "item", done = false } } })
+local ownQuest, seen = true, {}
+for _, mark in ipairs(O.Collect(two, elwynn, KEY, {})) do
+    seen[mark.qid] = true
+    for _, e in ipairs(mark.entries) do
+        ownQuest = ownQuest and e.qid == mark.qid
+    end
+end
+check("one quest per marker", ownQuest and seen[7] and seen[18])
+-- A quest's color is the same each time it's asked for, and quests next to each other in ID differ
+local c7, c8 = NS.QuestColor(7), NS.QuestColor(8)
+check("quest colors", NS.QuestColor(7) == c7 and (c7[1] ~= c8[1] or c7[2] ~= c8[2] or c7[3] ~= c8[3]))
