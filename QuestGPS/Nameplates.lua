@@ -9,7 +9,13 @@ local OK = NS.Objectives.KIND
 local NP = {}
 NS.Nameplates = NP
 
-NP.defaults = { enabled = true, text = false, textTargetOnly = false, x = 0, y = 4, scale = 1 }
+NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "belowRight", x = 0, y = 0, scale = 1 }
+-- Where the icon sits on the plate: its point, the plate's point, and a nudge so it clears the bar's edge
+NP.ANCHORS = {
+    belowRight = { "TOPRIGHT", "BOTTOMRIGHT", 0, -2 },
+    above = { "BOTTOM", "TOP", 0, 4 },
+    right = { "LEFT", "RIGHT", 4, 0 },
+}
 NP.ICON = {
     [OK.KILL] = "Interface\\Icons\\Ability_DualWield",
     [OK.LOOT] = "Interface\\Icons\\INV_Misc_Bag_10",
@@ -92,8 +98,16 @@ function NP.Update(plate)
         m = Mark(plate)
         local size = ICON_SIZE * s.scale
         m:SetSize(size, size)
+        local a = NP.ANCHORS[s.anchor] or NP.ANCHORS.belowRight
         m:ClearAllPoints()
-        m:SetPoint("BOTTOM", plate, "TOP", s.x, s.y)
+        m:SetPoint(a[1], plate, a[2], a[3] + s.x, a[4] + s.y)
+        -- the count goes on the icon's inner side, so at the bar's right end it stays under the bar
+        m.text:ClearAllPoints()
+        if a[1] == "TOPRIGHT" then
+            m.text:SetPoint("RIGHT", m, "LEFT", -3, 0)
+        else
+            m.text:SetPoint("LEFT", m, "RIGHT", 3, 0)
+        end
         m.icon:SetTexture(NP.ICON[need.kind])
         local targeted = UnitExists("target") and plate:GetAlpha() >= 0.99
         m.text:SetText((s.text and (targeted or not s.textTargetOnly)) and need.count or "")
