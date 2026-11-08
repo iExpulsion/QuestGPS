@@ -119,16 +119,70 @@ local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "
 
 -- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
 -- each quest gets markers of its own, in its color. With pinnedOnly, only for pinned quests.
+-- Points join a marker of their quest (areas apart from the rest) whose middle so far is within O.CELL, the
+-- nearest such; a fixed grid instead split packs that straddle its lines into markers side by side
+local function NearestCell(group, x, y)
+    local best, bestD
+    for _, cell in ipairs(group) do
+        local dx, dy = cell.sx / cell.count - x, cell.sy / cell.count - y
+        local d = dx * dx + dy * dy
+        if d < O.CELL * O.CELL and (not bestD or d < bestD) then
+            best, bestD = cell, d
+        end
+    end
+    return best
+end
+
+-- Folds marker b into a
+local function Merge(a, b)
+    a.sx, a.sy, a.count = a.sx + b.sx, a.sy + b.sy, a.count + b.count
+    a.kind = math.min(a.kind, b.kind)
+    for name, note in pairs(b.sources) do
+        a.sources[name] = a.sources[name] == nil and note or a.sources[name]
+    end
+    for _, e in ipairs(b.entries) do
+        local entryKey = e.qid .. ":" .. e.text
+        if not a.seen[entryKey] then
+            a.seen[entryKey] = true
+            a.entries[#a.entries + 1] = e
+        end
+    end
+end
+
+-- Markers whose middles ended up closer than most of a cell (a pack reached from two sides) become one
+local function MergeClose(group)
+    local out = {}
+    for _, cell in ipairs(group) do
+        local into
+        for _, kept in ipairs(out) do
+            local dx = kept.sx / kept.count - cell.sx / cell.count
+            local dy = kept.sy / kept.count - cell.sy / cell.count
+            if not into and dx * dx + dy * dy < (O.CELL * 0.8) ^ 2 then
+                into = kept
+            end
+        end
+        if into then
+            Merge(into, cell)
+        else
+            out[#out + 1] = cell
+        end
+    end
+    return out
+end
+
 function O.Collect(state, area, mapKey, events, pinnedOnly)
-    local cells, list = {}, {}
+    local groups, list = {}, {}
     local function Add(x, y, kind, qid, text, sourceName, note)
-        local key = math.floor(x / O.CELL) .. ":" .. math.floor(y / O.CELL) .. ":" .. (kind == K.AREA and "a" or "o")
-            .. ":" .. qid
-        local cell = cells[key]
+        local key = qid .. (kind == K.AREA and "a" or "o")
+        local group = groups[key]
+        if not group then
+            group = {}
+            groups[key] = group
+        end
+        local cell = NearestCell(group, x, y)
         if not cell then
             cell = { sx = 0, sy = 0, count = 0, kind = kind, qid = qid, sources = {}, entries = {}, seen = {} }
-            cells[key] = cell
-            list[#list + 1] = cell
+            group[#group + 1] = cell
         end
         cell.sx, cell.sy, cell.count = cell.sx + x, cell.sy + y, cell.count + 1
         if kind < cell.kind then
@@ -190,9 +244,12 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
             end
         end
     end
-    for _, cell in ipairs(list) do
-        cell.x, cell.y = cell.sx / cell.count, cell.sy / cell.count
-        cell.seen = nil
+    for _, group in pairs(groups) do
+        for _, cell in ipairs(MergeClose(group)) do
+            cell.x, cell.y = cell.sx / cell.count, cell.sy / cell.count
+            cell.seen = nil
+            list[#list + 1] = cell
+        end
     end
     return list
 end

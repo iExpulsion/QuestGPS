@@ -80,3 +80,18 @@ check("one quest per marker", ownQuest and seen[7] and seen[18])
 -- A quest's color is the same each time it's asked for, and quests next to each other in ID differ
 local c7, c8 = NS.QuestColor(7), NS.QuestColor(8)
 check("quest colors", NS.QuestColor(7) == c7 and (c7[1] ~= c8[1] or c7[2] ~= c8[2] or c7[3] ~= c8[3]))
+
+-- Markers of one quest never sit on top of each other: no two closer than the merge distance (a pack across a
+-- grid line used to show as two markers side by side)
+local kobolds = {}
+for _, mark in ipairs(O.Collect(open, elwynn, KEY, {})) do
+    if mark.qid == 7 then kobolds[#kobolds + 1] = mark end
+end
+local closest = math.huge
+for i = 1, #kobolds do
+    for j = i + 1, #kobolds do
+        local dx, dy = kobolds[i].x - kobolds[j].x, kobolds[i].y - kobolds[j].y
+        closest = math.min(closest, math.sqrt(dx * dx + dy * dy))
+    end
+end
+check("no overlapping markers", #kobolds > 1 and closest >= O.CELL * 0.8, #kobolds .. " markers, closest " .. closest)
