@@ -1,0 +1,433 @@
+local _, NS = ...
+
+-- The quest tracker window: NS.Tracker's rows in a movable panel that replaces the stock watch frame
+
+local S = NS.Style
+local C = S.colors
+local T = NS.Tracker
+local STATUS = NS.STATUS
+
+local TF = {}
+NS.TrackerFrame = TF
+
+local TITLE_H, PAD = 22, 6
+local ROW_H = { small = 14, normal = 16 }
+local INDENT = { header = 4, quest = 10, objective = 22 }
+local ITEM_SIZE = 18
+
+local frame, title, count, minimize, menu
+local rows, rowPool = {}, {}
+local itemButtons = {}
+local offset = 0
+local doneAt = {}
+local itemsPending = false
+
+local function Settings()
+    return NS.db.tracker
+end
+
+-- Mode, pins, collapsed headings and the order they're shown in
+local function Options()
+    local s = Settings()
+    local state = NS.Player.state
+    local distances = {}
+    local x, y, map = NS.Position.Player()
+    if x then
+        for qid in pairs(state.entries) do
+            distances[qid] = T.Distance(state, qid, map, x, y)
+        end
+    end
+    return {
+        mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
+        distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
+    }
+end
+
+------------------------------------------------------------------------ menu
+
+local MENU_W = 150
+local function MenuItem(i)
+    local item = menu.items[i]
+    if not item then
+        item = CreateFrame("Button", nil, menu)
+        item:SetHeight(S.CONTROL_H)
+        local m = S.metrics.menuInset
+        item:SetPoint("TOPLEFT", m, -m - (i - 1) * S.CONTROL_H)
+        item:SetPoint("TOPRIGHT", -m, -m - (i - 1) * S.CONTROL_H)
+        S.Highlight(item)
+        item.text = S.Text(item, "small")
+        item.text:SetPoint("LEFT", 8, 0)
+        item.text:SetPoint("RIGHT", -8, 0)
+        item:SetScript("OnClick", function(self)
+            menu:Hide()
+            self.action()
+        end)
+        menu.items[i] = item
+    end
+    return item
+end
+
+-- Runs fn with the quest selected in the log, then puts the player's own selection back
+local function WithSelected(index, fn)
+    local previous = GetQuestLogSelection()
+    SelectQuestLogEntry(index)
+    fn()
+    SelectQuestLogEntry(previous)
+end
+
+local function LinkQuest(qid)
+    local entry = NS.Player.state.entries[qid]
+    local link = entry and GetQuestLink(entry.index)
+    if link then
+        ChatEdit_InsertLink(link)
+    end
+end
+
+function TF.MenuOptions(qid)
+    local entry = NS.Player.state.entries[qid]
+    local pinned = NS.charDB.pinned[qid]
+    local options = {
+        { text = T.focus == qid and "Stop Focusing" or "Focus", action = function()
+            T.SetFocus(T.focus ~= qid and qid or nil)
+        end },
+        { text = "Show on Map", action = function()
+            ShowUIPanel(WorldMapFrame)
+            SetMapToCurrentZone()
+        end },
+        { text = pinned and "Unpin" or "Pin", action = function()
+            NS.charDB.pinned[qid] = not pinned or nil
+            TF.Refresh()
+        end },
+        { text = "Link to Chat", action = function() LinkQuest(qid) end },
+        { text = "Share", action = function()
+            WithSelected(entry.index, function()
+                if GetQuestLogPushable() then
+                    QuestLogPushQuest()
+                end
+            end)
+        end },
+        { text = "Abandon", action = function()
+            WithSelected(entry.index, function()
+                SetAbandonQuest()
+                StaticPopup_Show("ABANDON_QUEST", GetAbandonQuestName())
+            end)
+        end },
+    }
+    return options
+end
+
+local function OpenMenu(row, qid)
+    local options = TF.MenuOptions(qid)
+    for i, opt in ipairs(options) do
+        local item = MenuItem(i)
+        item.text:SetText(opt.text)
+        item.text:SetTextColor(unpack(opt.text == "Abandon" and C.bad or C.text))
+        item.action = opt.action
+        item:Show()
+    end
+    for i = #options + 1, #menu.items do
+        menu.items[i]:Hide()
+    end
+    menu:SetHeight(#options * S.CONTROL_H + 2 * S.metrics.menuInset)
+    menu.owner = row
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 0)
+    S.CloseMenus()
+    menu:Show()
+end
+
+------------------------------------------------------------------------ rows
+
+local function OnRowClick(self, button)
+    local r = self.row
+    if r.kind == "header" then
+        NS.charDB.collapsed[r.text] = not NS.charDB.collapsed[r.text] or nil
+        TF.Refresh()
+    elseif IsShiftKeyDown() then
+        LinkQuest(r.qid)
+    elseif button == "RightButton" then
+        OpenMenu(self, r.qid)
+    else
+        T.SetFocus(T.focus ~= r.qid and r.qid or nil)
+    end
+end
+
+local function NewRow()
+    local b = CreateFrame("Button", nil, frame)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    S.Highlight(b)
+    b.focusBar = b:CreateTexture(nil, "ARTWORK")
+    b.focusBar:SetTexture("Interface\\Buttons\\WHITE8X8")
+    b.focusBar:SetVertexColor(unpack(C.accent))
+    b.focusBar:SetPoint("TOPLEFT", 0, 0)
+    b.focusBar:SetPoint("BOTTOMLEFT", 0, 0)
+    b.focusBar:SetWidth(2)
+    b.text = S.Text(b, "normal")
+    b.right = S.Text(b, "small", C.muted)
+    b.right:SetJustifyH("RIGHT")
+    b.right:SetPoint("RIGHT", -PAD, 0)
+    b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
+    b:SetScript("OnClick", OnRowClick)
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
+    return b
+end
+
+local function RowColor(r)
+    local color
+    if r.kind == "header" then
+        color = C.heading
+    elseif r.kind == "quest" then
+        local c = GetQuestDifficultyColor(r.level)
+        color = { c.r, c.g, c.b, 1 }
+    elseif r.turnIn then
+        color = C.good
+    elseif r.failed then
+        color = C.bad
+    elseif r.done then
+        color = C.disabled
+    else
+        color = C.text
+    end
+    return color
+end
+
+local function RightText(r)
+    local text = ""
+    if r.kind == "header" then
+        text = r.collapsed and ("+" .. r.count) or ""
+    elseif r.kind == "quest" then
+        text = r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance)
+    end
+    return text
+end
+
+------------------------------------------------------------------------ quest item buttons
+
+-- On UIParent rather than the tracker: a frame with secure children can't be moved, sized or hidden in combat
+local function ItemButton(i)
+    local b = itemButtons[i]
+    if not b then
+        b = CreateFrame("Button", "QuestGPSTrackerItem" .. i, UIParent, "SecureActionButtonTemplate")
+        b:SetFrameStrata("MEDIUM")
+        b:SetSize(ITEM_SIZE, ITEM_SIZE)
+        b:SetAttribute("type", "item")
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+        b.cooldown:SetAllPoints()
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetQuestLogSpecialItem(self.logIndex)
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        itemButtons[i] = b
+    end
+    return b
+end
+
+-- Secure buttons can't move or change in combat: they're laid out again once it ends. They're placed at the
+-- tracker rows' screen positions, beside the tracker's left edge.
+local function PlaceItems(visible)
+    if InCombatLockdown() then
+        itemsPending = true
+    else
+        itemsPending = false
+        local n = 0
+        local left, top = frame:GetLeft(), frame:GetTop()
+        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        for _, b in ipairs(frame:IsShown() and left and visible or {}) do
+            local r = b.row
+            local entry = r.kind == "quest" and NS.Player.state.entries[r.qid]
+            local link, icon = nil, nil
+            if entry then
+                link, icon = GetQuestLogSpecialItemInfo(entry.index)
+            end
+            if link then
+                n = n + 1
+                local ib = ItemButton(n)
+                ib.logIndex = entry.index
+                ib:SetAttribute("item", link:match("(item:[%d:%-]+)") or link)
+                ib.icon:SetTexture(icon)
+                local start, duration, enable = GetQuestLogSpecialItemCooldown(entry.index)
+                CooldownFrame_SetTimer(ib.cooldown, start or 0, duration or 0, enable or 0)
+                ib:ClearAllPoints()
+                ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (top + b.y - b.h / 2) * scale)
+                ib:Show()
+            end
+        end
+        for i = n + 1, #itemButtons do
+            itemButtons[i]:Hide()
+        end
+    end
+end
+
+------------------------------------------------------------------------ layout
+
+function TF.Scroll(delta)
+    offset = math.max(0, offset + delta)
+    TF.Refresh()
+end
+
+function TF.Refresh()
+    if frame then
+        local s = Settings()
+        local shown = s.enabled and #NS.Player.state.order > 0
+        if shown then
+            frame:Show()
+            rows = T.Rows(NS.Player.state, Options())
+            local rowH = ROW_H[s.font] or ROW_H.normal
+            local fit = math.max(1, math.floor((s.maxHeight - TITLE_H - PAD) / rowH))
+            offset = math.min(offset, math.max(0, #rows - fit))
+            local visibleCount = s.minimized and 0 or math.min(fit, #rows - offset)
+            frame:SetWidth(s.width)
+            frame:SetHeight(TITLE_H + (visibleCount > 0 and (visibleCount * rowH + PAD) or 0))
+            count:SetText(#NS.Player.state.order .. (offset > 0 and "  ^" or "") ..
+                ((offset + visibleCount < #rows) and "  v" or ""))
+            minimize.label:SetText(s.minimized and "+" or "-")
+            local visible = {}
+            for i = 1, visibleCount do
+                local r = rows[offset + i]
+                local b = rowPool[i]
+                if not b then
+                    b = NewRow()
+                    rowPool[i] = b
+                end
+                b.row = r
+                b.y, b.h = -TITLE_H - (i - 1) * rowH, rowH
+                b:SetHeight(rowH)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, b.y)
+                b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, b.y)
+                S.SetFont(b.text, r.kind == "objective" and "small" or s.font)
+                -- a fixed height keeps long titles to one line, cut with an ellipsis
+                b.text:SetHeight(rowH)
+                b.text:SetPoint("LEFT", INDENT[r.kind], 0)
+                b.text:SetText(r.kind == "header" and (r.collapsed and "+ " or "- ") .. r.text or r.text)
+                b.text:SetTextColor(unpack(RowColor(r)))
+                b.right:SetText(RightText(r))
+                if r.kind == "quest" and r.focused then
+                    b.focusBar:Show()
+                else
+                    b.focusBar:Hide()
+                end
+                b:Show()
+                visible[i] = b
+            end
+            for i = visibleCount + 1, #rowPool do
+                rowPool[i]:Hide()
+            end
+            PlaceItems(visible)
+        else
+            frame:Hide()
+            PlaceItems({})
+        end
+    end
+end
+
+local function SavePosition()
+    local point, _, relPoint, x, y = frame:GetPoint(1)
+    Settings().point = { point, relPoint, x, y }
+end
+
+function TF.Build()
+    local s = Settings()
+    frame = CreateFrame("Frame", "QuestGPSTracker", UIParent)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    local p = s.point or { "TOPRIGHT", "TOPRIGHT", -80, -230 }
+    frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    local c = C.window
+    S.Panel(frame, { c[1], c[2], c[3], s.opacity }, nil)
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
+
+    local bar = CreateFrame("Button", nil, frame)
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("TOPRIGHT")
+    bar:SetHeight(TITLE_H)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function()
+        if not Settings().locked then
+            frame:StartMoving()
+        end
+    end)
+    bar:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        SavePosition()
+    end)
+    title = S.Text(bar, "normal", C.heading)
+    title:SetPoint("LEFT", PAD, 0)
+    title:SetText("Quests")
+    minimize = S.Button(bar, "-", "ghost", 20, function()
+        Settings().minimized = not Settings().minimized
+        TF.Refresh()
+    end, "Minimize or expand the tracker")
+    minimize:SetHeight(TITLE_H - 4)
+    minimize:SetPoint("RIGHT", -2, 0)
+    count = S.Text(bar, "small", C.muted)
+    count:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
+
+    menu = CreateFrame("Frame", nil, frame)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetWidth(MENU_W)
+    S.Frame(menu, "menu")
+    menu:EnableMouse(true)
+    menu:Hide()
+    menu.items = {}
+    S.TrackPopup(menu)
+    TF.frame = frame
+end
+
+------------------------------------------------------------------------ the stock watch frame
+
+local hiddenParent = CreateFrame("Frame")
+hiddenParent:Hide()
+
+-- Moves the stock tracker out of sight while ours is on (its item buttons are secure, so out of combat only)
+function TF.ApplyStockTracker()
+    if WatchFrame and not InCombatLockdown() then
+        WatchFrame:SetParent(Settings().enabled and hiddenParent or UIParent)
+    end
+end
+
+------------------------------------------------------------------------ events
+
+local sinceTick = 0
+local ticker = CreateFrame("Frame")
+ticker:SetScript("OnUpdate", function(_, elapsed)
+    sinceTick = sinceTick + elapsed
+    if sinceTick >= 1 then
+        sinceTick = 0
+        TF.Refresh()
+    end
+end)
+
+NS.On("QGPS_DB_READY", function()
+    NS.db.tracker = NS.db.tracker or {}
+    for k, v in pairs(T.defaults) do
+        if NS.db.tracker[k] == nil then
+            NS.db.tracker[k] = v
+        end
+    end
+    NS.charDB.pinned = NS.charDB.pinned or {}
+    NS.charDB.collapsed = NS.charDB.collapsed or {}
+end)
+
+NS.On("PLAYER_LOGIN", function()
+    TF.Build()
+    TF.ApplyStockTracker()
+    TF.Refresh()
+end)
+
+NS.On("QGPS_STATE_CHANGED", TF.Refresh)
+NS.On("QGPS_FOCUS_CHANGED", TF.Refresh)
+NS.On("ZONE_CHANGED_NEW_AREA", TF.Refresh)
+NS.On("PLAYER_REGEN_ENABLED", function()
+    if itemsPending then
+        TF.Refresh()
+    end
+    TF.ApplyStockTracker()
+end)
+NS.On("BAG_UPDATE_COOLDOWN", TF.Refresh)

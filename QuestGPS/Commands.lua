@@ -108,6 +108,48 @@ local function Markers(arg)
     end
 end
 
+-- /qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]
+local TRACKER_HELP = "/qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font small | normal | reset]"
+local function Tracker(arg)
+    local s = NS.db.tracker
+    local opt, value = arg:lower():match("^(%S*)%s*(.-)$")
+    local n = tonumber(value)
+    if opt == "" or opt == "on" or opt == "off" then
+        if opt == "" then
+            s.enabled = not s.enabled
+        else
+            s.enabled = opt == "on"
+        end
+        NS.TrackerFrame.ApplyStockTracker()
+        NS.Print("Quest tracker " .. OnOff(s.enabled) .. (InCombatLockdown() and " (the stock tracker follows after combat)." or "."))
+    elseif opt == "all" or opt == "zone" or opt == "pinned" then
+        s.mode = opt
+        NS.Print(({ all = "Tracking every quest in your log.", zone = "Tracking the quests of this zone.",
+            pinned = "Tracking pinned quests." })[opt])
+    elseif opt == "lock" then
+        s.locked = not s.locked
+        NS.Print("Tracker " .. (s.locked and "locked." or "unlocked."))
+    elseif opt == "sort" then
+        s.sort = s.sort == "distance" and "log" or "distance"
+        NS.Print(s.sort == "distance" and "Quests sorted by distance." or "Quests in quest log order.")
+    elseif opt == "width" and n then
+        s.width = math.min(500, math.max(160, math.floor(n)))
+    elseif opt == "height" and n then
+        s.maxHeight = math.min(900, math.max(80, math.floor(n)))
+    elseif opt == "opacity" and n then
+        s.opacity = math.min(100, math.max(0, n)) / 100
+        NS.Print("The tracker's background opacity applies after a /reload.")
+    elseif opt == "font" and (value == "small" or value == "normal") then
+        s.font = value
+    elseif opt == "reset" then
+        s.point = nil
+        NS.Print("The tracker goes back to its place after a /reload.")
+    else
+        NS.Print(TRACKER_HELP)
+    end
+    NS.TrackerFrame.Refresh()
+end
+
 -- Holidays the calendar shows as running now, and the events QuestGPS takes them for
 local function Events()
     NS.Events.Update()
@@ -131,6 +173,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Markers(arg)
     elseif cmd == "events" then
         Events()
+    elseif cmd == "tracker" then
+        Tracker(arg)
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")
@@ -139,6 +183,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("  /qgps here - quests you can pick up in this zone")
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
+        NS.Print("  /qgps tracker - the quest tracker on or off; /qgps tracker help for its settings")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
         NS.Print("  /qgps markers low | unfinished | objectives | minimap - low-level quests, turn-ins for unfinished quests, objectives, minimap markers on or off")

@@ -2,8 +2,7 @@
 -- and items that start a quest
 
 local T, S, Q = NS.Tooltips, NS.STATUS, NS.Q
-NS.db = {}
-NS.Fire("QGPS_DB_READY")
+NS.Fire("ADDON_LOADED", "QuestGPS")
 function GetQuestGreenRange() return 5 end
 
 -- Creature and vehicle GUIDs carry the creature ID; players don't

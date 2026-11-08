@@ -7,6 +7,8 @@
 ## SavedVariablesPerCharacter: QuestGPSCharDB
 
 Core.lua
+UI\Style.lua
+UI\StyleSetup.lua
 Fields.lua
 Data\Quests.lua
 Data\NPCs.lua
@@ -20,7 +22,9 @@ Events.lua
 Markers.lua
 Objectives.lua
 Position.lua
+Tracker.lua
 MapPins.lua
 Minimap.lua
 Tooltips.lua
+UI\TrackerFrame.lua
 Commands.lua

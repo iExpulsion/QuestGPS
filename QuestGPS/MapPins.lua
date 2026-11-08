@@ -179,7 +179,8 @@ function P.Draw()
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             for _, pin in ipairs(marks) do
                 local look = OBJECTIVE_LOOK[pin.kind]
-                Place(pin, w, h, size * look[5], look[1], false, look[2], look[3], look[4], 3, ShowObjectiveTooltip)
+                local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
+                Place(pin, w, h, size * look[5] * grow, look[1], false, look[2], look[3], look[4], 3, ShowObjectiveTooltip)
             end
         end
         -- Givers above objectives, and the important kinds last so they sit on top
@@ -187,7 +188,8 @@ function P.Draw()
         table.sort(pins, function(a, b) return a.kind > b.kind end)
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]
-            Place(pin, w, h, size, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip)
+            local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
+            Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip)
         end
     end
 end
@@ -222,6 +224,11 @@ end)
 
 NS.On("QGPS_STATE_CHANGED", function()
     P.Invalidate()
+    Soon()
+end)
+
+NS.On("QGPS_FOCUS_CHANGED", function()
+    NS.Fire("QGPS_MARKERS_CHANGED")
     Soon()
 end)
 

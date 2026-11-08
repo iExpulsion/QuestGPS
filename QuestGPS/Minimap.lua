@@ -56,6 +56,7 @@ local function Mark(area, pin, look, giver, size)
     end
     m.wx, m.wy = NS.Position.ToWorld(area, pin.x, pin.y)
     m.texture, m.desaturated, m.pin, m.giver = look[1], giver and look[2] or false, pin, giver
+    size = NS.Tracker.IsFocused(pin) and size * 1.5 or size
     if giver then
         m.r, m.g, m.b, m.size = look[3], look[4], look[5], size
     else

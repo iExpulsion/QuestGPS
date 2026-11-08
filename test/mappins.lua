@@ -1,8 +1,7 @@
 -- Drawing the markers on a mocked world map: pins appear for Elwynn, the tooltip lists the giver's
 -- quests, and turning markers off clears them
 
-NS.db = {}
-NS.Fire("QGPS_DB_READY")
+NS.Fire("ADDON_LOADED", "QuestGPS")
 WorldMapButton = CreateFrame()
 WorldMapButton.GetWidth = function() return 1000 end
 WorldMapButton.GetHeight = function() return 667 end

@@ -1,0 +1,176 @@
+-- The quest tracker: zone groups with the current zone first, view modes, collapsed headings, turn-in and
+-- fading objective lines, distances and sorting, and the window: rows, the quest menu, item buttons that stay
+-- put in combat, and the stock watch frame moved out of sight
+
+local T, S = NS.Tracker, NS.STATUS
+NS.Fire("ADDON_LOADED", "QuestGPS")
+
+local st = NS.Player.state
+st.level, st.race, st.class = 5, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
+st.rewarded = { [783] = true }
+st.log = { [7] = S.COMPLETE, [18] = S.INCOMPLETE, [33] = S.INCOMPLETE, [36] = S.INCOMPLETE }
+st.objectives = {
+    [7] = {},
+    [18] = { { text = "Red Burlap Bandana: 4/12", type = "item", done = false } },
+    [33] = { { text = "Tough Wolf Meat: 8/8", type = "item", done = true } },
+    [36] = { { text = "Stringy Vulture Meat: 1/3", type = "item", done = false } },
+}
+st.entries = {
+    [7] = { index = 2, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" },
+    [18] = { index = 3, title = "Brotherhood of Thieves", level = 4, header = "Elwynn Forest" },
+    [33] = { index = 4, title = "Wolves Across the Border", level = 2, header = "Elwynn Forest" },
+    [36] = { index = 6, title = "Westfall Stew", level = 14, header = "Westfall" },
+}
+st.order = { 7, 18, 33, 36 }
+st.readAt = 1
+
+local function Opts(extra)
+    local o = { mode = "all", zone = "Elwynn Forest", pinned = {}, collapsed = {}, distances = {}, now = 10,
+        doneAt = {}, fade = 4 }
+    for k, v in pairs(extra or {}) do
+        o[k] = v
+    end
+    return o
+end
+
+local function Kinds(rows)
+    local out = {}
+    for _, r in ipairs(rows) do
+        out[#out + 1] = r.kind == "header" and ("#" .. r.text) or (r.kind == "quest" and tostring(r.qid) or ".")
+    end
+    return table.concat(out, " ")
+end
+
+-- The current zone's heading comes first, whatever the log order
+local rows = T.Rows(st, Opts({ zone = "Westfall" }))
+check("current zone first", rows[1].kind == "header" and rows[1].text == "Westfall", Kinds(rows))
+-- Zone mode keeps only this zone's quests; pinned mode only pinned ones
+check("zone mode", Kinds(T.Rows(st, Opts({ mode = "zone", zone = "Westfall" }))) == "#Westfall 36 .")
+check("pinned mode", Kinds(T.Rows(st, Opts({ mode = "pinned", pinned = { [18] = true } }))) == "#Elwynn Forest 18 .")
+-- A collapsed heading hides its quests and shows how many there are
+local collapsed = T.Rows(st, Opts({ collapsed = { ["Elwynn Forest"] = true } }))
+check("collapsed", collapsed[1].collapsed and collapsed[1].count == 3 and collapsed[2].text == "Westfall", Kinds(collapsed))
+
+-- A finished quest says where to turn it in
+local turnIn
+for _, r in ipairs(rows) do
+    if r.qid == 7 and r.kind == "objective" then
+        turnIn = r
+    end
+end
+check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn in to Marshal McBride", turnIn and turnIn.text)
+
+-- A done objective stays greyed for the fade time, then goes
+local doneAt = {}
+local function HasMeatLine(now)
+    for _, r in ipairs(T.Rows(st, Opts({ now = now, doneAt = doneAt }))) do
+        if r.qid == 33 and r.kind == "objective" then
+            return r.done
+        end
+    end
+    return nil
+end
+check("done line shown", HasMeatLine(10) == true and HasMeatLine(13) == true)
+check("done line gone", HasMeatLine(14.5) == nil)
+
+-- Distances: the bandana-dropping Defias are a short walk from Goldshire; McBride is in Northshire
+local gx, gy = NS.Position.ToWorld(NS.Spawns.MapArea(31), 0.42, 0.65)
+local d18 = T.Distance(st, 18, 0, gx, gy)
+local d7 = T.Distance(st, 7, 0, gx, gy)
+check("objective distance", d18 and d18 < 1500, d18)
+check("turn-in distance", d7 and d7 > 500, d7)
+check("format", T.FormatDistance(42.4) == "42 yd" and T.FormatDistance(1530) == "1.5k yd" and T.FormatTime(75) == "1:15")
+-- Sorted by distance, the nearer quest moves up within its zone
+local sorted = T.Rows(st, Opts({ sort = "distance", distances = { [7] = 900, [18] = 100, [33] = 500 } }))
+check("sorted by distance", Kinds(sorted):find("^#Elwynn Forest 18 . 33 . 7 .") ~= nil, Kinds(sorted))
+
+------------------------------------------------------------------------ the window
+
+function GetRealZoneText() return "Elwynn Forest" end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+function GetPlayerMapPosition() return 0.42, 0.65 end
+function GetCurrentMapAreaID() return 31 end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+function GetTime() return 10 end
+WorldMapFrame = CreateFrame()
+local combat = false
+function InCombatLockdown() return combat end
+function GetQuestLogSpecialItemInfo(index) if index == 3 then return "|cffffffff|Hitem:752:0:0:0|h[x]|h|r", "icon" end end
+function GetQuestLogSpecialItemCooldown() return 0, 0, 1 end
+function CooldownFrame_SetTimer() end
+local calls = {}
+function GetQuestLogSelection() return 1 end
+function SelectQuestLogEntry(i) calls[#calls + 1] = "select " .. i end
+function SetAbandonQuest() calls[#calls + 1] = "abandon" end
+function GetAbandonQuestName() return "Brotherhood of Thieves" end
+function StaticPopup_Show(which) calls[#calls + 1] = "popup " .. which end
+WatchFrame = CreateFrame()
+function IsShiftKeyDown() return false end
+
+NS.TrackerFrame.Build()
+local tf = NS.TrackerFrame.frame
+tf.GetLeft = function() return 1500 end
+tf.GetTop = function() return 800 end
+tf.GetEffectiveScale = function() return 1 end
+UIParent.GetEffectiveScale = function() return 1 end
+NS.TrackerFrame.Refresh()
+
+local shownRows, questRow = 0, nil
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "row") and f.shown then
+        shownRows = shownRows + 1
+        if f.row.qid == 18 and f.row.kind == "quest" then
+            questRow = f
+        end
+    end
+end
+-- Every row fits: 2 headings, 4 quests and their lines
+check("rows drawn", shownRows == #T.Rows(st, Opts()), shownRows)
+check("quest row text", questRow and questRow.text:GetText() == "[4] Brotherhood of Thieves")
+
+-- Right-click opens the menu; Abandon asks the game's own confirmation for that quest
+questRow.scripts.OnClick(questRow, "RightButton")
+local menuItems = {}
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "action") and f.shown then
+        menuItems[f.text:GetText()] = f
+    end
+end
+check("menu", menuItems.Focus and menuItems.Abandon and menuItems.Share and menuItems.Pin ~= nil)
+menuItems.Abandon.scripts.OnClick(menuItems.Abandon)
+check("abandon", table.concat(calls, ",") == "select 3,abandon,popup ABANDON_QUEST,select 1", table.concat(calls, ","))
+-- Left-click focuses the quest
+questRow.scripts.OnClick(questRow, "LeftButton")
+check("focus", T.focus == 18)
+
+-- The quest's usable item gets a secure button beside the tracker
+local function ItemButtons()
+    local list = {}
+    for _, f in ipairs(CREATED_FRAMES) do
+        if rawget(f, "logIndex") then
+            list[#list + 1] = f
+        end
+    end
+    return list
+end
+local items = ItemButtons()
+check("item button", #items == 1 and items[1].shown and items[1]:GetAttribute("item") == "item:752:0:0:0")
+-- In combat it stays as it is; it's hidden once combat ends if the quest has gone
+combat = true
+st.log[18], st.entries[18] = nil, nil
+st.order = { 7, 33, 36 }
+NS.TrackerFrame.Refresh()
+check("item kept in combat", items[1].shown)
+combat = false
+NS.Fire("PLAYER_REGEN_ENABLED")
+check("item hidden after combat", not items[1].shown)
+
+-- The stock watch frame goes out of sight while the tracker is on, and comes back when it's off
+NS.TrackerFrame.ApplyStockTracker()
+check("stock hidden", WatchFrame.parent_ ~= UIParent and WatchFrame.parent_ ~= nil)
+NS.db.tracker.enabled = false
+NS.TrackerFrame.ApplyStockTracker()
+check("stock back", WatchFrame.parent_ == UIParent)
+NS.TrackerFrame.Refresh()
+check("tracker hidden", not tf.shown)

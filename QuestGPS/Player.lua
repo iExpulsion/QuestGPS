@@ -8,7 +8,8 @@ NS.Player = P
 
 local state = {
     level = 1, race = 0, class = 0,
-    rewarded = {}, log = {}, objectives = {}, skills = {}, rep = {}, events = {}, dailyDone = {},
+    rewarded = {}, log = {}, objectives = {}, entries = {}, order = {}, skills = {}, rep = {}, events = {},
+    dailyDone = {},
 }
 P.state = state
 
@@ -20,12 +21,18 @@ function P.ReadIdentity()
     state.class = NS.CLASS_BIT[class] or 0
 end
 
--- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished)
+-- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished), plus what the
+-- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft }
 function P.ReadLog()
-    local log, objectives = {}, {}
+    local log, objectives, entries, order = {}, {}, {}, {}
+    local header = ""
+    local timers = { GetQuestTimers() }
+    local timed = 0
     for i = 1, GetNumQuestLogEntries() do
-        local _, _, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
-        if not isHeader and questID then
+        local title, level, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+        if isHeader then
+            header = title or ""
+        elseif questID then
             log[questID] = (isComplete == 1 and STATUS.COMPLETE) or (isComplete == -1 and STATUS.FAILED)
                 or STATUS.INCOMPLETE
             local lines = {}
@@ -34,10 +41,22 @@ function P.ReadLog()
                 lines[j] = { text = text or "", type = kind, done = finished and true or false }
             end
             objectives[questID] = lines
+            local entry = { index = i, title = title or "", level = level or 0, header = header }
+            -- GetQuestTimers lists the timed quests' seconds left in quest log order
+            local q = NS.Data.quests[questID]
+            if q and bit.band(q[NS.Q.FLAGS] or 0, NS.QF.TIMED) ~= 0 then
+                timed = timed + 1
+                entry.timeLeft = timers[timed]
+            end
+            entries[questID] = entry
+            order[#order + 1] = questID
         end
     end
     state.log = log
     state.objectives = objectives
+    state.entries = entries
+    state.order = order
+    state.readAt = GetTime()
 end
 
 -- The server answers QueryQuestsCompleted with QUEST_QUERY_COMPLETE

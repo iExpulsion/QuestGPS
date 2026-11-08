@@ -15,8 +15,7 @@ check("rotated", math.abs(rx - 10) < 1e-9 and math.abs(ry) < 1e-9)
 check("square corner", MM.Inside(60, 60, 70, 0, true) and not MM.Inside(60, 60, 70, 0, false))
 
 -- Around the player in Northshire with Kobold Camp Cleanup in the log: markers appear on the minimap
-NS.db = {}
-NS.Fire("QGPS_DB_READY")
+NS.Fire("ADDON_LOADED", "QuestGPS")
 WorldMapFrame = CreateFrame()
 function GetPlayerMapPosition() return 0.485, 0.40 end
 function GetCurrentMapAreaID() return 31 end

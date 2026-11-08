@@ -1,0 +1,215 @@
+local _, NS = ...
+
+-- What the quest tracker lists: the log's quests grouped under their zone headings, the current zone first,
+-- each with its objective lines and the distance to its nearest unfinished goal. TrackerFrame.lua draws it.
+
+local Q, NPC, OBJ, STATUS = NS.Q, NS.NPC, NS.OBJ, NS.STATUS
+local sqrt = math.sqrt
+
+local T = {}
+NS.Tracker = T
+
+T.defaults = {
+    enabled = true, mode = "all", width = 260, maxHeight = 420, font = "normal", opacity = 0.6,
+    locked = false, minimized = false, fade = 4,
+}
+
+-- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished
+-- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
+local pointCache, pointsReadAt = {}, nil
+
+local function AddSpawns(out, gkind, id, map, events)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    if rec then
+        local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+        local packed = spawns and spawns[map]
+        local list = { packed }
+        local eventSpawns = rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]
+        for event, byMap in pairs(eventSpawns or {}) do
+            if events and events[event] and byMap[map] then
+                list[#list + 1] = byMap[map]
+            end
+        end
+        for _, p in pairs(list) do
+            local pts = NS.Spawns.Unpack(p)
+            for i = 1, #pts do
+                out[#out + 1] = pts[i]
+            end
+        end
+    end
+end
+
+function T.Points(state, qid, map)
+    if pointsReadAt ~= state.readAt then
+        pointCache, pointsReadAt = {}, state.readAt
+    end
+    local key = qid .. ":" .. map
+    local out = pointCache[key]
+    if not out then
+        out = {}
+        local q = NS.Data.quests[qid]
+        local status = state.log[qid]
+        if q and status == STATUS.COMPLETE then
+            for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+                AddSpawns(out, "n", npc, map, state.events)
+            end
+            for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
+                AddSpawns(out, "o", obj, map, state.events)
+            end
+        elseif q and status == STATUS.INCOMPLETE then
+            local targets = NS.Objectives.Targets(qid)
+            for i, t in ipairs(targets) do
+                local line = NS.Objectives.Line(state, qid, targets, i)
+                if not (line and line.done) then
+                    if t.point and t.point[1] == map then
+                        out[#out + 1] = t.point[2]
+                        out[#out + 1] = t.point[3]
+                    end
+                    for _, s in ipairs(t.sources or {}) do
+                        AddSpawns(out, s[1], s[2], map, state.events)
+                    end
+                end
+            end
+        end
+        pointCache[key] = out
+    end
+    return out
+end
+
+-- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there
+function T.Distance(state, qid, map, px, py)
+    local pts = T.Points(state, qid, map)
+    local best
+    for i = 1, #pts, 2 do
+        local dx, dy = pts[i] - px, pts[i + 1] - py
+        local d = dx * dx + dy * dy
+        if not best or d < best then
+            best = d
+        end
+    end
+    return best and sqrt(best)
+end
+
+local function TurnInName(q)
+    local npc = q[Q.END_NPCS] and NS.Data.npcs[q[Q.END_NPCS][1]]
+    local obj = q[Q.END_OBJECTS] and NS.Data.objects[q[Q.END_OBJECTS][1]]
+    return (npc and npc[NPC.NAME]) or (obj and obj[OBJ.NAME])
+end
+
+-- The quest's lines under its title. doneAt remembers when each objective was first seen done, so a done
+-- line stays (greyed) for `fade` seconds and then goes.
+local function QuestLines(rows, state, qid, now, doneAt, fade)
+    local status = state.log[qid]
+    local q = NS.Data.quests[qid]
+    if status == STATUS.COMPLETE then
+        local name = q and TurnInName(q)
+        rows[#rows + 1] = { kind = "objective", qid = qid, text = name and ("Turn in to " .. name) or "Ready to turn in",
+            turnIn = true }
+    elseif status == STATUS.FAILED then
+        rows[#rows + 1] = { kind = "objective", qid = qid, text = "Failed", failed = true }
+    else
+        for j, line in ipairs(state.objectives[qid] or {}) do
+            local key = qid .. "#" .. j
+            local show = true
+            if line.done then
+                doneAt[key] = doneAt[key] or now
+                show = now - doneAt[key] < fade
+            else
+                doneAt[key] = nil
+            end
+            if show then
+                rows[#rows + 1] = { kind = "objective", qid = qid, text = line.text, done = line.done }
+            end
+        end
+    end
+end
+
+-- Rows to draw, top to bottom. opts: mode ("all", "zone" or "pinned"), zone (the current zone's name, as the
+-- log's headings have it), pinned[qid], collapsed[heading], distances[qid], focus, now, doneAt, fade, sort
+-- ("log" or "distance")
+function T.Rows(state, opts)
+    local groups, byHeader = {}, {}
+    for _, qid in ipairs(state.order or {}) do
+        local entry = state.entries[qid]
+        local wanted = entry and (opts.mode ~= "pinned" or (opts.pinned and opts.pinned[qid]))
+            and (opts.mode ~= "zone" or entry.header == opts.zone)
+        if wanted then
+            local header = entry.header ~= "" and entry.header or "Other"
+            local group = byHeader[header]
+            if not group then
+                group = { header = header, quests = {}, here = header == opts.zone }
+                byHeader[header] = group
+                groups[#groups + 1] = group
+            end
+            group.quests[#group.quests + 1] = qid
+        end
+    end
+    -- The current zone first, the rest in log order (table.sort isn't stable, so keep the position)
+    for i, g in ipairs(groups) do
+        g.at = i
+    end
+    table.sort(groups, function(a, b)
+        if a.here ~= b.here then
+            return a.here
+        end
+        return a.at < b.at
+    end)
+    local distances = opts.distances or {}
+    local rows = {}
+    for _, g in ipairs(groups) do
+        if opts.sort == "distance" then
+            local at = {}
+            for i, qid in ipairs(g.quests) do
+                at[qid] = i
+            end
+            table.sort(g.quests, function(a, b)
+                local da, db = distances[a] or math.huge, distances[b] or math.huge
+                if da ~= db then
+                    return da < db
+                end
+                return at[a] < at[b]
+            end)
+        end
+        local collapsed = opts.collapsed and opts.collapsed[g.header]
+        rows[#rows + 1] = { kind = "header", text = g.header, count = #g.quests, collapsed = collapsed }
+        if not collapsed then
+            for _, qid in ipairs(g.quests) do
+                local entry = state.entries[qid]
+                rows[#rows + 1] = {
+                    kind = "quest", qid = qid, text = ("[%d] %s"):format(entry.level, entry.title), level = entry.level,
+                    status = state.log[qid], distance = distances[qid], timeLeft = entry.timeLeft,
+                    pinned = opts.pinned and opts.pinned[qid], focused = opts.focus == qid,
+                }
+                QuestLines(rows, state, qid, opts.now or 0, opts.doneAt or {}, opts.fade or 4)
+            end
+        end
+    end
+    return rows
+end
+
+-- "12 yd", "1.2k yd" (distances past a thousand yards don't need the precision)
+function T.FormatDistance(d)
+    return d and (d >= 1000 and ("%.1fk yd"):format(d / 1000) or ("%d yd"):format(d)) or ""
+end
+
+function T.FormatTime(seconds)
+    return seconds and ("%d:%02d"):format(math.floor(seconds / 60), math.floor(seconds % 60)) or ""
+end
+
+-- Whether a map pin belongs to the focused quest: objective pins list entries, giver pins quests
+function T.IsFocused(pin)
+    local focus = T.focus
+    local hit = false
+    if focus then
+        hit = pin.quests and pin.quests[focus] ~= nil
+        for _, e in ipairs(pin.entries or {}) do
+            hit = hit or e.qid == focus
+        end
+    end
+    return hit
+end
+
+function T.SetFocus(qid)
+    T.focus = qid
+    NS.Fire("QGPS_FOCUS_CHANGED", qid)
+end

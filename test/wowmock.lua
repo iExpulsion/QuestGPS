@@ -26,14 +26,36 @@ local function noop() end
 local FrameMeta = { __index = function(_, k) return FrameMethods[k] or noop end }
 CREATED_FRAMES = {}
 FrameMethods.CreateTexture = function() return setmetatable({ scripts = {} }, FrameMeta) end
+FrameMethods.CreateFontString = FrameMethods.CreateTexture
 FrameMethods.GetScript = function(self, k) return self.scripts[k] end
 FrameMethods.GetFrameLevel = function() return 1 end
+FrameMethods.SetAttribute = function(self, k, v)
+    local a = rawget(self, "attributes") or {}
+    self.attributes = a
+    a[k] = v
+end
+FrameMethods.GetAttribute = function(self, k) return (rawget(self, "attributes") or {})[k] end
+FrameMethods.SetText = function(self, text) self.text_ = text end
+FrameMethods.GetText = function(self) return rawget(self, "text_") end
+FrameMethods.SetParent = function(self, p) self.parent_ = p end
 function CreateFrame()
     local f = setmetatable({ scripts = {} }, FrameMeta)
     CREATED_FRAMES[#CREATED_FRAMES + 1] = f
     return f
 end
 Minimap = CreateFrame()
+UIParent = CreateFrame()
+-- what the vendored style kit (UI/Style.lua) touches while loading
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+function CreateFont(name)
+    local f = CreateFrame()
+    if name then
+        _G[name] = f
+    end
+    return f
+end
+function IsMouseButtonDown() return false end
+function MouseIsOver() return false end
 function GetAddOnMetadata() return "test" end
 function hooksecurefunc() end
 SlashCmdList = {}
