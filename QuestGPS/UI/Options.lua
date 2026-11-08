@@ -1,7 +1,8 @@
 local _, NS = ...
 
--- The options window: a sidebar of pages, each a column of settings that apply as they change. /qgps, the
--- tracker's gear and Interface Options > AddOns > QuestGPS open it.
+-- The options window: a sidebar of pages in groups, each page sections of settings that apply as they change,
+-- with a line under each saying what it does. /qgps, the tracker's gear and Interface Options > AddOns > QuestGPS
+-- open it.
 
 local S = NS.Style
 local C = S.colors
@@ -9,8 +10,11 @@ local C = S.colors
 local O = {}
 NS.Options = O
 
-local W, H, TITLE_H, NAV_W, NAV_H = 600, 450, 30, 150, 28
-local ROW_H, LABEL_W, CONTROL_W = 32, 200, 220
+local W, H, TITLE_H, NAV_W, NAV_H, GROUP_H = 640, 480, 30, 150, 26, 22
+local ROW_H, PLAIN_H, SECTION_H, GRID_H, CONTROL_W, INDENT = 40, 30, 30, 24, 200, 16
+-- the Map and Minimap columns of a grid section, from the right edge
+local COLUMN_W = 64
+local GROUP_ORDER = { "Map", "Questing", "Other" }
 
 local frame, current
 
@@ -23,12 +27,26 @@ local function MarkersChanged()
     end
 end
 
+-- Settings tables with their defaults, for Reset This Page
 local function Markers()
-    return NS.db.markers
+    return NS.db.markers, NS.Markers.defaults
 end
 
 local function Tracker()
-    return NS.db.tracker
+    return NS.db.tracker, NS.Tracker.defaults
+end
+
+local function Route()
+    return NS.db.route, NS.Router.defaults
+end
+
+local function RouteView()
+    return NS.db.routeView, NS.RouteView.defaults
+end
+
+local GENERAL_DEFAULTS = { tooltips = true }
+local function General()
+    return NS.db, GENERAL_DEFAULTS
 end
 
 local function MarkersOn()
@@ -43,41 +61,70 @@ local function Percent(v)
     return v .. "%"
 end
 
--- A check, slider or dropdown on a field of a settings table, applied by `apply` after each change
+local function Field(settings, field, apply, k)
+    return function() return settings()[field] end, function(v)
+        settings()[field] = v
+        apply()
+    end, function()
+        local tbl, defaults = settings()
+        tbl[field] = defaults[field]
+        apply()
+    end, k
+end
+
+-- A check, slider or dropdown on a field of a settings table, applied by `apply` after each change. A settings
+-- function returns the table and its defaults, which Reset This Page puts back.
 local function Check(label, tip, settings, field, apply, enabledIf)
-    return {
-        kind = "check", label = label, tip = tip, enabledIf = enabledIf,
-        get = function() return settings()[field] end,
-        set = function(v)
-            settings()[field] = v
-            apply()
-        end,
-    }
+    local get, set, reset = Field(settings, field, apply)
+    return { kind = "check", label = label, tip = tip, enabledIf = enabledIf, get = get, set = set, reset = reset }
 end
 
 local function Slider(label, tip, settings, field, min, max, step, format, apply, enabledIf, scale)
     local k = scale or 1
+    local get, set, reset = Field(settings, field, apply)
     return {
         kind = "slider", label = label, tip = tip, enabledIf = enabledIf, min = min, max = max, step = step,
-        format = format,
-        get = function() return math.floor(settings()[field] * k + 0.5) end,
-        set = function(v)
-            settings()[field] = v / k
-            apply()
-        end,
+        format = format, reset = reset,
+        get = function() return math.floor(get() * k + 0.5) end,
+        set = function(v) set(v / k) end,
     }
 end
 
 local function Dropdown(label, tip, settings, field, choices, default, apply, enabledIf)
+    local get, set, reset = Field(settings, field, apply)
     return {
-        kind = "dropdown", label = label, tip = tip, enabledIf = enabledIf,
+        kind = "dropdown", label = label, tip = tip, enabledIf = enabledIf, reset = reset,
         choices = function() return choices end,
-        get = function() return settings()[field] or default end,
-        set = function(v)
-            settings()[field] = v
-            apply()
+        get = function() return get() or default end,
+        set = set,
+    }
+end
+
+-- A row of two checks under a section's Map and Minimap columns
+local function Grid(label, tip, settings, mapField, minimapField, apply, enabledIf)
+    local mapGet, mapSet, mapReset = Field(settings, mapField, apply)
+    local miniGet, miniSet, miniReset = Field(settings, minimapField, apply)
+    return {
+        kind = "grid", label = label, tip = tip, enabledIf = enabledIf,
+        cells = { { get = mapGet, set = mapSet }, { get = miniGet, set = miniSet } },
+        reset = function()
+            mapReset()
+            miniReset()
         end,
     }
+end
+
+local function Section(label, columns)
+    return { kind = "section", label = label, columns = columns }
+end
+
+local function Button(label, text, tip, action)
+    return { kind = "button", label = label, text = text, tip = tip, set = action }
+end
+
+local function Indent(setting)
+    setting.indent = true
+    return setting
 end
 
 local function TrackerChanged()
@@ -85,54 +132,39 @@ local function TrackerChanged()
 end
 
 -- For server modules' own pages, which they add to O.PAGES before the window first opens
-O.Check, O.Slider, O.Dropdown, O.MarkersChanged = Check, Slider, Dropdown, MarkersChanged
+O.Check, O.Slider, O.Dropdown, O.Grid, O.Section, O.Button, O.Indent = Check, Slider, Dropdown, Grid, Section,
+    Button, Indent
+O.MarkersChanged = MarkersChanged
 
 O.PAGES = {
     {
-        key = "general", title = "General",
+        key = "markers", title = "Map Markers", group = "Map",
         settings = {
-            {
-                kind = "dropdown", label = "Theme",
-                tip = "How QuestGPS's windows and menus are drawn. A new theme applies after a reload.",
-                choices = function()
-                    local list = {}
-                    for _, skin in ipairs(S.Skins()) do
-                        list[#list + 1] = { value = skin.key, text = skin.label, tooltip = skin.credit }
-                    end
-                    return list
-                end,
-                get = function() return NS.db.skin end,
-                set = function(v) NS.SetSkin(v) end,
-            },
-            Check("Quest Lines on Tooltips",
-                "Creature, object and item tooltips say which quest in your log needs them and your progress, and quest givers list their quests.",
-                function() return NS.db end, "tooltips", function() end),
-        },
-    },
-    {
-        key = "markers", title = "Map Markers",
-        settings = {
+            Section("Show"),
             Check("Show Markers", "Quest givers, turn-ins and objectives on the world map.", Markers, "enabled",
                 MarkersChanged),
-            Check("Minimap Markers", "The same markers on the minimap, for what's around you.", Markers, "minimap",
+            Indent(Check("Minimap Markers", "The same markers on the minimap, for what's around you.", Markers,
+                "minimap", MarkersChanged, MarkersOn)),
+            Indent(Check("Objective Markers", "Where the quests in your log send you: creatures, objects, loot.",
+                Markers, "objectives", MarkersChanged, MarkersOn)),
+            Section("Quests"),
+            Check("Low-Level Quests", "Gray markers for quests far below your level.", Markers, "low",
                 MarkersChanged, MarkersOn),
-            Check("Objective Markers", "Dots where the quests in your log send you: creatures, objects, loot and places to explore.",
-                Markers, "objectives", MarkersChanged, MarkersOn),
-            Check("Low-Level Quests", "Gray markers for quests far below your level.", Markers, "low", MarkersChanged,
-                MarkersOn),
-            Check("Turn-Ins for Unfinished Quests", "Gray markers where quests you haven't finished yet are turned in.",
+            Check("Turn-Ins for Unfinished Quests", "Gray markers where quests you haven't finished are turned in.",
                 Markers, "unfinished", MarkersChanged, MarkersOn),
-            Slider("Quests Above Your Level", "Red markers for quests you can take once you're up to this many levels higher.",
-                Markers, "upcomingLevels", 0, 5, 1, function(v) return v == 0 and "Off" or ("+" .. v) end,
-                MarkersChanged, MarkersOn),
-            Slider("Marker Size", "How big the markers are on the world map and minimap.", Markers, "scale", 50, 200, 5,
-                Percent, MarkersChanged, MarkersOn, 100),
+            Slider("Quests Above Your Level", "Red markers for quests a few levels ahead.", Markers,
+                "upcomingLevels", 0, 5, 1, function(v) return v == 0 and "Off" or ("+" .. v) end, MarkersChanged,
+                MarkersOn),
+            Section("Size"),
+            Slider("Marker Size", "How big the markers are on the world map and minimap.", Markers, "scale", 50,
+                200, 5, Percent, MarkersChanged, MarkersOn, 100),
         },
     },
     {
-        key = "tracker", title = "Tracker",
+        key = "tracker", title = "Tracker", group = "Questing",
         settings = {
-            Check("Show Tracker", "QuestGPS's quest tracker in place of the stock one. Turned off, the stock tracker comes back.",
+            Section("Show"),
+            Check("Show Tracker", "QuestGPS's tracker in place of the stock one, which comes back when it's off.",
                 Tracker, "enabled", function()
                     NS.TrackerFrame.ApplyStockTracker()
                     TrackerChanged()
@@ -146,18 +178,20 @@ O.PAGES = {
                 { value = "log", text = "Quest Log Order" },
                 { value = "distance", text = "Nearest First" },
             }, "log", TrackerChanged, TrackerOn),
+            Slider("Finished Lines Stay", "Seconds a finished objective stays, grayed out, before it drops off.",
+                Tracker, "fade", 0, 10, 1, function(v) return v .. "s" end, TrackerChanged, TrackerOn),
+            Section("Look"),
             Dropdown("Text Size", "The size of quest titles; objective lines stay small.", Tracker, "font", {
                 { value = "small", text = "Small" },
                 { value = "normal", text = "Normal" },
             }, "normal", TrackerChanged, TrackerOn),
             Slider("Width", "The tracker's width.", Tracker, "width", 160, 500, 10, nil, TrackerChanged, TrackerOn),
-            Slider("Height Before Scrolling", "How tall the tracker grows before it scrolls.", Tracker, "maxHeight", 80,
-                900, 20, nil, TrackerChanged, TrackerOn),
-            Slider("Background Opacity", "How solid the tracker's background is.", Tracker, "opacity", 0, 100, 5, Percent,
-                function() NS.TrackerFrame.ApplyOpacity() end, TrackerOn, 100),
-            Slider("Finished Lines Stay", "Seconds a finished objective stays, grayed out, before it drops off.", Tracker,
-                "fade", 0, 10, 1, function(v) return v .. "s" end, TrackerChanged, TrackerOn),
-            Dropdown("Anchor", "The corner that stays put while the tracker grows and shrinks. Auto picks the one nearest the screen corner it's in, so a tracker at the bottom grows upward.",
+            Slider("Height Before Scrolling", "How tall the tracker grows before it scrolls.", Tracker,
+                "maxHeight", 80, 900, 20, nil, TrackerChanged, TrackerOn),
+            Slider("Background Opacity", "How solid the tracker's background is.", Tracker, "opacity", 0, 100, 5,
+                Percent, function() NS.TrackerFrame.ApplyOpacity() end, TrackerOn, 100),
+            Section("Position"),
+            Dropdown("Anchor", "The corner that stays put as it grows. Auto picks the nearest screen corner.",
                 Tracker, "anchor", {
                     { value = "auto", text = "Auto" },
                     { value = "TOPLEFT", text = "Top Left" },
@@ -168,29 +202,55 @@ O.PAGES = {
                     NS.TrackerFrame.Reanchor()
                     TrackerChanged()
                 end),
-            Check("Lock Tracker and Arrow", "Stops the tracker and the route arrow from being dragged.", Tracker, "locked",
-                function() end),
-            {
-                kind = "button", label = "Tracker Position", text = "Reset", tip = "Puts the tracker back at its default place.",
-                set = function() NS.TrackerFrame.ResetPosition() end,
-            },
+            Check("Lock Tracker and Arrow", "Stops the tracker and the route arrow from being dragged.", Tracker,
+                "locked", function() end),
+            Button("Tracker Position", "Reset", "Puts the tracker back at its default place.",
+                function() NS.TrackerFrame.ResetPosition() end),
         },
     },
     {
-        key = "routes", title = "Routes",
+        key = "tooltips", title = "Tooltips", group = "Questing",
         settings = {
+            Section("Show"),
+            Check("Quest Lines on Tooltips",
+                "Creatures, objects and items say which quest needs them; quest givers list their quests.",
+                General, "tooltips", function() end),
+        },
+    },
+    {
+        key = "routes", title = "Routes", group = "Questing",
+        settings = {
+            Section("Planning"),
             Check("Completionist Assist",
-                "Routes also pick up every quest in the zone you can take, low-level ones included, and the follow-ups each turn-in opens.",
-                function() return NS.db.route end, "completionist", function()
+                "Routes also pick up every quest in the zone you can take, and the follow-ups they open.", Route,
+                "completionist", function()
                     if NS.Router.active then
                         NS.Router.Update(true)
                     end
                 end),
-            Check("Show Arrow", "The arrow pointing at the next stop of a route, or at the quest you've focused.",
-                function() return NS.db.routeView end, "arrow", function() end),
+            Section("Arrow"),
+            Check("Show Arrow", "The arrow pointing at the next stop, or at the quest you've focused.", RouteView,
+                "arrow", function() end),
+            Button("Arrow Position", "Reset", "Puts the arrow back at the bottom center of the screen.",
+                function() NS.RouteView.ResetArrow() end),
+        },
+    },
+    {
+        key = "general", title = "General", group = "Other",
+        settings = {
+            Section("Look"),
             {
-                kind = "button", label = "Arrow Position", text = "Reset", tip = "Puts the arrow back at the bottom center of the screen.",
-                set = function() NS.RouteView.ResetArrow() end,
+                kind = "dropdown", label = "Theme",
+                tip = "How QuestGPS's windows and menus are drawn. A new theme applies after a reload.",
+                choices = function()
+                    local list = {}
+                    for _, skin in ipairs(S.Skins()) do
+                        list[#list + 1] = { value = skin.key, text = skin.label, tooltip = skin.credit }
+                    end
+                    return list
+                end,
+                get = function() return NS.db.skin end,
+                set = function(v) NS.SetSkin(v) end,
             },
         },
     },
@@ -207,14 +267,28 @@ local function ChoiceText(setting, value)
     return ""
 end
 
--- Puts a row's control in line with its setting's value and whether it can be changed now
+local function Usable(setting)
+    return not setting.enabledIf or setting.enabledIf()
+end
+
+-- Puts a row's controls in line with its setting's values and whether it can be changed now
 local function RefreshRow(row)
     local setting, control = row.setting, row.control
-    local usable = not setting.enabledIf or setting.enabledIf()
-    row.label:SetTextColor(unpack(usable and C.text or C.disabled))
+    local usable = Usable(setting)
+    if row.label then
+        row.label:SetTextColor(unpack(usable and C.text or C.disabled))
+    end
+    if row.desc then
+        row.desc:SetTextColor(unpack(usable and C.muted or C.disabled))
+    end
     if setting.kind == "check" then
         control:SetChecked(setting.get())
         control:SetEnabled(usable)
+    elseif setting.kind == "grid" then
+        for i, cell in ipairs(setting.cells) do
+            row.cells[i]:SetChecked(cell.get())
+            row.cells[i]:SetEnabled(usable)
+        end
     elseif setting.kind == "slider" then
         control:SetValue(setting.get())
         control:SetEnabled(usable)
@@ -234,48 +308,141 @@ local function RefreshPage(page)
     end
 end
 
+-- How tall a setting's row is
+local function RowHeight(setting)
+    local h = setting.tip and ROW_H or PLAIN_H
+    if setting.kind == "section" then
+        h = SECTION_H
+    elseif setting.kind == "grid" then
+        h = GRID_H
+    end
+    return h
+end
+
+-- A section heading: small text with a rule to the right edge, or to the column labels when it has columns
+local function NewSection(page, setting, y)
+    local row = CreateFrame("Frame", nil, page.content)
+    row:SetPoint("TOPLEFT", 0, y)
+    row:SetPoint("TOPRIGHT", 0, y)
+    row:SetHeight(SECTION_H)
+    row.setting = setting
+    local inset = setting.columns and (#setting.columns * COLUMN_W) or 0
+    S.SectionHeading(row, setting.label, 0, -12, inset)
+    for i, text in ipairs(setting.columns or {}) do
+        local col = S.Text(row, "small", C.muted)
+        col:SetWidth(COLUMN_W)
+        col:SetJustifyH("CENTER")
+        col:SetPoint("TOPRIGHT", -(#setting.columns - i) * COLUMN_W, -12)
+        col:SetText(text)
+    end
+    return row
+end
+
 local function NewRow(page, setting, y)
-    local row = CreateFrame("Frame", nil, page)
-    row:SetPoint("TOPLEFT", S.PAD, y)
-    row:SetPoint("TOPRIGHT", -S.PAD, y)
-    row:SetHeight(ROW_H)
+    local row = CreateFrame("Frame", nil, page.content)
+    local x = setting.indent and INDENT or 0
+    row:SetPoint("TOPLEFT", x, y)
+    row:SetPoint("TOPRIGHT", 0, y)
+    row:SetHeight(RowHeight(setting))
     row.setting = setting
     row.label = S.Text(row, "normal")
-    row.label:SetPoint("LEFT")
-    row.label:SetWidth(LABEL_W - S.GAP)
     row.label:SetText(setting.label)
-    local control
     local function changed(v)
         setting.set(v)
         RefreshPage(page)
     end
+    local control
     if setting.kind == "check" then
         control = S.Check(row, nil, function(box) changed(not box.on) end)
+        control:SetPoint("RIGHT", 0, 0)
+    elseif setting.kind == "grid" then
+        row.cells = {}
+        for i, cell in ipairs(setting.cells) do
+            local box = S.Check(row, nil, function(b)
+                cell.set(not b.on)
+                RefreshPage(page)
+            end)
+            box:SetPoint("CENTER", row, "RIGHT", -(#setting.cells - i + 0.5) * COLUMN_W, 0)
+            box.tooltipText = setting.tip
+            row.cells[i] = box
+        end
+        control = row.cells[1]
     elseif setting.kind == "slider" then
-        control = S.Slider(row, CONTROL_W - S.SLIDER_VALUE_W - S.GAP, setting.min, setting.max, setting.step, changed,
-            setting.format)
+        control = S.Slider(row, CONTROL_W - S.SLIDER_VALUE_W - S.GAP, setting.min, setting.max, setting.step,
+            changed, setting.format)
+        control:SetPoint("RIGHT", -(S.SLIDER_VALUE_W + S.GAP), 0)
     elseif setting.kind == "dropdown" then
         control = S.Dropdown(row, CONTROL_W, changed)
         control:SetOptions(setting.choices())
+        control:SetPoint("RIGHT", 0, 0)
     else
         control = S.Button(row, setting.text, "secondary", 90, function() setting.set() end)
+        control:SetPoint("RIGHT", 0, 0)
     end
-    control:SetPoint("LEFT", row, "LEFT", LABEL_W, 0)
     control.tooltipText = setting.tip
     row.control = control
+    local textRight = setting.kind == "grid" and (#setting.cells * COLUMN_W) or (CONTROL_W + S.GAP)
+    if setting.tip and setting.kind ~= "grid" then
+        row.label:SetPoint("TOPLEFT", 0, -4)
+        row.desc = S.Text(row, "small", C.muted)
+        row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
+        row.desc:SetPoint("RIGHT", -textRight, 0)
+        row.desc:SetJustifyH("LEFT")
+        row.desc:SetText(setting.tip)
+    else
+        row.label:SetPoint("LEFT", 0, 0)
+    end
+    row.label:SetPoint("RIGHT", -textRight, 0)
+    row.label:SetJustifyH("LEFT")
     return row
+end
+
+-- Puts every setting on a page back to its default
+local function ResetPage(page)
+    for _, row in ipairs(page.rows) do
+        if row.setting.reset then
+            row.setting.reset()
+        end
+    end
+    RefreshPage(page)
 end
 
 local function NewPage(def)
     local page = CreateFrame("Frame", nil, frame.main)
     page:SetAllPoints(frame.main)
-    local heading = S.Text(page, "large", C.heading)
-    heading:SetPoint("TOPLEFT", S.PAD, -S.PAD)
+    local name = "QuestGPSOptionsScroll" .. def.key
+    page.scroll = CreateFrame("ScrollFrame", name, page, "UIPanelScrollFrameTemplate")
+    page.scroll:SetPoint("TOPLEFT", S.PAD, -S.PAD)
+    page.scroll:SetPoint("BOTTOMRIGHT", -S.PAD - 10, S.PAD)
+    page.content = CreateFrame("Frame", nil, page.scroll)
+    page.content:SetWidth(W - NAV_W - 2 * S.PAD - 10)
+    page.scroll:SetScrollChild(page.content)
+    page.bar = S.ScrollBar(page.scroll, name)
+    local heading = S.Text(page.content, "large", C.heading)
+    heading:SetPoint("TOPLEFT", 0, 0)
     heading:SetText(def.title)
     page.rows = {}
-    for i, setting in ipairs(def.settings) do
-        page.rows[i] = NewRow(page, setting, -S.PAD - 32 - (i - 1) * ROW_H)
+    local y = -24
+    for _, setting in ipairs(def.settings) do
+        local row = setting.kind == "section" and NewSection(page, setting, y) or NewRow(page, setting, y)
+        if setting.kind ~= "section" then
+            page.rows[#page.rows + 1] = row
+        end
+        y = y - RowHeight(setting)
     end
+    local reset = S.Button(page.content, "Reset This Page", "secondary", 120, function() ResetPage(page) end,
+        "Puts this page's settings back to their defaults.")
+    reset:SetPoint("TOPRIGHT", 0, y - 12)
+    page.content:SetHeight(-y + 12 + S.CONTROL_H)
+    local fits = -y + 12 + S.CONTROL_H <= H - 2 * S.PAD
+    if fits then
+        page.bar:Hide()
+    end
+    page.scroll:HookScript("OnScrollRangeChanged", function()
+        if fits then
+            page.bar:Hide()
+        end
+    end)
     page:Hide()
     return page
 end
@@ -285,6 +452,33 @@ end
 local function SavePosition()
     local point, _, relPoint, x, y = frame:GetPoint(1)
     NS.db.optionsPoint = { point, relPoint, x, y }
+end
+
+-- The sidebar: pages under their group's heading, in GROUP_ORDER, a page without a group under Other
+local function BuildNav(side)
+    local inset = 1 + S.metrics.navInset
+    local y = -S.GAP
+    frame.nav = {}
+    for _, group in ipairs(GROUP_ORDER) do
+        local heading = S.Text(side, "small", C.muted)
+        heading:SetPoint("TOPLEFT", inset + 8, y - 6)
+        heading:SetText(group)
+        y = y - GROUP_H
+        for _, def in ipairs(O.PAGES) do
+            if (def.group or "Other") == group then
+                local b = CreateFrame("Button", nil, side)
+                b:SetHeight(NAV_H)
+                b:SetPoint("TOPLEFT", inset, y)
+                b:SetPoint("TOPRIGHT", -inset, y)
+                S.NavEntry(b, def.title)
+                b.key = def.key
+                b:SetScript("OnClick", function() O.Open(def.key) end)
+                frame.nav[#frame.nav + 1] = b
+                y = y - NAV_H
+            end
+        end
+        y = y - S.GAP
+    end
 end
 
 local function Create()
@@ -338,18 +532,7 @@ local function Create()
     side:SetPoint("BOTTOMLEFT", edge, edge)
     side:SetWidth(NAV_W)
     S.Sidebar(side)
-    local inset = 1 + S.metrics.navInset
-    f.nav = {}
-    for i, def in ipairs(O.PAGES) do
-        local b = CreateFrame("Button", nil, side)
-        b:SetHeight(NAV_H)
-        b:SetPoint("TOPLEFT", inset, -S.GAP - (i - 1) * NAV_H)
-        b:SetPoint("TOPRIGHT", -inset, -S.GAP - (i - 1) * NAV_H)
-        S.NavEntry(b, def.title)
-        b.key = def.key
-        b:SetScript("OnClick", function() O.Open(def.key) end)
-        f.nav[i] = b
-    end
+    BuildNav(side)
 
     f.main = CreateFrame("Frame", nil, f)
     f.main:SetPoint("TOPLEFT", edge + NAV_W, -edge - TITLE_H)
@@ -398,6 +581,8 @@ end
 function O.Page(key)
     return frame and frame.pages[key]
 end
+
+O.ResetPage = ResetPage
 
 ------------------------------------------------------------------------ Interface Options > AddOns
 

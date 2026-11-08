@@ -16,10 +16,9 @@ local function Row(page, label)
     return nil
 end
 
--- /qgps opens it on General, with that page's entry selected; Interface Options gets a QuestGPS page
+-- /qgps opens it on its first page, Map Markers; Interface Options gets a QuestGPS page
 SlashCmdList.QUESTGPS("")
-local general = O.Page("general")
-check("opens on general", general ~= nil and general.shown == true)
+check("opens on markers", O.Page("markers") ~= nil and O.Page("markers").shown == true)
 check("interface options page", OPTIONS_PANEL ~= nil and OPTIONS_PANEL.name == "QuestGPS")
 
 -- Every page builds, and every setting has a tooltip
@@ -31,7 +30,8 @@ for _, def in ipairs(O.PAGES) do
     end
 end
 check("all pages, all tooltips", tips)
-check("only the open page shows", O.Page("routes").shown == true and O.Page("general").shown == false)
+check("only the open page shows", O.Page(O.PAGES[#O.PAGES].key).shown == true and O.Page("markers").shown == false)
+local general = O.Page("general")
 
 -- Turning markers off writes the setting and grays out the options under it
 O.Open("markers")
@@ -110,6 +110,14 @@ check("theme choices", #theme.items == 3 and cognac ~= nil and theme.label:GetTe
 cognac.scripts.OnClick(cognac)
 check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
     and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
+
+-- Reset This Page puts a page's settings back to their defaults
+O.Open("markers")
+NS.db.markers.scale, NS.db.markers.low = 1.5, false
+O.ResetPage(markers)
+check("page reset", NS.db.markers.scale == 1 and NS.db.markers.low == true and size:GetValue() == 100)
+-- The sidebar lists pages under their groups, in order
+check("nav grouped", O.frame.nav[1].key == "markers" and O.frame.nav[#O.frame.nav].key ~= "markers")
 
 -- /qgps again closes it
 SlashCmdList.QUESTGPS("")
