@@ -24,6 +24,22 @@ local NOTE = {
     [K.REPEATABLE] = "repeatable",
 }
 
+-- Tooltip colors per marker kind, as hex: the quest's name, then its note
+local GOLD, WHITE, GREY, BLUE, RED, GREEN = "ffd100", "ffffff", "9d9d9d", "6fb7ff", "ff6b5e", "5fe36a"
+local KIND_COLOR = {
+    [K.COMPLETE] = { GOLD, GREEN },
+    [K.AVAILABLE] = { WHITE, GREY },
+    [K.REPEATABLE] = { BLUE, BLUE },
+    [K.LOW] = { GREY, GREY },
+    [K.UPCOMING] = { RED, RED },
+    [K.UNFINISHED] = { GREY, GREY },
+}
+
+local function Hex(r, g, b)
+    local floor = math.floor
+    return ("%02x%02x%02x"):format(floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+end
+
 local pool, used = {}, 0
 local classified
 local P = {}
@@ -55,10 +71,11 @@ function P.FillGiver(tip, pin)
     for _, id in ipairs(SortedQuests(pin)) do
         local q, kind = NS.Data.quests[id], pin.quests[id]
         local ql = M.QuestLevel(q, level)
-        local color = GetQuestDifficultyColor(ql)
+        local d = GetQuestDifficultyColor(ql)
+        local colors = KIND_COLOR[kind] or KIND_COLOR[K.AVAILABLE]
         local note = kind == K.UPCOMING and ("level " .. q[Q.MIN_LEVEL]) or NOTE[kind]
-        local text = ("[%d] %s"):format(ql, q[Q.NAME]) .. (note and (" |cff999999(" .. note .. ")|r") or "")
-        tip:AddLine(text, color.r, color.g, color.b)
+        tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, colors[1], q[Q.NAME])
+            .. (note and (" |cff%s(%s)|r"):format(colors[2], note) or ""))
     end
 end
 
@@ -98,8 +115,11 @@ function P.FillObjective(tip, pin)
         names[#names + 1] = note == true and name or (name .. " |cff999999(" .. note .. ")|r")
     end
     table.sort(names)
+    -- Targets in their dot's color, a little lighter so they read on the dark tooltip
+    local look = OBJECTIVE_LOOK[pin.kind] or OBJECTIVE_LOOK[OK.KILL]
+    local r, g, b = 0.4 + look[2] * 0.6, 0.4 + look[3] * 0.6, 0.4 + look[4] * 0.6
     for i = 1, math.min(#names, 4) do
-        tip:AddLine(names[i], 1, 1, 1)
+        tip:AddLine(names[i], r, g, b)
     end
     if #names > 4 then
         tip:AddLine(("and %d more"):format(#names - 4), 0.6, 0.6, 0.6)
@@ -108,8 +128,9 @@ function P.FillObjective(tip, pin)
     for _, e in ipairs(pin.entries) do
         if e.qid ~= lastQuest then
             local q = NS.Data.quests[e.qid]
-            local color = GetQuestDifficultyColor(M.QuestLevel(q, level))
-            tip:AddLine(q[Q.NAME], color.r, color.g, color.b)
+            local ql = M.QuestLevel(q, level)
+            local d = GetQuestDifficultyColor(ql)
+            tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, GOLD, q[Q.NAME]))
             lastQuest = e.qid
         end
         tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
