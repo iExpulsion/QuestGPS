@@ -11,22 +11,30 @@ function Pos.ToWorld(area, zx, zy)
     return top - zy * (top - bottom), left - zx * (left - right)
 end
 
+-- The last position read from the player's own zone map
+local last = {}
+
 -- x, y, continent map ID and the zone's map key, or nil when the game gives no position (instances
--- without a map, or the world map showing another zone)
+-- without a map). Only a zone map the player is on counts: while the world map shows a continent or
+-- another zone, this is where the player was last seen on their own zone's map.
 function Pos.Player()
-    local x, y, map, key
     local zx, zy = GetPlayerMapPosition("player")
+    local mapShown = WorldMapFrame:IsShown()
     -- Only move the map back to the player's zone when it's on a continent or another zone: setting it
     -- every time would fire WORLD_MAP_UPDATE for every addon listening
-    if not WorldMapFrame:IsShown() and ((zx == 0 and zy == 0) or GetCurrentMapZone() == 0) then
+    if not mapShown and ((zx == 0 and zy == 0) or GetCurrentMapZone() == 0) then
         SetMapToCurrentZone()
         zx, zy = GetPlayerMapPosition("player")
     end
     local apiKey = GetCurrentMapAreaID()
     local area = NS.Spawns.MapArea(apiKey)
-    if area and zx and (zx ~= 0 or zy ~= 0) and area[4] ~= area[5] and GetCurrentMapDungeonLevel() == 0 then
-        x, y = Pos.ToWorld(area, zx, zy)
-        map, key = area[1], apiKey
+    local onZone = area and area[2] ~= 0 and area[4] ~= area[5] and zx and (zx ~= 0 or zy ~= 0)
+        and GetCurrentMapDungeonLevel() == 0
+    if onZone then
+        last.x, last.y = Pos.ToWorld(area, zx, zy)
+        last.map, last.key = area[1], apiKey
+    elseif not mapShown then
+        last.x, last.y, last.map, last.key = nil, nil, nil, nil
     end
-    return x, y, map, key
+    return last.x, last.y, last.map, last.key
 end

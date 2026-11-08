@@ -148,6 +148,27 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("route on map", ringPins == 2, ringPins)
 
+-- With the world map on the Eastern Kingdoms, the position stays the last one read in Elwynn, and a route
+-- started then plans Elwynn only, not the whole continent
+local EK = 15
+check("continent in data", NS.Spawns.MapArea(EK) and NS.Spawns.MapArea(EK)[2] == 0)
+WorldMapFrame:Show()
+NS.Position.Player()
+function GetCurrentMapAreaID() return EK end
+function GetCurrentMapZone() return 0 end
+function GetPlayerMapPosition() return 0.45, 0.8 end
+local cx, cy, _, ckey = NS.Position.Player()
+check("continent keeps zone position", ckey == KEY and math.abs(cx - wx) < 1 and math.abs(cy - wy) < 1, ckey)
+NS.db.route.completionist = true
+RT.Start()
+check("route stays in zone", RT.mapKey == KEY and #RT.route < 100, RT.mapKey .. " " .. #RT.route)
+RT.Stop()
+NS.db.route.completionist = false
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapZone() return 12 end
+function GetPlayerMapPosition() return zx, zy end
+RT.Start()
+
 -- Two stops on the same spot share one ring, numbered by the first, and its tooltip lists both
 local copy = {}
 for k, v in pairs(RT.route[1]) do copy[k] = v end
