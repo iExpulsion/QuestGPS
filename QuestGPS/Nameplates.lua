@@ -12,7 +12,7 @@ NS.Nameplates = NP
 NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "belowRight", x = 0, y = 0, scale = 1 }
 -- Where the icon sits on the plate: its point, the plate's point, and a nudge so it clears the bar's edge
 NP.ANCHORS = {
-    belowRight = { "TOPRIGHT", "BOTTOMRIGHT", 0, -2 },
+    belowRight = { "TOPRIGHT", "BOTTOMRIGHT", 0, -4 },
     above = { "BOTTOM", "TOP", 0, 4 },
     right = { "LEFT", "RIGHT", 4, 0 },
 }
@@ -81,7 +81,7 @@ end
 -- place of the plate's, smaller than the plate frame. Looked up each time, since ElvUI may set up its frame after
 -- QuestGPS takes the plate on.
 -- Blizzard's border art reaches this far past its health bar's edges; ElvUI's bar has none outside it
-local BLIZZARD_BORDER = 5
+local BLIZZARD_BORDER = 3
 
 local function VisibleBar(plate)
     local elv = rawget(plate, "UnitFrame")

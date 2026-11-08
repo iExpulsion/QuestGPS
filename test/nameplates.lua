@@ -54,8 +54,8 @@ NS.db.nameplates.anchor = "belowRight"
 local elvBar = CreateFrame()
 rawset(kobold, "UnitFrame", { Health = elvBar })
 NP.Refresh()
--- ...right under it, as it has no border outside the bar
-check("elvui bar", placed[2] == elvBar and placed[5] == -2)
+-- ...a little below it, as it has no border outside the bar
+check("elvui bar", placed[2] == elvBar and placed[5] == -4)
 rawset(kobold, "UnitFrame", nil)
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
 -- The count shows when turned on; with Only on Your Target, only once there's a target
