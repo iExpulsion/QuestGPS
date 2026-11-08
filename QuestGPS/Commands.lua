@@ -27,7 +27,7 @@ local REASON_TEXT = {
 local function FindQuest(arg)
     local id = tonumber(arg)
     if not id then
-        local wanted = arg:lower()
+        local wanted = arg:lower():gsub("^[\"']+", ""):gsub("[\"']+$", "")
         for qid, q in pairs(NS.Data.quests) do
             if q[Q.NAME]:lower() == wanted then
                 id = qid
