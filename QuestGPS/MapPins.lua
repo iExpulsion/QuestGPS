@@ -19,9 +19,9 @@ local LOOK = {
 }
 
 local NOTE = {
-    [K.COMPLETE] = "ready to turn in",
-    [K.UNFINISHED] = "in progress",
-    [K.REPEATABLE] = "repeatable",
+    [K.COMPLETE] = "Ready to Turn In",
+    [K.UNFINISHED] = "In Progress",
+    [K.REPEATABLE] = "Repeatable",
 }
 
 -- Tooltip colors per marker kind, as hex: the quest's name, then its note
@@ -73,7 +73,7 @@ function P.FillGiver(tip, pin)
         local ql = M.QuestLevel(q, level)
         local d = GetQuestDifficultyColor(ql)
         local colors = KIND_COLOR[kind] or KIND_COLOR[K.AVAILABLE]
-        local note = kind == K.UPCOMING and ("level " .. q[Q.MIN_LEVEL]) or NOTE[kind]
+        local note = kind == K.UPCOMING and ("Level " .. q[Q.MIN_LEVEL]) or NOTE[kind]
         tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, colors[1], q[Q.NAME])
             .. (note and (" |cff%s(%s)|r"):format(colors[2], note) or "") .. NS.QuestBadge(id))
     end
