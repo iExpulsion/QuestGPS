@@ -12,7 +12,7 @@ ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import luawrite
 
-TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua"]
+TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua"]
 
 
 def toc_files():

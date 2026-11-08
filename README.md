@@ -10,15 +10,20 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - a yellow `?` where a finished quest is turned in, and a grey one for quests still in progress.
 
   Hover a marker to see the giver's quests, colored by difficulty.
+- **Objective markers** for the quests in your log, gone once an objective is done:
+  - red dots on creatures to kill, blue on objects to use, yellow where quest items drop (with the drop chance) or are sold, green on places to explore;
+  - a purple ring on Blizzard's objective area when the target can't be placed, such as creatures a script summons.
 
-World event quests, and givers that only appear during an event (such as the Darkmoon Faire), stay hidden until QuestGPS reads which events are running. There are no objective markers, minimap markers or tracker yet.
+  Nearby targets share one marker. Hover it for the creatures there and your progress.
+
+World event quests, and givers that only appear during an event (such as the Darkmoon Faire), stay hidden until QuestGPS reads which events are running. There are no minimap markers or tracker yet.
 
 ## Commands
 
 - `/qgps here`: the quests you can pick up in the zone you're in.
 - `/qgps why <quest ID or name>`: whether you can take a quest, and if not, why.
 - `/qgps markers`: map markers on or off.
-- `/qgps markers low` and `/qgps markers unfinished`: low-level quests, and turn-ins for unfinished quests, on or off.
+- `/qgps markers low`, `/qgps markers unfinished` and `/qgps markers objectives`: low-level quests, turn-ins for unfinished quests, and objectives, on or off.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 

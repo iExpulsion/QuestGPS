@@ -8,7 +8,7 @@ NS.Player = P
 
 local state = {
     level = 1, race = 0, class = 0,
-    rewarded = {}, log = {}, skills = {}, rep = {}, events = {}, dailyDone = {},
+    rewarded = {}, log = {}, objectives = {}, skills = {}, rep = {}, events = {}, dailyDone = {},
 }
 P.state = state
 
@@ -20,16 +20,24 @@ function P.ReadIdentity()
     state.class = NS.CLASS_BIT[class] or 0
 end
 
+-- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished)
 function P.ReadLog()
-    local log = {}
+    local log, objectives = {}, {}
     for i = 1, GetNumQuestLogEntries() do
         local _, _, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
         if not isHeader and questID then
             log[questID] = (isComplete == 1 and STATUS.COMPLETE) or (isComplete == -1 and STATUS.FAILED)
                 or STATUS.INCOMPLETE
+            local lines = {}
+            for j = 1, GetNumQuestLeaderBoards(i) do
+                local text, kind, finished = GetQuestLogLeaderBoard(j, i)
+                lines[j] = { text = text or "", type = kind, done = finished and true or false }
+            end
+            objectives[questID] = lines
         end
     end
     state.log = log
+    state.objectives = objectives
 end
 
 -- The server answers QueryQuestsCompleted with QUEST_QUERY_COMPLETE

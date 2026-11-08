@@ -165,7 +165,8 @@ def main():
         for i in range(1, 5):
             oid, cnt = g("RequiredNpcOrGo%d" % i), g("RequiredNpcOrGoCount%d" % i)
             if oid:
-                entry = [oid, cnt]
+                # The slot (0-3) is what quest_poi.ObjectiveIndex refers to
+                entry = [oid, cnt, i - 1]
                 if oid > 0:
                     need_npcs.add(oid)
                     for alt in credit_from.get(oid, []):
@@ -178,7 +179,7 @@ def main():
         for i in range(1, 7):
             iid, cnt = g("RequiredItemId%d" % i), g("RequiredItemCount%d" % i)
             if iid:
-                item_obj.append([iid, cnt])
+                item_obj.append([iid, cnt, i + 3])
                 need_items.add(iid)
         for i in range(1, 5):
             iid = g("ItemDrop%d" % i)

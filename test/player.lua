@@ -13,6 +13,8 @@ local logRows = {
     { "A Failed One", 4, nil, nil, nil, nil, -1, nil, 33 },
 }
 function GetNumQuestLogEntries() return #logRows end
+function GetNumQuestLeaderBoards(i) return i == 2 and 1 or 0 end
+function GetQuestLogLeaderBoard() return "Kobold Vermin slain: 3/8", "monster", nil end
 function GetQuestLogTitle(i) return unpack(logRows[i], 1, 9) end
 function GetQuestsCompleted(t) t[783] = true end
 local skillRows = { { "Professions", 1 }, { "Tailoring", nil, nil, 75 }, { "Not In Data", nil, nil, 5 } }
@@ -39,6 +41,10 @@ check("identity", st.level == 12 and st.race == NS.RACE_BIT.Human and st.class =
 -- Headers are skipped; complete and failed entries are told apart
 check("log", st.log[7] == S.INCOMPLETE and st.log[18] == S.COMPLETE and st.log[33] == S.FAILED)
 check("completed", st.rewarded[783] == true)
+-- Objective lines are kept per quest, unfinished unless the game says so
+local obj = st.objectives[7] and st.objectives[7][1]
+check("objective lines", obj and obj.type == "monster" and obj.done == false and obj.text:find("3/8", 1, true) ~= nil
+    and #st.objectives[18] == 0)
 -- Skills are matched by name to the IDs quests use
 check("skills", st.skills[197] == 75)
 -- Factions quests ask about are read by ID; the rest are left out

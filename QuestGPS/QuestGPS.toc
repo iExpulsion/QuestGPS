@@ -17,5 +17,6 @@ Spawns.lua
 Availability.lua
 Player.lua
 Markers.lua
+Objectives.lua
 MapPins.lua
 Commands.lua

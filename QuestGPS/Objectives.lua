@@ -1,0 +1,196 @@
+local _, NS = ...
+
+-- Works out where the objectives of the quests in the log are on a zone map. Drawing is in MapPins.lua.
+
+local Q, ITEM, NPC, OBJ, STATUS = NS.Q, NS.ITEM, NS.NPC, NS.OBJ, NS.STATUS
+
+local O = {}
+NS.Objectives = O
+
+-- Kinds, drawn in this order of importance when targets share a spot
+O.KIND = { KILL = 1, OBJECT = 2, LOOT = 3, EXPLORE = 4, AREA = 5 }
+local K = O.KIND
+local LINE_TYPE = { [K.KILL] = "monster", [K.OBJECT] = "object", [K.LOOT] = "item" }
+
+-- Objectives within this share of the map's width or height make one marker
+O.CELL = 0.025
+
+local function Name(gkind, id)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    return rec and rec[1] or "?"
+end
+
+-- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y} }
+local targetCache = {}
+function O.Targets(qid)
+    local targets = targetCache[qid]
+    if not targets then
+        targets = {}
+        local q = NS.Data.quests[qid]
+        for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do
+            local id, slot = o[1], o[3]
+            if id > 0 then
+                local sources = { { "n", id } }
+                for i = 4, #o do
+                    sources[#sources + 1] = { "n", o[i] }
+                end
+                targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources }
+            else
+                targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
+            end
+        end
+        for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do
+            local item = NS.Data.items[o[1]]
+            local sources = {}
+            if item then
+                local drops, objects = item[ITEM.DROPS] or {}, item[ITEM.OBJECTS] or {}
+                for i = 1, #drops, 2 do
+                    sources[#sources + 1] = { "n", drops[i], drops[i + 1] > 0 and (drops[i + 1] .. "%") or nil }
+                end
+                for i = 1, #objects, 2 do
+                    sources[#sources + 1] = { "o", objects[i], objects[i + 1] > 0 and (objects[i + 1] .. "%") or nil }
+                end
+                for _, vendor in ipairs(item[ITEM.VENDORS] or {}) do
+                    sources[#sources + 1] = { "n", vendor, "vendor" }
+                end
+            end
+            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], name = item and item[ITEM.NAME] or "?", sources = sources }
+        end
+        for _, t in ipairs(q[Q.TRIGGERS] or {}) do
+            local trigger = NS.Data.triggers[t]
+            if trigger then
+                targets[#targets + 1] = { kind = K.EXPLORE, name = q[Q.NAME], point = trigger }
+            end
+        end
+        targetCache[qid] = targets
+    end
+    return targets
+end
+
+-- The quest log line for a target: by name first, then by its place among targets of the same type
+function O.Line(state, qid, targets, index)
+    local lines = state.objectives and state.objectives[qid]
+    local target = targets[index]
+    local wanted = LINE_TYPE[target.kind]
+    local found
+    if lines and wanted then
+        local name = target.name:lower()
+        for _, line in ipairs(lines) do
+            if not found and line.type == wanted and line.text:lower():find(name, 1, true) == 1 then
+                found = line
+            end
+        end
+        if not found then
+            local nth = 0
+            for i = 1, index do
+                if LINE_TYPE[targets[i].kind] == wanted then
+                    nth = nth + 1
+                end
+            end
+            for _, line in ipairs(lines) do
+                if line.type == wanted then
+                    nth = nth - 1
+                    if nth == 0 and not found then
+                        found = line
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function HasSpawns(gkind, id)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local spawns = rec and (rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS] or rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS])
+    return spawns ~= nil and next(spawns) ~= nil
+end
+
+local function Centroid(packed)
+    local pts = NS.Spawns.Unpack(packed)
+    local sx, sy, n = 0, 0, #pts / 2
+    for i = 1, #pts, 2 do
+        sx, sy = sx + pts[i], sy + pts[i + 1]
+    end
+    return sx / n, sy / n
+end
+
+local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
+
+-- Markers for one zone map: { {x, y, kind, count, sources = {name = note}, entries = { {qid, text, kind} }} }
+function O.Collect(state, area, mapKey, events)
+    local cells, list = {}, {}
+    local function Add(x, y, kind, qid, text, sourceName, note)
+        local key = math.floor(x / O.CELL) .. ":" .. math.floor(y / O.CELL) .. ":" .. (kind == K.AREA and "a" or "o")
+        local cell = cells[key]
+        if not cell then
+            cell = { sx = 0, sy = 0, count = 0, kind = kind, sources = {}, entries = {}, seen = {} }
+            cells[key] = cell
+            list[#list + 1] = cell
+        end
+        cell.sx, cell.sy, cell.count = cell.sx + x, cell.sy + y, cell.count + 1
+        if kind < cell.kind then
+            cell.kind = kind
+        end
+        if sourceName then
+            cell.sources[sourceName] = note or cell.sources[sourceName] or true
+        end
+        local entryKey = qid .. ":" .. text
+        if not cell.seen[entryKey] then
+            cell.seen[entryKey] = true
+            cell.entries[#cell.entries + 1] = { qid = qid, text = text, kind = kind }
+        end
+    end
+    local hasBounds = area and area[4] ~= area[5] and area[6] ~= area[7]
+    for qid, status in pairs(hasBounds and state.log or {}) do
+        local q = NS.Data.quests[qid]
+        if q and status == STATUS.INCOMPLETE then
+            local targets = O.Targets(qid)
+            local covered = {}
+            for i, t in ipairs(targets) do
+                local line = O.Line(state, qid, targets, i)
+                local text = line and line.text or DEFAULT_TEXT[t.kind]:format(t.name)
+                local spawned = false
+                if not (line and line.done) then
+                    if t.point then
+                        spawned = true
+                        if t.point[1] == area[1] then
+                            local x, y = NS.Spawns.ToZone(area, t.point[2], t.point[3])
+                            if x then
+                                Add(x, y, t.kind, qid, text, nil)
+                            end
+                        end
+                    end
+                    for _, s in ipairs(t.sources or {}) do
+                        if HasSpawns(s[1], s[2]) then
+                            spawned = true
+                            local pos = NS.Markers.Positions(s[1], s[2], area, mapKey, events)
+                            for p = 1, #pos, 2 do
+                                Add(pos[p], pos[p + 1], t.kind, qid, text, Name(s[1], s[2]), s[3])
+                            end
+                        end
+                    end
+                end
+                if t.slot and (spawned or (line and line.done)) then
+                    covered[t.slot] = true
+                end
+            end
+            -- Blizzard's objective areas, for objectives nothing above could place (summoned or scripted targets)
+            for _, poi in ipairs(q[Q.POI] or {}) do
+                local slot = poi[1]
+                if slot >= 0 and not covered[slot] and poi[2] == area[1] and poi[3] == mapKey - 1 then
+                    local wx, wy = Centroid(poi[5])
+                    local x, y = NS.Spawns.ToZone(area, wx, wy)
+                    if x then
+                        Add(x, y, K.AREA, qid, DEFAULT_TEXT[K.AREA], nil)
+                    end
+                end
+            end
+        end
+    end
+    for _, cell in ipairs(list) do
+        cell.x, cell.y = cell.sx / cell.count, cell.sy / cell.count
+        cell.seen = nil
+    end
+    return list
+end

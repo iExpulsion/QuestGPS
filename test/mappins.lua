@@ -45,6 +45,28 @@ willem:GetScript("OnEnter")(willem)
 check("tooltip", lines[1] == "Deputy Willem" and lines[2] and lines[2]:find("A Threat Within", 1, true) ~= nil,
     tostring(lines[2]))
 
+-- With Kobold Camp Cleanup in the log, kobold objective markers are drawn and list the log line
+st.log = { [7] = NS.STATUS.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } } }
+NS.MapPins.Invalidate()
+NS.MapPins.Draw()
+local kobold
+for _, f in ipairs(ShownPins()) do
+    if f.pin.entries and f.pin.entries[1].qid == 7 then
+        kobold = f
+    end
+end
+check("objective drawn", kobold ~= nil)
+lines = {}
+kobold:GetScript("OnEnter")(kobold)
+local hasLine = false
+for _, l in ipairs(lines) do
+    if l:find("3/8", 1, true) then
+        hasLine = true
+    end
+end
+check("objective tooltip", lines[1] == "Kobold Vermin" and hasLine, table.concat(lines, " | "))
+
 -- Turned off, the next draw hides them all
 NS.db.markers.enabled = false
 NS.MapPins.Draw()

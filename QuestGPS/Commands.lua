@@ -74,7 +74,7 @@ local function OnOff(v)
     return v and "on" or "off"
 end
 
--- /qgps markers [low | unfinished | upcoming <levels> | size <percent>]
+-- /qgps markers [low | unfinished | objectives | upcoming <levels> | size <percent>]
 local function Markers(arg)
     local s = NS.db.markers
     local opt, value = arg:lower():match("^(%S*)%s*(.-)$")
@@ -87,6 +87,9 @@ local function Markers(arg)
     elseif opt == "unfinished" then
         s.unfinished = not s.unfinished
         NS.Print("Turn-ins for unfinished quests " .. OnOff(s.unfinished) .. ".")
+    elseif opt == "objectives" then
+        s.objectives = not s.objectives
+        NS.Print("Objective markers " .. OnOff(s.objectives) .. ".")
     elseif opt == "upcoming" and tonumber(value) then
         s.upcomingLevels = math.max(0, math.floor(tonumber(value)))
         NS.Print(("Quests up to %d levels above you shown."):format(s.upcomingLevels))
@@ -94,7 +97,7 @@ local function Markers(arg)
         s.scale = math.min(300, math.max(50, tonumber(value))) / 100
         NS.Print(("Marker size %d%%."):format(s.scale * 100))
     else
-        NS.Print("/qgps markers [low | unfinished | upcoming <levels> | size <percent>]")
+        NS.Print("/qgps markers [low | unfinished | objectives | upcoming <levels> | size <percent>]")
     end
     NS.MapPins.Invalidate()
     if WorldMapFrame:IsShown() then
@@ -117,7 +120,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("  /qgps here - quests you can pick up in this zone")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
-        NS.Print("  /qgps markers low | unfinished - low-level quests, turn-ins for unfinished quests on or off")
+        NS.Print("  /qgps markers low | unfinished | objectives - low-level quests, turn-ins for unfinished quests, objectives on or off")
         NS.Print("  /qgps markers upcoming <levels> - also mark quests up to this many levels above you")
         NS.Print("  /qgps markers size <percent> - marker size")
     end

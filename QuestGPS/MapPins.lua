@@ -69,31 +69,70 @@ local function HideTooltip()
     WorldMapTooltip:Hide()
 end
 
+local OK, MEDIA = NS.Objectives.KIND, "Interface\\AddOns\\QuestGPS\\Media\\"
+-- texture, r, g, b, size multiplier
+local OBJECTIVE_LOOK = {
+    [OK.KILL] = { MEDIA .. "Dot", 1, 0.25, 0.2, 0.7 },
+    [OK.OBJECT] = { MEDIA .. "Dot", 0.3, 0.6, 1, 0.7 },
+    [OK.LOOT] = { MEDIA .. "Dot", 1, 0.85, 0.2, 0.7 },
+    [OK.EXPLORE] = { MEDIA .. "Dot", 0.3, 1, 0.4, 0.8 },
+    [OK.AREA] = { MEDIA .. "Ring", 0.8, 0.5, 1, 1.6 },
+}
+
+local function ShowObjectiveTooltip(self)
+    local pin = self.pin
+    local tip = WorldMapTooltip
+    local level = NS.Player.state.level
+    tip:SetOwner(self, "ANCHOR_RIGHT")
+    local names = {}
+    for name, note in pairs(pin.sources) do
+        names[#names + 1] = note == true and name or (name .. " |cff999999(" .. note .. ")|r")
+    end
+    table.sort(names)
+    for i = 1, math.min(#names, 4) do
+        tip:AddLine(names[i], 1, 1, 1)
+    end
+    if #names > 4 then
+        tip:AddLine(("and %d more"):format(#names - 4), 0.6, 0.6, 0.6)
+    end
+    local lastQuest
+    for _, e in ipairs(pin.entries) do
+        if e.qid ~= lastQuest then
+            local q = NS.Data.quests[e.qid]
+            local color = GetQuestDifficultyColor(M.QuestLevel(q, level))
+            tip:AddLine(q[Q.NAME], color.r, color.g, color.b)
+            lastQuest = e.qid
+        end
+        tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
+    end
+    tip:Show()
+end
+
 local function NewPin()
     local f = CreateFrame("Button", nil, WorldMapButton)
-    f:SetFrameLevel(WorldMapButton:GetFrameLevel() + 5)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetAllPoints()
-    f:SetScript("OnEnter", ShowTooltip)
     f:SetScript("OnLeave", HideTooltip)
     return f
 end
 
-local function Place(pin, w, h, size)
+-- One pooled pin: texture, desaturated, color, frame level above the map, tooltip handler
+local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter)
     used = used + 1
     local f = pool[used]
     if not f then
         f = NewPin()
         pool[used] = f
     end
-    local look = LOOK[pin.kind]
     f.pin = pin
+    f:SetFrameLevel(WorldMapButton:GetFrameLevel() + levelOffset)
+    f:SetScript("OnEnter", onEnter)
     f:SetSize(size, size)
     f:ClearAllPoints()
     f:SetPoint("CENTER", WorldMapButton, "TOPLEFT", pin.x * w, -pin.y * h)
-    f.icon:SetTexture(look[1])
-    f.icon:SetDesaturated(look[2])
-    f.icon:SetVertexColor(look[3], look[4], look[5])
+    f.icon:SetTexture(texture)
+    f.icon:SetDesaturated(desaturated)
+    f.icon:SetVertexColor(r, g, b)
     f:Show()
 end
 
@@ -118,12 +157,22 @@ function P.Draw()
             })
         end
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
-        -- Draw the important kinds last so they sit on top
-        local pins = M.Collect(classified, area, mapId, NS.Player.state.events)
-        table.sort(pins, function(a, b) return a.kind > b.kind end)
         local size = 16 * (s.scale or 1)
+        local state = NS.Player.state
+        if s.objectives then
+            local marks = NS.Objectives.Collect(state, area, mapId, state.events)
+            table.sort(marks, function(a, b) return a.kind > b.kind end)
+            for _, pin in ipairs(marks) do
+                local look = OBJECTIVE_LOOK[pin.kind]
+                Place(pin, w, h, size * look[5], look[1], false, look[2], look[3], look[4], 3, ShowObjectiveTooltip)
+            end
+        end
+        -- Givers above objectives, and the important kinds last so they sit on top
+        local pins = M.Collect(classified, area, mapId, state.events)
+        table.sort(pins, function(a, b) return a.kind > b.kind end)
         for _, pin in ipairs(pins) do
-            Place(pin, w, h, size)
+            local look = LOOK[pin.kind]
+            Place(pin, w, h, size, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip)
         end
     end
 end

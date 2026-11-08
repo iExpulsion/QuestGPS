@@ -26,13 +26,13 @@ Disabled quests (`disables`, source type 1) are left out.
 | 19, 20 | required skill and points | `RequiredSkillID`, `RequiredSkillPoints` |
 | 21, 22 | minimum reputation faction and value | `RequiredMinRep*` |
 | 23 | maximum reputations: `{faction, value, ...}` | `RequiredMaxRep*`, `RequiredFactionId2` / `RequiredFactionValue2` |
-| 24 | creature and object objectives: `{{id, count, creditId...}}`; a negative id is an object; creditIds are creatures whose `KillCredit` counts for it | `RequiredNpcOrGo*` |
-| 25 | item objectives: `{{item, count}}` | `RequiredItemId*` |
+| 24 | creature and object objectives: `{{id, count, slot, creditId...}}`; a negative id is an object; slot is 0-3; creditIds are creatures whose `KillCredit` counts for it | `RequiredNpcOrGo*` |
+| 25 | item objectives: `{{item, count, slot}}`, slot 4-9 | `RequiredItemId*` |
 | 26 | area triggers to explore | `areatrigger_involvedrelation` |
 | 27 | world event the quest belongs to | `game_event_seasonal_questrelation` |
 | 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes | `conditions`, source type 19 |
 | 29 | item the quest giver hands over | `StartItem` |
-| 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective -1 is the turn-in | `quest_poi`, `quest_poi_points` |
+| 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective is the slot of fields 24 and 25, -1 the turn-in | `quest_poi`, `quest_poi_points` |
 
 QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept, 16384 no giver marker (set from `tools/overrides.py` for quests a script hands out).
 

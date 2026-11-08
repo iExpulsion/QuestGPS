@@ -12,7 +12,7 @@ NS.Markers = M
 M.KIND = { COMPLETE = 1, AVAILABLE = 2, REPEATABLE = 3, LOW = 4, UPCOMING = 5, UNFINISHED = 6 }
 local K = M.KIND
 
-M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true }
+M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true, objectives = true }
 
 local function QuestLevel(q, level)
     local ql = q[Q.LEVEL] or 0
@@ -101,7 +101,12 @@ local function Positions(kind, id, area, mapKey, events)
         local extended
         for event, byMap in pairs(eventSpawns) do
             if events[event] and byMap[area[1]] then
-                extended = extended or { unpack(pos) }
+                if not extended then
+                    extended = {}
+                    for i = 1, #pos do
+                        extended[i] = pos[i]
+                    end
+                end
                 AddOnMap(extended, area, byMap[area[1]])
             end
         end
@@ -109,6 +114,8 @@ local function Positions(kind, id, area, mapKey, events)
     end
     return pos
 end
+
+M.Positions = Positions
 
 -- NPCs that only turn into quest givers by script (the chickens of CLUCK!) have no quest giver flag
 local function OffersQuests(gkind, gid)

@@ -1,0 +1,66 @@
+-- Objective markers on Elwynn: kill, loot and explore targets, finished objectives dropping out,
+-- quest log lines matched by name or by order, and Blizzard's objective areas as the fallback
+
+local O, K, S = NS.Objectives, NS.Objectives.KIND, NS.STATUS
+local KEY = 31
+local elwynn = NS.Spawns.MapArea(KEY)
+
+local function Char(log, objectives)
+    return {
+        level = 5, race = NS.RACE_BIT.Human, class = NS.CLASS_BIT.WARRIOR, rewarded = {}, log = log,
+        objectives = objectives or {}, skills = {}, rep = {}, events = {}, dailyDone = {},
+    }
+end
+
+local function Marks(state, qid, kind)
+    local n, sample = 0, nil
+    for _, m in ipairs(O.Collect(state, elwynn, KEY, {})) do
+        for _, e in ipairs(m.entries) do
+            if e.qid == qid and e.kind == kind then
+                n = n + 1
+                sample = sample or m
+            end
+        end
+    end
+    return n, sample
+end
+
+-- Kobold Camp Cleanup: kill markers on the kobolds near Northshire, labelled with the log line
+local open = Char({ [7] = S.INCOMPLETE }, { [7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } } })
+local n, m = Marks(open, 7, K.KILL)
+check("kobold kill markers", n > 0 and m.sources["Kobold Vermin"] ~= nil, n)
+check("kobold markers in northshire", m and m.x > 0.4 and m.x < 0.6 and m.y > 0.3 and m.y < 0.5, m and (m.x .. "," .. m.y))
+check("log line shown", m and m.entries[1].text == "Kobold Vermin slain: 3/8")
+-- Finished objectives lose their markers
+local done = Char({ [7] = S.INCOMPLETE }, { [7] = { { text = "Kobold Vermin slain: 8/8", type = "monster", done = true } } })
+check("finished objective hidden", Marks(done, 7, K.KILL) == 0)
+-- A line that doesn't start with the target's name is matched by its place among lines of its type
+local renamed = Char({ [7] = S.INCOMPLETE }, { [7] = { { text = "Vermin culled: 8/8", type = "monster", done = true } } })
+check("line matched by order", Marks(renamed, 7, K.KILL) == 0)
+-- A finished quest only gets its turn-in marker
+check("complete quest has no objective markers", Marks(Char({ [7] = S.COMPLETE }), 7, K.KILL) == 0)
+
+-- Brotherhood of Thieves: Red Burlap Bandanas come from Defias Thugs, with the drop chance
+local n2, m2 = Marks(Char({ [18] = S.INCOMPLETE }), 18, K.LOOT)
+local thug = m2 and m2.sources["Defias Thug"]
+check("bandana loot markers", n2 > 0 and type(thug) == "string" and thug:find("%%") ~= nil, tostring(thug))
+
+-- The Fargodeep Mine: an explore marker at its area trigger
+local n3, m3 = Marks(Char({ [62] = S.INCOMPLETE }), 62, K.EXPLORE)
+check("fargodeep explore marker", n3 == 1 and m3.x > 0.3 and m3.x < 0.5 and m3.y > 0.7, m3 and (m3.x .. "," .. m3.y))
+
+-- An objective whose target has no spawns falls back to its Blizzard objective area
+local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function Pack(v)
+    local n = v + 20000
+    local function c(i) return ALPHABET:sub(i + 1, i + 1) end
+    return c(math.floor(n / 4096)) .. c(math.floor(n / 64) % 64) .. c(n % 64)
+end
+local area = Pack(-9460) .. Pack(60) .. Pack(-9470) .. Pack(70) .. Pack(-9450) .. Pack(80)
+NS.Data.quests[900100] = { "Area Test", 5, 1, 0, 12, 0, 0, 0, { 1 }, [NS.Q.NPC_OBJECTIVES] = { { 29, 1, 0 } },
+    [NS.Q.POI] = { { 0, 0, KEY - 1, 0, area } } }
+local n4, m4 = Marks(Char({ [900100] = S.INCOMPLETE }), 900100, K.AREA)
+check("objective area fallback", n4 == 1, n4)
+-- ...centered on the area's points, near Goldshire
+local gx, gy = NS.Spawns.ToZone(elwynn, -9460, 70)
+check("area centered", m4 and math.abs(m4.x - gx) < 0.01 and math.abs(m4.y - gy) < 0.01)
