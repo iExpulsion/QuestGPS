@@ -63,6 +63,15 @@ check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn In to Ma
 check("finished title only", Kinds(T.Rows(st, Opts({ finished = "title", collapsed = { Westfall = true } })))
     == "#Elwynn Forest 7 18 . 33 . #Westfall", Kinds(T.Rows(st, Opts({ finished = "title" }))))
 check("finished hidden", not Kinds(T.Rows(st, Opts({ finished = "hide" }))):find(" 7 ", 1, true))
+-- A timed quest counts down from when the log was read: 600 seconds read at 1 are 591 at 10, and 0 once past
+st.entries[18].timeLeft = 600
+local function TimeLeft(now)
+    for _, r in ipairs(T.Rows(st, Opts({ now = now }))) do
+        if r.qid == 18 and r.kind == "quest" then return r.timeLeft end
+    end
+end
+check("timer counts down", TimeLeft(10) == 591 and TimeLeft(700) == 0, TimeLeft(10))
+st.entries[18].timeLeft = nil
 
 -- A done objective stays grayed for the fade time, then goes
 local doneAt = {}

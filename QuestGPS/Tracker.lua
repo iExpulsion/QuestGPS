@@ -195,9 +195,11 @@ function T.Rows(state, opts)
         if not collapsed then
             for _, qid in ipairs(g.quests) do
                 local entry = state.entries[qid]
+                -- the seconds left were read with the log; count them down from then
+                local left = entry.timeLeft and math.max(0, entry.timeLeft - ((opts.now or 0) - (state.readAt or 0)))
                 rows[#rows + 1] = {
                     kind = "quest", qid = qid, text = entry.title, level = entry.level,
-                    status = state.log[qid], distance = distances[qid], timeLeft = entry.timeLeft,
+                    status = state.log[qid], distance = distances[qid], timeLeft = left,
                     pinned = opts.pinned and opts.pinned[qid], focused = opts.focus == qid,
                 }
                 QuestLines(rows, state, qid, opts.now or 0, opts.doneAt or {}, opts.fade or 4, opts.finished)
