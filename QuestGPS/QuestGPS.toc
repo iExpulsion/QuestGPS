@@ -1,0 +1,19 @@
+## Interface: 30300
+## Title: QuestGPS
+## Notes: A quest helper for AzerothCore servers: which quests you can pick up, where their objectives are, and the route to do them. /qgps
+## Author: Expulsion
+## Version: 0.1.0
+## SavedVariables: QuestGPSDB
+## SavedVariablesPerCharacter: QuestGPSCharDB
+
+Core.lua
+Fields.lua
+Data\Quests.lua
+Data\NPCs.lua
+Data\Objects.lua
+Data\Items.lua
+Data\Misc.lua
+Spawns.lua
+Availability.lua
+Player.lua
+Commands.lua

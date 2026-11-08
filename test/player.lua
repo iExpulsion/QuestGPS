@@ -1,0 +1,51 @@
+-- The game adapter: quest log, completed quests, skills, reputation and dailies read into the state
+
+local S = NS.STATUS
+NS.charDB = { daily = { [9000] = os.time() + 3600, [9001] = os.time() - 10 } }
+function time() return os.time() end
+function UnitRace() return "Human", "Human" end
+function UnitClass() return "Paladin", "PALADIN" end
+function UnitLevel() return 12 end
+local logRows = {
+    { "Elwynn Forest", nil, nil, nil, 1 },
+    { "Kobold Camp Cleanup", 2, nil, nil, nil, nil, nil, nil, 7 },
+    { "Brotherhood of Thieves", 4, nil, nil, nil, nil, 1, nil, 18 },
+    { "A Failed One", 4, nil, nil, nil, nil, -1, nil, 33 },
+}
+function GetNumQuestLogEntries() return #logRows end
+function GetQuestLogTitle(i) return unpack(logRows[i], 1, 9) end
+function GetQuestsCompleted(t) t[783] = true end
+local skillRows = { { "Professions", 1 }, { "Tailoring", nil, nil, 75 }, { "Not In Data", nil, nil, 5 } }
+function GetNumSkillLines() return #skillRows end
+function GetSkillLineInfo(i) return unpack(skillRows[i], 1, 4) end
+function GetFactionInfoByID(id)
+    if id == 21 then
+        return "Booty Bay", "", 5, 3000, 9000, 4200
+    end
+    return nil
+end
+
+local P = NS.Player
+P.ReadIdentity()
+P.ReadLog()
+P.ReadCompleted()
+P.ReadSkills()
+P.ReadReputation()
+P.ReadDailies()
+local st = P.state
+
+-- Race, class and level
+check("identity", st.level == 12 and st.race == NS.RACE_BIT.Human and st.class == NS.CLASS_BIT.PALADIN)
+-- Headers are skipped; complete and failed entries are told apart
+check("log", st.log[7] == S.INCOMPLETE and st.log[18] == S.COMPLETE and st.log[33] == S.FAILED)
+check("completed", st.rewarded[783] == true)
+-- Skills are matched by name to the IDs quests use
+check("skills", st.skills[197] == 75)
+-- Factions quests ask about are read by ID; the rest are left out
+check("reputation", st.rep[21] == 4200 and st.rep[59] == nil, tostring(st.rep[21]))
+-- An expired daily is dropped, a current one kept
+check("dailies", st.dailyDone[9000] == true and st.dailyDone[9001] == nil and NS.charDB.daily[9001] == nil)
+-- Turn-in by quest log title marks the quest rewarded at once
+check("turn-in", P.FindLogQuest("Kobold Camp Cleanup") == 7)
+P.OnTurnIn(7)
+check("turned in", st.rewarded[7] == true)

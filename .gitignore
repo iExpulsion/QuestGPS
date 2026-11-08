@@ -1,0 +1,15 @@
+# Build inputs and caches, recreated by the tools (see docs/BUILDING.md)
+/cache/
+/dbc/
+/dist/
+/tmp/
+
+# Local settings and notes
+/tools/paths_local.py
+/scratch/
+
+__pycache__/
+*.pyc
+
+# The build report lands next to Data.lua
+/QuestGPS/*_report.txt

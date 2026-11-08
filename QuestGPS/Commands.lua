@@ -1,0 +1,86 @@
+local _, NS = ...
+
+local Q, R = NS.Q, NS.Availability.REASON
+
+local REASON_TEXT = {
+    [R.MISSING] = "isn't in QuestGPS's database",
+    [R.STATUS] = "is already in your log or turned in",
+    [R.EXCLUSIVE] = "is locked out by another quest you took",
+    [R.CLASS] = "is for another class",
+    [R.RACE] = "is for another race or faction",
+    [R.LEVEL_LOW] = "needs a higher level",
+    [R.LEVEL_HIGH] = "is for lower levels",
+    [R.SKILL] = "needs a higher profession skill",
+    [R.REPUTATION] = "needs a different reputation",
+    [R.PREVIOUS] = "needs an earlier quest first",
+    [R.TIMED] = "can't be taken while you have another timed quest",
+    [R.NEXT_CHAIN] = "is skipped: you're past it in the chain",
+    [R.PREV_CHAIN] = "opens once you turn in the quest before it",
+    [R.BREADCRUMB] = "is a lead-in to a quest you already have or did",
+    [R.PERIOD] = "was already done today",
+    [R.EVENT] = "is only offered during a world event",
+    [R.CONDITIONS] = "has a requirement you don't meet",
+}
+
+local function FindQuest(arg)
+    local id = tonumber(arg)
+    if not id then
+        local wanted = arg:lower()
+        for qid, q in pairs(NS.Data.quests) do
+            if q[Q.NAME]:lower() == wanted then
+                id = qid
+            end
+        end
+    end
+    return id
+end
+
+local function Why(arg)
+    local id = FindQuest(arg)
+    local q = id and NS.Data.quests[id]
+    if q then
+        local ok, reason = NS.Availability.CanTake(NS.Player.state, id)
+        local name = ("%s (%d)"):format(q[Q.NAME], id)
+        NS.Print(ok and (name .. " can be taken now.") or (name .. " " .. REASON_TEXT[reason] .. "."))
+    else
+        NS.Print(("No quest called %s."):format(arg))
+    end
+end
+
+-- Quests you can pick up in the zone you're in, by the zone their quest log entry files them under
+local function Here()
+    if not WorldMapFrame:IsShown() then
+        SetMapToCurrentZone()
+    end
+    local area = NS.Data.maps[GetCurrentMapAreaID()]
+    local zone = area and area[2]
+    local names = {}
+    if zone and zone ~= 0 then
+        for _, id in ipairs(NS.Availability.Available(NS.Player.state)) do
+            local q = NS.Data.quests[id]
+            if q[Q.SORT] == zone then
+                names[#names + 1] = ("%s [%d]"):format(q[Q.NAME], q[Q.LEVEL])
+            end
+        end
+    end
+    table.sort(names)
+    NS.Print(("%d quests to pick up here."):format(#names))
+    for i = 1, math.min(#names, 20) do
+        NS.Print("  " .. names[i])
+    end
+end
+
+SLASH_QUESTGPS1, SLASH_QUESTGPS2 = "/qgps", "/questgps"
+SlashCmdList.QUESTGPS = function(msg)
+    local cmd, arg = msg:match("^(%S*)%s*(.-)$")
+    cmd = cmd:lower()
+    if cmd == "why" and arg ~= "" then
+        Why(arg)
+    elseif cmd == "here" then
+        Here()
+    else
+        NS.Print("Commands:")
+        NS.Print("  /qgps here - quests you can pick up in this zone")
+        NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
+    end
+end

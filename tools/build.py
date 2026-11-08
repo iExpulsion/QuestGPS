@@ -1,0 +1,356 @@
+r"""Build QuestGPS's database (QuestGPS/Data/*.lua) from AzerothCore's world SQL and the client's DBCs.
+
+    py -I -X utf8 build.py [--cache ../cache] [--dbc ../dbc] [--out ../QuestGPS/Data]
+
+The record layouts are documented in docs/DATA.md; QuestGPS/Fields.lua names the same indices.
+Quest chains follow the server's own reading of the tables (ObjectMgr::LoadQuests and
+Player::CanTakeQuest), so the addon can decide availability the way the server does.
+"""
+import argparse, collections, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths, sqlparse, dbc, luawrite
+
+# Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
+QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
+QSF_REPEATABLE, QSF_EXPLORE, QSF_AUTO_ACCEPT, QSF_DF, QSF_MONTHLY, QSF_CAST = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
+# QuestSort IDs that make a quest seasonal (Quest::IsSeasonal)
+SEASONAL_SORTS = {22, 284, 366, 369, 370, 376, 374}
+
+# QuestGPS's own flag bits (Fields.lua F_*)
+F = dict(DAILY=1, WEEKLY=2, REPEATABLE=4, SEASONAL=8, MONTHLY=16, TIMED=32, AUTOCOMPLETE=64, TRACKING=128,
+         UNAVAILABLE=256, DUNGEON_FINDER=512, EXPLORE=1024, PVP=2048, CAST=4096, AUTO_ACCEPT=8192)
+
+# Item sources below this drop chance (percent) are left out, and at most this many sources are kept per item:
+# common trade goods otherwise list thousands of creatures.
+MIN_DROP_CHANCE = 1.0
+MAX_ITEM_SOURCES = 300
+
+# Condition types QuestGPS evaluates (ConditionMgr.h). Others are kept out of the data and pass.
+CONDITIONS = {5: "REPUTATION_RANK", 7: "SKILL", 8: "QUESTREWARDED", 9: "QUESTTAKEN", 12: "ACTIVE_EVENT",
+              14: "QUEST_NONE", 15: "CLASS", 16: "RACE", 28: "QUEST_COMPLETE", 47: "QUESTSTATE"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", default=os.path.join(paths.ROOT, "cache"))
+    ap.add_argument("--dbc", default=os.path.join(paths.ROOT, "dbc"))
+    ap.add_argument("--out", default=os.path.join(paths.ADDON, "Data"))
+    a = ap.parse_args()
+    os.makedirs(a.cache, exist_ok=True)
+    report = []
+
+    def T(name):
+        return sqlparse.table(name, a.cache)
+
+    qt, qc = T("quest_template")
+    qa, qac = T("quest_template_addon")
+    addon = {r[qac["ID"]]: r for r in qa}
+    disabled = {r[1] for r in sqlparse.rows("disables", a.cache) if r[0] == 1}
+    quests = {}
+    for r in qt:
+        qid = r[qc["ID"]]
+        if qid not in disabled:
+            quests[qid] = r
+    report.append("quests: %d (%d disabled ones left out)" % (len(quests), len(disabled)))
+
+    def ad(qid, col, default=0):
+        r = addon.get(qid)
+        return r[qac[col]] if r is not None and r[qac[col]] is not None else default
+
+    # Quest chains, the way ObjectMgr::LoadQuests fills prevQuests / prevChainQuests
+    prev = collections.defaultdict(list)
+    prev_chain = collections.defaultdict(list)
+    for qid, r in quests.items():
+        nxt = r[qc["RewardNextQuest"]]
+        if nxt in quests:
+            prev_chain[nxt].append(qid)
+        p = ad(qid, "PrevQuestID")
+        if p and abs(p) in quests:
+            prev[qid].append(p)
+        n = ad(qid, "NextQuestID")
+        if n and n in quests:
+            prev[n].append(qid)
+
+    starters = collections.defaultdict(lambda: ([], []))
+    enders = collections.defaultdict(lambda: ([], []))
+    for tbl, store, kind in (("creature_queststarter", starters, 0), ("gameobject_queststarter", starters, 1),
+                             ("creature_questender", enders, 0), ("gameobject_questender", enders, 1)):
+        for oid, qid in sqlparse.rows(tbl, a.cache):
+            if qid in quests and oid not in store[qid][kind]:
+                store[qid][kind].append(oid)
+
+    it, ic = T("item_template")
+    items_all = {r[ic["entry"]]: r for r in it}
+    start_items = collections.defaultdict(list)
+    for iid, r in items_all.items():
+        sq = r[ic["startquest"]]
+        if sq in quests:
+            start_items[sq].append(iid)
+
+    triggers_for = collections.defaultdict(list)
+    for atid, qid in sqlparse.rows("areatrigger_involvedrelation", a.cache):
+        if qid in quests:
+            triggers_for[qid].append(atid)
+
+    seasonal_event = {q: e for q, e in sqlparse.rows("game_event_seasonal_questrelation", a.cache)}
+
+    # Kill credit: objective creature -> other creatures whose kills count for it
+    ct, cc = T("creature_template")
+    creature_tpl = {r[cc["entry"]]: r for r in ct}
+    credit_from = collections.defaultdict(list)
+    for cid, r in creature_tpl.items():
+        for k in ("KillCredit1", "KillCredit2"):
+            target = r[cc[k]]
+            if target:
+                credit_from[target].append(cid)
+
+    conds, condc = T("conditions")
+    quest_conds = collections.defaultdict(lambda: collections.defaultdict(list))
+    skipped_conds = collections.Counter()
+    for r in conds:
+        if r[condc["SourceTypeOrReferenceId"]] == 19:
+            ctype = r[condc["ConditionTypeOrReference"]]
+            qid = r[condc["SourceEntry"]]
+            if qid in quests:
+                # Types the client can't check become type 0, which passes, so an OR group stays an alternative
+                kept = ctype in CONDITIONS
+                quest_conds[qid][r[condc["ElseGroup"]]].append(
+                    [ctype, r[condc["ConditionValue1"]], r[condc["ConditionValue2"]], r[condc["NegativeCondition"]]]
+                    if kept else [0])
+                if not kept:
+                    skipped_conds[ctype] += 1
+    report.append("quest conditions for %d quests; types passed as unknown: %s" % (len(quest_conds), dict(skipped_conds)))
+
+    poi_rows, poic = T("quest_poi")
+    pts_rows, ptc = T("quest_poi_points")
+    poi_pts = collections.defaultdict(list)
+    bad_points = 0
+    for r in sorted(pts_rows, key=lambda r: (r[0], r[1], r[2])):
+        x, y = r[ptc["X"]], r[ptc["Y"]]
+        if abs(x) < 18000 and abs(y) < 18000:
+            poi_pts[(r[ptc["QuestID"]], r[ptc["Idx1"]])].append((x, y))
+        else:
+            bad_points += 1
+    report.append("POI points outside the world left out: %d" % bad_points)
+    poi_for = collections.defaultdict(list)
+    for r in sorted(poi_rows, key=lambda r: (r[0], r[1])):
+        qid = r[poic["QuestID"]]
+        if qid in quests:
+            pts = poi_pts.get((qid, r[poic["id"]]), [])
+            if pts:
+                poi_for[qid].append([r[poic["ObjectiveIndex"]], r[poic["MapID"]], r[poic["WorldMapAreaId"]],
+                                     r[poic["Floor"]], luawrite.pack_points(pts)])
+
+    # Quest records (layout: docs/DATA.md)
+    need_npcs, need_objects, need_items = set(), set(), set()
+    out_quests = {}
+    for qid, r in sorted(quests.items()):
+        g = lambda c: r[qc[c]]
+        flags = 0
+        qflags, sflags = g("Flags") or 0, ad(qid, "SpecialFlags")
+        sort = g("QuestSortID") or 0
+        repeatable = bool(sflags & QSF_REPEATABLE)
+        for cond, bit in ((qflags & QF_DAILY, "DAILY"), (qflags & QF_WEEKLY, "WEEKLY"), (repeatable, "REPEATABLE"),
+                          (sort < 0 and -sort in SEASONAL_SORTS and not repeatable, "SEASONAL"),
+                          (sflags & QSF_MONTHLY, "MONTHLY"), (g("TimeAllowed"), "TIMED"),
+                          (qflags & QF_AUTOCOMPLETE, "AUTOCOMPLETE"), (qflags & QF_TRACKING, "TRACKING"),
+                          (qflags & QF_UNAVAILABLE, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
+                          (sflags & QSF_EXPLORE, "EXPLORE"), (qflags & QF_PVP, "PVP"), (sflags & QSF_CAST, "CAST"),
+                          (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT")):
+            if cond:
+                flags |= F[bit]
+        npc_obj = []
+        for i in range(1, 5):
+            oid, cnt = g("RequiredNpcOrGo%d" % i), g("RequiredNpcOrGoCount%d" % i)
+            if oid:
+                entry = [oid, cnt]
+                if oid > 0:
+                    need_npcs.add(oid)
+                    for alt in credit_from.get(oid, []):
+                        entry.append(alt)
+                        need_npcs.add(alt)
+                else:
+                    need_objects.add(-oid)
+                npc_obj.append(entry)
+        item_obj = []
+        for i in range(1, 7):
+            iid, cnt = g("RequiredItemId%d" % i), g("RequiredItemCount%d" % i)
+            if iid:
+                item_obj.append([iid, cnt])
+                need_items.add(iid)
+        for i in range(1, 5):
+            iid = g("ItemDrop%d" % i)
+            if iid:
+                need_items.add(iid)
+        st, en = starters.get(qid, ([], [])), enders.get(qid, ([], []))
+        need_npcs.update(st[0], en[0])
+        need_objects.update(st[1], en[1])
+        need_items.update(start_items.get(qid, []))
+        src_item = g("StartItem") or 0
+        if src_item:
+            need_items.add(src_item)
+        max_rep = []
+        if ad(qid, "RequiredMaxRepFaction"):
+            max_rep += [ad(qid, "RequiredMaxRepFaction"), ad(qid, "RequiredMaxRepValue")]
+        if g("RequiredFactionId2"):
+            max_rep += [g("RequiredFactionId2"), g("RequiredFactionValue2")]
+        conds_q = [grp for _, grp in sorted(quest_conds.get(qid, {}).items())]
+        out_quests[qid] = [
+            g("LogTitle"), g("QuestLevel"), g("MinLevel") or 0, ad(qid, "MaxLevel"), sort,
+            g("AllowableRaces") or 0, ad(qid, "AllowableClasses"), flags,
+            st[0], st[1], start_items.get(qid, []), en[0], en[1],
+            prev.get(qid, []), prev_chain.get(qid, []), g("RewardNextQuest") or 0,
+            ad(qid, "ExclusiveGroup"), ad(qid, "BreadcrumbForQuestId"),
+            ad(qid, "RequiredSkillID"), ad(qid, "RequiredSkillPoints"),
+            ad(qid, "RequiredMinRepFaction"), ad(qid, "RequiredMinRepValue"), max_rep,
+            npc_obj, item_obj, triggers_for.get(qid, []), seasonal_event.get(qid, 0),
+            conds_q, src_item, poi_for.get(qid, []),
+        ]
+
+    # Item sources
+    ref_rows = sqlparse.rows("reference_loot_template", a.cache)
+    refs = collections.defaultdict(list)
+    for r in ref_rows:
+        refs[r[0]].append(r)
+
+    def expand(loot_rows, keep):
+        """entry -> {item: chance%} for items in keep, following one level of reference loot."""
+        out = collections.defaultdict(dict)
+        for r in loot_rows:
+            entry, item, ref, chance = r[0], r[1], r[2], r[3] or 0
+            if ref:
+                for rr in refs.get(ref, []):
+                    if rr[1] in keep and not rr[2]:
+                        c = (chance or 100) * (rr[3] or 0) / 100
+                        out[entry][rr[1]] = max(out[entry].get(rr[1], 0), c)
+            elif item in keep:
+                out[entry][item] = max(out[entry].get(item, 0), abs(chance))
+        return out
+
+    creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
+    loot_creatures = collections.defaultdict(list)
+    for cid, r in creature_tpl.items():
+        if r[cc["lootid"]]:
+            loot_creatures[r[cc["lootid"]]].append(cid)
+    got, goc = T("gameobject_template")
+    object_tpl = {r[goc["entry"]]: r for r in got}
+    loot_objects = collections.defaultdict(list)
+    for oid, r in object_tpl.items():
+        if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
+            loot_objects[r[goc["Data1"]]].append(oid)
+    object_loot = expand(sqlparse.rows("gameobject_loot_template", a.cache), need_items)
+    item_loot = expand(sqlparse.rows("item_loot_template", a.cache), need_items)
+    vendors = collections.defaultdict(list)
+    for r in sqlparse.rows("npc_vendor", a.cache):
+        if r[2] in need_items and r[0] not in vendors[r[2]]:
+            vendors[r[2]].append(r[0])
+
+    drops = collections.defaultdict(list)
+    for lootid, its in creature_loot.items():
+        for item, chance in its.items():
+            for cid in loot_creatures.get(lootid, []):
+                drops[item].append((chance, cid))
+    obj_drops = collections.defaultdict(list)
+    for lootid, its in object_loot.items():
+        for item, chance in its.items():
+            for oid in loot_objects.get(lootid, []):
+                obj_drops[item].append((chance, oid))
+    containers = collections.defaultdict(list)
+    for container, its in item_loot.items():
+        for item, chance in its.items():
+            containers[item].append((chance, container))
+
+    def top(sources, kind_set):
+        # Chance 0 is a grouped drop with an equal share in its group: keep those
+        keep = sorted((s for s in sources if s[0] >= MIN_DROP_CHANCE or s[0] == 0), key=lambda s: -s[0])
+        cut = len(keep) > MAX_ITEM_SOURCES
+        keep = keep[:MAX_ITEM_SOURCES]
+        flat = []
+        for chance, oid in keep:
+            flat += [oid, round(chance)]
+            kind_set.add(oid)
+        return flat, cut
+
+    out_items, capped = {}, 0
+    for iid in sorted(need_items):
+        r = items_all.get(iid)
+        if r is not None:
+            d, c1 = top(drops.get(iid, []), need_npcs)
+            o, c2 = top(obj_drops.get(iid, []), need_objects)
+            c, _ = top(containers.get(iid, []), set())
+            capped += c1 or c2
+            v = vendors.get(iid, [])
+            need_npcs.update(v)
+            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0]
+    report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
+
+    # Spawns
+    cr, crc = T("creature")
+    npc_spawns = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in cr:
+        for k in ("id1", "id2", "id3"):
+            cid = r[crc[k]]
+            if cid in need_npcs:
+                npc_spawns[cid][r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
+    gr, grc = T("gameobject")
+    obj_spawns = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in gr:
+        oid = r[grc["id"]]
+        if oid in need_objects:
+            obj_spawns[oid][r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
+
+    def spawns(by_map):
+        return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
+
+    out_npcs = {}
+    for cid in sorted(need_npcs):
+        r = creature_tpl.get(cid)
+        if r is not None:
+            out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
+                             spawns(npc_spawns.get(cid, {}))]
+    out_objects = {}
+    for oid in sorted(need_objects):
+        r = object_tpl.get(oid)
+        if r is not None:
+            out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {}))]
+    report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
+        len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
+        len(out_objects), sum(1 for v in out_objects.values() if not v[2])))
+
+    # Client DBCs: area triggers, and names the addon matches against the game's localized API
+    at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")
+    used_at = {t for q in out_quests.values() for t in q[25]}
+    out_triggers = {r[0]: [r[1], round(r[2]), round(r[3]), round(max(r[5], r[6], r[7]) or 5)]
+                    for r in at if r[0] in used_at}
+    skills = dbc.load(os.path.join(a.dbc, "SkillLine.dbc"), "iii" + "s" + "x" * 16 + "x" * 17 + "x" + "x" * 17 + "x")
+    used_skills = {q[18] for q in out_quests.values() if q[18]}
+    used_skills |= {c[1] for q in out_quests.values() for grp in q[27] for c in grp if c[0] == 7}
+    out_skills = {r[0]: r[3] for r in skills if r[0] in used_skills}
+    faction_fmt = "i" + "x" * 22 + "s" + "x" * 33
+    factions = dbc.load(os.path.join(a.dbc, "Faction.dbc"), faction_fmt)
+    used_factions = set()
+    for q in out_quests.values():
+        if q[20]:
+            used_factions.add(q[20])
+        used_factions.update(q[22][0::2])
+        used_factions.update(c[1] for grp in q[27] for c in grp if c[0] == 5)
+    out_factions = {r[0]: r[1] for r in factions if r[0] in used_factions}
+    # WorldMapArea: the zone maps' world bounds, for placing points on them
+    wma = dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
+    out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1)] for r in wma}
+
+    luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
+    luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
+    luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
+    luawrite.write_split(os.path.join(a.out, "Items.lua"), "items", out_items)
+    luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
+                         extra={"skills": out_skills, "factions": out_factions, "maps": out_maps})
+    report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
+    report.append("quests with POI areas: %d" % len(poi_for))
+    rp = os.path.join(paths.ADDON, "build_report.txt")
+    open(rp, "w", encoding="utf8").write("\n".join(report) + "\n")
+    print("\n".join(report))
+
+
+if __name__ == "__main__":
+    main()

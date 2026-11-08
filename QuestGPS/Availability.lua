@@ -1,0 +1,334 @@
+local _, NS = ...
+
+-- Decides whether a character can take a quest, following the server's Player::CanTakeQuest check by check.
+--
+-- A state table describes the character (Player.lua builds it from the game):
+--   level, race, class        level and the race/class bits of NS.RACE_BIT / NS.CLASS_BIT
+--   rewarded[id]              quests the server lists as completed (GetQuestsCompleted)
+--   log[id]                   NS.STATUS of quests in the quest log
+--   skills[id], rep[id]       skill values and reputation points (0 = start of Neutral); nil = unknown
+--   events[id]                game events known to be running
+--   dailyDone[id], weeklyDone[id], monthlyDone[id], seasonalDone[id]   turned in during the current period
+
+local Q, QF, STATUS = NS.Q, NS.QF, NS.STATUS
+local band, abs = bit.band, math.abs
+
+local A = {}
+NS.Availability = A
+
+-- Reasons CanTake returns when a check fails
+A.REASON = {
+    MISSING = "missing", STATUS = "status", EXCLUSIVE = "exclusive", CLASS = "class", RACE = "race",
+    LEVEL_LOW = "levelLow", LEVEL_HIGH = "levelHigh", SKILL = "skill", REPUTATION = "reputation",
+    PREVIOUS = "previous", TIMED = "timed", NEXT_CHAIN = "nextChain", PREV_CHAIN = "prevChain",
+    BREADCRUMB = "breadcrumb", PERIOD = "period", EVENT = "event", CONDITIONS = "conditions",
+    NOT_OFFERED = "notOffered",
+}
+local R = A.REASON
+
+local exclusiveGroups, breadcrumbsFor
+
+local function BuildIndex()
+    exclusiveGroups, breadcrumbsFor = {}, {}
+    for id, q in pairs(NS.Data.quests) do
+        local group = q[Q.EXCLUSIVE]
+        if group and group ~= 0 then
+            local list = exclusiveGroups[group]
+            if not list then
+                list = {}
+                exclusiveGroups[group] = list
+            end
+            list[#list + 1] = id
+        end
+        local target = q[Q.BREADCRUMB_FOR]
+        if target and target ~= 0 then
+            local list = breadcrumbsFor[target]
+            if not list then
+                list = {}
+                breadcrumbsFor[target] = list
+            end
+            list[#list + 1] = id
+        end
+    end
+end
+
+function A.Reset()
+    exclusiveGroups, breadcrumbsFor = nil, nil
+end
+
+local function Has(q, flag)
+    return band(q[Q.FLAGS] or 0, flag) ~= 0
+end
+
+local function DoneThisPeriod(state, id, q)
+    local done = (Has(q, QF.DAILY) and state.dailyDone and state.dailyDone[id])
+        or (Has(q, QF.WEEKLY) and state.weeklyDone and state.weeklyDone[id])
+        or (Has(q, QF.MONTHLY) and state.monthlyDone and state.monthlyDone[id])
+    return done and true or false
+end
+
+-- Player::GetQuestRewardStatus
+local function RewardStatus(state, id, q)
+    local rewarded
+    if q and Has(q, QF.SEASONAL) then
+        rewarded = state.seasonalDone and state.seasonalDone[id] or false
+    elseif q and Has(q, QF.REPEATABLE) then
+        rewarded = false
+    else
+        rewarded = state.rewarded[id] or false
+    end
+    return rewarded and true or false
+end
+
+-- Player::GetQuestStatus
+function A.Status(state, id)
+    local s = state.log[id]
+    if not s then
+        s = RewardStatus(state, id, NS.Data.quests[id]) and STATUS.REWARDED or STATUS.NONE
+    end
+    return s
+end
+local Status = A.Status
+
+local REP_RANKS = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000 }
+local function RepRank(value)
+    local rank = 0
+    for i = 2, #REP_RANKS do
+        if value >= REP_RANKS[i] then
+            rank = i - 1
+        end
+    end
+    return rank
+end
+
+-- One row of `conditions` (ConditionMgr); a condition QuestGPS can't see from the client passes
+local function Condition(state, c)
+    local t, v1, v2 = c[1], c[2], c[3]
+    local ok = true
+    if t == 8 then
+        ok = state.rewarded[v1] and true or false
+    elseif t == 9 then
+        ok = state.log[v1] == STATUS.INCOMPLETE
+    elseif t == 14 then
+        ok = Status(state, v1) == STATUS.NONE
+    elseif t == 28 then
+        ok = state.log[v1] == STATUS.COMPLETE
+    elseif t == 47 then
+        ok = band(2 ^ Status(state, v1), v2) ~= 0
+    elseif t == 15 then
+        ok = band(v1, state.class) ~= 0
+    elseif t == 16 then
+        ok = band(v1, state.race) ~= 0
+    elseif t == 12 then
+        ok = state.events and state.events[v1] and true or false
+    elseif t == 7 then
+        local value = state.skills and state.skills[v1]
+        ok = value == nil or value >= v2
+    elseif t == 5 then
+        local value = state.rep and state.rep[v1]
+        ok = value == nil or band(v2, 2 ^ RepRank(value)) ~= 0
+    end
+    if c[4] == 1 then
+        ok = not ok
+    end
+    return ok
+end
+
+-- Groups are alternatives (ElseGroup); every condition in a group must hold
+local function Conditions(state, groups)
+    for _, group in ipairs(groups) do
+        local all = true
+        for _, c in ipairs(group) do
+            if all and not Condition(state, c) then
+                all = false
+            end
+        end
+        if all then
+            return true
+        end
+    end
+    return false
+end
+
+-- Player::SatisfyQuestPreviousQuest
+local function PreviousQuests(state, prev)
+    local quests = NS.Data.quests
+    for _, p in ipairs(prev) do
+        local pid = abs(p)
+        local pq = quests[pid]
+        if pq then
+            local group = pq[Q.EXCLUSIVE] or 0
+            if p > 0 and state.rewarded[pid] and not (Has(pq, QF.SEASONAL) and not (state.seasonalDone and state.seasonalDone[pid])) then
+                if group >= 0 then
+                    return true
+                end
+                for _, other in ipairs(exclusiveGroups[group]) do
+                    if other ~= pid then
+                        local oq = quests[other]
+                        local seasonalOpen = Has(oq, QF.SEASONAL) and not (state.seasonalDone and state.seasonalDone[other])
+                        if not state.rewarded[other] or seasonalOpen then
+                            return false
+                        end
+                    end
+                end
+                return true
+            end
+            if p < 0 and Status(state, pid) ~= STATUS.NONE then
+                if group >= 0 then
+                    return true
+                end
+                for _, other in ipairs(exclusiveGroups[group]) do
+                    if other ~= pid and Status(state, other) ~= STATUS.NONE then
+                        return false
+                    end
+                end
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Player::SatisfyQuestExclusiveGroup
+local function ExclusiveGroup(state, id, q)
+    local quests = NS.Data.quests
+    local group = q[Q.EXCLUSIVE] or 0
+    local ok = true
+    if group > 0 then
+        for _, other in ipairs(exclusiveGroups[group]) do
+            if ok and other ~= id then
+                local oq = quests[other]
+                local bothRepeatable = Has(q, QF.REPEATABLE) and Has(oq, QF.REPEATABLE)
+                if DoneThisPeriod(state, other, oq)
+                    or (Has(oq, QF.SEASONAL) and state.seasonalDone and state.seasonalDone[other])
+                    or state.log[other]
+                    or (not bothRepeatable and not Has(oq, QF.SEASONAL) and state.rewarded[other]) then
+                    ok = false
+                end
+            end
+        end
+    end
+    return ok
+end
+
+-- Player::SatisfyQuestBreadcrumb
+local function Breadcrumb(state, id, q)
+    local target = q[Q.BREADCRUMB_FOR] or 0
+    local ok = not (target ~= 0 and (Status(state, target) ~= STATUS.NONE or state.rewarded[target]))
+    local crumbs = breadcrumbsFor[id]
+    if ok and crumbs then
+        for _, crumb in ipairs(crumbs) do
+            if state.log[crumb] then
+                ok = false
+            end
+        end
+    end
+    return ok
+end
+
+local function HasTimedQuest(state)
+    local quests = NS.Data.quests
+    for id in pairs(state.log) do
+        local q = quests[id]
+        if q and Has(q, QF.TIMED) then
+            return true
+        end
+    end
+    return false
+end
+
+local function ReputationOk(state, q)
+    local rep = state.rep or {}
+    local minFaction = q[Q.MIN_REP_FACTION] or 0
+    local ok = minFaction == 0 or (rep[minFaction] or 0) >= (q[Q.MIN_REP_VALUE] or 0)
+    local maxRep = q[Q.MAX_REP]
+    if ok and maxRep then
+        for i = 1, #maxRep, 2 do
+            if (rep[maxRep[i]] or 0) >= maxRep[i + 1] then
+                ok = false
+            end
+        end
+    end
+    return ok
+end
+
+local function PrevChainActive(state, q)
+    local prevChain = q[Q.PREV_CHAIN]
+    if prevChain then
+        for _, p in ipairs(prevChain) do
+            if state.log[p] then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Can the character take this quest right now, by the server's rules? Returns ok, reason.
+-- The checks run in CanTakeQuest's order, so the reason is the first one the server would refuse on.
+function A.CanTake(state, id)
+    if not exclusiveGroups then
+        BuildIndex()
+    end
+    local q = NS.Data.quests[id]
+    local reason
+    if not q then
+        reason = R.MISSING
+    else
+        local classes, races = q[Q.CLASSES] or 0, q[Q.RACES] or 0
+        local maxLevel, skill = q[Q.MAX_LEVEL] or 0, q[Q.SKILL] or 0
+        local nextChain, event = q[Q.NEXT_CHAIN] or 0, q[Q.EVENT] or 0
+        local prev, conditions = q[Q.PREV], q[Q.CONDITIONS]
+        if Status(state, id) ~= STATUS.NONE then
+            reason = R.STATUS
+        elseif not ExclusiveGroup(state, id, q) then
+            reason = R.EXCLUSIVE
+        elseif classes ~= 0 and band(classes, state.class) == 0 then
+            reason = R.CLASS
+        elseif races ~= 0 and band(races, state.race) == 0 then
+            reason = R.RACE
+        elseif state.level < (q[Q.MIN_LEVEL] or 0) then
+            reason = R.LEVEL_LOW
+        elseif maxLevel > 0 and state.level > maxLevel then
+            reason = R.LEVEL_HIGH
+        elseif skill ~= 0 and ((state.skills and state.skills[skill]) or 0) < (q[Q.SKILL_POINTS] or 0) then
+            reason = R.SKILL
+        elseif not ReputationOk(state, q) then
+            reason = R.REPUTATION
+        elseif prev and not PreviousQuests(state, prev) then
+            reason = R.PREVIOUS
+        elseif Has(q, QF.TIMED) and HasTimedQuest(state) then
+            reason = R.TIMED
+        elseif nextChain ~= 0 and Status(state, nextChain) ~= STATUS.NONE then
+            reason = R.NEXT_CHAIN
+        elseif PrevChainActive(state, q) then
+            reason = R.PREV_CHAIN
+        elseif not Breadcrumb(state, id, q) then
+            reason = R.BREADCRUMB
+        elseif DoneThisPeriod(state, id, q) then
+            reason = R.PERIOD
+        elseif event ~= 0 and not (state.events and state.events[event]) then
+            reason = R.EVENT
+        elseif conditions and not Conditions(state, conditions) then
+            reason = R.CONDITIONS
+        end
+    end
+    return reason == nil, reason
+end
+
+-- Quests that can only be picked up by script, hidden tracking quests and Dungeon Finder rewards get no marker
+function A.IsOffered(q)
+    return not Has(q, QF.TRACKING) and not Has(q, QF.DUNGEON_FINDER)
+        and (q[Q.START_NPCS] or q[Q.START_OBJECTS] or q[Q.START_ITEMS]) ~= nil
+end
+
+-- Quests the character could pick up now, as a list of IDs
+function A.Available(state)
+    local out = {}
+    for id, q in pairs(NS.Data.quests) do
+        if A.IsOffered(q) and A.CanTake(state, id) then
+            out[#out + 1] = id
+        end
+    end
+    return out
+end

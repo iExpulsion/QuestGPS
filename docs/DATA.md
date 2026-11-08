@@ -1,0 +1,53 @@
+# Data Layout
+
+`tools/build.py` writes `QuestGPS/Data/*.lua` from AzerothCore's world SQL and the client's DBCs. Each file fills a table in `NS.Data`. Records are arrays, so field numbers matter; `QuestGPS/Fields.lua` gives them names (`NS.Q`, `NS.NPC`, `NS.OBJ`, `NS.ITEM`, `NS.TRIGGER`). An empty list is stored as `nil`.
+
+## Quests (`NS.Data.quests[id]`)
+
+Disabled quests (`disables`, source type 1) are left out.
+
+| # | Field | From |
+|---|---|---|
+| 1 | name | `LogTitle` |
+| 2 | level (-1 = the player's level) | `QuestLevel` |
+| 3 | minimum level | `MinLevel` |
+| 4 | maximum level, 0 for none | `quest_template_addon.MaxLevel` |
+| 5 | sort: above 0 a zone (AreaTable ID), below 0 a QuestSort category | `QuestSortID` |
+| 6 | races (bit mask, 0 = any) | `AllowableRaces` |
+| 7 | classes (bit mask, 0 = any) | `AllowableClasses` |
+| 8 | QuestGPS flags, below | `Flags`, `SpecialFlags`, `TimeAllowed`, `QuestSortID` |
+| 9, 10, 11 | started by NPCs, objects, items | `*_queststarter`, `item_template.startquest` |
+| 12, 13 | turned in to NPCs, objects | `*_questender` |
+| 14 | previous quests, signed: above 0 must be turned in, below 0 must be active | `PrevQuestID`, plus quests whose `NextQuestID` names this one |
+| 15 | quests whose `RewardNextQuest` is this one | |
+| 16 | `RewardNextQuest` | |
+| 17 | exclusive group: above 0 one of the group, below 0 all of it | `ExclusiveGroup` |
+| 18 | quest this one is a breadcrumb for | `BreadcrumbForQuestId` |
+| 19, 20 | required skill and points | `RequiredSkillID`, `RequiredSkillPoints` |
+| 21, 22 | minimum reputation faction and value | `RequiredMinRep*` |
+| 23 | maximum reputations: `{faction, value, ...}` | `RequiredMaxRep*`, `RequiredFactionId2` / `RequiredFactionValue2` |
+| 24 | creature and object objectives: `{{id, count, creditId...}}`; a negative id is an object; creditIds are creatures whose `KillCredit` counts for it | `RequiredNpcOrGo*` |
+| 25 | item objectives: `{{item, count}}` | `RequiredItemId*` |
+| 26 | area triggers to explore | `areatrigger_involvedrelation` |
+| 27 | world event the quest belongs to | `game_event_seasonal_questrelation` |
+| 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes | `conditions`, source type 19 |
+| 29 | item the quest giver hands over | `StartItem` |
+| 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective -1 is the turn-in | `quest_poi`, `quest_poi_points` |
+
+QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept.
+
+## NPCs, Objects, Items and Triggers
+
+Only what a quest refers to is kept.
+
+- `npcs[id]`: name, subname, minimum level, maximum level, spawns.
+- `objects[id]`: name, gameobject type, spawns.
+- `items[id]`: name, creature drops, object loot, containers, vendors, quest the item starts. Drops are flat `{id, chance%, ...}` lists, highest chance first, without sources under 1% (grouped drops, chance 0, are kept) and at most 300 per item.
+- `triggers[id]`: map, x, y, radius (yards).
+
+Spawns are `{[map] = points}`, where points pack world coordinates in yards three characters each (`tools/luawrite.py`, decoded by `NS.Spawns.Unpack`).
+
+## Misc
+
+- `skills[id]` and `factions[id]`: English names of the skills and factions quests refer to, to match the game's skill list.
+- `maps[worldMapAreaId]`: map, AreaTable zone, name, and the map's world bounds (left, right, top, bottom), for `NS.Spawns.ToZone`.

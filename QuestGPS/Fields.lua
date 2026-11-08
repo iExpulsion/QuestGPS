@@ -1,0 +1,43 @@
+local _, NS = ...
+
+-- Record layouts of NS.Data (tools/build.py writes them; docs/DATA.md describes them)
+NS.Q = {
+    NAME = 1, LEVEL = 2, MIN_LEVEL = 3, MAX_LEVEL = 4, SORT = 5, RACES = 6, CLASSES = 7, FLAGS = 8,
+    START_NPCS = 9, START_OBJECTS = 10, START_ITEMS = 11, END_NPCS = 12, END_OBJECTS = 13,
+    PREV = 14, PREV_CHAIN = 15, NEXT_CHAIN = 16, EXCLUSIVE = 17, BREADCRUMB_FOR = 18,
+    SKILL = 19, SKILL_POINTS = 20, MIN_REP_FACTION = 21, MIN_REP_VALUE = 22, MAX_REP = 23,
+    NPC_OBJECTIVES = 24, ITEM_OBJECTIVES = 25, TRIGGERS = 26, EVENT = 27, CONDITIONS = 28,
+    SOURCE_ITEM = 29, POI = 30,
+}
+
+NS.QF = {
+    DAILY = 1, WEEKLY = 2, REPEATABLE = 4, SEASONAL = 8, MONTHLY = 16, TIMED = 32, AUTOCOMPLETE = 64,
+    TRACKING = 128, UNAVAILABLE = 256, DUNGEON_FINDER = 512, EXPLORE = 1024, PVP = 2048, CAST = 4096,
+    AUTO_ACCEPT = 8192,
+}
+
+NS.NPC = { NAME = 1, SUBNAME = 2, MIN_LEVEL = 3, MAX_LEVEL = 4, SPAWNS = 5 }
+NS.OBJ = { NAME = 1, TYPE = 2, SPAWNS = 3 }
+NS.ITEM = { NAME = 1, DROPS = 2, OBJECTS = 3, CONTAINERS = 4, VENDORS = 5, STARTS_QUEST = 6 }
+NS.TRIGGER = { MAP = 1, X = 2, Y = 3, RADIUS = 4 }
+
+-- Quest status the way the server's GetQuestStatus reports it
+NS.STATUS = { NONE = 0, COMPLETE = 1, INCOMPLETE = 3, FAILED = 5, REWARDED = 6 }
+
+-- Race and class bits of AllowableRaces / AllowableClasses, by UnitRace / UnitClass file name
+NS.RACE_BIT = {
+    Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Tauren = 32, Gnome = 64, Troll = 128,
+    BloodElf = 512, Draenei = 1024,
+}
+NS.CLASS_BIT = {
+    WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32, SHAMAN = 64, MAGE = 128,
+    WARLOCK = 256, DRUID = 1024,
+}
+NS.RACE_ID = {
+    Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8,
+    BloodElf = 10, Draenei = 11,
+}
+NS.CLASS_ID = {
+    WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, DEATHKNIGHT = 6, SHAMAN = 7, MAGE = 8,
+    WARLOCK = 9, DRUID = 11,
+}
