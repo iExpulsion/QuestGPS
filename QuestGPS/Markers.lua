@@ -1,0 +1,176 @@
+local _, NS = ...
+
+-- Works out which quest givers and turn-ins to mark on a zone map. Drawing is in MapPins.lua.
+
+local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
+local band = bit.band
+
+local M = {}
+NS.Markers = M
+
+-- Marker kinds, most important first: a giver with several quests shows the first kind it has
+M.KIND = { COMPLETE = 1, AVAILABLE = 2, REPEATABLE = 3, LOW = 4, UPCOMING = 5, UNFINISHED = 6 }
+local K = M.KIND
+
+M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true }
+
+local function QuestLevel(q, level)
+    local ql = q[Q.LEVEL] or 0
+    return ql > 0 and ql or level
+end
+M.QuestLevel = QuestLevel
+
+-- Too low to give much experience: more than the green range below the character
+function M.IsLow(q, level, greenRange)
+    return level - QuestLevel(q, level) > greenRange
+end
+
+-- Every quest the character could pick up now or within opts.upcomingLevels levels, with its kind
+function M.Classify(state, opts)
+    local A = NS.Availability
+    local out = {}
+    local level = state.level
+    for id, q in pairs(NS.Data.quests) do
+        if A.IsOffered(q) then
+            local ok, reason = A.CanTake(state, id)
+            local kind
+            if ok then
+                if band(q[Q.FLAGS] or 0, QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE) ~= 0 then
+                    kind = K.REPEATABLE
+                elseif M.IsLow(q, level, opts.greenRange) then
+                    kind = opts.low and K.LOW or nil
+                else
+                    kind = K.AVAILABLE
+                end
+            elseif reason == A.REASON.LEVEL_LOW and (q[Q.MIN_LEVEL] or 0) <= level + (opts.upcomingLevels or 0) then
+                -- Only if nothing else stands in the way once the level is reached
+                state.level = q[Q.MIN_LEVEL]
+                kind = A.CanTake(state, id) and K.UPCOMING or nil
+                state.level = level
+            end
+            if kind then
+                out[id] = kind
+            end
+        end
+    end
+    for id, status in pairs(state.log) do
+        if NS.Data.quests[id] then
+            if status == STATUS.COMPLETE then
+                out[id] = K.COMPLETE
+            elseif opts.unfinished then
+                out[id] = K.UNFINISHED
+            end
+        end
+    end
+    return out
+end
+
+local function AddOnMap(pos, area, packed)
+    if packed then
+        local pts = NS.Spawns.Unpack(packed)
+        for i = 1, #pts, 2 do
+            local x, y = NS.Spawns.ToZone(area, pts[i], pts[i + 1])
+            if x then
+                pos[#pos + 1] = x
+                pos[#pos + 1] = y
+            end
+        end
+    end
+end
+
+-- Spawns of one NPC or object on a zone map, as 0..1 positions. The usual spawns are cached per map since
+-- they don't move; spawns that only exist during a game event are added while that event runs.
+local cache = {}
+local function Positions(kind, id, area, mapKey, events)
+    local key = kind .. id
+    local perMap = cache[mapKey]
+    if not perMap then
+        perMap = {}
+        cache[mapKey] = perMap
+    end
+    local rec = (kind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local pos = perMap[key]
+    if not pos then
+        pos = {}
+        local spawns = rec and rec[kind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+        AddOnMap(pos, area, spawns and spawns[area[1]])
+        perMap[key] = pos
+    end
+    local eventSpawns = rec and rec[kind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]
+    if eventSpawns and events then
+        local extended
+        for event, byMap in pairs(eventSpawns) do
+            if events[event] and byMap[area[1]] then
+                extended = extended or { unpack(pos) }
+                AddOnMap(extended, area, byMap[area[1]])
+            end
+        end
+        pos = extended or pos
+    end
+    return pos
+end
+
+-- NPCs that only turn into quest givers by script (the chickens of CLUCK!) have no quest giver flag
+local function OffersQuests(gkind, gid)
+    local rec = gkind == "n" and NS.Data.npcs[gid]
+    return gkind ~= "n" or (rec and rec[NPC.QUEST_GIVER] == 1)
+end
+
+local function HasBounds(area)
+    return area and area[4] ~= area[5] and area[6] ~= area[7]
+end
+
+-- Pins for one zone map (an NS.Data.maps record, keyed mapKey): { {x, y, kind, giverKind, giverId, quests = {id = kind}} }
+-- events: the game events running now, for givers that only spawn during one
+function M.Collect(classified, area, mapKey, events)
+    local pins = {}
+    if HasBounds(area) then
+        local byGiver = {}
+        local function Add(gkind, gid, qid, kind)
+            local key = gkind .. gid
+            local turnIn = kind == K.COMPLETE or kind == K.UNFINISHED
+            if turnIn or OffersQuests(gkind, gid) then
+                local entry = byGiver[key]
+                if not entry then
+                    entry = { gkind = gkind, gid = gid, quests = {}, kind = kind }
+                    byGiver[key] = entry
+                end
+                entry.quests[qid] = kind
+                if kind < entry.kind then
+                    entry.kind = kind
+                end
+            end
+        end
+        for qid, kind in pairs(classified) do
+            local q = NS.Data.quests[qid]
+            local turnIn = kind == K.COMPLETE or kind == K.UNFINISHED
+            local npcs = q[turnIn and Q.END_NPCS or Q.START_NPCS]
+            local objects = q[turnIn and Q.END_OBJECTS or Q.START_OBJECTS]
+            if npcs then
+                for _, gid in ipairs(npcs) do
+                    Add("n", gid, qid, kind)
+                end
+            end
+            if objects then
+                for _, gid in ipairs(objects) do
+                    Add("o", gid, qid, kind)
+                end
+            end
+        end
+        for _, entry in pairs(byGiver) do
+            local pos = Positions(entry.gkind, entry.gid, area, mapKey, events)
+            for i = 1, #pos, 2 do
+                pins[#pins + 1] = {
+                    x = pos[i], y = pos[i + 1], kind = entry.kind,
+                    giverKind = entry.gkind, giverId = entry.gid, quests = entry.quests,
+                }
+            end
+        end
+    end
+    return pins
+end
+
+function M.GiverName(pin)
+    local rec = (pin.giverKind == "n" and NS.Data.npcs or NS.Data.objects)[pin.giverId]
+    return rec and rec[1] or "?"
+end

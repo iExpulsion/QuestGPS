@@ -43,6 +43,7 @@ NS.On("ADDON_LOADED", function(name)
         QuestGPSCharDB = QuestGPSCharDB or {}
         QuestGPSCharDB.daily = QuestGPSCharDB.daily or {}
         NS.db, NS.charDB = QuestGPSDB, QuestGPSCharDB
+        NS.Fire("QGPS_DB_READY")
     end
 end)
 

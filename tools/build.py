@@ -8,7 +8,7 @@ Player::CanTakeQuest), so the addon can decide availability the way the server d
 """
 import argparse, collections, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths, sqlparse, dbc, luawrite
+import paths, sqlparse, dbc, luawrite, overrides
 
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
@@ -18,7 +18,8 @@ SEASONAL_SORTS = {22, 284, 366, 369, 370, 376, 374}
 
 # QuestGPS's own flag bits (Fields.lua F_*)
 F = dict(DAILY=1, WEEKLY=2, REPEATABLE=4, SEASONAL=8, MONTHLY=16, TIMED=32, AUTOCOMPLETE=64, TRACKING=128,
-         UNAVAILABLE=256, DUNGEON_FINDER=512, EXPLORE=1024, PVP=2048, CAST=4096, AUTO_ACCEPT=8192)
+         UNAVAILABLE=256, DUNGEON_FINDER=512, EXPLORE=1024, PVP=2048, CAST=4096, AUTO_ACCEPT=8192,
+         NO_GIVER_MARKER=16384)
 
 # Item sources below this drop chance (percent) are left out, and at most this many sources are kept per item:
 # common trade goods otherwise list thousands of creatures.
@@ -156,7 +157,8 @@ def main():
                           (qflags & QF_AUTOCOMPLETE, "AUTOCOMPLETE"), (qflags & QF_TRACKING, "TRACKING"),
                           (qflags & QF_UNAVAILABLE, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
                           (sflags & QSF_EXPLORE, "EXPLORE"), (qflags & QF_PVP, "PVP"), (sflags & QSF_CAST, "CAST"),
-                          (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT")):
+                          (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT"),
+                          (qid in overrides.NO_GIVER_MARKER, "NO_GIVER_MARKER")):
             if cond:
                 flags |= F[bit]
         npc_obj = []
@@ -285,34 +287,50 @@ def main():
     report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
 
     # Spawns
+    # Spawns that only exist while a game event runs (game_event_creature/gameobject with a positive
+    # event; negative ones despawn during the event and are normal spawns otherwise) are kept apart
+    creature_event = {g: e for e, g in sqlparse.rows("game_event_creature", a.cache) if e > 0}
+    object_event = {g: e for e, g in sqlparse.rows("game_event_gameobject", a.cache) if e > 0}
+    nested = lambda: collections.defaultdict(lambda: collections.defaultdict(list))
     cr, crc = T("creature")
-    npc_spawns = collections.defaultdict(lambda: collections.defaultdict(list))
+    npc_spawns, npc_event_spawns = nested(), collections.defaultdict(nested)
     for r in cr:
         for k in ("id1", "id2", "id3"):
             cid = r[crc[k]]
             if cid in need_npcs:
-                npc_spawns[cid][r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
+                ev = creature_event.get(r[crc["guid"]])
+                target = npc_event_spawns[cid][ev] if ev else npc_spawns[cid]
+                target[r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
     gr, grc = T("gameobject")
-    obj_spawns = collections.defaultdict(lambda: collections.defaultdict(list))
+    obj_spawns, obj_event_spawns = nested(), collections.defaultdict(nested)
     for r in gr:
         oid = r[grc["id"]]
         if oid in need_objects:
-            obj_spawns[oid][r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
+            ev = object_event.get(r[grc["guid"]])
+            target = obj_event_spawns[oid][ev] if ev else obj_spawns[oid]
+            target[r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
 
+    def event_spawns(by_event):
+        return {e: spawns(by_map) for e, by_map in sorted(by_event.items())}
+
+    UNIT_NPC_FLAG_QUESTGIVER = 0x2
     out_npcs = {}
     for cid in sorted(need_npcs):
         r = creature_tpl.get(cid)
         if r is not None:
+            giver = 1 if (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_QUESTGIVER else 0
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
-                             spawns(npc_spawns.get(cid, {}))]
+                             spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {}))]
     out_objects = {}
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)
         if r is not None:
-            out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {}))]
+            out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
+                                event_spawns(obj_event_spawns.get(oid, {}))]
+    report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
         len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
         len(out_objects), sum(1 for v in out_objects.values() if not v[2])))

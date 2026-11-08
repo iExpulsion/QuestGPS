@@ -792,7 +792,7 @@ t[180184]={"School of Fish",25}
 t[180215]={"Hakkari Thorium Vein",3,{[309]="B9GEhtB2yEaSCEGEdPCChEhbB4KEhnCAEEauB9CEbtB2qEbyB5OEhQCEGElLB6PEaqCDRElfCECEhPB6vEaKB8AEiDB+IEdD"}}
 t[180228]={"Jinxed Hoodoo Pile",3,{[309]="CEiEeDB3CEahB3IEejB6kEZ4B3aEaMCEJEgXCD8Edi"}}
 t[180229]={"Jinxed Hoodoo Pile",3,{[309]="B/+EbGCEaEhYCEMElACFjEfSCAaEfKB3aEb0CBCEaWB9ZEhdCCqEbFCDVElf"}}
-t[180248]={"School of Tastyfish",25,{[0]="B4PE9/B3BE9sB0EE5vB0mE4qByeE4UBxzE7VBw7E+XBwMFABBriFAABsiFASBopFCWBm6FEsBkgFEZBk1FFFBdaFBuBWOE5bBTeE7nBRkFAXBSEFBYB7RE+fBplFBSBo1FCyBt5FAHBjXFCMBeAFCZBZvE3zBafE3MBhsEyTBbfE25BZQE41BSbE83BSBE/jBTLFBIBYXE5WBgbFDhBivFC3BjQFChBjQFBHBkmFCWBpQFBlBvbFADByWE66BxtE7oBx5E4KB3sE9SB7mE/SB86FCdB9iFELB9qFFgB/KFGLCA0FH+B8jFAu"}}
+t[180248]={"School of Tastyfish",25,nil,{[15]={[0]="B4PE9/B3BE9sB0EE5vB0mE4qByeE4UBxzE7VBw7E+XBwMFABBriFAABsiFASBopFCWBm6FEsBkgFEZBk1FFFBdaFBuBWOE5bBTeE7nBRkFAXBSEFBYB7RE+fBplFBSBo1FCyBt5FAHBjXFCMBeAFCZBZvE3zBafE3MBhsEyTBbfE25BZQE41BSbE83BSBE/jBTLFBIBYXE5WBgbFDhBivFC3BjQFChBjQFBHBkmFCWBpQFBlBvbFADByWE66BxtE7oBx5E4KB3sE9SB7mE/SB86FCdB9iFELB9qFFgB/KFGLCA0FH+B8jFAu"}}}
 t[180366]={"Battered Tackle Box",2,{[309]="CBuEc0"}}
 t[180435]={"Noggle's Satchel",3,{[1]="C6PFH5"}}
 t[180436]={"Twilight Tablet Fragment",3,{[1]="DXKFQsDVoFRwDYqFUdDXsFU4DYZFT0DTYFVb"}}
@@ -827,16 +827,16 @@ t[180685]={"Waterlogged Wreckage",25,{[0]="B/PEx0B/zEzECDoE4EEYNEYeFAjE+OFE6E39F
 t[180690]={"Large Scarab Coffer",3,{[531]="C5eFKRCyUFM0CwyFRfCtyFN3CqaFQLCorFPxCoJFRCCpWFRQCotFXQCtEFVDCyuFXkCzkFYC"}}
 t[180691]={"Scarab Coffer",3,{[509]="CwlFQ5CqCFQICvZFXzCrvFXlCp2FasCjYFX7Cg6FRzCjQFRACmoFLe"}}
 t[180712]={"Stonescale Eel Swarm",25,{[0]="BhwEyNBlUFFIBegFDYBxuE7iBxTE94BgDFDkBUaE6vBiiFC/BptFBPBSgE/gBXHE/yBdkFB3Bt3FAKBw9E+bBjRFBDBrCFADBXfE/W",[1]="C8+DmXC/xDobDAxDsRDAUDrlDCODruDx3FdgD2aFe8DOzDscD3nFhaDskFbfFmvDarF1EDd8DL5Dr1DMLDrJDtGFZhDutFZbD5/FnZFw9DewD6xFoOD5RFlkD7FFjbD4lFinDv0FdqDtpFXsDukFdsDPqDtRD0EFdhD1ZFdkFoXDcX"}}
-t[180715]={"Holly Preserver",2,{[0]="Cu/FCjDrUEovFSDE8D",[1]="FSODzQElUE5m",[530]="EbNGOFHM9DIqD6xCCY"}}
-t[180743]={"Carefully Wrapped Present",2,{[0]="DrsEpL",[1]="FR9Dzj"}}
-t[180746]={"Gently Shaken Gift",2,{[0]="DrtEpO",[1]="FR5Dzm"}}
-t[180747]={"Gaily Wrapped Present",2,{[0]="DrpEpL",[1]="FR2Dzl"}}
-t[180748]={"Ticking Present",2,{[0]="DrnEpL",[1]="FR6Dzk"}}
+t[180715]={"Holly Preserver",2,nil,{[2]={[0]="Cu/FCjDrUEovFSDE8D",[1]="FSODzQElUE5m",[530]="EbNGOFHM9DIqD6xCCY"}}}
+t[180743]={"Carefully Wrapped Present",2,nil,{[52]={[0]="DrsEpL",[1]="FR9Dzj"}}}
+t[180746]={"Gently Shaken Gift",2,nil,{[52]={[0]="DrtEpO",[1]="FR5Dzm"}}}
+t[180747]={"Gaily Wrapped Present",2,nil,{[52]={[0]="DrpEpL",[1]="FR2Dzl"}}}
+t[180748]={"Ticking Present",2,nil,{[52]={[0]="DrnEpL",[1]="FR6Dzk"}}}
 t[180750]={"Teeming Oily Blackmouth School",25,{[1]="DDBDsJC3vDmODtGFZhDx3FdgD2gFdxDv0FdqD5RFlkD0EFdhD7FFjbFsmDdVDPqDtRF2ZDb+D2aFe8D8EFpADutFZbD2TFdZDthFctDy3FdsD2tFgPD5/FnZD6xFoODKzDsYDHiDrpDOzDscDskFbfDtpFXs"}}
 t[180751]={"Floating Wreckage",25,{[1]="C/LDoLDIYDrsDKzDsYDPqDtRD2aFe8D7FFjbDw5FdTFrXDdrDNoDsHFmvDarFueDdjFxWDaGD2tFgPD5/FnZDtGFZhD2gFdxD2TFdZD3nFhaDszFYDD6xFoO"}}
 t[180752]={"Teeming Firefin Snapper School",25,{[1]="DMLDrJC0TDpuD6xFoOD4lFinD8EFpADutFZbDthFctD2TFdZDKQDsTDL5Dr1DukFdsFm6DY8D2aFe8D2tFgPDKzDsYDOzDscFp9DdRD0EFdhDw5FdTD3nFhaDskFbfD2gFdxD1ZFdkDx3FdgDszFYDDPqDtRDy3FdsDAUDrlC8+DmXC9MDmt"}}
 t[180753]={"Patch of Elemental Water",25,{[1]="FxVDZUF3UDaCF22DWJFvdDGpFl8DJtFn3DQM"}}
-t[180793]={"Festive Gift",2,{[0]="DrrEpK",[1]="FR7Dzh"}}
+t[180793]={"Festive Gift",2,nil,{[52]={[0]="DrrEpK",[1]="FR7Dzh"}}}
 t[180900]={"Abundant Oily Blackmouth School",25,{[0]="BYVE5WBUaE6vBt3FAKBwCE/ZBjRFBDBgDFDkBpkFEnBoCFFJBo2FCrBegFDYBuzFAbBrCFADBYwFAxBTdE7kBYXFABBptFBPBhMFDgBSaE+CBWIE5kBSsE8nBTKFBK"}}
 t[180901]={"Bloodsail Wreckage",25,{[0]="BSaE+CBxTE94Bt3FAKBiiFC/BegFDYBscFAbBw9E+bBxoE5HBXHE/yBwCE/ZBhMFDgBo2FCrBdkFB3ByZE67BYVE5WBXfE/WBiHEzf"}}
 t[180902]={"Abundant Firefin Snapper School",25,{[0]="BWIE5kBRrFA0BTKFBKBjiExrBYwFAxBscFAbBrCFADByCE4LBdkFB3BegFDYBhMFDgBkgFEfBw9E+bBm6FEwBptFBPBSgE/gBbiFAmBt3FAKBXHE/yBYXFABBiiFC/BgDFDkBwCE/ZBo2FCr"}}
@@ -940,7 +940,7 @@ t[181876]={"Steam Pump Part",3,{[530]="FBEGLBFBFGMGFAkGOuFAhGNoFAAGOK"}}
 t[181889]={"Wanted Poster",2,{[530]="EYkB+6"}}
 t[181891]={"Blood Mushroom",3,{[530]="EasB7cEaCB7HEZpB9ZEYiB7GEX6B8PEXmB9GEWEB9LEV4B/xEWBCCYEUbCFOET0CBaETAB/7ERBCA+EPQCCHEPCCDwERjCHYESHCKMEP+CI8"}}
 t[181892]={"Aquatic Stinkhorn",3,{[530]="EXaB6OEVUB7+ETsB9lETFB95ERnB+hEQoB/A"}}
-t[181893]={"Ruinous Polyspore",3,{[530]="Ee3B74EeTB8IEeQB7OEciB6TEcGB7kEb6B8MEb1B7bEWhB4AEV7B4hEVHB5EEUWB4C"}}
+t[181893]={"Ruinous Polyspore",3,{[530]="Ee3B74EeTB8IEeQB7OEciB6TEb6B8MEb1B7bEWhB4AEV7B4hEVHB5EEUWB4C"},{[24]={[530]="EcGB7k"}}}
 t[181894]={"Fel Cone Fungus",3,{[530]="ET2CDbETyCE4ERjCFiEQ4CE6EQTCFGEQlCEYESrCDEEPVCEeET2CI3ES3CJ5EShCH0ERGCHUEPpCHqERHCKBERBCKX"}}
 t[181897]={"Ysera's Tear",3,{[530]="En8B0lEoIB24ElwB4ZEjuB3aElUBz9"}}
 t[181898]={"Medical Supplies",3,{[530]="EXPCHMEX1CHWEXdCHrEXqCIGEXxCGvEWxCGvEXACGdEXkCHjEYYCG4EYGCIKEYdCILEX0CI2EYgCIwEXzCIREYICIpEXICG/EZKCHsEZBCHMEX2CHxEYFCHhEYHCHNEYrCHeEXmCG/EYXCGOEXcCGIEXRCI0EXkCJUEXWCH2EYGCG0EXpCGc"}}
@@ -1142,11 +1142,11 @@ t[185915]={"Netherwing Egg",3,{[530]="D3hE+SD3RE9MD3CE/oD27FAwD2WFAvD2RE/VD2LE9l
 t[185939]={"Nethermine Cargo",3,{[530]="DnLE7rDnaFCTDnlE+KDnnE7BDn9FD3Dn+E8BDoFFCzDoNFDSDodE+8DooE7BDovE/sDowFC3Do1E+TDo5E/cDpHE9wDpKE82DpZE+zDpcE7XDptE9jDpzE9ODpzE/lDp7FB3Dp/FAYDp/E+UDqME8ODqRE/3DqSFBFDrEE+6DrcFAy"}}
 t[185954]={"Hazzik's Package",3,{[530]="D71FoB"}}
 t[186266]={"Deserter Propaganda",3,{[1]="D4nDxi"}}
-t[186267]={"Pumpkin Shrine",2,{[189]="FUQFNl"}}
+t[186267]={"Pumpkin Shrine",2,nil,{[12]={[189]="FUQFNl"}}}
 t[186272]={"Tool Kit",3,{[1]="EOaD2D"}}
 t[186273]={"Damaged Diving Gear",3,{[1]="EOxD15"}}
 t[186301]={"Blackhoof Armaments",3,{[1]="ER1EIAERqEHHESBEH6ERfEHIESdEIHESqEHnES3EHxES3EHQESoEGfESbEGWESVEGaEQ+EGfERVEG5ESEEGcEPBEEhEPsEEbEPrEFMEP9EFzEQjEGVEQJEF3EQKEGF"}}
-t[186314]={"Loosely Turned Soil",2,{[189]="FUDFNk"}}
+t[186314]={"Loosely Turned Soil",2,nil,{[12]={[189]="FUDFNk"}}}
 t[186325]={"Darkclaw Guano",3}
 t[186329]={"Stonemaul Clan Banner",3,{[1]="DyvEKA"}}
 t[186390]={"Plague Container",3,{[571]="FTHDWcFTKDW6FSgDWDFS+DWSFTHDWLFSlDWGFS0DWOFSYDWeFSpDWrFTLDWZFS5DWAFSeDV8"}}
@@ -1198,15 +1198,15 @@ t[187032]={"The Frozen Heart of Isuldof",3,{[571]="E3pEEH"}}
 t[187033]={"The Staff of Storm's Fury",3,{[571]="FAVEBV"}}
 t[187039]={"Smuggled Mana Cell",3,{[530]="Fx0GYYFx5GYuFx7GXXFyAGXGFyJGZBFyOGYiFyOGWaFyZGV8FydGXhFygGYFFyqGU4FysGZHFywGVwFy1GUzFy3GVLFy6GWsFzKGX1FzVGUxFzWGY3FzWGVGFzeGWwFzfGWWFzfGZCFzmGXmFzuGWYFzwGYwFz1GXDF0CGW5F0FGYLF0GGVPF0PGVxF0YGWqF0bGYLF0jGX4F0wGW/F1jGW9F1jGXtF1wGWaF13GXuF13GV4F17GWoF2YGXlF2kGVJF2mGXgF2uGWZF28GXFF3CGWdF3KGVGF3LGUtF3hGVSF3oGT0F3sGUTF2nGXeF18GWsF12GXvF0hGWqFz6GXXF0CGYMFzoGXkFzwGYyFzWGY7FypGZHFyGGY9FyhGX8FyvGU1"}}
 t[187072]={"Razorthorn Root",3}
-t[187236]={"Winter Veil Gift",2,{[0]="DrsEpM",[1]="FR8Dzk"}}
+t[187236]={"Winter Veil Gift",2,nil,{[52]={[0]="DrsEpM",[1]="FR8Dzk"}}}
 t[187238]={"Sorlof's Booty",3}
 t[187264]={"Darkspine Ore Chest",3,{[530]="HxYDGNHxpDGvHxsDGLHx7DGPHyhDHAHyhDF5HyrDFuHyxDF7HyxDGjHzJDGKHzRDGkHzrDGYHz1DGXH0ZDGhH0qDFgH0sDGVH02DFaH08DFRH1bDE9H1dDFBH1mDFfH1tDE8H2BDFVH2IDFRH2WDFGH2XDFNH4HDFzH4ODFxH4YDFlH4mDGWH4oDFMH4wDFBH4zDFPH40DGqH5GDFgH5SDGiH5bDGRH5gDE0H5tDExH5uDFWH52DFvH55DF6H6fDFAH6lDFHH6mDGFH6oDE/H6uDGhH6uDF9H62DEDH65DEyH66DD6H7CDD0H7FDEuH7eDDzH7gDFoH7pDDyH76DE2H77DEsH8LDD/H8ODEFH8UDENH8UDEsH8XDE1H8aDEuH8bDFuH8kDFrHxNDGVHxdDGLHxlDGAHxxDGJHyEDGaHygDF5HynDFuHzwDGUH0qDFkH00DFeH04DFSH1gDFCH1nDFAH2YDFGH4LDFxH4RDFtH4VDFmH4tDFQH42DFHH5oDEyH5zDExH51DFxH51DF4H58DFqH6mDE9H6qDF+H61DD/H7ADD5H7dDD7H7qDD7H8PDELH8YDEsH8hDFq"}}
 t[187273]={"Suspicious Hoofprint",2,{[1]="D+rEQ6"}}
 t[187333]={"Bloodberry Bush",3,{[530]="H5GDFnH5nDFPH64DEmH7HDUQH7VDG4H7cDS4H7gDTiH77DEqH79DR0H8DDR9H8LDTtH8NDUwH8aDMkH8kDSrH8sDUjH9CDRQH9IDRsH9MDT5H9NDRBH9RDSdH9XDNJH9ZDMPH9fDO8H9lDS2H9mDRJH9xDNmH90DQHH91DMDH92DPpH94DMrH98DQNH+MDSHH+PDT5H+SDOkH+XDOnH+gDTyH+iDQaH+iDMtH+mDPFH+vDQgH+wDRhH+0DOOH/CDTxH/PDSkH/PDOHH/UDPEH/YDOZH/eDQCH/oDQLH/sDR/H/sDQUH/wDT9H/3DRPH/+DPMIACDQ3IALDOTIATDQuIAUDSsIAYDO9IAqDTkIArDPTIBCDR9IBMDPuIBQDQ4IBhDOuIBhDSnIBjDGVIBmDO9IBrDPWIBwDHmIB0DPCIB6DOyIB9DHjICCDR0ICUDQCICfDQdICjDOyICoDSEICyDRLIDLDQiIDSDOUIDbDO1IDcDRNIDfDR7IDgDPgIDhDSWIDkDNuIDlDRyIDmDNNID6DQJID7DRgID9DOOIEfDOCIEjDNuIDvDQAICODR4IAYDTsH9ODT6IDfDPeH+tDS0H6+DUR"}}
 t[187367]={"Winterfin Clam",3,{[571]="F9kGZgF8qGYsF8dGZ4F7xGXmF8jGZMF7NGXSF81GZkF8+GZFF9PGZWF6vGXeF8AGY6F7eGX0F7VGXeF8TGY4F8TGYVF62GXvF8OGZRF6kGauF8NGb4F3mGdhF3GGdnF2kGdWF19GcUF6eGY9F2NGb+F7iGY2F5RGaEF3PGaoF3dGa2F3fGbXF2rGa/F3OGcQF30GaYF4VGafF5WGajF6cGbTF8LGakF8JGZ1F7MGY0F71GZeF7kGZgF7iGb5F71GbBF75GcIF8FGbPF7TGcgF7EGbkF6EGbMF55GbGF7OGbtF7aGcpF6sGZ6F65GZHF6mGZ2F6sGZFF5mGZGF5qGY6F5pGZYF6FGY6"}}
 t[187381]={"The Ancient Armor of the Kvaldir",3,{[571]="E6pDVa"}}
-t[187559]={"Horde Bonfire",2,{[0]="FBrFN1"}}
-t[187564]={"Alliance Bonfire",2,{[0]="CR/FI/"}}
+t[187559]={"Horde Bonfire",2,nil,{[1]={[0]="FBrFN1"}}}
+t[187564]={"Alliance Bonfire",2,nil,{[1]={[0]="CR/FI/"}}}
 t[187565]={"Elder Atkanok",2,{[571]="FvgGNN"}}
 end f() end
 do local function f()
@@ -1232,7 +1232,7 @@ t[187689]={"Crafty's Stuff",3,{[571]="F+TGM7F+1GLNF+PGNnF9hGLTF9mGNDF+MGNcF+XGM2
 t[187697]={"Crafty's Tools",3,{[571]="F3JGEa"}}
 t[187851]={"Cultist Shrine",2,{[571]="FbhGKl"}}
 t[187875]={"Salrand's Lockbox",3}
-t[187882]={"Ice Stone",2,{[547]="E3aE1+"}}
+t[187882]={"Ice Stone",2,nil,{[1]={[547]="E3aE1+"}}}
 t[187885]={"Gurgleboggle's Bauble",3,{[571]="F0BF3h"}}
 t[187886]={"Burblegobble's Bauble",3,{[571]="FsyGAt"}}
 t[187892]={"Ice Chest",3}
@@ -1243,66 +1243,66 @@ t[187900]={"Fizzcrank Spare Parts",3,{[571]="F6DGFfF4FGETF41GFvF6YGG5F52GJeF4SGD
 t[187901]={"Fizzcrank Spare Parts",3,{[571]="F6hGDaF3lGG6F5lGExF66GHYF67GJVF7YGH0F6XGF0F5vGIRF7ZGI9F35GFzF3pGFAF4/GE+F5SGH+F6XGI+F78GGY"}}
 t[187902]={"Bloodspore Carpel",3,{[571]="FfkGQhFewGQLFeyGQeFe7GO2FerGPQFf0GQXFeQGPsFfcGP9FgZGP4FfsGPQFgUGPhFg8GPqFnVGQnFnhGP9FnrGP1Fj/GOtFlQGOfFlTGOKFkrGOnFm7GNrFmhGPlFliGP8FltGOxFmNGPyFl8GNR"}}
 t[187905]={"Massive Glowing Egg",2,{[571]="FhlGSs"}}
-t[187914]={"Alliance Bonfire",2,{[0]="ElkEOr"}}
-t[187916]={"Alliance Bonfire",2,{[1]="FgfEw+"}}
-t[187917]={"Alliance Bonfire",2,{[530]="D2gB4C"}}
-t[187919]={"Alliance Bonfire",2,{[530]="FYEGfU"}}
-t[187920]={"Alliance Bonfire",2,{[0]="CNYEGO"}}
-t[187921]={"Alliance Bonfire",2,{[530]="EVZB+m"}}
-t[187922]={"Alliance Bonfire",2,{[0]="C3mEPe"}}
-t[187923]={"Alliance Bonfire",2,{[1]="GbYFAh"}}
-t[187924]={"Alliance Bonfire",2,{[1]="E3oFMX"}}
-t[187925]={"Alliance Bonfire",2,{[0]="DkDEw0"}}
-t[187926]={"Alliance Bonfire",2,{[0]="CRPEmm"}}
-t[187927]={"Alliance Bonfire",2,{[1]="ECoD2Y"}}
-t[187928]={"Alliance Bonfire",2,{[0]="CluE5G"}}
-t[187929]={"Alliance Bonfire",2,{[1]="DzvFu9"}}
-t[187930]={"Alliance Bonfire",2,{[530]="EwPFdD"}}
-t[187931]={"Alliance Bonfire",2,{[0]="EvEEv+"}}
-t[187932]={"Alliance Bonfire",2,{[0]="DmvELT"}}
-t[187933]={"Alliance Bonfire",2,{[530]="ERCGug"}}
-t[187934]={"Alliance Bonfire",2,{[0]="ClGEXi"}}
-t[187935]={"Alliance Bonfire",2,{[530]="D64FYh"}}
-t[187936]={"Alliance Bonfire",2,{[1]="HRTFIb"}}
-t[187937]={"Alliance Bonfire",2,{[530]="EJoF5c"}}
-t[187938]={"Alliance Bonfire",2,{[0]="E7cEXL"}}
-t[187939]={"Alliance Bonfire",2,{[0]="FIHEhy"}}
-t[187940]={"Alliance Bonfire",2,{[0]="ECoEp2"}}
-t[187941]={"Alliance Bonfire",2,{[530]="E7cGWp"}}
-t[187942]={"Alliance Bonfire",2,{[530]="FpQFzG"}}
-t[187943]={"Alliance Bonfire",2,{[1]="DOuFAv"}}
-t[187944]={"Alliance Bonfire",2,{[0]="BZQE5e"}}
-t[187945]={"Alliance Bonfire",2,{[1]="DHvD8N"}}
-t[187946]={"Alliance Bonfire",2,{[1]="GjsDuB"}}
-t[187947]={"Horde Bonfire",2,{[0]="EmxEBU"}}
-t[187948]={"Horde Bonfire",2,{[1]="FX/ET+"}}
-t[187949]={"Horde Bonfire",2,{[530]="FmHFyD"}}
-t[187950]={"Horde Bonfire",2,{[1]="DLHFG3"}}
-t[187951]={"Horde Bonfire",2,{[0]="BX3E6U"}}
-t[187952]={"Horde Bonfire",2,{[1]="DJND/X"}}
-t[187953]={"Horde Bonfire",2,{[1]="GjoDxM"}}
-t[187954]={"Horde Bonfire",2,{[0]="DPwEWH"}}
-t[187955]={"Horde Bonfire",2,{[530]="FcCGYV"}}
-t[187956]={"Horde Bonfire",2,{[0]="DB0EX5"}}
-t[187957]={"Horde Bonfire",2,{[1]="EbaFoQ"}}
-t[187958]={"Horde Bonfire",2,{[1]="E6yDu2"}}
-t[187959]={"Horde Bonfire",2,{[1]="EH5EN+"}}
-t[187960]={"Horde Bonfire",2,{[530]="HLLDOs"}}
-t[187961]={"Horde Bonfire",2,{[1]="DxDE+3"}}
-t[187962]={"Horde Bonfire",2,{[530]="GwuDNr"}}
-t[187963]={"Horde Bonfire",2,{[530]="E5JFg7"}}
-t[187964]={"Horde Bonfire",2,{[0]="E2ZEr9"}}
-t[187965]={"Horde Bonfire",2,{[1]="EUHEuu"}}
-t[187966]={"Horde Bonfire",2,{[530]="EllGtS"}}
-t[187967]={"Horde Bonfire",2,{[530]="EIsFdv"}}
-t[187968]={"Horde Bonfire",2,{[1]="FHZFEp"}}
-t[187969]={"Horde Bonfire",2,{[0]="CXFEE+"}}
-t[187970]={"Horde Bonfire",2,{[530]="EQmF7W"}}
-t[187971]={"Horde Bonfire",2,{[1]="E0PEO5"}}
-t[187972]={"Horde Bonfire",2,{[0]="ExgDxw"}}
-t[187973]={"Horde Bonfire",2,{[1]="DiWEUk"}}
-t[187974]={"Horde Bonfire",2,{[0]="FcHE/o"}}
-t[187975]={"Horde Bonfire",2,{[530]="E7pGwn"}}
+t[187914]={"Alliance Bonfire",2,nil,{[1]={[0]="ElkEOr"}}}
+t[187916]={"Alliance Bonfire",2,nil,{[1]={[1]="FgfEw+"}}}
+t[187917]={"Alliance Bonfire",2,nil,{[1]={[530]="D2gB4C"}}}
+t[187919]={"Alliance Bonfire",2,nil,{[1]={[530]="FYEGfU"}}}
+t[187920]={"Alliance Bonfire",2,nil,{[1]={[0]="CNYEGO"}}}
+t[187921]={"Alliance Bonfire",2,nil,{[1]={[530]="EVZB+m"}}}
+t[187922]={"Alliance Bonfire",2,nil,{[1]={[0]="C3mEPe"}}}
+t[187923]={"Alliance Bonfire",2,nil,{[1]={[1]="GbYFAh"}}}
+t[187924]={"Alliance Bonfire",2,nil,{[1]={[1]="E3oFMX"}}}
+t[187925]={"Alliance Bonfire",2,nil,{[1]={[0]="DkDEw0"}}}
+t[187926]={"Alliance Bonfire",2,nil,{[1]={[0]="CRPEmm"}}}
+t[187927]={"Alliance Bonfire",2,nil,{[1]={[1]="ECoD2Y"}}}
+t[187928]={"Alliance Bonfire",2,nil,{[1]={[0]="CluE5G"}}}
+t[187929]={"Alliance Bonfire",2,nil,{[1]={[1]="DzvFu9"}}}
+t[187930]={"Alliance Bonfire",2,nil,{[1]={[530]="EwPFdD"}}}
+t[187931]={"Alliance Bonfire",2,nil,{[1]={[0]="EvEEv+"}}}
+t[187932]={"Alliance Bonfire",2,nil,{[1]={[0]="DmvELT"}}}
+t[187933]={"Alliance Bonfire",2,nil,{[1]={[530]="ERCGug"}}}
+t[187934]={"Alliance Bonfire",2,nil,{[1]={[0]="ClGEXi"}}}
+t[187935]={"Alliance Bonfire",2,nil,{[1]={[530]="D64FYh"}}}
+t[187936]={"Alliance Bonfire",2,nil,{[1]={[1]="HRTFIb"}}}
+t[187937]={"Alliance Bonfire",2,nil,{[1]={[530]="EJoF5c"}}}
+t[187938]={"Alliance Bonfire",2,nil,{[1]={[0]="E7cEXL"}}}
+t[187939]={"Alliance Bonfire",2,nil,{[1]={[0]="FIHEhy"}}}
+t[187940]={"Alliance Bonfire",2,nil,{[1]={[0]="ECoEp2"}}}
+t[187941]={"Alliance Bonfire",2,nil,{[1]={[530]="E7cGWp"}}}
+t[187942]={"Alliance Bonfire",2,nil,{[1]={[530]="FpQFzG"}}}
+t[187943]={"Alliance Bonfire",2,nil,{[1]={[1]="DOuFAv"}}}
+t[187944]={"Alliance Bonfire",2,nil,{[1]={[0]="BZQE5e"}}}
+t[187945]={"Alliance Bonfire",2,nil,{[1]={[1]="DHvD8N"}}}
+t[187946]={"Alliance Bonfire",2,nil,{[1]={[1]="GjsDuB"}}}
+t[187947]={"Horde Bonfire",2,nil,{[1]={[0]="EmxEBU"}}}
+t[187948]={"Horde Bonfire",2,nil,{[1]={[1]="FX/ET+"}}}
+t[187949]={"Horde Bonfire",2,nil,{[1]={[530]="FmHFyD"}}}
+t[187950]={"Horde Bonfire",2,nil,{[1]={[1]="DLHFG3"}}}
+t[187951]={"Horde Bonfire",2,nil,{[1]={[0]="BX3E6U"}}}
+t[187952]={"Horde Bonfire",2,nil,{[1]={[1]="DJND/X"}}}
+t[187953]={"Horde Bonfire",2,nil,{[1]={[1]="GjoDxM"}}}
+t[187954]={"Horde Bonfire",2,nil,{[1]={[0]="DPwEWH"}}}
+t[187955]={"Horde Bonfire",2,nil,{[1]={[530]="FcCGYV"}}}
+t[187956]={"Horde Bonfire",2,nil,{[1]={[0]="DB0EX5"}}}
+t[187957]={"Horde Bonfire",2,nil,{[1]={[1]="EbaFoQ"}}}
+t[187958]={"Horde Bonfire",2,nil,{[1]={[1]="E6yDu2"}}}
+t[187959]={"Horde Bonfire",2,nil,{[1]={[1]="EH5EN+"}}}
+t[187960]={"Horde Bonfire",2,nil,{[1]={[530]="HLLDOs"}}}
+t[187961]={"Horde Bonfire",2,nil,{[1]={[1]="DxDE+3"}}}
+t[187962]={"Horde Bonfire",2,nil,{[1]={[530]="GwuDNr"}}}
+t[187963]={"Horde Bonfire",2,nil,{[1]={[530]="E5JFg7"}}}
+t[187964]={"Horde Bonfire",2,nil,{[1]={[0]="E2ZEr9"}}}
+t[187965]={"Horde Bonfire",2,nil,{[1]={[1]="EUHEuu"}}}
+t[187966]={"Horde Bonfire",2,nil,{[1]={[530]="EllGtS"}}}
+t[187967]={"Horde Bonfire",2,nil,{[1]={[530]="EIsFdv"}}}
+t[187968]={"Horde Bonfire",2,nil,{[1]={[1]="FHZFEp"}}}
+t[187969]={"Horde Bonfire",2,nil,{[1]={[0]="CXFEE+"}}}
+t[187970]={"Horde Bonfire",2,nil,{[1]={[530]="EQmF7W"}}}
+t[187971]={"Horde Bonfire",2,nil,{[1]={[1]="E0PEO5"}}}
+t[187972]={"Horde Bonfire",2,nil,{[1]={[0]="ExgDxw"}}}
+t[187973]={"Horde Bonfire",2,nil,{[1]={[1]="DiWEUk"}}}
+t[187974]={"Horde Bonfire",2,nil,{[1]={[0]="FcHE/o"}}}
+t[187975]={"Horde Bonfire",2,nil,{[1]={[530]="E7pGwn"}}}
 t[187980]={"First Aid Supplies",3,{[571]="FbbGKo"}}
 t[187981]={"Wolf Droppings",3}
 t[188015]={"Shipment of Animal Parts",3,{[571]="FjEGKBFf2GIgFeOGHOFgpGIbFiNGJa"}}
@@ -1380,7 +1380,7 @@ t[189291]={"Scrying Orb",3,{[571]="Fx3EsF"}}
 t[189293]={"The Diary of High General Abbendis",3,{[571]="FioE1W"}}
 t[189295]={"Murkweed",3,{[571]="FpLEhKFkYEhfFk3EhfFjuEhvFjXEiPFj9EicFkDEiFFkiEiDFniEjmFqPEjQFl4EiQFpGEicFoqEhgFpKEi9FoHEi5Fn2EhKFodEiZ"}}
 t[189298]={"Cedar Chest",3,{[571]="FrBEaH"}}
-t[189303]={"Candy Bucket",2,{[0]="CknE4x"}}
+t[189303]={"Candy Bucket",2,nil,{[12]={[0]="CknE4x"}}}
 t[189306]={"Forgotten Treasure",3,{[571]="FkIElcFkuEnhFkJEqAFlrEktFmhElbFkWEpuFnZErJFlAEqpFkfEq0Fk+EpwFlVEqjFk+EmGFnDEnaFmkEpYFkqEofFlpEmnFlPEnaFkdEmZFkrEpVFk8Eoo"}}
 t[189311]={"Flesh-bound Tome",2,{[571]="FxEEsS"}}
 t[189313]={"Wolfsbane Root",10,{[571]="F6UEQkF7MEPfF7fEPtF8zEPZF7gEPLF71EOeF8EEPZF7QEOlF8iEPCF7hEOuF7NETIF6dEPJF5uEPHF6IEPGF6TETlF6nES7F56ETBF5uEP3F5+EQFF5lERjF5SEQuF6GEQ+F5gESa"}}
@@ -1395,85 +1395,85 @@ t[189990]={"Dark Iron Mole Machine Wreckage",2}
 t[189992]={"Ruby Acorn",3,{[571]="F04FHaF1TFHvFz1FHUF0oFGBFz2FH4FzbFHcFzXFHsFz5FIDFzbFHEFzFFGsF1QFGhFy2FGjF0lFIPFzLFILFyJFHYFwyFJAFzDFIsFyhFGsFzxFJoFyaFIg"}}
 t[190020]={"Wanted!",2,{[571]="FxkEtZ"}}
 t[190032]={"Wintergarde Munitions Crate",3,{[571]="FyBEjFFzBEh1FzFEi0FzjEjNFznEiRF1UEnkF1JEnEF1FEo9FyiEisFyOEh/F0JEkGFy8EjqFxXEibFxhEjQFwaEiWFyZElGFv4EjiFwqEjFFx8Ej3FwnEkHFysEkWFxHEiRFzZEnqFzmEnMFx+EoPFz3EnmFxlEnrFykEn/Fw3EmNFx6EnOFzPElAFzAElhFw/EmCF0KEogFxZEkWFxEEk7FzHEnG"}}
-t[190034]={"Candy Bucket",2,{[1]="HRoFH3"}}
-t[190035]={"Candy Bucket",2,{[1]="Fj7Exu"}}
-t[190036]={"Candy Bucket",2,{[0]="DhBEwN"}}
-t[190037]={"Candy Bucket",2,{[530]="D4DB1m"}}
-t[190038]={"Candy Bucket",2,{[1]="HWtFbR"}}
-t[190039]={"Candy Bucket",2,{[0]="Ds6ErF"}}
-t[190040]={"Candy Bucket",2,{[0]="Ct8FDA"}}
-t[190041]={"Candy Bucket",2,{[530]="D+ECB0"}}
-t[190042]={"Candy Bucket",2,{[1]="GcqFAk"}}
-t[190043]={"Candy Bucket",2,{[0]="DkcEKC"}}
-t[190044]={"Candy Bucket",2,{[0]="D8rErb"}}
-t[190045]={"Candy Bucket",2,{[530]="EYRB+s"}}
-t[190046]={"Candy Bucket",2,{[0]="CoXEWx"}}
-t[190047]={"Candy Bucket",2,{[0]="CSCFKt"}}
-t[190048]={"Candy Bucket",2,{[0]="CUPEmZ"}}
-t[190049]={"Candy Bucket",2,{[0]="ErFEvm"}}
-t[190050]={"Candy Bucket",2,{[1]="Fi0FQH"}}
-t[190051]={"Candy Bucket",2,{[1]="E8fFMD"}}
-t[190052]={"Candy Bucket",2,{[1]="D/+Dyp"}}
-t[190053]={"Candy Bucket",2,{[1]="D0EFr8"}}
-t[190054]={"Candy Bucket",2,{[0]="E+xEXa"}}
-t[190055]={"Candy Bucket",2,{[530]="EtYFjS"}}
-t[190056]={"Candy Bucket",2,{[530]="E8FF8K"}}
-t[190057]={"Candy Bucket",2,{[530]="E9HGXz"}}
-t[190058]={"Candy Bucket",2,{[530]="FJCGrp"}}
-t[190059]={"Candy Bucket",2,{[530]="EK8F3b"}}
-t[190060]={"Candy Bucket",2,{[530]="ENfGqm"}}
-t[190061]={"Candy Bucket",2,{[530]="FZXGkW"}}
-t[190062]={"Candy Bucket",2,{[530]="FW6GO+"}}
-t[190063]={"Candy Bucket",2,{[530]="D4rFat"}}
-t[190064]={"Candy Bucket",2,{[1]="E92DvQ"}}
-t[190065]={"Candy Bucket",2,{[1]="ETkEzG"}}
-t[190066]={"Candy Bucket",2,{[0]="Fb7E8V"}}
-t[190067]={"Candy Bucket",2,{[530]="HMeDNT"}}
-t[190068]={"Candy Bucket",2,{[530]="HAmDQw"}}
-t[190069]={"Candy Bucket",2,{[1]="FSADzE"}}
-t[190070]={"Candy Bucket",2,{[1]="EkKE5J"}}
-t[190071]={"Candy Bucket",2,{[0]="FSGE7/"}}
-t[190072]={"Candy Bucket",2,{[530]="HP5DFd"}}
-t[190073]={"Candy Bucket",2,{[530]="HN+DHs"}}
-t[190074]={"Candy Bucket",2,{[0]="FAeFSG"}}
-t[190075]={"Candy Bucket",2,{[530]="GutDM2"}}
-t[190076]={"Candy Bucket",2,{[1]="EyIEPN"}}
-t[190077]={"Candy Bucket",2,{[1]="ETVEZV"}}
-t[190078]={"Candy Bucket",2,{[0]="E4cEpu"}}
-t[190079]={"Candy Bucket",2,{[1]="FdIEQb"}}
-t[190080]={"Candy Bucket",2,{[1]="FGfFHC"}}
-t[190081]={"Candy Bucket",2,{[1]="Di7ESB"}}
-t[190082]={"Candy Bucket",2,{[0]="EqPEBZ"}}
-t[190083]={"Candy Bucket",2,{[1]="EflFpv"}}
-t[190084]={"Candy Bucket",2,{[0]="B2QE7z"}}
-t[190085]={"Candy Bucket",2,{[1]="EG/ELG"}}
-t[190086]={"Candy Bucket",2,{[0]="CUoEFn"}}
-t[190087]={"Candy Bucket",2,{[0]="DQjEW7"}}
-t[190088]={"Candy Bucket",2,{[1]="Dy2E8R"}}
-t[190089]={"Candy Bucket",2,{[0]="EuwDw3"}}
-t[190090]={"Candy Bucket",2,{[530]="E7gFhO"}}
-t[190091]={"Candy Bucket",2,{[530]="EvpF5X"}}
-t[190096]={"Candy Bucket",2,{[530]="E8GG0g"}}
-t[190097]={"Candy Bucket",2,{[530]="EPeF+E"}}
-t[190098]={"Candy Bucket",2,{[530]="ElUGoc"}}
-t[190099]={"Candy Bucket",2,{[530]="Fd/GVb"}}
-t[190100]={"Candy Bucket",2,{[530]="FbQGCH"}}
-t[190101]={"Candy Bucket",2,{[530]="EKNFgg"}}
-t[190102]={"Candy Bucket",2,{[1]="EoGD/N"}}
-t[190103]={"Candy Bucket",2,{[0]="BWoFAO"}}
-t[190104]={"Candy Bucket",2,{[1]="DwOEG7"}}
-t[190105]={"Candy Bucket",2,{[1]="DIrD8i"}}
-t[190106]={"Candy Bucket",2,{[1]="GhGDvh"}}
-t[190107]={"Candy Bucket",2,{[1]="DNMFD8"}}
-t[190108]={"Candy Bucket",2,{[0]="FccDk8"}}
-t[190109]={"Candy Bucket",2,{[530]="E1zGO7"}}
-t[190110]={"Candy Bucket",2,{[530]="EazGSm"}}
-t[190111]={"Candy Bucket",2,{[530]="EWUGM4"}}
-t[190112]={"Candy Bucket",2,{[530]="FnuGNZ"}}
-t[190113]={"Candy Bucket",2,{[530]="FoVFyS"}}
-t[190114]={"Candy Bucket",2,{[530]="F4zFod"}}
-t[190115]={"Candy Bucket",2,{[530]="EJ7FGG"}}
-t[190116]={"Candy Bucket",2,{[530]="D3zFKF"}}
+t[190034]={"Candy Bucket",2,nil,{[12]={[1]="HRoFH3"}}}
+t[190035]={"Candy Bucket",2,nil,{[12]={[1]="Fj7Exu"}}}
+t[190036]={"Candy Bucket",2,nil,{[12]={[0]="DhBEwN"}}}
+t[190037]={"Candy Bucket",2,nil,{[12]={[530]="D4DB1m"}}}
+t[190038]={"Candy Bucket",2,nil,{[12]={[1]="HWtFbR"}}}
+t[190039]={"Candy Bucket",2,nil,{[12]={[0]="Ds6ErF"}}}
+t[190040]={"Candy Bucket",2,nil,{[12]={[0]="Ct8FDA"}}}
+t[190041]={"Candy Bucket",2,nil,{[12]={[530]="D+ECB0"}}}
+t[190042]={"Candy Bucket",2,nil,{[12]={[1]="GcqFAk"}}}
+t[190043]={"Candy Bucket",2,nil,{[12]={[0]="DkcEKC"}}}
+t[190044]={"Candy Bucket",2,nil,{[12]={[0]="D8rErb"}}}
+t[190045]={"Candy Bucket",2,nil,{[12]={[530]="EYRB+s"}}}
+t[190046]={"Candy Bucket",2,nil,{[12]={[0]="CoXEWx"}}}
+t[190047]={"Candy Bucket",2,nil,{[12]={[0]="CSCFKt"}}}
+t[190048]={"Candy Bucket",2,nil,{[12]={[0]="CUPEmZ"}}}
+t[190049]={"Candy Bucket",2,nil,{[12]={[0]="ErFEvm"}}}
+t[190050]={"Candy Bucket",2,nil,{[12]={[1]="Fi0FQH"}}}
+t[190051]={"Candy Bucket",2,nil,{[12]={[1]="E8fFMD"}}}
+t[190052]={"Candy Bucket",2,nil,{[12]={[1]="D/+Dyp"}}}
+t[190053]={"Candy Bucket",2,nil,{[12]={[1]="D0EFr8"}}}
+t[190054]={"Candy Bucket",2,nil,{[12]={[0]="E+xEXa"}}}
+t[190055]={"Candy Bucket",2,nil,{[12]={[530]="EtYFjS"}}}
+t[190056]={"Candy Bucket",2,nil,{[12]={[530]="E8FF8K"}}}
+t[190057]={"Candy Bucket",2,nil,{[12]={[530]="E9HGXz"}}}
+t[190058]={"Candy Bucket",2,nil,{[12]={[530]="FJCGrp"}}}
+t[190059]={"Candy Bucket",2,nil,{[12]={[530]="EK8F3b"}}}
+t[190060]={"Candy Bucket",2,nil,{[12]={[530]="ENfGqm"}}}
+t[190061]={"Candy Bucket",2,nil,{[12]={[530]="FZXGkW"}}}
+t[190062]={"Candy Bucket",2,nil,{[12]={[530]="FW6GO+"}}}
+t[190063]={"Candy Bucket",2,nil,{[12]={[530]="D4rFat"}}}
+t[190064]={"Candy Bucket",2,nil,{[12]={[1]="E92DvQ"}}}
+t[190065]={"Candy Bucket",2,nil,{[12]={[1]="ETkEzG"}}}
+t[190066]={"Candy Bucket",2,nil,{[12]={[0]="Fb7E8V"}}}
+t[190067]={"Candy Bucket",2,nil,{[12]={[530]="HMeDNT"}}}
+t[190068]={"Candy Bucket",2,nil,{[12]={[530]="HAmDQw"}}}
+t[190069]={"Candy Bucket",2,nil,{[12]={[1]="FSADzE"}}}
+t[190070]={"Candy Bucket",2,nil,{[12]={[1]="EkKE5J"}}}
+t[190071]={"Candy Bucket",2,nil,{[12]={[0]="FSGE7/"}}}
+t[190072]={"Candy Bucket",2,nil,{[12]={[530]="HP5DFd"}}}
+t[190073]={"Candy Bucket",2,nil,{[12]={[530]="HN+DHs"}}}
+t[190074]={"Candy Bucket",2,nil,{[12]={[0]="FAeFSG"}}}
+t[190075]={"Candy Bucket",2,nil,{[12]={[530]="GutDM2"}}}
+t[190076]={"Candy Bucket",2,nil,{[12]={[1]="EyIEPN"}}}
+t[190077]={"Candy Bucket",2,nil,{[12]={[1]="ETVEZV"}}}
+t[190078]={"Candy Bucket",2,nil,{[12]={[0]="E4cEpu"}}}
+t[190079]={"Candy Bucket",2,nil,{[12]={[1]="FdIEQb"}}}
+t[190080]={"Candy Bucket",2,nil,{[12]={[1]="FGfFHC"}}}
+t[190081]={"Candy Bucket",2,nil,{[12]={[1]="Di7ESB"}}}
+t[190082]={"Candy Bucket",2,nil,{[12]={[0]="EqPEBZ"}}}
+t[190083]={"Candy Bucket",2,nil,{[12]={[1]="EflFpv"}}}
+t[190084]={"Candy Bucket",2,nil,{[12]={[0]="B2QE7z"}}}
+t[190085]={"Candy Bucket",2,nil,{[12]={[1]="EG/ELG"}}}
+t[190086]={"Candy Bucket",2,nil,{[12]={[0]="CUoEFn"}}}
+t[190087]={"Candy Bucket",2,nil,{[12]={[0]="DQjEW7"}}}
+t[190088]={"Candy Bucket",2,nil,{[12]={[1]="Dy2E8R"}}}
+t[190089]={"Candy Bucket",2,nil,{[12]={[0]="EuwDw3"}}}
+t[190090]={"Candy Bucket",2,nil,{[12]={[530]="E7gFhO"}}}
+t[190091]={"Candy Bucket",2,nil,{[12]={[530]="EvpF5X"}}}
+t[190096]={"Candy Bucket",2,nil,{[12]={[530]="E8GG0g"}}}
+t[190097]={"Candy Bucket",2,nil,{[12]={[530]="EPeF+E"}}}
+t[190098]={"Candy Bucket",2,nil,{[12]={[530]="ElUGoc"}}}
+t[190099]={"Candy Bucket",2,nil,{[12]={[530]="Fd/GVb"}}}
+t[190100]={"Candy Bucket",2,nil,{[12]={[530]="FbQGCH"}}}
+t[190101]={"Candy Bucket",2,nil,{[12]={[530]="EKNFgg"}}}
+t[190102]={"Candy Bucket",2,nil,{[12]={[1]="EoGD/N"}}}
+t[190103]={"Candy Bucket",2,nil,{[12]={[0]="BWoFAO"}}}
+t[190104]={"Candy Bucket",2,nil,{[12]={[1]="DwOEG7"}}}
+t[190105]={"Candy Bucket",2,nil,{[12]={[1]="DIrD8i"}}}
+t[190106]={"Candy Bucket",2,nil,{[12]={[1]="GhGDvh"}}}
+t[190107]={"Candy Bucket",2,nil,{[12]={[1]="DNMFD8"}}}
+t[190108]={"Candy Bucket",2,nil,{[12]={[0]="FccDk8"}}}
+t[190109]={"Candy Bucket",2,nil,{[12]={[530]="E1zGO7"}}}
+t[190110]={"Candy Bucket",2,nil,{[12]={[530]="EazGSm"}}}
+t[190111]={"Candy Bucket",2,nil,{[12]={[530]="EWUGM4"}}}
+t[190112]={"Candy Bucket",2,nil,{[12]={[530]="FnuGNZ"}}}
+t[190113]={"Candy Bucket",2,nil,{[12]={[530]="FoVFyS"}}}
+t[190114]={"Candy Bucket",2,nil,{[12]={[530]="F4zFod"}}}
+t[190115]={"Candy Bucket",2,nil,{[12]={[530]="EJ7FGG"}}}
+t[190116]={"Candy Bucket",2,nil,{[12]={[530]="D3zFKF"}}}
 t[190127]={"Thel'zan's Phylactery",3}
 t[190189]={"Onslaught Map",3,{[571]="F5VEkc"}}
 t[190208]={"Dull Carving Knife",3,{[571]="F0kEZl"}}
@@ -1580,13 +1580,13 @@ t[191840]={"Plagued Proto-Drake Egg",10,{[571]="GsaE8XGsZE8VGsbE8VGsXE8UGsXE8WGs
 t[191843]={"Dried Gnoll Rations",3,{[571]="GYSEzmGaeEulGapEuoGZ3EuZGZyEupGZsEubGaJEuiGajEuJGYiEyHGYcExyGYCEyDGYDEx4"}}
 t[191844]={"Enchanted Earth",3,{[571]="G94EwvG+DE0YG+dE3EHBLE4qG+0E6QG/AE7xG/EE8wHBNE9ZHANE+HHB1E5nHBcE3cHBmE1yHCFE1zHAbEwaG+hEy4HCPE6iHCEE84G/SE5CG91E5kG+FE9UG9nE9bG+PE0B"}}
 t[191845]={"Enchanted Earth",3,{[571]="G/eE1HG+QE3hG/SE5CG/HE55G+kE5yG+EE4WG/OE9rG+9E9YHB2E01HCrE6lG//E2/G91E3dG+iE6xG+SE9eG/YE2NHANE0g"}}
-t[191878]={"Candy Bucket",2,{[571]="GSkEA1"}}
-t[191879]={"Candy Bucket",2,{[571]="GN+EPP"}}
-t[191880]={"Candy Bucket",2,{[571]="FrSEWB"}}
-t[191881]={"Candy Bucket",2,{[571]="F1ADxi"}}
-t[191882]={"Candy Bucket",2,{[571]="FtxEM9"}}
-t[191883]={"Candy Bucket",2,{[571]="GASD2P"}}
-t[192018]={"Candy Bucket",2,{[571]="GPgGSq"}}
+t[191878]={"Candy Bucket",2,nil,{[12]={[571]="GSkEA1"}}}
+t[191879]={"Candy Bucket",2,nil,{[12]={[571]="GN+EPP"}}}
+t[191880]={"Candy Bucket",2,nil,{[12]={[571]="FrSEWB"}}}
+t[191881]={"Candy Bucket",2,nil,{[12]={[571]="F1ADxi"}}}
+t[191882]={"Candy Bucket",2,nil,{[12]={[571]="FtxEM9"}}}
+t[191883]={"Candy Bucket",2,nil,{[12]={[571]="GASD2P"}}}
+t[192018]={"Candy Bucket",2,nil,{[12]={[571]="GPgGSq"}}}
 t[192058]={"Ore Cart",3,{[571]="GxRE4NGxEE4eGxHE4UGx9E4PGxxE4lGxhE3/GxbE3tGyWE34Gy0E3iGygE3rGzAE38GykE3zGyLE38"}}
 t[192060]={"Fjorn's Anvil",2,{[571]="GpRD/i"}}
 t[192071]={"Fjorn's Anvil",2,{[571]="GpOEPH"}}
@@ -1675,50 +1675,50 @@ t[193945]={"Alumeth's Scepter",3,{[571]="G4WFZz"}}
 t[193946]={"Alumeth's Robes",3,{[571]="G45FZp"}}
 t[193996]={"Tribunal Chest",3,{[599]="FGQE95"}}
 t[193997]={"Everfrost Chip",3,{[571]="GrCEV7GpMETaGleEXvGqvEMkGqlENmGueEHNGopEIhGwuEHNGoTEXwGpSEXEGlXEa/GlmEUkGlvEaJGlzEYsGl0EXHGmsEWkGm5EWLGnQER6GnTET7GncEZmGn4EUiGn7EaaGoBEJaGoeESsGohEJAGouEWWGozEWwGo1EO/GpEEH0GpSEMkGpiEJtGp3EKsGqeEUNGq8EF4GrqEFWGrtEWKGsaEQmGsxELbGs+ESqGtBEOpGtEEC8GtGET8GtIEEqGtTEKoGtrEUKGuHESEGuYEHKGucEFIGunEEwGvkEHcGv2ERaGrLEUMGumEFLGtQERy"}}
-t[194032]={"Alliance Bonfire",2,{[571]="F46GMs"}}
-t[194033]={"Horde Bonfire",2,{[571]="F99GQc"}}
-t[194034]={"Horde Bonfire",2,{[571]="GOeGEl"}}
-t[194035]={"Alliance Bonfire",2,{[571]="GMTGEM"}}
-t[194036]={"Alliance Bonfire",2,{[571]="F2AEvZ"}}
-t[194037]={"Horde Bonfire",2,{[571]="FzdFPd"}}
-t[194038]={"Alliance Bonfire",2,{[571]="FfRDsF"}}
-t[194039]={"Horde Bonfire",2,{[571]="FgzD07"}}
-t[194040]={"Alliance Bonfire",2,{[571]="FtjELH"}}
-t[194042]={"Horde Bonfire",2,{[571]="FtGEXe"}}
-t[194043]={"Horde Bonfire",2,{[571]="GYbEoa"}}
-t[194044]={"Alliance Bonfire",2,{[571]="GXaEnO"}}
-t[194045]={"Alliance Bonfire",2,{[571]="GIxEuC"}}
-t[194046]={"Horde Bonfire",2,{[571]="GPJEs4"}}
-t[194048]={"Horde Bonfire",2,{[571]="GLNENV"}}
-t[194049]={"Alliance Bonfire",2,{[571]="GQlEPh"}}
-t[194056]={"Candy Bucket",2,{[571]="FBoDrk"}}
-t[194057]={"Candy Bucket",2,{[571]="FPHEFi"}}
-t[194058]={"Candy Bucket",2,{[571]="FfLDpi"}}
-t[194059]={"Candy Bucket",2,{[571]="FcRGJt"}}
-t[194060]={"Candy Bucket",2,{[571]="F5vGK+"}}
-t[194061]={"Candy Bucket",2,{[571]="FuxFXz"}}
-t[194062]={"Candy Bucket",2,{[571]="FxpEtR"}}
-t[194063]={"Candy Bucket",2,{[571]="Gg0E1X"}}
-t[194064]={"Candy Bucket",2,{[571]="GR1FDd"}}
-t[194065]={"Candy Bucket",2,{[571]="FDhEKo"}}
-t[194066]={"Candy Bucket",2,{[571]="FwYE8e"}}
-t[194067]={"Candy Bucket",2,{[571]="Fj/FHB"}}
-t[194068]={"Candy Bucket",2,{[571]="FngF3w"}}
-t[194069]={"Candy Bucket",2,{[571]="GYPEnp"}}
-t[194070]={"Candy Bucket",2,{[571]="G8UEy6"}}
-t[194071]={"Candy Bucket",2,{[571]="GTuFCt"}}
-t[194072]={"Candy Bucket",2,{[571]="GSYFDd"}}
-t[194073]={"Candy Bucket",2,{[571]="FibDz9"}}
-t[194074]={"Candy Bucket",2,{[571]="E/iDxc"}}
-t[194075]={"Candy Bucket",2,{[571]="FV6DXy"}}
-t[194076]={"Candy Bucket",2,{[571]="FuiF5Y"}}
-t[194077]={"Candy Bucket",2,{[571]="FkXGY3"}}
-t[194078]={"Candy Bucket",2,{[571]="F0dFQC"}}
-t[194079]={"Candy Bucket",2,{[571]="FqoEt3"}}
-t[194080]={"Candy Bucket",2,{[571]="GyTEKG"}}
-t[194081]={"Candy Bucket",2,{[571]="GUvFAS"}}
-t[194084]={"Candy Bucket",2,{[571]="F/CGRn"}}
-t[194119]={"Candy Bucket",2,{[571]="GzLEsE"}}
+t[194032]={"Alliance Bonfire",2,nil,{[1]={[571]="F46GMs"}}}
+t[194033]={"Horde Bonfire",2,nil,{[1]={[571]="F99GQc"}}}
+t[194034]={"Horde Bonfire",2,nil,{[1]={[571]="GOeGEl"}}}
+t[194035]={"Alliance Bonfire",2,nil,{[1]={[571]="GMTGEM"}}}
+t[194036]={"Alliance Bonfire",2,nil,{[1]={[571]="F2AEvZ"}}}
+t[194037]={"Horde Bonfire",2,nil,{[1]={[571]="FzdFPd"}}}
+t[194038]={"Alliance Bonfire",2,nil,{[1]={[571]="FfRDsF"}}}
+t[194039]={"Horde Bonfire",2,nil,{[1]={[571]="FgzD07"}}}
+t[194040]={"Alliance Bonfire",2,nil,{[1]={[571]="FtjELH"}}}
+t[194042]={"Horde Bonfire",2,nil,{[1]={[571]="FtGEXe"}}}
+t[194043]={"Horde Bonfire",2,nil,{[1]={[571]="GYbEoa"}}}
+t[194044]={"Alliance Bonfire",2,nil,{[1]={[571]="GXaEnO"}}}
+t[194045]={"Alliance Bonfire",2,nil,{[1]={[571]="GIxEuC"}}}
+t[194046]={"Horde Bonfire",2,nil,{[1]={[571]="GPJEs4"}}}
+t[194048]={"Horde Bonfire",2,nil,{[1]={[571]="GLNENV"}}}
+t[194049]={"Alliance Bonfire",2,nil,{[1]={[571]="GQlEPh"}}}
+t[194056]={"Candy Bucket",2,nil,{[12]={[571]="FBoDrk"}}}
+t[194057]={"Candy Bucket",2,nil,{[12]={[571]="FPHEFi"}}}
+t[194058]={"Candy Bucket",2,nil,{[12]={[571]="FfLDpi"}}}
+t[194059]={"Candy Bucket",2,nil,{[12]={[571]="FcRGJt"}}}
+t[194060]={"Candy Bucket",2,nil,{[12]={[571]="F5vGK+"}}}
+t[194061]={"Candy Bucket",2,nil,{[12]={[571]="FuxFXz"}}}
+t[194062]={"Candy Bucket",2,nil,{[12]={[571]="FxpEtR"}}}
+t[194063]={"Candy Bucket",2,nil,{[12]={[571]="Gg0E1X"}}}
+t[194064]={"Candy Bucket",2,nil,{[12]={[571]="GR1FDd"}}}
+t[194065]={"Candy Bucket",2,nil,{[12]={[571]="FDhEKo"}}}
+t[194066]={"Candy Bucket",2,nil,{[12]={[571]="FwYE8e"}}}
+t[194067]={"Candy Bucket",2,nil,{[12]={[571]="Fj/FHB"}}}
+t[194068]={"Candy Bucket",2,nil,{[12]={[571]="FngF3w"}}}
+t[194069]={"Candy Bucket",2,nil,{[12]={[571]="GYPEnp"}}}
+t[194070]={"Candy Bucket",2,nil,{[12]={[571]="G8UEy6"}}}
+t[194071]={"Candy Bucket",2,nil,{[12]={[571]="GTuFCt"}}}
+t[194072]={"Candy Bucket",2,nil,{[12]={[571]="GSYFDd"}}}
+t[194073]={"Candy Bucket",2,nil,{[12]={[571]="FibDz9"}}}
+t[194074]={"Candy Bucket",2,nil,{[12]={[571]="E/iDxc"}}}
+t[194075]={"Candy Bucket",2,nil,{[12]={[571]="FV6DXy"}}}
+t[194076]={"Candy Bucket",2,nil,{[12]={[571]="FuiF5Y"}}}
+t[194077]={"Candy Bucket",2,nil,{[12]={[571]="FkXGY3"}}}
+t[194078]={"Candy Bucket",2,nil,{[12]={[571]="F0dFQC"}}}
+t[194079]={"Candy Bucket",2,nil,{[12]={[571]="FqoEt3"}}}
+t[194080]={"Candy Bucket",2,nil,{[12]={[571]="GyTEKG"}}}
+t[194081]={"Candy Bucket",2,nil,{[12]={[571]="GUvFAS"}}}
+t[194084]={"Candy Bucket",2,nil,{[12]={[571]="F/CGRn"}}}
+t[194119]={"Candy Bucket",2,nil,{[12]={[571]="GzLEsE"}}}
 t[194123]={"Horn of Elemental Fury",10}
 t[194126]={"Gundrak Raptor Egg",3,{[571]="GeQDw4GdtDvXGemDxOGbBD0NGfxDvQGeyDwrGgJDwbGedDwTGfhDvBGhxDuBGb7D01GfEDwqGgeDsRGi+DtfGhADuKGafDxqGhEDsGGhvDuaGgGDwtGf6DwgGfLDvXGhODtiGhQDt6GfsDunGgBDuhGlqD21GgdD2cGhaD2VGf8D2iGg1D2qGnCDzDGmVD2hGi+D3BGnCD00GlvD1mGlCD1YGl/D27Gg+D13Ge1D1SGdlD1gGd/D1nGehD1QGesD1AGlVD1yGmtD2CGnHD14GdKD12"}}
 t[194158]={"Heart of Magic",3}

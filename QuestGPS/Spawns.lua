@@ -24,6 +24,11 @@ function S.Unpack(packed)
     return out
 end
 
+-- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC)
+function S.MapArea(apiMapId)
+    return apiMapId and NS.Data.maps[apiMapId - 1]
+end
+
 -- World position -> 0..1 position on a zone map (NS.Data.maps record), or nil when it's off that map
 function S.ToZone(area, x, y)
     local left, right, top, bottom = area[4], area[5], area[6], area[7]

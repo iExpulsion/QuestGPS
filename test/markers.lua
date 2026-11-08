@@ -1,0 +1,85 @@
+-- Which quest givers and turn-ins get a map marker, of what kind, and where on the zone map
+
+local M, K, S, Q = NS.Markers, NS.Markers.KIND, NS.STATUS, NS.Q
+local ELWYNN_KEY = 31
+local elwynn = NS.Spawns.MapArea(ELWYNN_KEY)
+
+local function Char(race, level, rewarded, log)
+    return {
+        level = level, race = NS.RACE_BIT[race], class = NS.CLASS_BIT.WARRIOR,
+        rewarded = rewarded or {}, log = log or {}, skills = {}, rep = {}, events = {}, dailyDone = {},
+    }
+end
+local OPTS = { greenRange = 5, low = true, upcomingLevels = 2, unfinished = true }
+
+local function FindPin(pins, giverId)
+    for _, pin in ipairs(pins) do
+        if pin.giverId == giverId then
+            return pin
+        end
+    end
+    return nil
+end
+
+-- The WorldMapArea record comes from the in-game map ID minus one
+check("elwynn map", elwynn and elwynn[3] == "Elwynn")
+
+local fresh = M.Classify(Char("Human", 1), OPTS)
+-- A new human gets A Threat Within as a normal quest to pick up
+check("783 available", fresh[783] == K.AVAILABLE)
+local pins = M.Collect(fresh, elwynn, ELWYNN_KEY)
+local willem = FindPin(pins, 823)
+-- Deputy Willem's marker sits in Northshire and offers 783
+check("willem pin", willem and willem.quests[783] == K.AVAILABLE and willem.kind == K.AVAILABLE)
+check("willem in northshire", willem and willem.x > 0.4 and willem.x < 0.55 and willem.y > 0.35 and willem.y < 0.5,
+    willem and (willem.x .. "," .. willem.y))
+
+-- Quests a few levels up are marked as upcoming, and nothing beyond the range
+local upcoming, tooFar = 0, 0
+for id, kind in pairs(fresh) do
+    if kind == K.UPCOMING then
+        upcoming = upcoming + 1
+        if NS.Data.quests[id][Q.MIN_LEVEL] > 3 then
+            tooFar = tooFar + 1
+        end
+    end
+end
+check("upcoming marked", upcoming > 0 and tooFar == 0, upcoming .. " upcoming, " .. tooFar .. " too far")
+
+-- A finished quest in the log puts a turn-in marker on its ender, above anything else he offers
+local turnIn = M.Classify(Char("Human", 4, { [783] = true }, { [7] = S.COMPLETE }), OPTS)
+local mcbride = FindPin(M.Collect(turnIn, elwynn, ELWYNN_KEY), 197)
+check("mcbride turn-in", mcbride and mcbride.quests[7] == K.COMPLETE and mcbride.kind == K.COMPLETE)
+
+-- Level 20: Northshire's quests are low level, and hidden when low-level markers are off
+local high = Char("Human", 20)
+check("783 low at 20", M.Classify(high, OPTS)[783] == K.LOW)
+check("low hidden", M.Classify(high, { greenRange = 5, low = false, upcomingLevels = 0 })[783] == nil)
+
+-- An orc gets no marker on Deputy Willem
+local orcPins = M.Collect(M.Classify(Char("Orc", 1), OPTS), elwynn, ELWYNN_KEY)
+check("no willem for orcs", FindPin(orcPins, 823) == nil)
+
+-- Chickens only offer CLUCK! after /chicken, so none of them gets a marker
+check("no chicken markers", FindPin(pins, 620) == nil and fresh[3861] == nil)
+
+-- Darkmoon Faire givers only spawn during the Faire: Mulgore's Faire grounds are empty without event 5
+local mulgore = NS.Spawns.MapArea(10)
+local tauren = { level = 10, race = NS.RACE_BIT.Tauren, class = NS.CLASS_BIT.WARRIOR, rewarded = {}, log = {},
+    skills = {}, rep = {}, events = {}, dailyDone = {} }
+local faireQuests = M.Classify(tauren, OPTS)
+local function FaireGivers(events)
+    local n = 0
+    for _, pin in ipairs(M.Collect(faireQuests, mulgore, 10, events)) do
+        local rec = NS.Data.npcs[pin.giverId]
+        if pin.giverKind == "n" and rec[NS.NPC.EVENT_SPAWNS] and rec[NS.NPC.EVENT_SPAWNS][5] then
+            n = n + 1
+        end
+    end
+    return n
+end
+check("faire hidden off season", FaireGivers({}) == 0)
+check("faire shown during the faire", FaireGivers({ [5] = true }) > 0, FaireGivers({ [5] = true }))
+
+-- Maps without world bounds (instances drawn from DungeonMap) get no pins
+check("no pins without bounds", #M.Collect(fresh, { 0, 0, "X", 0, 0, 0, 0 }, -1) == 0)

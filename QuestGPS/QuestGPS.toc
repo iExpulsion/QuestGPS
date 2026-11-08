@@ -16,4 +16,6 @@ Data\Misc.lua
 Spawns.lua
 Availability.lua
 Player.lua
+Markers.lua
+MapPins.lua
 Commands.lua

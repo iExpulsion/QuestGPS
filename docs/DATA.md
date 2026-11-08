@@ -34,20 +34,20 @@ Disabled quests (`disables`, source type 1) are left out.
 | 29 | item the quest giver hands over | `StartItem` |
 | 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective -1 is the turn-in | `quest_poi`, `quest_poi_points` |
 
-QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept.
+QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept, 16384 no giver marker (set from `tools/overrides.py` for quests a script hands out).
 
 ## NPCs, Objects, Items and Triggers
 
 Only what a quest refers to is kept.
 
-- `npcs[id]`: name, subname, minimum level, maximum level, spawns.
-- `objects[id]`: name, gameobject type, spawns.
+- `npcs[id]`: name, subname, minimum level, maximum level, spawns, quest giver (1 if `npcflag` has the quest giver bit), event spawns.
+- `objects[id]`: name, gameobject type, spawns, event spawns.
 - `items[id]`: name, creature drops, object loot, containers, vendors, quest the item starts. Drops are flat `{id, chance%, ...}` lists, highest chance first, without sources under 1% (grouped drops, chance 0, are kept) and at most 300 per item.
 - `triggers[id]`: map, x, y, radius (yards).
 
-Spawns are `{[map] = points}`, where points pack world coordinates in yards three characters each (`tools/luawrite.py`, decoded by `NS.Spawns.Unpack`).
+Spawns are `{[map] = points}`. Event spawns are `{[event] = {[map] = points}}`: spawns that only exist while that game event runs (`game_event_creature` / `game_event_gameobject` with a positive event). Points pack world coordinates in yards three characters each (`tools/luawrite.py`, decoded by `NS.Spawns.Unpack`).
 
 ## Misc
 
 - `skills[id]` and `factions[id]`: English names of the skills and factions quests refer to, to match the game's skill list.
-- `maps[worldMapAreaId]`: map, AreaTable zone, name, and the map's world bounds (left, right, top, bottom), for `NS.Spawns.ToZone`.
+- `maps[worldMapAreaId]`: map, AreaTable zone, name, and the map's world bounds (left, right, top, bottom), for `NS.Spawns.ToZone`. The game's `GetCurrentMapAreaID()` is one more than this ID; use `NS.Spawns.MapArea`.

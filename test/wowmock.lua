@@ -15,11 +15,22 @@ if not bit.band then
     end
 end
 
-local registered = {}
+-- Frames take any method call; the ones tests look at keep what they're given
+local FrameMethods = {
+    SetScript = function(self, k, fn) self.scripts[k] = fn end,
+    Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown = false end,
+    IsShown = function(self) return self.shown and 1 or nil end,
+}
+local function noop() end
+local FrameMeta = { __index = function(_, k) return FrameMethods[k] or noop end }
+CREATED_FRAMES = {}
+FrameMethods.CreateTexture = function() return setmetatable({ scripts = {} }, FrameMeta) end
+FrameMethods.GetScript = function(self, k) return self.scripts[k] end
+FrameMethods.GetFrameLevel = function() return 1 end
 function CreateFrame()
-    local f = { scripts = {} }
-    function f:RegisterEvent(e) registered[e] = true end
-    function f:SetScript(k, fn) self.scripts[k] = fn end
+    local f = setmetatable({ scripts = {} }, FrameMeta)
+    CREATED_FRAMES[#CREATED_FRAMES + 1] = f
     return f
 end
 function GetAddOnMetadata() return "test" end

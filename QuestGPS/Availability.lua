@@ -318,7 +318,7 @@ end
 
 -- Quests that can only be picked up by script, hidden tracking quests and Dungeon Finder rewards get no marker
 function A.IsOffered(q)
-    return not Has(q, QF.TRACKING) and not Has(q, QF.DUNGEON_FINDER)
+    return not Has(q, QF.TRACKING) and not Has(q, QF.DUNGEON_FINDER) and not Has(q, QF.NO_GIVER_MARKER)
         and (q[Q.START_NPCS] or q[Q.START_OBJECTS] or q[Q.START_ITEMS]) ~= nil
 end
 
