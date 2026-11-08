@@ -126,16 +126,17 @@ end
 local pins = {}
 
 local function PinOnEnter(self)
-    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local tip = NS.MapPins.Tooltip()
+    tip:SetOwner(self, "ANCHOR_RIGHT")
     for i = 1, self.count do
         local s = self.stops[i]
-        WorldMapTooltip:AddLine(self.orders[i] .. ". " .. s.label, 1, 1, 1)
+        tip:AddLine(self.orders[i] .. ". " .. s.label, 1, 1, 1)
         if s.place and s.place ~= (self.stops[i + 1] or {}).place then
-            WorldMapTooltip:AddLine(s.place, 0.8, 0.8, 0.8)
+            tip:AddLine(s.place, 0.8, 0.8, 0.8)
         end
     end
-    NS.MapPins.FillUnderMouse(WorldMapTooltip, true)
-    WorldMapTooltip:Show()
+    NS.MapPins.FillUnderMouse(tip, true)
+    tip:Show()
 end
 
 -- Stops this close together on the map share one ring
@@ -154,7 +155,7 @@ local function Pin(i)
         p.num:SetPoint("CENTER")
         p.stops, p.orders = {}, {}
         p:SetScript("OnEnter", PinOnEnter)
-        p:SetScript("OnLeave", function() WorldMapTooltip:Hide() end)
+        p:SetScript("OnLeave", function() NS.MapPins.Tooltip():Hide() end)
         pins[i] = p
     end
     return p

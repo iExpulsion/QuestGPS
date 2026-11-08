@@ -195,6 +195,58 @@ local function Events()
     end
 end
 
+-- /qgps debug mouse: while the world map is open, says which frame has the mouse, how often the map redraws,
+-- and the error a QuestGPS marker's tooltip hits, if any
+local mapUpdates, mouseWatch = 0, nil
+NS.On("WORLD_MAP_UPDATE", function()
+    mapUpdates = mapUpdates + 1
+end)
+
+local function FrameText(f)
+    local name = f and (f:GetName() or (f.pin and "QuestGPS marker") or (f.stops and "QuestGPS route ring") or "unnamed")
+    local parent = f and f:GetParent()
+    return f and ("%s (level %d, strata %s, parent %s, mouse %s)"):format(name, f:GetFrameLevel(), f:GetFrameStrata(),
+        parent and (parent:GetName() or "unnamed") or "none", tostring(f:IsMouseEnabled())) or "nothing"
+end
+
+local function DebugMouse()
+    if mouseWatch and mouseWatch:IsShown() then
+        mouseWatch:Hide()
+        NS.Print("Mouse debug off.")
+    else
+        mouseWatch = mouseWatch or CreateFrame("Frame")
+        local last, since, tested = nil, 0, nil
+        mapUpdates = 0
+        mouseWatch:SetScript("OnUpdate", function(_, elapsed)
+            since = since + elapsed
+            if WorldMapFrame:IsShown() then
+                local focus = GetMouseFocus()
+                if focus ~= last then
+                    last = focus
+                    NS.Print("Mouse over: " .. FrameText(focus))
+                end
+                if focus and (focus.pin or focus.stops) and tested ~= focus then
+                    tested = focus
+                    local ok, err = pcall(focus:GetScript("OnEnter"), focus)
+                    local tip = NS.MapPins.Tooltip()
+                    NS.Print(ok and ("Tooltip %s: shown %s, visible %s, %d lines, strata %s, alpha %.2f, scale %.2f"):format(
+                        tip:GetName(), tostring(tip:IsShown()), tostring(tip:IsVisible()), tip:NumLines(),
+                        tip:GetFrameStrata(), tip:GetAlpha(), tip:GetEffectiveScale())
+                        or ("Its tooltip failed: " .. tostring(err)))
+                end
+            end
+            if since >= 5 then
+                if WorldMapFrame:IsShown() then
+                    NS.Print(("World map updates in the last 5 seconds: %d"):format(mapUpdates))
+                end
+                since, mapUpdates = 0, 0
+            end
+        end)
+        mouseWatch:Show()
+        NS.Print("Mouse debug on: open the world map and hover a marker. /qgps debug mouse again to stop.")
+    end
+end
+
 SLASH_QUESTGPS1, SLASH_QUESTGPS2 = "/qgps", "/questgps"
 SlashCmdList.QUESTGPS = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
@@ -211,6 +263,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Tracker(arg)
     elseif cmd == "route" then
         Route(arg)
+    elseif cmd == "debug" and arg == "mouse" then
+        DebugMouse()
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")

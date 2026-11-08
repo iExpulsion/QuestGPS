@@ -62,14 +62,21 @@ function P.FillGiver(tip, pin)
     end
 end
 
+-- WorldMapTooltip is for the full-screen map, which hides UIParent and GameTooltip with it; on a windowed map
+-- it doesn't show, so GameTooltip is used there
+function P.Tooltip()
+    return UIParent:IsShown() and GameTooltip or WorldMapTooltip
+end
+
 local function ShowTooltip(self)
-    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    P.FillGiver(WorldMapTooltip, self.pin)
-    WorldMapTooltip:Show()
+    local tip = P.Tooltip()
+    tip:SetOwner(self, "ANCHOR_RIGHT")
+    P.FillGiver(tip, self.pin)
+    tip:Show()
 end
 
 local function HideTooltip()
-    WorldMapTooltip:Hide()
+    P.Tooltip():Hide()
 end
 
 local OK, MEDIA = NS.Objectives.KIND, "Interface\\AddOns\\QuestGPS\\Media\\"
@@ -110,9 +117,10 @@ function P.FillObjective(tip, pin)
 end
 
 local function ShowObjectiveTooltip(self)
-    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    P.FillObjective(WorldMapTooltip, self.pin)
-    WorldMapTooltip:Show()
+    local tip = P.Tooltip()
+    tip:SetOwner(self, "ANCHOR_RIGHT")
+    P.FillObjective(tip, self.pin)
+    tip:Show()
 end
 
 local function NewPin()
@@ -218,7 +226,7 @@ function P.Draw()
     end
     for i = 1, used do
         local f = pool[i]
-        if WorldMapTooltip:IsOwned(f) then
+        if P.Tooltip():IsOwned(f) then
             f:GetScript("OnEnter")(f)
         end
     end

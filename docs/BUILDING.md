@@ -36,4 +36,10 @@ py -I -X utf8 test/run.py
 
 `QuestGPS/UI/Style.lua` is vendored from MaterialCraftUI and `QuestGPS/RouteUtils` from RouteUtils: change them there, then run `py -I -X utf8 tools/sync_style.py` or `tools/sync_route.py`. Each expects its repo next to this one, or set `MATERIALCRAFTUI` or `ROUTEUTILS`.
 
+## Debugging in Game
+
+`/qgps debug mouse` (run it again to stop): while the world map is open, it prints the frame under the mouse, runs a QuestGPS marker's tooltip and reports the tooltip's state or error, and counts world map updates every 5 seconds.
+
+## Data Cache
+
 The build caches parsed SQL tables in `cache/`; delete it after updating AzerothCore. It prints a report, also saved as `QuestGPS/build_report.txt`.
