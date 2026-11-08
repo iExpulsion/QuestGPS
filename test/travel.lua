@@ -41,6 +41,15 @@ check("ride short trip", TR.Plan(0, sw[2], sw[3], sw[2] + 200, sw[3], 2, TR.Ride
 check("nothing known", TR.Plan(0, sw[2], sw[3], sh[2], sh[3], 2, 7, {}) == nil)
 -- The Horde can't use Alliance nodes
 check("wrong side", TR.Plan(0, sw[2], sw[3], sh[2], sh[3], 1, 7, known) == nil)
+-- A Horde rider at Marshal's Refuge bound for Thunder Bluff flies from there, not from Freewind Post 1.5k yards
+-- away across Un'Goro's walls, even though that line plus Freewind's direct flight looks quicker
+local horde = {}
+for _, id in ipairs({ 58, 30, 61, 69, 38, 77, 40, 42, 22, 23, 179, 48, 166, 25, 29, 72, 53, 79, 55, 80, 44 }) do
+    horde[id] = true
+end
+local refuge, bluff = nodes[79], nodes[22]
+local ungoro = TR.Plan(1, refuge[2] + 20, refuge[3] + 20, bluff[2], bluff[3], 1, TR.RideSpeed(80), horde)
+check("fly from where you stand", ungoro and ungoro.from == 79 and ungoro.to == 22, ungoro and ungoro.from)
 
 -- From Stormwind the Defias camps are quicker to ride to; from Ironforge's flight master, Route to Quest for The
 -- People's Militia in Westfall starts with the flight to Sentinel Hill (by way of Stormwind, as the game flies)

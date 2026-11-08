@@ -12,6 +12,8 @@ NS.Travel = TR
 
 -- Seconds each flight costs beyond the flying: reaching the flight master, picking the destination, landing
 TR.FLIGHT_OVERHEAD = 20
+-- How much longer riding is than the straight line, going around cliffs and along roads
+TR.RIDE_DETOUR = 1.3
 local MAP, X, Y, NAME, SIDE = 1, 2, 3, 4, 5
 local NONE = {}
 
@@ -87,18 +89,28 @@ local function Closest(time, done)
     return id
 end
 
--- The quickest trip from (px, py) to (tx, ty) on continent `map` that takes a flight, as { from, to, seconds },
--- when it beats riding the whole way; nil otherwise. `known` is a set of node IDs.
+-- The quickest trip from (px, py) to (tx, ty) on continent `map` that takes a flight from the nearest known
+-- flight master, as { from, to, seconds }, when it beats riding the whole way; nil otherwise. `known` is a set of
+-- node IDs. Straight lines can't tell a road from a cliff, so riding to a farther flight master to save a
+-- connection is never planned: players take the one they're at.
 function TR.Plan(map, px, py, tx, ty, side, speed, known)
     local nodes = NS.Data.taxiNodes
+    local all = Edges()
     local time, origin, done = {}, {}, {}
+    local start, startDist
     for id in pairs(known) do
         local n = nodes[id]
         if n and n[MAP] == map and band(n[SIDE], side) ~= 0 then
-            time[id], origin[id] = R.Distance(px, py, n[X], n[Y]) / speed + TR.FLIGHT_OVERHEAD, id
+            time[id] = math.huge
+            local d = R.Distance(px, py, n[X], n[Y])
+            if all[id] and (not startDist or d < startDist) then
+                start, startDist = id, d
+            end
         end
     end
-    local all = Edges()
+    if start then
+        time[start], origin[start] = startDist * TR.RIDE_DETOUR / speed + TR.FLIGHT_OVERHEAD, start
+    end
     local u = Closest(time, done)
     while u do
         done[u] = true
@@ -112,10 +124,11 @@ function TR.Plan(map, px, py, tx, ty, side, speed, known)
         u = Closest(time, done)
     end
     local plan
-    local best = R.Distance(px, py, tx, ty) / speed
+    local ride = TR.RIDE_DETOUR / speed
+    local best = R.Distance(px, py, tx, ty) * ride
     for id, t in pairs(time) do
         local n = nodes[id]
-        local total = t + R.Distance(n[X], n[Y], tx, ty) / speed
+        local total = t + R.Distance(n[X], n[Y], tx, ty) * ride
         if origin[id] ~= id and total < best then
             best, plan = total, { from = origin[id], to = id, seconds = total }
         end
