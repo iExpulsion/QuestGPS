@@ -333,11 +333,26 @@ def main():
         return {e: spawns(by_map) for e, by_map in sorted(by_event.items())}
 
     UNIT_NPC_FLAG_QUESTGIVER = 0x2
+    # NPCs whose script takes the quest giver flag away as they spawn or reset (Morja, until Jubjub is found):
+    # their quests only open after a scripted event, so they don't count as givers
+    SMART_EVENTS_AT_SPAWN = {11, 25, 37}  # respawn, reset, AI init
+    SET_NPC_FLAG, REMOVE_NPC_FLAG, TARGET_SELF = 81, 83, 1
+    ss, ssc = T("smart_scripts")
+    scripted_off = set()
+    for r in ss:
+        if (r[ssc["source_type"]] == 0 and r[ssc["entryorguid"]] > 0
+                and r[ssc["event_type"]] in SMART_EVENTS_AT_SPAWN and r[ssc["target_type"]] == TARGET_SELF):
+            action, flags = r[ssc["action_type"]], r[ssc["action_param1"]]
+            if ((action == REMOVE_NPC_FLAG and flags & UNIT_NPC_FLAG_QUESTGIVER)
+                    or (action == SET_NPC_FLAG and not flags & UNIT_NPC_FLAG_QUESTGIVER)):
+                scripted_off.add(r[ssc["entryorguid"]])
+    report.append("quest givers a script turns off at spawn: %d" % len(scripted_off & need_npcs))
     out_npcs = {}
     for cid in sorted(need_npcs):
         r = creature_tpl.get(cid)
         if r is not None:
-            giver = 1 if (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_QUESTGIVER else 0
+            flagged = (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_QUESTGIVER
+            giver = 1 if flagged and cid not in scripted_off else 0
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
                              spawn_zones(npc_spawns.get(cid, {}))]

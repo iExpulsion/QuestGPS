@@ -63,6 +63,9 @@ check("no willem for orcs", FindPin(orcPins, 823) == nil)
 
 -- Chickens only offer CLUCK! after /chicken, so none of them gets a marker
 check("no chicken markers", FindPin(pins, 620) == nil and fresh[3861] == nil)
+-- Morja's script takes her quest giver flag away until Jubjub is found, so she offers no quests; her quest
+-- still turns in to her
+check("morja not a giver", not M.OffersQuests("n", 14871) and NS.Data.npcs[14871] ~= nil)
 
 -- Darkmoon Faire givers only spawn during the Faire: Mulgore's Faire grounds are empty without event 5
 local mulgore = NS.Spawns.MapArea(10)
