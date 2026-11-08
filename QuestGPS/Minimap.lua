@@ -72,13 +72,13 @@ local function Build(key)
     if s.enabled and s.minimap and area then
         local state = NS.Player.state
         local P = NS.MapPins
-        local size = 12 * (s.scale or 1)
-        if s.objectives then
-            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events)) do
+        local size = 12 * (s.minimapScale or 1)
+        if s.miniObjectives then
+            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events, s.pinnedOnly)) do
                 Mark(area, pin, P.OBJECTIVE_LOOK[pin.kind], false, size)
             end
         end
-        for _, pin in ipairs(NS.Markers.Collect(P.Classified(), area, key, state.events)) do
+        for _, pin in ipairs(NS.Markers.Collect(P.Classified(), area, key, state.events, "mini")) do
             Mark(area, pin, P.LOOK[pin.kind], true, size)
         end
     end

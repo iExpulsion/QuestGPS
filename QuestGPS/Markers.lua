@@ -12,8 +12,19 @@ NS.Markers = M
 M.KIND = { COMPLETE = 1, AVAILABLE = 2, REPEATABLE = 3, LOW = 4, UPCOMING = 5, UNFINISHED = 6 }
 local K = M.KIND
 
-M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true, objectives = true, minimap = true,
-    scale = 1 }
+-- What each marker shows as on the world map ("map") and minimap ("mini"): kinds of quest givers and turn-ins,
+-- and objectives; lowRange is how many levels below the character low-level quests still get markers (0 none)
+M.TYPES = { "Available", "Repeatable", "Event", "Dungeon", "TurnIn", "Unfinished", "Objectives" }
+M.defaults = { enabled = true, minimap = true, zoomedOut = true, lowRange = 100, upcomingLevels = 2, scale = 1,
+    minimapScale = 1, pinnedOnly = false }
+-- the settings field for each type and where: TYPE_FIELD.map.TurnIn is "mapTurnIn"
+M.TYPE_FIELD = { map = {}, mini = {} }
+for _, t in ipairs(M.TYPES) do
+    for where, fields in pairs(M.TYPE_FIELD) do
+        fields[t] = where .. t
+        M.defaults[where .. t] = true
+    end
+end
 
 local function QuestLevel(q, level)
     local ql = q[Q.LEVEL] or 0
@@ -39,7 +50,7 @@ function M.Classify(state, opts)
                 if band(q[Q.FLAGS] or 0, QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE) ~= 0 then
                     kind = K.REPEATABLE
                 elseif M.IsLow(q, level, opts.greenRange) then
-                    kind = opts.low and K.LOW or nil
+                    kind = level - QuestLevel(q, level) <= (opts.lowRange or 0) and K.LOW or nil
                 else
                     kind = K.AVAILABLE
                 end
@@ -56,14 +67,31 @@ function M.Classify(state, opts)
     end
     for id, status in pairs(state.log) do
         if NS.Data.quests[id] then
-            if status == STATUS.COMPLETE then
-                out[id] = K.COMPLETE
-            elseif opts.unfinished then
-                out[id] = K.UNFINISHED
-            end
+            out[id] = status == STATUS.COMPLETE and K.COMPLETE or K.UNFINISHED
         end
     end
     return out
+end
+
+local KIND_TYPE = { [K.COMPLETE] = "TurnIn", [K.UNFINISHED] = "Unfinished" }
+
+-- Which of M.TYPES a classified quest shows as: turn-ins by their kind, then world event, dungeon and raid,
+-- repeatable, and the rest available
+function M.Type(qid, kind)
+    local q = NS.Data.quests[qid]
+    local qtype = q[Q.TYPE] or 0
+    local event = (q[Q.EVENT] or 0) ~= 0 or qtype == NS.QUEST_TYPE.WORLD_EVENT or NS.EVENT_SORTS[q[Q.SORT]]
+    return KIND_TYPE[kind] or event and "Event" or NS.QUEST_TYPE.DUNGEON[qtype] and "Dungeon"
+        or kind == K.REPEATABLE and "Repeatable" or "Available"
+end
+
+-- Whether a quest gets a marker on the world map (where "map") or the minimap ("mini"): its type is on there,
+-- and with Only Pinned Quests a quest in the log is pinned. No where shows them all.
+function M.Wanted(qid, kind, where)
+    local s = where and NS.db.markers
+    local inLog = NS.Player.state.log[qid] ~= nil
+    return not s or (s[M.TYPE_FIELD[where][M.Type(qid, kind)]] ~= false
+        and not (s.pinnedOnly and inLog and not NS.charDB.pinned[qid]))
 end
 
 -- Points inside the map's bounds. A zone map leaves out those the terrain puts in another zone (zones, aligned with
@@ -142,8 +170,9 @@ local function HasBounds(area)
 end
 
 -- Pins for one zone map (an NS.Data.maps record, keyed mapKey): { {x, y, kind, giverKind, giverId, quests = {id = kind}} }
--- events: the game events running now, for givers that only spawn during one
-function M.Collect(classified, area, mapKey, events)
+-- events: the game events running now, for givers that only spawn during one; where: "map" or "mini", whose
+-- marker settings pick the quests (M.Wanted)
+function M.Collect(classified, area, mapKey, events, where)
     local pins = {}
     if HasBounds(area) then
         local byGiver = {}
@@ -165,8 +194,9 @@ function M.Collect(classified, area, mapKey, events)
         for qid, kind in pairs(classified) do
             local q = NS.Data.quests[qid]
             local turnIn = kind == K.COMPLETE or kind == K.UNFINISHED
-            local npcs = q[turnIn and Q.END_NPCS or Q.START_NPCS]
-            local objects = q[turnIn and Q.END_OBJECTS or Q.START_OBJECTS]
+            local wanted = M.Wanted(qid, kind, where)
+            local npcs = wanted and q[turnIn and Q.END_NPCS or Q.START_NPCS]
+            local objects = wanted and q[turnIn and Q.END_OBJECTS or Q.START_OBJECTS]
             if npcs then
                 for _, gid in ipairs(npcs) do
                     Add("n", gid, qid, kind)

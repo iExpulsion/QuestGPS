@@ -84,14 +84,16 @@ local function Markers(arg)
         s.enabled = not s.enabled
         NS.Print("Map markers " .. OnOff(s.enabled) .. ".")
     elseif opt == "low" then
-        s.low = not s.low
-        NS.Print("Low-level quests " .. OnOff(s.low) .. ".")
+        s.lowRange = s.lowRange > 0 and 0 or 100
+        NS.Print("Low-level quests " .. OnOff(s.lowRange > 0) .. ".")
     elseif opt == "unfinished" then
-        s.unfinished = not s.unfinished
-        NS.Print("Turn-ins for unfinished quests " .. OnOff(s.unfinished) .. ".")
+        s.mapUnfinished = not s.mapUnfinished
+        s.miniUnfinished = s.mapUnfinished
+        NS.Print("Turn-ins for unfinished quests " .. OnOff(s.mapUnfinished) .. ".")
     elseif opt == "objectives" then
-        s.objectives = not s.objectives
-        NS.Print("Objective markers " .. OnOff(s.objectives) .. ".")
+        s.mapObjectives = not s.mapObjectives
+        s.miniObjectives = s.mapObjectives
+        NS.Print("Objective markers " .. OnOff(s.mapObjectives) .. ".")
     elseif opt == "minimap" then
         s.minimap = not s.minimap
         NS.Print("Minimap markers " .. OnOff(s.minimap) .. ".")

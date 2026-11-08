@@ -33,6 +33,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes | `conditions`, source type 19 |
 | 29 | item the quest giver hands over | `StartItem` |
 | 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective is the slot of fields 24 and 25, -1 the turn-in | `quest_poi`, `quest_poi_points` |
+| 31 | quest type: 62, 81, 85, 88, 89 dungeon and raid, 82 world event, 41 PvP, 0 none | `QuestInfoID` |
 
 QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept, 16384 no giver marker (set from `tools/overrides.py` for quests a script hands out).
 

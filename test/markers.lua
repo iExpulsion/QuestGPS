@@ -11,7 +11,7 @@ local function Char(race, level, rewarded, log)
         rewarded = rewarded or {}, log = log or {}, skills = {}, rep = {}, events = {}, dailyDone = {},
     }
 end
-local OPTS = { greenRange = 5, low = true, upcomingLevels = 2, unfinished = true }
+local OPTS = { greenRange = 5, lowRange = 100, upcomingLevels = 2 }
 
 local function FindPin(pins, giverId)
     for _, pin in ipairs(pins) do
@@ -55,7 +55,29 @@ check("mcbride turn-in", mcbride and mcbride.quests[7] == K.COMPLETE and mcbride
 -- Level 20: Northshire's quests are low level, and hidden when low-level markers are off
 local high = Char("Human", 20)
 check("783 low at 20", M.Classify(high, OPTS)[783] == K.LOW)
-check("low hidden", M.Classify(high, { greenRange = 5, low = false, upcomingLevels = 0 })[783] == nil)
+check("low hidden", M.Classify(high, { greenRange = 5, lowRange = 0, upcomingLevels = 0 })[783] == nil)
+-- A range keeps quests down to that many levels below: 783 (level 2) is 18 below a level 20
+check("low in range", M.Classify(high, { greenRange = 5, lowRange = 20, upcomingLevels = 0 })[783] == K.LOW)
+check("low out of range", M.Classify(high, { greenRange = 5, lowRange = 10, upcomingLevels = 0 })[783] == nil)
+
+-- Quest types: a turn-in, a plain quest, a repeatable one and a world event one each fall in their own type, and
+-- a type turned off for the minimap keeps its markers on the world map only
+NS.Fire("ADDON_LOADED", "QuestGPS")
+check("types", M.Type(7, K.COMPLETE) == "TurnIn" and M.Type(783, K.AVAILABLE) == "Available"
+    and M.Type(783, K.REPEATABLE) == "Repeatable" and M.Type(7946, K.AVAILABLE) == "Event", M.Type(7946, K.AVAILABLE))
+NS.Player.state.log = {}
+NS.db.markers.miniAvailable = false
+check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.AVAILABLE, "mini"))
+check("no filter without where", FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY), 823) ~= nil
+    and FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY, nil, "mini"), 823) == nil)
+NS.db.markers.miniAvailable = true
+-- Only Pinned Quests keeps a turn-in marker for a pinned quest in the log and drops one that isn't
+NS.Player.state.log = { [7] = S.COMPLETE }
+NS.db.markers.pinnedOnly = true
+check("unpinned hidden", not M.Wanted(7, K.COMPLETE, "map"))
+NS.charDB.pinned[7] = true
+check("pinned shown", M.Wanted(7, K.COMPLETE, "map"))
+NS.charDB.pinned[7], NS.db.markers.pinnedOnly, NS.Player.state.log = nil, false, {}
 
 -- An orc gets no marker on Deputy Willem
 local orcPins = M.Collect(M.Classify(Char("Orc", 1), OPTS), elwynn, ELWYNN_KEY)

@@ -41,7 +41,7 @@ check("state change fired", fired)
 
 -- Darkmoon Faire givers now get markers on Mulgore
 st.level, st.race, st.class = 10, NS.RACE_BIT.Tauren, NS.CLASS_BIT.WARRIOR
-local classified = NS.Markers.Classify(st, { greenRange = 5, low = true, upcomingLevels = 0 })
+local classified = NS.Markers.Classify(st, { greenRange = 5, lowRange = 100, upcomingLevels = 0 })
 local faire = 0
 for _, pin in ipairs(NS.Markers.Collect(classified, NS.Spawns.MapArea(10), 10, st.events)) do
     local rec = pin.giverKind == "n" and NS.Data.npcs[pin.giverId]

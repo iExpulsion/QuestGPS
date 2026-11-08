@@ -7,8 +7,14 @@ NS.Q = {
     PREV = 14, PREV_CHAIN = 15, NEXT_CHAIN = 16, EXCLUSIVE = 17, BREADCRUMB_FOR = 18,
     SKILL = 19, SKILL_POINTS = 20, MIN_REP_FACTION = 21, MIN_REP_VALUE = 22, MAX_REP = 23,
     NPC_OBJECTIVES = 24, ITEM_OBJECTIVES = 25, TRIGGERS = 26, EVENT = 27, CONDITIONS = 28,
-    SOURCE_ITEM = 29, POI = 30,
+    SOURCE_ITEM = 29, POI = 30, TYPE = 31,
 }
+
+-- Quest types (QuestInfoID) that make a quest a dungeon or raid quest, and the world event type
+NS.QUEST_TYPE = { DUNGEON = { [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }, WORLD_EVENT = 82 }
+-- Quest sorts (field 5, negative: QuestSort.dbc) of holidays and world events
+NS.EVENT_SORTS = { [-22] = true, [-41] = true, [-364] = true, [-366] = true, [-369] = true, [-370] = true,
+    [-374] = true, [-375] = true, [-376] = true }
 
 NS.QF = {
     DAILY = 1, WEEKLY = 2, REPEATABLE = 4, SEASONAL = 8, MONTHLY = 16, TIMED = 32, AUTOCOMPLETE = 64,

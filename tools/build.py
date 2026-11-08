@@ -207,7 +207,7 @@ def main():
             ad(qid, "RequiredSkillID"), ad(qid, "RequiredSkillPoints"),
             ad(qid, "RequiredMinRepFaction"), ad(qid, "RequiredMinRepValue"), max_rep,
             npc_obj, item_obj, triggers_for.get(qid, []), seasonal_event.get(qid, 0),
-            conds_q, src_item, poi_for.get(qid, []),
+            conds_q, src_item, poi_for.get(qid, []), g("QuestInfoID") or 0,
         ]
 
     # Item sources

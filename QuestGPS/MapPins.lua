@@ -211,8 +211,7 @@ function P.Classified()
     if not classified then
         local s = Settings()
         classified = M.Classify(NS.Player.state, {
-            greenRange = GetQuestGreenRange(), low = s.low, upcomingLevels = s.upcomingLevels,
-            unfinished = s.unfinished,
+            greenRange = GetQuestGreenRange(), lowRange = s.lowRange, upcomingLevels = s.upcomingLevels,
         })
     end
     return classified
@@ -269,14 +268,17 @@ function P.Draw()
     local s = Settings()
     local mapId = GetCurrentMapAreaID()
     local area = NS.Spawns.MapArea(mapId)
-    if s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0 then
+    local zoomedOut = not area or area[2] == 0
+    if s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0
+        and (s.zoomedOut or not zoomedOut) then
         P.Classified()
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)
         local state = NS.Player.state
-        if s.objectives then
-            local marks = Gather(function(a, key) return NS.Objectives.Collect(state, a, key, state.events) end,
-                mapId, area)
+        if s.mapObjectives then
+            local marks = Gather(function(a, key)
+                return NS.Objectives.Collect(state, a, key, state.events, s.pinnedOnly)
+            end, mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             for _, pin in ipairs(marks) do
                 local look = OBJECTIVE_LOOK[pin.kind]
@@ -285,7 +287,8 @@ function P.Draw()
             end
         end
         -- Givers above objectives, and the important kinds last so they sit on top
-        local pins = Gather(function(a, key) return M.Collect(classified, a, key, state.events) end, mapId, area)
+        local pins = Gather(function(a, key) return M.Collect(classified, a, key, state.events, "map") end, mapId,
+            area)
         table.sort(pins, function(a, b) return a.kind > b.kind end)
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]

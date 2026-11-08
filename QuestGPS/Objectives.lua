@@ -117,8 +117,9 @@ end
 
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 
--- Markers for one zone map: { {x, y, kind, count, sources = {name = note}, entries = { {qid, text, kind} }} }
-function O.Collect(state, area, mapKey, events)
+-- Markers for one zone map: { {x, y, kind, count, sources = {name = note}, entries = { {qid, text, kind} }} };
+-- with pinnedOnly, only for pinned quests
+function O.Collect(state, area, mapKey, events, pinnedOnly)
     local cells, list = {}, {}
     local function Add(x, y, kind, qid, text, sourceName, note)
         local key = math.floor(x / O.CELL) .. ":" .. math.floor(y / O.CELL) .. ":" .. (kind == K.AREA and "a" or "o")
@@ -144,7 +145,7 @@ function O.Collect(state, area, mapKey, events)
     local hasBounds = area and area[4] ~= area[5] and area[6] ~= area[7]
     for qid, status in pairs(hasBounds and state.log or {}) do
         local q = NS.Data.quests[qid]
-        if q and status == STATUS.INCOMPLETE then
+        if q and status == STATUS.INCOMPLETE and not (pinnedOnly and not NS.charDB.pinned[qid]) then
             local targets = O.Targets(qid)
             local covered = {}
             for i, t in ipairs(targets) do

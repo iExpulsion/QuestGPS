@@ -44,7 +44,7 @@ show.scripts.OnClick(show)
 check("markers back on", NS.db.markers.enabled == true and minimap.usable == true)
 
 -- The size slider shows the scale as a percentage and writes it back as a fraction
-local size = Row(markers, "Marker Size").control
+local size = Row(markers, "Map Marker Size").control
 check("size shows percent", size:GetValue() == 100 and size.valueText:GetText() == "100%", size.valueText:GetText())
 size.scripts.OnValueChanged(size, 152)
 check("size written", NS.db.markers.scale == 1.5, NS.db.markers.scale)
@@ -113,9 +113,14 @@ check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == 
 
 -- Reset This Page puts a page's settings back to their defaults
 O.Open("markers")
-NS.db.markers.scale, NS.db.markers.low = 1.5, false
+NS.db.markers.scale, NS.db.markers.lowRange, NS.db.markers.miniEvent = 1.5, 0, false
 O.ResetPage(markers)
-check("page reset", NS.db.markers.scale == 1 and NS.db.markers.low == true and size:GetValue() == 100)
+check("page reset", NS.db.markers.scale == 1 and NS.db.markers.lowRange == 100 and NS.db.markers.miniEvent == true
+    and size:GetValue() == 100)
+-- A quest type row has a check for each map, each writing its own setting
+local events = Row(markers, "World Event Quests")
+events.cells[2].scripts.OnClick(events.cells[2])
+check("grid minimap cell", NS.db.markers.miniEvent == false and NS.db.markers.mapEvent == true)
 -- The sidebar lists pages under their groups, in order
 check("nav grouped", O.frame.nav[1].key == "markers" and O.frame.nav[#O.frame.nav].key ~= "markers")
 

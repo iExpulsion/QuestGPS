@@ -41,10 +41,10 @@ check("title alone", #lines == 1 and lines[1]:find("A Threat Within", 1, true) =
 st.level = 20
 NS.MapPins.Invalidate()
 check("low-level offer", Offers(T.ForNpc(823), 783))
-NS.db.markers.low = false
+NS.db.markers.lowRange = 0
 NS.MapPins.Invalidate()
 check("low-level off", not Has(T.ForNpc(823), 783))
-NS.db.markers.low = true
+NS.db.markers.lowRange = 100
 st.level = 1
 NS.MapPins.Invalidate()
 

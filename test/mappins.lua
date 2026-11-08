@@ -109,6 +109,11 @@ for _, f in ipairs(ShownPins()) do
     worldKobolds = worldKobolds or (f.pin.entries and f.pin.entries[1].qid == 7)
 end
 check("world map pins", worldKobolds and inside, #ShownPins())
+-- With On Continent and World Maps off, the world view stays empty
+NS.db.markers.zoomedOut = false
+NS.MapPins.Draw()
+check("zoomed out off", #ShownPins() == 0)
+NS.db.markers.zoomedOut = true
 -- The cosmic map (Azeroth and Outland) gets none
 function GetCurrentMapContinent() return -1 end
 NS.MapPins.Draw()
