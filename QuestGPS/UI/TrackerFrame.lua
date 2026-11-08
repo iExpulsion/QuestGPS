@@ -285,10 +285,10 @@ local function NewRow()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetTexture(CHECK_ICON)
     b.icon:SetSize(12, 12)
-    b.chevron = b:CreateTexture(nil, "ARTWORK")
-    b.chevron:SetTexture("Interface\\Buttons\\UI-SortArrow")
-    b.chevron:SetDesaturated(true)
-    b.chevron:SetVertexColor(unpack(C.arrow))
+    b.toggle = S.Text(b, "normal", C.muted)
+    b.toggle:SetWidth(12)
+    b.toggle:SetJustifyH("CENTER")
+    b.toggle:SetPoint("LEFT", PAD, 0)
     b.rule, b.ruleH = S.Divider(b, "heading")
     b.text = S.Text(b, "normal")
     b.right = S.Text(b, "small", C.muted)
@@ -300,7 +300,7 @@ local function NewRow()
     b.fill:SetPoint("LEFT", b.track, "LEFT")
     b.slice = { b.bg, b.difficulty, b.tint }
     b.card = NewCard(b)
-    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.icon, b.chevron, b.rule, b.track, b.fill }
+    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.icon, b.toggle, b.rule, b.track, b.fill }
     b:SetScript("OnClick", OnRowClick)
     b:EnableMouseWheel(true)
     b:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
@@ -363,7 +363,7 @@ local function DrawCardSlice(b, r)
     return c
 end
 
--- One row drawn for its kind: a zone heading (chevron, name, a rule to its count), a quest (level badge, title,
+-- One row drawn for its kind: a zone heading (+ or - toggle, name, a rule to its count), a quest (level badge, title,
 -- distance or time left), an objective (a check on turn-ins, label, count, progress bar) or the route card
 local function DrawRow(b, r, s, width, rowH)
     local kind = r.kind
@@ -379,16 +379,8 @@ local function DrawRow(b, r, s, width, rowH)
         b.card:Show()
         DrawCard(b.card, r)
     elseif kind == "header" then
-        b.chevron:Show()
-        b.chevron:ClearAllPoints()
-        b.chevron:SetPoint("LEFT", PAD + 2, 0)
-        if r.collapsed then
-            b.chevron:SetSize(7, 8)
-            b.chevron:SetTexCoord(0.5625, 0, 0, 0, 0.5625, 1, 0, 1)
-        else
-            b.chevron:SetSize(8, 7)
-            b.chevron:SetTexCoord(0, 0.5625, 0, 1)
-        end
+        b.toggle:SetText(r.collapsed and "+" or "-")
+        b.toggle:Show()
         S.SetFont(b.text, "small")
         b.text:SetTextColor(unpack(r.here and C.heading or C.muted))
         b.text:SetText(r.text)
@@ -769,7 +761,7 @@ function TF.Build()
     gear:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
     TF.gear = gear
     -- Route This Zone, or Stop Route while one runs, lit in the accent color then
-    routeButton = TitleIcon(bar, NS.Route.MEDIA .. "Arrow", false, function()
+    routeButton = TitleIcon(bar, "Interface\\Icons\\INV_Misc_Map_01", true, function()
         if NS.Router.active then
             NS.Router.Stop()
         else
