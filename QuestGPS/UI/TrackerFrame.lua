@@ -12,7 +12,8 @@ NS.TrackerFrame = TF
 
 local TITLE_H, PAD = 22, 6
 local ROW_H = { small = 14, normal = 16 }
-local INDENT = { header = 4, quest = 10, objective = 22 }
+local INDENT = { header = 4, quest = 10, objective = 22, routeHeader = 4, route = 10 }
+local ROUTE_ROWS = 3
 local ITEM_SIZE = 18
 
 local frame, title, count, minimize, menu
@@ -37,9 +38,21 @@ local function Options()
             distances[qid] = T.Distance(state, qid, map, x, y)
         end
     end
+    local route
+    local RT = NS.Router
+    if RT.active then
+        local _, left = RT.Next()
+        route = { left = left, stops = {} }
+        for _, stop in ipairs(RT.route) do
+            if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
+                route.stops[#route.stops + 1] = { label = stop.label, distance = x and NS.Route.Distance(x, y, stop.x, stop.y) }
+            end
+        end
+    end
     return {
         mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
+        route = route,
     }
 end
 
@@ -90,6 +103,7 @@ function TF.MenuOptions(qid)
         { text = T.focus == qid and "Stop Focusing" or "Focus", action = function()
             T.SetFocus(T.focus ~= qid and qid or nil)
         end },
+        TF.RouteOption(),
         { text = "Show on Map", action = function()
             ShowUIPanel(WorldMapFrame)
             SetMapToCurrentZone()
@@ -116,8 +130,22 @@ function TF.MenuOptions(qid)
     return options
 end
 
-local function OpenMenu(row, qid)
-    local options = TF.MenuOptions(qid)
+function TF.RouteOption()
+    local RT = NS.Router
+    return RT.active and { text = "Stop Route", action = RT.Stop } or { text = "Route This Zone", action = RT.Start }
+end
+
+-- The route rows' menu
+function TF.RouteMenuOptions()
+    local RT = NS.Router
+    return {
+        { text = "Skip This Stop", action = RT.Skip },
+        { text = "Plan Again", action = function() RT.Update(true) end },
+        { text = "Stop Route", action = RT.Stop },
+    }
+end
+
+local function OpenMenu(row, options)
     for i, opt in ipairs(options) do
         local item = MenuItem(i)
         item.text:SetText(opt.text)
@@ -143,10 +171,12 @@ local function OnRowClick(self, button)
     if r.kind == "header" then
         NS.charDB.collapsed[r.text] = not NS.charDB.collapsed[r.text] or nil
         TF.Refresh()
+    elseif r.kind == "route" or r.kind == "routeHeader" then
+        OpenMenu(self, TF.RouteMenuOptions())
     elseif IsShiftKeyDown() then
         LinkQuest(r.qid)
     elseif button == "RightButton" then
-        OpenMenu(self, r.qid)
+        OpenMenu(self, TF.MenuOptions(r.qid))
     else
         T.SetFocus(T.focus ~= r.qid and r.qid or nil)
     end
@@ -175,8 +205,10 @@ end
 
 local function RowColor(r)
     local color
-    if r.kind == "header" then
+    if r.kind == "header" or r.kind == "routeHeader" then
         color = C.heading
+    elseif r.kind == "route" then
+        color = r.next and C.accent or C.text
     elseif r.kind == "quest" then
         local c = GetQuestDifficultyColor(r.level)
         color = { c.r, c.g, c.b, 1 }
@@ -196,6 +228,10 @@ local function RightText(r)
     local text = ""
     if r.kind == "header" then
         text = r.collapsed and ("+" .. r.count) or ""
+    elseif r.kind == "routeHeader" then
+        text = r.count .. " left"
+    elseif r.kind == "route" then
+        text = T.FormatDistance(r.distance)
     elseif r.kind == "quest" then
         text = r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance)
     end
@@ -235,7 +271,7 @@ local function PlaceItems(visible)
         itemsPending = false
         local n = 0
         local left, top = frame:GetLeft(), frame:GetTop()
-        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
             local entry = r.kind == "quest" and NS.Player.state.entries[r.qid]
@@ -272,7 +308,7 @@ end
 function TF.Refresh()
     if frame then
         local s = Settings()
-        local shown = s.enabled and #NS.Player.state.order > 0
+        local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active)
         if shown then
             frame:Show()
             rows = T.Rows(NS.Player.state, Options())
@@ -423,6 +459,7 @@ end)
 
 NS.On("QGPS_STATE_CHANGED", TF.Refresh)
 NS.On("QGPS_FOCUS_CHANGED", TF.Refresh)
+NS.On("QGPS_ROUTE_CHANGED", TF.Refresh)
 NS.On("ZONE_CHANGED_NEW_AREA", TF.Refresh)
 NS.On("PLAYER_REGEN_ENABLED", function()
     if itemsPending then

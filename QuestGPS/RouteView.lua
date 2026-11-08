@@ -1,0 +1,243 @@
+local _, NS = ...
+
+-- Shows the route: the arrow (the route's next stop, or the focused quest's nearest objective when no route is
+-- running), dots toward the next stops on the minimap, and the route on the world map with numbered stops
+
+local R, RT = NS.Route, NS.Router
+local STATUS = NS.STATUS
+
+local RV = {}
+NS.RouteView = RV
+
+RV.defaults = { arrow = true }
+local MINIMAP_STOPS = 4
+
+local arrow, minimapPath, mapPath
+local px, py, pmap, pkey
+local target
+
+-- What the arrow points at now: { x, y, radius, title, place, left } or nil
+function RV.Target(state, x, y, map)
+    local t
+    if RT.active then
+        local s, left = RT.Next()
+        if s then
+            local tx, ty = s.x, s.y
+            -- inside a camp, point at the nearest of its spawns
+            if s.points and R.Distance(x, y, s.x, s.y) < s.radius + 40 then
+                local best
+                for i = 1, #s.points, 2 do
+                    local d = R.Distance(x, y, s.points[i], s.points[i + 1])
+                    if not best or d < best then
+                        best, tx, ty = d, s.points[i], s.points[i + 1]
+                    end
+                end
+            end
+            t = { x = tx, y = ty, radius = s.kind == "objective" and 10 or s.radius, title = s.label, place = s.place,
+                left = left, stop = s }
+        else
+            t = { done = true }
+        end
+    elseif NS.Tracker.focus and map then
+        local qid = NS.Tracker.focus
+        local pts = NS.Tracker.Points(state, qid, map)
+        local best, bx, by
+        for i = 1, #pts, 2 do
+            local d = R.Distance(x, y, pts[i], pts[i + 1])
+            if not best or d < best then
+                best, bx, by = d, pts[i], pts[i + 1]
+            end
+        end
+        local entry = state.entries[qid]
+        if bx then
+            t = { x = bx, y = by, radius = 10, title = entry and entry.title or "",
+                place = state.log[qid] == STATUS.COMPLETE and "turn-in" or nil }
+        end
+    end
+    return t
+end
+
+local function ArrowText(t, dist)
+    local hint = ""
+    if t.left then
+        hint = (t.place and t.stop and t.stop.kind ~= "objective") and ("at " .. t.place) or ""
+        hint = hint .. (hint ~= "" and "  " or "") .. ("|cffaaaaaa%d left|r"):format(t.left)
+    elseif t.place then
+        hint = t.place
+    end
+    return t.title, R.FormatDistance(dist), hint
+end
+
+local sincePosition, sinceMinimap = 1, 1
+local pathPoints = {}
+local function Tick(_, elapsed)
+    sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
+    if sincePosition >= 0.2 then
+        sincePosition = 0
+        px, py, pmap, pkey = NS.Position.Player()
+        target = px and RV.Target(NS.Player.state, px, py, pmap)
+    end
+    local show = NS.db.routeView.arrow and target ~= nil
+    if show then
+        arrow:Show()
+        if target.done then
+            arrow:Idle()
+            arrow:SetText("Route done", "", "Right-click to stop")
+        elseif px then
+            local facing = GetPlayerFacing() or 0
+            local dist = R.Distance(px, py, target.x, target.y)
+            arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
+            arrow:SetText(ArrowText(target, dist))
+        end
+    else
+        arrow:Hide()
+    end
+    if sinceMinimap >= 0.1 then
+        sinceMinimap = 0
+        local pts, n = pathPoints, 0
+        if RT.active and px and NS.db.markers.minimap then
+            pts[1], pts[2], n = px, py, 2
+            local state, shown = NS.Player.state, 0
+            for _, s in ipairs(RT.route) do
+                if shown < MINIMAP_STOPS and not RT.skipped[s.key] and not RT.IsDone(s, state) then
+                    shown = shown + 1
+                    pts[n + 1], pts[n + 2], n = s.x, s.y, n + 2
+                end
+            end
+        end
+        if n >= 4 then
+            minimapPath:Draw(px, py, GetPlayerFacing() or 0, pts, n)
+        else
+            minimapPath:Clear()
+        end
+    end
+end
+
+------------------------------------------------------------------------ world map
+
+local pins = {}
+
+local function PinOnEnter(self)
+    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    WorldMapTooltip:AddLine(self.order .. ". " .. self.stop.label, 1, 1, 1)
+    if self.stop.place then
+        WorldMapTooltip:AddLine(self.stop.place, 0.8, 0.8, 0.8)
+    end
+    WorldMapTooltip:Show()
+end
+
+local function Pin(i)
+    local p = pins[i]
+    if not p then
+        p = CreateFrame("Button", nil, mapPath.frame)
+        p:SetSize(18, 18)
+        p:SetFrameLevel(mapPath.frame:GetFrameLevel() + 3)
+        p.ring = p:CreateTexture(nil, "ARTWORK")
+        p.ring:SetAllPoints()
+        p.ring:SetTexture(R.MEDIA .. "Ring")
+        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        p.num:SetPoint("CENTER")
+        p:SetScript("OnEnter", PinOnEnter)
+        p:SetScript("OnLeave", function() WorldMapTooltip:Hide() end)
+        pins[i] = p
+    end
+    return p
+end
+
+function RV.DrawMap()
+    local used = 0
+    local key = GetCurrentMapAreaID()
+    if RT.active and RT.area and key == RT.mapKey and GetCurrentMapDungeonLevel() == 0 then
+        local area, state = RT.area, NS.Player.state
+        local pts, n = {}, 0
+        local x, y
+        if px then
+            x, y = NS.Spawns.ToZone(area, px, py)
+        end
+        if x then
+            pts[1], pts[2], n = x, y, 2
+        end
+        local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+        for _, s in ipairs(RT.route) do
+            if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+                local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
+                if zx then
+                    pts[n + 1], pts[n + 2], n = zx, zy, n + 2
+                    used = used + 1
+                    local p = Pin(used)
+                    p.stop, p.order = s, used
+                    p.num:SetText(used)
+                    p.ring:SetVertexColor(used == 1 and 1 or 0.9, used == 1 and 0.82 or 0.6, used == 1 and 0.1 or 0.2)
+                    p:ClearAllPoints()
+                    p:SetPoint("CENTER", WorldMapButton, "TOPLEFT", zx * w, -zy * h)
+                    p:Show()
+                end
+            end
+        end
+        mapPath:Draw(pts, n)
+    else
+        mapPath:Clear()
+    end
+    for i = used + 1, #pins do
+        pins[i]:Hide()
+    end
+end
+
+------------------------------------------------------------------------ setup
+
+NS.On("QGPS_DB_READY", function()
+    NS.db.routeView = NS.db.routeView or {}
+    for k, v in pairs(RV.defaults) do
+        if NS.db.routeView[k] == nil then
+            NS.db.routeView[k] = v
+        end
+    end
+end)
+
+NS.On("PLAYER_LOGIN", function()
+    arrow = R.NewArrow({
+        name = "QuestGPSArrow",
+        position = NS.db.routeView.position,
+        locked = function() return NS.db.tracker.locked end,
+        onMoved = function(pos) NS.db.routeView.position = pos end,
+        onMenu = function()
+            if RT.active and target and not target.done then
+                RT.Skip()
+            elseif RT.active then
+                RT.Stop()
+            else
+                NS.Tracker.SetFocus(nil)
+            end
+        end,
+        onTooltip = function(tip)
+            tip:AddLine("QuestGPS")
+            if RT.active then
+                tip:AddLine("Right-click: skip this stop", 1, 1, 1)
+            else
+                tip:AddLine("Right-click: stop pointing at this quest", 1, 1, 1)
+            end
+            tip:AddLine("Drag to move.", 0.8, 0.8, 0.8)
+        end,
+    })
+    minimapPath = R.NewMinimapPath()
+    mapPath = R.NewMapPath(WorldMapButton)
+    RV.arrow = arrow
+    local driver = CreateFrame("Frame")
+    driver:SetScript("OnUpdate", Tick)
+    RV.Tick = Tick
+end)
+
+NS.On("QGPS_ROUTE_CHANGED", function()
+    sincePosition = 1
+    if WorldMapFrame:IsShown() and mapPath then
+        RV.DrawMap()
+    end
+end)
+NS.On("QGPS_FOCUS_CHANGED", function()
+    sincePosition = 1
+end)
+NS.On("WORLD_MAP_UPDATE", function()
+    if WorldMapFrame:IsShown() and mapPath then
+        RV.DrawMap()
+    end
+end)

@@ -34,6 +34,6 @@ py -I -X utf8 tools/build.py
 py -I -X utf8 test/run.py
 ```
 
-`QuestGPS/UI/Style.lua` is vendored from MaterialCraftUI: change it there, then run `py -I -X utf8 tools/sync_style.py` (it expects the MaterialCraftUI repo next to this one, or set `MATERIALCRAFTUI`).
+`QuestGPS/UI/Style.lua` is vendored from MaterialCraftUI and `QuestGPS/RouteUtils` from RouteUtils: change them there, then run `py -I -X utf8 tools/sync_style.py` or `tools/sync_route.py`. Each expects its repo next to this one, or set `MATERIALCRAFTUI` or `ROUTEUTILS`.
 
 The build caches parsed SQL tables in `cache/`; delete it after updating AzerothCore. It prints a report, also saved as `QuestGPS/build_report.txt`.

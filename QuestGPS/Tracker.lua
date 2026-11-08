@@ -156,6 +156,13 @@ function T.Rows(state, opts)
     end)
     local distances = opts.distances or {}
     local rows = {}
+    -- The route's next stops on top: opts.route = { left = n, stops = { {label, distance} } }
+    if opts.route then
+        rows[#rows + 1] = { kind = "routeHeader", text = "Route", count = opts.route.left }
+        for i, s in ipairs(opts.route.stops) do
+            rows[#rows + 1] = { kind = "route", text = s.label, distance = s.distance, next = i == 1 }
+        end
+    end
     for _, g in ipairs(groups) do
         if opts.sort == "distance" then
             local at = {}

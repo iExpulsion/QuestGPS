@@ -150,6 +150,40 @@ local function Tracker(arg)
     NS.TrackerFrame.Refresh()
 end
 
+-- /qgps route [start | stop | skip | again | completionist | arrow]
+local function Route(arg)
+    local RT = NS.Router
+    local opt = arg:lower()
+    if opt == "" then
+        if RT.active then
+            RT.Stop()
+        else
+            RT.Start()
+        end
+        NS.Print(RT.active and "Route through this zone started." or "Route stopped.")
+    elseif opt == "start" then
+        RT.Start()
+        NS.Print("Route through this zone started.")
+    elseif opt == "stop" then
+        RT.Stop()
+        NS.Print("Route stopped.")
+    elseif opt == "skip" then
+        RT.Skip()
+    elseif opt == "again" then
+        RT.Update(true)
+    elseif opt == "completionist" then
+        NS.db.route.completionist = not NS.db.route.completionist
+        NS.Print("Completionist Assist " .. OnOff(NS.db.route.completionist) ..
+            (NS.db.route.completionist and ": the route picks up every quest in the zone on offer, and their follow-ups." or "."))
+        RT.Update(true)
+    elseif opt == "arrow" then
+        NS.db.routeView.arrow = not NS.db.routeView.arrow
+        NS.Print("Arrow " .. OnOff(NS.db.routeView.arrow) .. ".")
+    else
+        NS.Print("/qgps route [start | stop | skip | again | completionist | arrow]")
+    end
+end
+
 -- Holidays the calendar shows as running now, and the events QuestGPS takes them for
 local function Events()
     NS.Events.Update()
@@ -175,6 +209,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Events()
     elseif cmd == "tracker" then
         Tracker(arg)
+    elseif cmd == "route" then
+        Route(arg)
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")
@@ -184,6 +220,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
         NS.Print("  /qgps tracker - the quest tracker on or off; /qgps tracker help for its settings")
+        NS.Print("  /qgps route - start or stop a route through this zone; /qgps route help for more")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
         NS.Print("  /qgps markers low | unfinished | objectives | minimap - low-level quests, turn-ins for unfinished quests, objectives, minimap markers on or off")

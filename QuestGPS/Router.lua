@@ -1,0 +1,446 @@
+local _, NS = ...
+
+-- Plans a route through the current zone: picking quests up, doing their objectives and turning them in, in
+-- an order RouteUtils works out. RouteView.lua shows it.
+--
+-- A stop is { key, kind = "pickup" | "objective" | "turnin", qid, x, y (world yards), radius, stay, after =
+-- { keys of stops that come first }, label, place (the NPC or area name) }.
+
+local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
+local MK = NS.Markers.KIND
+local band = bit.band
+
+local RT = {}
+NS.Router = RT
+
+RT.defaults = { completionist = true }
+
+-- Objective spawns closer than this (yards) count as one camp; the densest camp is where the stop goes
+RT.CELL = 80
+-- Rough yards of walking each kill or item is worth, so a big objective weighs more than a single NPC
+RT.STAY_PER_COUNT = 25
+RT.FOLLOW_UP_DEPTH = 3
+
+local function InZone(area, x, y)
+    return NS.Spawns.ToZone(area, x, y) ~= nil
+end
+
+-- World points of an NPC's or object's spawns on the zone map
+local function GiverPoints(gkind, id, area, events, out)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local lists = {}
+    if rec then
+        local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+        lists[1] = spawns and spawns[area[1]]
+        for event, byMap in pairs(rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] or {}) do
+            if events and events[event] then
+                lists[#lists + 1] = byMap[area[1]]
+            end
+        end
+    end
+    for _, packed in pairs(lists) do
+        local pts = NS.Spawns.Unpack(packed)
+        for i = 1, #pts, 2 do
+            if InZone(area, pts[i], pts[i + 1]) then
+                out[#out + 1] = pts[i]
+                out[#out + 1] = pts[i + 1]
+            end
+        end
+    end
+    return out
+end
+
+local function Nearest(pts, x, y)
+    local bx, by, best
+    for i = 1, #pts, 2 do
+        local dx, dy = pts[i] - x, pts[i + 1] - y
+        local d = dx * dx + dy * dy
+        if not best or d < best then
+            bx, by, best = pts[i], pts[i + 1], d
+        end
+    end
+    return bx, by
+end
+
+-- The densest camp of points: the grid cell with the most, nearest the player on a tie, at its points' center
+function RT.Camp(pts, px, py)
+    local cells, list = {}, {}
+    for i = 1, #pts, 2 do
+        local key = math.floor(pts[i] / RT.CELL) .. ":" .. math.floor(pts[i + 1] / RT.CELL)
+        local c = cells[key]
+        if not c then
+            c = { n = 0, sx = 0, sy = 0 }
+            cells[key] = c
+            list[#list + 1] = c
+        end
+        c.n, c.sx, c.sy = c.n + 1, c.sx + pts[i], c.sy + pts[i + 1]
+    end
+    local best, bestDist
+    for _, c in ipairs(list) do
+        local cx, cy = c.sx / c.n, c.sy / c.n
+        local d = (cx - px) ^ 2 + (cy - py) ^ 2
+        if not best or c.n > best.n or (c.n == best.n and d < bestDist) then
+            best, bestDist = c, d
+        end
+    end
+    return best and best.sx / best.n, best and best.sy / best.n
+end
+
+-- How many are still needed, from a log line such as "Kobold Vermin slain: 3/8"
+local function Remaining(line, count)
+    local have, need
+    if line then
+        have, need = line.text:match("(%d+)%s*/%s*(%d+)")
+    end
+    return have and (tonumber(need) - tonumber(have)) or (count or 1)
+end
+
+local function Centroid(packed)
+    local pts = NS.Spawns.Unpack(packed)
+    local sx, sy = 0, 0
+    for i = 1, #pts, 2 do
+        sx, sy = sx + pts[i], sy + pts[i + 1]
+    end
+    return sx / (#pts / 2), sy / (#pts / 2)
+end
+
+-- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet)
+local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
+    local q = NS.Data.quests[qid]
+    local targets = NS.Objectives.Targets(qid)
+    local keys = {}
+    local counts = {}
+    for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
+    for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
+    local covered = {}
+    for i, t in ipairs(targets) do
+        local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
+        if not (line and line.done) then
+            local pts = {}
+            if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
+                pts[1], pts[2] = t.point[2], t.point[3]
+            end
+            for _, s in ipairs(t.sources or {}) do
+                GiverPoints(s[1], s[2], area, state.events, pts)
+            end
+            if #pts > 0 then
+                local x, y = RT.Camp(pts, px, py)
+                local key = "o" .. qid .. ":" .. i
+                local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
+                stops[#stops + 1] = {
+                    key = key, kind = "objective", qid = qid, x = x, y = y, radius = t.point and (t.point[4] + 5) or 40,
+                    stay = stay, after = after, label = line and line.text or t.name, place = t.name, points = pts,
+                }
+                keys[#keys + 1] = key
+                if t.slot then
+                    covered[t.slot] = true
+                end
+            end
+        elseif t.slot then
+            covered[t.slot] = true
+        end
+    end
+    -- Objectives nothing above could place: Blizzard's objective area on this map
+    for _, poi in ipairs(q[Q.POI] or {}) do
+        local slot = poi[1]
+        if slot >= 0 and not covered[slot] and poi[2] == area[1] and poi[3] == mapKey - 1 then
+            local x, y = Centroid(poi[5])
+            if InZone(area, x, y) then
+                local key = "a" .. qid .. ":" .. slot
+                covered[slot] = true
+                stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
+                    after = after, label = "Objective area", place = q[Q.NAME], slot = slot }
+                keys[#keys + 1] = key
+            end
+        end
+    end
+    return keys
+end
+
+local function TurnInStop(stops, qid, area, events, near, after)
+    local q = NS.Data.quests[qid]
+    local pts, name = {}, nil
+    for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+        GiverPoints("n", npc, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
+    end
+    for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
+        GiverPoints("o", obj, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
+    end
+    local key
+    if #pts > 0 then
+        local x, y = Nearest(pts, near[1], near[2])
+        key = "t" .. qid
+        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
+            label = "Turn in " .. q[Q.NAME], place = name }
+    end
+    return key
+end
+
+local function PickupStop(stops, qid, area, events, px, py, after)
+    local q = NS.Data.quests[qid]
+    local pts, name = {}, nil
+    for _, npc in ipairs(q[Q.START_NPCS] or {}) do
+        if NS.Markers.OffersQuests("n", npc) then
+            GiverPoints("n", npc, area, events, pts)
+            name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
+        end
+    end
+    for _, obj in ipairs(q[Q.START_OBJECTS] or {}) do
+        GiverPoints("o", obj, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
+    end
+    local key
+    if #pts > 0 then
+        local x, y = Nearest(pts, px, py)
+        key = "p" .. qid
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
+            label = "Pick up " .. q[Q.NAME], place = name }
+    end
+    return key
+end
+
+local function Centre(stops, keys, fallback)
+    local sx, sy, n = 0, 0, 0
+    local byKey = {}
+    for _, s in ipairs(stops) do byKey[s.key] = s end
+    for _, k in ipairs(keys) do
+        local s = byKey[k]
+        sx, sy, n = sx + s.x, sy + s.y, n + 1
+    end
+    return n > 0 and { sx / n, sy / n } or fallback
+end
+
+-- A quest the route picks up: its pickup, objectives and turn-in. Returns the turn-in key, if it's in the zone.
+local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
+    local pickup = PickupStop(stops, qid, area, state.events, px, py, after)
+    local turnIn
+    if pickup then
+        local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, { pickup })
+        local afterAll = { pickup }
+        for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
+        turnIn = TurnInStop(stops, qid, area, state.events, Centre(stops, objectives, { px, py }), afterAll)
+    end
+    return pickup, turnIn
+end
+
+local function Repeatable(q)
+    return band(q[Q.FLAGS] or 0, QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE) ~= 0
+end
+
+-- Every stop for the zone. opts: completionist (pick up the zone's quests on offer, low-level ones included,
+-- and their follow-ups)
+function RT.Build(state, area, mapKey, px, py, opts)
+    local stops = {}
+    local planned = {}
+    for qid, status in pairs(state.log) do
+        if NS.Data.quests[qid] then
+            planned[qid] = true
+            if status == STATUS.INCOMPLETE then
+                local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
+                TurnInStop(stops, qid, area, state.events, Centre(stops, objectives, { px, py }), objectives)
+            elseif status == STATUS.COMPLETE then
+                TurnInStop(stops, qid, area, state.events, { px, py }, nil)
+            end
+        end
+    end
+    if opts.completionist then
+        local turnIns = {}
+        for _, s in ipairs(stops) do
+            if s.kind == "turnin" then turnIns[s.qid] = s.key end
+        end
+        for qid, kind in pairs(NS.MapPins.Classified()) do
+            local q = NS.Data.quests[qid]
+            if not planned[qid] and (kind == MK.AVAILABLE or kind == MK.LOW) and not Repeatable(q) then
+                planned[qid] = true
+                local _, turnIn = AddNewQuest(stops, qid, state, area, mapKey, px, py, nil)
+                turnIns[qid] = turnIn
+            end
+        end
+        -- Follow-ups: what opens once the route's turn-ins are done and its pickups taken
+        local sim = {}
+        for k, v in pairs(state) do sim[k] = v end
+        for _ = 1, RT.FOLLOW_UP_DEPTH do
+            local rewarded, log = {}, {}
+            for k, v in pairs(state.rewarded) do rewarded[k] = v end
+            for k, v in pairs(state.log) do log[k] = v end
+            for qid in pairs(planned) do
+                if turnIns[qid] then
+                    rewarded[qid], log[qid] = true, nil
+                elseif not rewarded[qid] then
+                    log[qid] = log[qid] or STATUS.INCOMPLETE
+                end
+            end
+            sim.rewarded, sim.log = rewarded, log
+            local added = false
+            for qid, q in pairs(NS.Data.quests) do
+                if not planned[qid] and q[Q.PREV] and NS.Availability.IsOffered(q) and not Repeatable(q)
+                    and NS.Availability.CanTake(sim, qid) then
+                    local after = {}
+                    for _, p in ipairs(q[Q.PREV]) do
+                        local key = p > 0 and turnIns[p] or (p < 0 and ("p" .. -p))
+                        if key then after[#after + 1] = key end
+                    end
+                    if #after > 0 then
+                        planned[qid] = true
+                        local pickup, turnIn = AddNewQuest(stops, qid, sim, area, mapKey, px, py, after)
+                        turnIns[qid] = turnIn
+                        added = added or pickup ~= nil
+                    end
+                end
+            end
+            if not added then
+                break
+            end
+        end
+    end
+    return stops
+end
+
+-- Whether the character has done a stop
+function RT.IsDone(stop, state)
+    local status = state.log[stop.qid]
+    local done
+    if stop.kind == "pickup" then
+        done = status ~= nil or state.rewarded[stop.qid] == true
+    elseif stop.kind == "turnin" then
+        done = status == nil and state.rewarded[stop.qid] == true
+    else
+        done = status == STATUS.COMPLETE or (status == nil and state.rewarded[stop.qid] == true)
+        if not done and status == STATUS.INCOMPLETE then
+            local i = tonumber(stop.key:match(":(%d+)$"))
+            local targets = NS.Objectives.Targets(stop.qid)
+            local line = stop.key:sub(1, 1) == "o" and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
+            done = line and line.done or false
+        end
+    end
+    return done
+end
+
+-- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule
+function RT.Order(stops, px, py)
+    local index = {}
+    for i, s in ipairs(stops) do index[s.key] = i end
+    local list = {}
+    for i, s in ipairs(stops) do
+        local after = {}
+        for _, k in ipairs(s.after or {}) do
+            if index[k] then after[#after + 1] = index[k] end
+        end
+        list[i] = { x = s.x, y = s.y, stay = s.stay, after = after }
+    end
+    local out = {}
+    for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4)) do
+        out[#out + 1] = stops[i]
+    end
+    return out
+end
+
+------------------------------------------------------------------------ the active route
+
+RT.active = false
+RT.route = {}
+RT.skipped = {}
+
+local function KeySet(stops, state)
+    local keys = {}
+    for _, s in ipairs(stops) do
+        if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+            keys[#keys + 1] = s.key
+        end
+    end
+    table.sort(keys)
+    return table.concat(keys, ",")
+end
+
+-- Plans again when the set of stops still to do changed (one finished, one appeared, one skipped); otherwise
+-- the order stays as it is so the arrow doesn't flip while the player walks
+function RT.Update(force)
+    local changed = false
+    if RT.active then
+        local x, y, _, mapKey = NS.Position.Player()
+        local area = mapKey and NS.Spawns.MapArea(mapKey)
+        if x and area then
+            local state = NS.Player.state
+            local stops = RT.Build(state, area, mapKey, x, y, NS.db.route)
+            local keys = KeySet(stops, state)
+            if force or keys ~= RT.keys or mapKey ~= RT.mapKey then
+                local todo = {}
+                for _, s in ipairs(stops) do
+                    if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+                        todo[#todo + 1] = s
+                    end
+                end
+                RT.route, RT.keys, RT.mapKey, RT.area = RT.Order(todo, x, y), keys, mapKey, area
+                changed = true
+            end
+        end
+    end
+    if changed then
+        NS.Fire("QGPS_ROUTE_CHANGED")
+    end
+    return changed
+end
+
+-- The next stop not done yet, and how many are left
+function RT.Next()
+    local state = NS.Player.state
+    local left, first = 0, nil
+    for _, s in ipairs(RT.route) do
+        if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+            left = left + 1
+            first = first or s
+        end
+    end
+    return first, left
+end
+
+function RT.Start()
+    RT.active, RT.skipped, RT.keys = true, {}, nil
+    RT.Update(true)
+end
+
+function RT.Stop()
+    RT.active, RT.route, RT.keys = false, {}, nil
+    NS.Fire("QGPS_ROUTE_CHANGED")
+end
+
+function RT.Skip()
+    local s = RT.Next()
+    if s then
+        RT.skipped[s.key] = true
+        RT.Update(true)
+    end
+end
+
+NS.On("QGPS_DB_READY", function()
+    NS.db.route = NS.db.route or {}
+    for k, v in pairs(RT.defaults) do
+        if NS.db.route[k] == nil then
+            NS.db.route[k] = v
+        end
+    end
+end)
+
+-- Quest log updates come in bursts: plan once they settle
+local wait = 0
+local timer = CreateFrame("Frame")
+timer:Hide()
+timer:SetScript("OnUpdate", function(self, elapsed)
+    wait = wait - elapsed
+    if wait <= 0 then
+        self:Hide()
+        RT.Update(false)
+    end
+end)
+
+function RT.Soon()
+    if RT.active then
+        wait = 0.5
+        timer:Show()
+    end
+end
+
+NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
+NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)

@@ -1,0 +1,149 @@
+-- Routes: a new human in Northshire with Completionist Assist plans pickups, follow-up chains, objectives and
+-- turn-ins in a valid order; finished stops drop out, skipped ones go, and the arrow points at the next stop
+
+local RT, S = NS.Router, NS.STATUS
+NS.Fire("ADDON_LOADED", "QuestGPS")
+
+function GetQuestGreenRange() return 5 end
+WorldMapFrame = CreateFrame()
+-- Standing at Deputy Willem in Northshire
+local KEY = 31
+local elwynn = NS.Spawns.MapArea(KEY)
+local wx, wy = -8933, -136
+local zx, zy = NS.Spawns.ToZone(elwynn, wx, wy)
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+
+local st = NS.Player.state
+st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
+st.rewarded, st.log, st.objectives = {}, {}, {}
+NS.MapPins.Invalidate()
+
+local t = os.clock()
+local stops = RT.Build(st, elwynn, KEY, wx, wy, { completionist = true })
+local buildTime = os.clock() - t
+local byKey = {}
+for _, s in ipairs(stops) do byKey[s.key] = s end
+
+-- A Threat Within is picked up from Willem and turned in to McBride
+check("pickup 783", byKey.p783 and byKey.p783.place == "Deputy Willem")
+check("turn in 783", byKey.t783 and byKey.t783.place == "Marshal McBride")
+-- Its follow-ups join the route after that turn-in, and Kobold Camp Cleanup's kobolds come after its pickup
+local function After(key, wanted)
+    for _, k in ipairs(byKey[key] and byKey[key].after or {}) do
+        if k == wanted then return true end
+    end
+    return false
+end
+check("follow-up 7", byKey.p7 and After("p7", "t783"))
+check("follow-up 5261", byKey.p5261 and After("p5261", "t783"))
+check("kobolds after pickup", byKey["o7:1"] and After("o7:1", "p7"))
+-- Two steps down the chain: Wolves Across the Border after Eagan Peltskinner
+check("chain depth 2", byKey.p33 and After("p33", "t5261"))
+-- Paladin-only follow-ups stay out for a warrior
+check("no paladin quest", byKey.p3101 == nil)
+
+-- The order keeps every rule
+t = os.clock()
+local route = RT.Order(stops, wx, wy)
+local orderTime = os.clock() - t
+local at = {}
+for i, s in ipairs(route) do at[s.key] = i end
+local broken = 0
+for _, s in ipairs(route) do
+    for _, k in ipairs(s.after or {}) do
+        if at[k] and at[k] > at[s.key] then broken = broken + 1 end
+    end
+end
+check("order rules kept", broken == 0 and #route == #stops, #route .. " stops, " .. broken .. " broken")
+check("starts at willem", route[1].key == "p783" or route[1].place == "Deputy Willem", route[1].label)
+print("build seconds", buildTime, "order seconds", orderTime)
+
+-- Without Completionist Assist only the log's quests are routed
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
+local plain = RT.Build(st, elwynn, KEY, wx, wy, { completionist = false })
+local kinds = {}
+for _, s in ipairs(plain) do kinds[#kinds + 1] = s.key end
+check("plain route", #plain == 2 and byKey["o7:1"] ~= nil, table.concat(kinds, ","))
+-- The kill stop weighs the six kobolds still needed
+local kobolds
+for _, s in ipairs(plain) do
+    if s.kind == "objective" then kobolds = s end
+end
+check("stay from progress", kobolds and kobolds.stay == 6 * RT.STAY_PER_COUNT, kobolds and kobolds.stay)
+
+-- The active route: start, the arrow's target, a finished objective, a skip
+NS.db.route.completionist = false
+RT.Start()
+local first = RT.Next()
+check("next is kobolds", first and first.kind == "objective" and first.qid == 7)
+local target = NS.RouteView.Target(st, wx, wy, 0)
+check("arrow target", target and target.title == "Kobold Vermin slain: 2/8" and target.left == 2)
+-- Finishing the kobolds leaves the turn-in, after the half-second wait
+st.log[7] = S.COMPLETE
+st.objectives[7] = { { text = "Kobold Vermin slain: 8/8", type = "monster", done = true } }
+RT.Update(false)
+local nextStop, left = RT.Next()
+check("turn-in next", nextStop and nextStop.kind == "turnin" and left == 1)
+-- Skipping it empties the route, and the arrow says it's done
+RT.Skip()
+check("skipped", RT.Next() == nil)
+check("route done", NS.RouteView.Target(st, wx, wy, 0).done == true)
+RT.Stop()
+check("stopped", not RT.active and NS.RouteView.Target(st, wx, wy, 0) == nil)
+
+-- With no route, the arrow follows the focused quest
+st.log[7] = S.INCOMPLETE
+st.objectives[7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } }
+st.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" } }
+st.readAt = 99
+NS.Tracker.SetFocus(7)
+local focused = NS.RouteView.Target(st, wx, wy, 0)
+check("focus target", focused and focused.title == "Kobold Camp Cleanup" and focused.x ~= nil)
+
+-- Logging in builds the arrow, minimap path and map layer; a tick points the arrow, and the map shows the route
+function UnitRace() return "Human", "Human" end
+function UnitClass() return "Warrior", "WARRIOR" end
+function UnitLevel() return 1 end
+function GetNumQuestLogEntries() return 0 end
+function GetQuestTimers() end
+function GetTime() return 100 end
+function GetNumSkillLines() return 0 end
+function GetFactionInfoByID() end
+function QueryQuestsCompleted() end
+function GetQuestResetTime() return 3600 end
+function time() return os.time() end
+function OpenCalendar() end
+function GetRealZoneText() return "Elwynn Forest" end
+function GetPlayerFacing() return 0 end
+function GetCVar() return "0" end
+function GetMinimapShape() return "ROUND" end
+Minimap.GetZoom = function() return 0 end
+Minimap.GetWidth = function() return 140 end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+function InCombatLockdown() return false end
+WorldMapButton = CreateFrame()
+WorldMapButton.GetWidth = function() return 1000 end
+WorldMapButton.GetHeight = function() return 667 end
+WatchFrame = CreateFrame()
+GameTooltip, ItemRefTooltip, WorldMapTooltip = CreateFrame(), CreateFrame(), CreateFrame()
+NS.Fire("PLAYER_LOGIN")
+-- the login read an empty log: put the kobold quest back
+st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
+st.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" } }
+st.order = { 7 }
+RT.Start()
+NS.RouteView.Tick(nil, 1)
+check("arrow shown", NS.RouteView.arrow.shown == true)
+WorldMapFrame:Show()
+NS.RouteView.DrawMap()
+local ringPins = 0
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "stop") and f.shown then ringPins = ringPins + 1 end
+end
+check("route on map", ringPins == 2, ringPins)

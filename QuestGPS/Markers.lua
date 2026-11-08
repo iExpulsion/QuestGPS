@@ -123,6 +123,8 @@ local function OffersQuests(gkind, gid)
     return gkind ~= "n" or (rec and rec[NPC.QUEST_GIVER] == 1)
 end
 
+M.OffersQuests = OffersQuests
+
 local function HasBounds(area)
     return area and area[4] ~= area[5] and area[6] ~= area[7]
 end

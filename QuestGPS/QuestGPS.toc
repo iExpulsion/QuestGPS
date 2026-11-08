@@ -9,6 +9,7 @@
 Core.lua
 UI\Style.lua
 UI\StyleSetup.lua
+RouteUtils\RouteUtils.lua
 Fields.lua
 Data\Quests.lua
 Data\NPCs.lua
@@ -26,5 +27,7 @@ Tracker.lua
 MapPins.lua
 Minimap.lua
 Tooltips.lua
+Router.lua
+RouteView.lua
 UI\TrackerFrame.lua
 Commands.lua

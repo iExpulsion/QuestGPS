@@ -29,6 +29,8 @@ FrameMethods.CreateTexture = function() return setmetatable({ scripts = {} }, Fr
 FrameMethods.CreateFontString = FrameMethods.CreateTexture
 FrameMethods.GetScript = function(self, k) return self.scripts[k] end
 FrameMethods.GetFrameLevel = function() return 1 end
+FrameMethods.GetWidth = function() return 140 end
+FrameMethods.GetHeight = function() return 140 end
 FrameMethods.SetAttribute = function(self, k, v)
     local a = rawget(self, "attributes") or {}
     self.attributes = a

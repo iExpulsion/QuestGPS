@@ -26,7 +26,14 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - Quests with a usable item get its button beside the tracker. It's a secure button, so in combat it stays where it is until combat ends.
   - Drag the title bar to move it; the `-` button folds it to its title.
 
-There's no route yet.
+- **Routes** through the zone you're in: QuestGPS orders every pickup, objective and turn-in into one path and leads you along it.
+  - An arrow points at the next stop with its distance, and inside a kill or loot area it points at the nearest target. The world map shows the route as a dotted line with numbered stops, the minimap shows dots toward the next few, and the tracker lists the next three stops at its top.
+  - Kill and collect objectives go to their densest camp, and a big objective weighs more than a single NPC. A quest is always picked up before its objectives and turned in after them.
+  - **Completionist Assist** (on by default) also picks up every quest in the zone you can take, low-level ones included, and adds the follow-ups each turn-in opens, up to three steps down a chain.
+  - The order stays put while you walk; it's worked out again when a stop is done, when you skip one, or when you change zones. Straight lines for now: cliffs and caves aren't walked around yet.
+  - Start a route from a quest's menu in the tracker (Route This Zone) or with `/qgps route`. Right-click the arrow or a route line in the tracker to skip a stop. Without a route, the arrow points at the quest you've focused.
+
+Routes stay in one zone; stops in other zones are left out.
 
 ## Commands
 
@@ -40,10 +47,12 @@ There's no route yet.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 
+- `/qgps route`: start or stop a route through this zone. `/qgps route skip` skips the next stop, `again` plans the route again from where you are, `completionist` turns Completionist Assist on or off, and `arrow` hides or shows the arrow.
+
 ## Building
 
 See [docs/BUILDING.md](docs/BUILDING.md) for the data build and the tests, and [docs/DATA.md](docs/DATA.md) for the database layout.
 
 ## License
 
-GPL-2.0. The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0) and the 3.3.5a client. `QuestGPS/UI/Style.lua` is [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) (MIT).
+GPL-2.0. The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0) and the 3.3.5a client. `QuestGPS/UI/Style.lua` is [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT.
