@@ -65,6 +65,18 @@ check("low out of range", M.Classify(high, { greenRange = 5, lowRange = 10, upco
 NS.Fire("ADDON_LOADED", "QuestGPS")
 check("types", M.Type(7, K.COMPLETE) == "TurnIn" and M.Type(783, K.AVAILABLE) == "Available"
     and M.Type(783, K.REPEATABLE) == "Repeatable" and M.Type(7946, K.AVAILABLE) == "Event", M.Type(7946, K.AVAILABLE))
+-- Profession quests: a Cooking quest by its sort, and the quests only a required profession skill marks (no
+-- profession sort) all fall in Profession
+local bySkillOnly, allProfession = 0, true
+for id, q in pairs(NS.Data.quests) do
+    if NS.PROFESSION_SKILLS[q[Q.SKILL] or 0] and not NS.PROFESSION_SORTS[q[Q.SORT]] and not NS.EVENT_SORTS[q[Q.SORT]]
+        and (q[Q.EVENT] or 0) == 0 and not NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] then
+        bySkillOnly = bySkillOnly + 1
+        allProfession = allProfession and M.Type(id, K.AVAILABLE) == "Profession"
+    end
+end
+check("profession by sort", M.Type(384, K.AVAILABLE) == "Profession")
+check("profession by skill", bySkillOnly > 0 and allProfession, bySkillOnly)
 NS.Player.state.log = {}
 NS.db.markers.miniAvailable = false
 check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.AVAILABLE, "mini"))

@@ -207,6 +207,8 @@ O.PAGES = {
                 MarkersChanged, MarkersOn),
             Grid("Dungeon and Raid Quests", "Givers of quests that send you into an instance.", Markers,
                 "mapDungeon", "miniDungeon", MarkersChanged, MarkersOn),
+            Grid("Profession Quests", "Givers of quests for a profession, such as Cooking or Blacksmithing.",
+                Markers, "mapProfession", "miniProfession", MarkersChanged, MarkersOn),
             Grid("Turn-Ins", "Where finished quests are turned in.", Markers, "mapTurnIn", "miniTurnIn",
                 MarkersChanged, MarkersOn),
             Grid("Turn-Ins for Unfinished Quests", "Gray markers where quests you haven't finished go.", Markers,

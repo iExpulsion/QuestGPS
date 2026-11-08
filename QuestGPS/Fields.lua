@@ -15,6 +15,12 @@ NS.QUEST_TYPE = { DUNGEON = { [62] = true, [81] = true, [85] = true, [88] = true
 -- Quest sorts (field 5, negative: QuestSort.dbc) of holidays and world events
 NS.EVENT_SORTS = { [-22] = true, [-41] = true, [-364] = true, [-366] = true, [-369] = true, [-370] = true,
     [-374] = true, [-375] = true, [-376] = true }
+-- Quest sorts of professions (Herbalism, Fishing, Blacksmithing, Alchemy, Leatherworking, Engineering, Tailoring,
+-- Cooking, First Aid, Inscription, Jewelcrafting), and the profession skill lines (SkillLine.dbc) a quest can require
+NS.PROFESSION_SORTS = { [-24] = true, [-101] = true, [-121] = true, [-181] = true, [-182] = true, [-201] = true,
+    [-264] = true, [-304] = true, [-324] = true, [-371] = true, [-373] = true }
+NS.PROFESSION_SKILLS = { [129] = true, [164] = true, [165] = true, [171] = true, [182] = true, [185] = true,
+    [186] = true, [197] = true, [202] = true, [333] = true, [356] = true, [393] = true, [755] = true, [773] = true }
 
 NS.QF = {
     DAILY = 1, WEEKLY = 2, REPEATABLE = 4, SEASONAL = 8, MONTHLY = 16, TIMED = 32, AUTOCOMPLETE = 64,
