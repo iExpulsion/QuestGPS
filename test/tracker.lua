@@ -153,18 +153,20 @@ end
 -- Every row fits: 2 headings, 4 quests and their lines
 check("rows drawn", shownRows == #T.Rows(st, Opts()), shownRows)
 check("quest row text", questRow and questRow.text:GetText() == "Brotherhood of Thieves")
--- The window draws a difficulty bar on quest rows, a ? on quests ready to turn in, and a progress bar under
--- counted objectives (4 of 12 bandanas: a third of the bar)
-local kobold, bandanaRow
+-- Each quest is a card: a difficulty edge and a level badge on the quest row, a check on the turn-in line of a
+-- quest ready to turn in, and a progress bar under counted objectives (4 of 12 bandanas)
+local koboldTurnIn, bandanaRow
 for _, f in ipairs(CREATED_FRAMES) do
     if rawget(f, "row") and f.shown then
-        if f.row.qid == 7 and f.row.kind == "quest" then kobold = f end
+        if f.row.qid == 7 and f.row.turnIn then koboldTurnIn = f end
         if f.row.qid == 18 and f.row.kind == "objective" then bandanaRow = f end
     end
 end
-check("difficulty bar", questRow.difficulty.shown and not questRow.icon.shown)
-check("turn-in icon", kobold.icon.shown)
+check("card", questRow.difficulty.shown and questRow.bg.shown and questRow.badge.shown and not questRow.icon.shown)
+check("turn-in check", koboldTurnIn.icon.shown and koboldTurnIn.bg.shown)
 check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
+-- The last line of a card takes its bottom padding
+check("card end", koboldTurnIn.row.last and not questRow.row.last)
 
 -- Right-click opens the menu; Abandon asks the game's own confirmation for that quest
 questRow.scripts.OnClick(questRow, "RightButton")

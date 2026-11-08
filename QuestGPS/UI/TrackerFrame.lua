@@ -10,16 +10,21 @@ local STATUS = NS.STATUS
 local TF = {}
 NS.TrackerFrame = TF
 
-local TITLE_H, PAD = 22, 6
+local TITLE_H, PAD = 24, 6
 local ROW_H = { small = 14, normal = 16 }
--- The route card's height, an objective's line and its progress bar, and where each row kind's text starts
+-- The route card's height, an objective's line and its progress bar
 local CARD_H, OBJECTIVE_H, BAR_H = 52, 14, 3
-local TEXT_X = { header = 20, quest = 14, objective = 22 }
-local QUEST_ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
+-- A quest card: the gap above it, the padding under its last line, its difficulty edge, and its level badge and
+-- title, where its objectives line up too
+local CARD_GAP, CARD_PAD, EDGE_W = 4, 4, 3
+local BADGE_X, BADGE_W = PAD + EDGE_W + 5, 20
+local TITLE_X = BADGE_X + BADGE_W + 5
+local HEADER_X = PAD + 14
+local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
 local ROUTE_ROWS = 3
 local ITEM_SIZE = 18
 
-local frame, title, count, minimize, menu
+local frame, title, chip, chipText, scrollUp, scrollDown, minimize, menu
 local rows, rowPool = {}, {}
 local itemButtons = {}
 local offset = 0
@@ -264,49 +269,54 @@ local function NewRow()
     local b = CreateFrame("Button", nil, frame)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     S.Highlight(b)
-    b.tint = S.Solid(b, "BACKGROUND", C.selected)
-    b.tint:SetAllPoints()
+    b.bg = S.Solid(b, "BACKGROUND", C.panel)
+    b.tint = S.Solid(b, "BORDER", C.selected)
     b.difficulty = S.Solid(b, "ARTWORK", C.text)
-    b.difficulty:SetWidth(3)
-    b.difficulty:SetPoint("TOPLEFT", PAD, -3)
-    b.difficulty:SetPoint("BOTTOMLEFT", PAD, 3)
+    b.difficulty:SetWidth(EDGE_W)
+    b.badgeBg = S.Solid(b, "ARTWORK", C.text)
+    b.badgeBg:SetWidth(BADGE_W)
+    b.badge = S.Text(b, "small")
+    b.badge:SetJustifyH("CENTER")
+    b.badge:SetPoint("TOPLEFT", b.badgeBg)
+    b.badge:SetPoint("BOTTOMRIGHT", b.badgeBg)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetTexture(QUEST_ICON)
+    b.icon:SetTexture(CHECK_ICON)
     b.icon:SetSize(12, 12)
-    b.icon:SetPoint("LEFT", TEXT_X.quest, 0)
     b.chevron = b:CreateTexture(nil, "ARTWORK")
     b.chevron:SetTexture("Interface\\Buttons\\UI-SortArrow")
     b.chevron:SetDesaturated(true)
     b.chevron:SetVertexColor(unpack(C.arrow))
+    b.rule, b.ruleH = S.Divider(b, "heading")
     b.text = S.Text(b, "normal")
     b.right = S.Text(b, "small", C.muted)
     b.right:SetJustifyH("RIGHT")
-    b.right:SetPoint("RIGHT", -PAD, 0)
-    b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
     b.track = S.Solid(b, "ARTWORK", C.border)
     b.track:SetHeight(BAR_H)
-    b.track:SetPoint("BOTTOMLEFT", TEXT_X.objective, 2)
-    b.track:SetPoint("BOTTOMRIGHT", -PAD, 2)
     b.fill = S.Solid(b, "OVERLAY", C.accent)
     b.fill:SetHeight(BAR_H)
     b.fill:SetPoint("LEFT", b.track, "LEFT")
+    b.slice = { b.bg, b.difficulty, b.tint }
     b.card = NewCard(b)
+    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.icon, b.chevron, b.rule, b.track, b.fill }
     b:SetScript("OnClick", OnRowClick)
     b:EnableMouseWheel(true)
     b:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
     return b
 end
 
+-- r.last marks a card's last line, which takes the card's bottom padding
 local function RowHeight(r, rowH)
     local height = rowH
     if r.kind == "route" then
         height = CARD_H
     elseif r.kind == "header" then
-        height = rowH + 4
+        height = rowH + 6
+    elseif r.kind == "quest" then
+        height = CARD_GAP + rowH + 6
     elseif r.kind == "objective" then
-        height = OBJECTIVE_H + ((r.need or 0) > 1 and BAR_H + 2 or 0)
+        height = OBJECTIVE_H + 2 + (r.need and BAR_H + 3 or 0)
     end
-    return height
+    return height + (r.last and CARD_PAD or 0)
 end
 
 -- "1 Stop Left", "8 Stops Left"
@@ -328,21 +338,40 @@ local function DrawCard(card, r)
     end
 end
 
--- One row drawn for its kind: a zone heading (chevron, name, count), a quest (difficulty bar, a ? when it's ready
--- to turn in, title, distance or time left), an objective (label, count, progress bar) or the route card
-local function DrawRow(b, r, s, width)
+-- A quest and its objectives draw as one card: each of its rows paints its slice of the card's background and
+-- difficulty edge, the quest row starting CARD_GAP below its top
+local function DrawCardSlice(b, r)
+    local entry = NS.Player.state.entries[r.qid]
+    local c = GetQuestDifficultyColor(entry and entry.level or r.level or 1)
+    local top = r.kind == "quest" and -CARD_GAP or 0
+    for _, t in ipairs(b.slice) do
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", PAD, top)
+        t:SetPoint("BOTTOMLEFT", PAD, 0)
+    end
+    b.bg:SetPoint("RIGHT", -PAD, 0)
+    b.tint:SetPoint("RIGHT", -PAD, 0)
+    b.bg:Show()
+    b.difficulty:SetVertexColor(c.r, c.g, c.b)
+    b.difficulty:Show()
+    if T.focus == r.qid then
+        b.tint:Show()
+    end
+    return c
+end
+
+-- One row drawn for its kind: a zone heading (chevron, name, a rule to its count), a quest (level badge, title,
+-- distance or time left), an objective (a check on turn-ins, label, count, progress bar) or the route card
+local function DrawRow(b, r, s, width, rowH)
     local kind = r.kind
-    local barShown = kind == "objective" and (r.need or 0) > 1
-    local x = TEXT_X[kind] or 0
-    b.card:Hide()
-    b.tint:Hide()
-    b.difficulty:Hide()
-    b.icon:Hide()
-    b.chevron:Hide()
-    b.track:Hide()
-    b.fill:Hide()
+    for _, part in ipairs(b.parts) do
+        part:Hide()
+    end
     b.text:SetText("")
     b.right:SetText("")
+    b.text:ClearAllPoints()
+    b.right:ClearAllPoints()
+    b.right:SetTextColor(unpack(C.muted))
     if kind == "route" then
         b.card:Show()
         DrawCard(b.card, r)
@@ -360,44 +389,69 @@ local function DrawRow(b, r, s, width)
         S.SetFont(b.text, "small")
         b.text:SetTextColor(unpack(r.here and C.heading or C.muted))
         b.text:SetText(r.text)
+        b.text:SetHeight(rowH)
+        b.text:SetPoint("LEFT", HEADER_X, 0)
         b.right:SetText(r.count)
+        b.right:SetHeight(rowH)
+        b.right:SetPoint("RIGHT", -PAD, 0)
+        b.rule:ClearAllPoints()
+        b.rule:SetHeight(b.ruleH)
+        b.rule:SetPoint("LEFT", HEADER_X + b.text:GetStringWidth() + 6, 0)
+        b.rule:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+        b.rule:Show()
     elseif kind == "quest" then
-        local c = GetQuestDifficultyColor(r.level)
-        b.difficulty:SetVertexColor(c.r, c.g, c.b)
-        b.difficulty:Show()
-        if r.focused then
-            b.tint:Show()
-        end
-        if r.status == STATUS.COMPLETE then
-            b.icon:Show()
-            x = x + 14
-        end
+        local c = DrawCardSlice(b, r)
+        local top = -(CARD_GAP + 3)
+        b.badgeBg:ClearAllPoints()
+        b.badgeBg:SetPoint("TOPLEFT", BADGE_X, top - 1)
+        b.badgeBg:SetHeight(rowH - 2)
+        b.badgeBg:SetVertexColor(c.r, c.g, c.b, 0.22)
+        b.badgeBg:Show()
+        b.badge:SetText(r.level)
+        b.badge:SetTextColor(c.r, c.g, c.b)
+        b.badge:Show()
         S.SetFont(b.text, s.font)
         b.text:SetTextColor(unpack(r.status == STATUS.FAILED and C.bad or r.focused and C.accent or C.text))
         b.text:SetText(r.text .. NS.QuestBadge(r.qid))
         b.right:SetText(r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance))
+        -- a fixed height keeps long titles to one line, cut with an ellipsis
+        b.text:SetHeight(rowH)
+        b.right:SetHeight(rowH)
+        b.right:SetPoint("TOPRIGHT", -PAD - 4, top)
+        b.text:SetPoint("TOPLEFT", TITLE_X, top)
+        b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
     else
+        DrawCardSlice(b, r)
+        local x = TITLE_X
+        if r.turnIn then
+            b.icon:ClearAllPoints()
+            b.icon:SetPoint("TOPLEFT", x, -2)
+            b.icon:Show()
+            x = x + 14
+        end
         S.SetFont(b.text, "small")
         b.text:SetTextColor(unpack(r.turnIn and C.good or r.failed and C.bad or r.done and C.disabled or C.muted))
         b.text:SetText(r.text)
+        b.text:SetHeight(OBJECTIVE_H)
+        b.right:SetHeight(OBJECTIVE_H)
+        b.right:SetPoint("TOPRIGHT", -PAD - 4, -1)
+        b.text:SetPoint("TOPLEFT", x, -1)
+        b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
         if r.need then
             b.right:SetText(r.have .. "/" .. r.need)
             b.right:SetTextColor(unpack(r.done and C.good or C.muted))
-        end
-        if barShown then
+            b.track:ClearAllPoints()
+            b.track:SetPoint("TOPLEFT", TITLE_X, -(OBJECTIVE_H + 3))
+            b.track:SetPoint("TOPRIGHT", -PAD - 4, -(OBJECTIVE_H + 3))
             b.track:Show()
-            b.fill:Show()
-            local full = width - TEXT_X.objective - PAD
-            b.fill:SetWidth(math.max(1, full * math.min(1, r.have / r.need)))
+            local share = math.min(1, r.have / r.need)
+            if share > 0 then
+                b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
+                b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
+                b.fill:Show()
+            end
         end
     end
-    if kind ~= "objective" then
-        b.right:SetTextColor(unpack(C.muted))
-    end
-    -- a fixed height keeps long titles to one line, cut with an ellipsis
-    b.text:SetHeight(kind == "quest" and (ROW_H[s.font] or 16) or OBJECTIVE_H)
-    b.text:SetPoint("LEFT", x, barShown and 2 or 0)
-    b.right:SetPoint("RIGHT", -PAD, barShown and 2 or 0)
 end
 
 ------------------------------------------------------------------------ quest item buttons
@@ -469,6 +523,14 @@ end
 
 ------------------------------------------------------------------------ layout
 
+local function Toggle(region, on)
+    if on then
+        region:Show()
+    else
+        region:Hide()
+    end
+end
+
 function TF.Scroll(delta)
     offset = math.max(0, offset + delta)
     TF.Refresh()
@@ -481,8 +543,13 @@ function TF.Refresh()
         if shown then
             frame:Show()
             rows = T.Rows(NS.Player.state, Options())
+            for i, r in ipairs(rows) do
+                local nextRow = rows[i + 1]
+                r.last = (r.kind == "quest" or r.kind == "objective") and not (nextRow and nextRow.kind == "objective")
+            end
+            local edge = S.metrics.edge
             local rowH = ROW_H[s.font] or ROW_H.normal
-            local room = s.maxHeight - TITLE_H - PAD
+            local room = s.maxHeight - TITLE_H - PAD - 2 * edge
             -- The furthest it can scroll: the last rows that fill the room
             local tail, last = 0, #rows
             while last > 0 and tail + RowHeight(rows[last], rowH) <= room do
@@ -496,12 +563,14 @@ function TF.Refresh()
                 used = used + RowHeight(rows[offset + visibleCount], rowH)
             end
             frame:SetWidth(s.width)
-            frame:SetHeight(TITLE_H + (visibleCount > 0 and (used + PAD) or 0))
-            count:SetText(#NS.Player.state.order .. (offset > 0 and "  ^" or "") ..
-                ((offset + visibleCount < #rows) and "  v" or ""))
+            frame:SetHeight(TITLE_H + 2 * edge + (visibleCount > 0 and (used + PAD) or 0))
+            chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
+            chip:SetWidth(chipText:GetStringWidth() + 10)
+            Toggle(scrollUp, offset > 0)
+            Toggle(scrollDown, offset + visibleCount < #rows)
             minimize.label:SetText(s.minimized and "+" or "-")
             local visible = {}
-            local y = -TITLE_H
+            local y = -TITLE_H - edge
             for i = 1, visibleCount do
                 local r = rows[offset + i]
                 local b = rowPool[i]
@@ -514,9 +583,9 @@ function TF.Refresh()
                 b.y, b.h = y, h
                 b:SetHeight(h)
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
-                b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, y)
-                DrawRow(b, r, s, s.width)
+                b:SetPoint("TOPLEFT", frame, "TOPLEFT", edge, y)
+                b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -edge, y)
+                DrawRow(b, r, s, s.width - 2 * edge, rowH)
                 b:Show()
                 visible[i] = b
                 y = y - h
@@ -580,10 +649,16 @@ function TF.ResetPosition()
     end
 end
 
+-- The background's opacity: a skin that lays a fill over its window art (Classic) fades the fill, the others the
+-- window color
 function TF.ApplyOpacity()
     if frame then
-        local c = C.window
-        frame:SetBackdropColor(c[1], c[2], c[3], Settings().opacity)
+        local c, opacity = C.window, Settings().opacity
+        if type(frame.fill) == "table" then
+            frame.fill:SetAlpha(opacity)
+        else
+            frame:SetBackdropColor(c[1], c[2], c[3], opacity)
+        end
     end
 end
 
@@ -593,15 +668,19 @@ function TF.Build()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     PlaceFrame()
-    S.Panel(frame, C.window, nil)
+    S.Frame(frame, "window")
     TF.ApplyOpacity()
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
 
+    local edge = S.metrics.edge
     local bar = CreateFrame("Button", nil, frame)
-    bar:SetPoint("TOPLEFT")
-    bar:SetPoint("TOPRIGHT")
+    bar:SetPoint("TOPLEFT", edge, -edge)
+    bar:SetPoint("TOPRIGHT", -edge, -edge)
     bar:SetHeight(TITLE_H)
+    S.Rule(bar, "BOTTOM")
+    local grip = S.Grip(bar)
+    grip:SetPoint("LEFT", PAD, 0)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function()
         if not Settings().locked then
@@ -614,7 +693,7 @@ function TF.Build()
         TF.Refresh()
     end)
     title = S.Text(bar, "normal", C.heading)
-    title:SetPoint("LEFT", PAD, 0)
+    title:SetPoint("LEFT", grip, "RIGHT", 6, 0)
     title:SetText("Quests")
     minimize = S.Button(bar, "-", "ghost", 20, function()
         Settings().minimized = not Settings().minimized
@@ -645,8 +724,25 @@ function TF.Build()
         GameTooltip:Hide()
     end)
     TF.gear = gear
-    count = S.Text(bar, "small", C.muted)
-    count:SetPoint("RIGHT", gear, "LEFT", -4, 0)
+    -- the quest count in a chip beside the title, and arrows past it when the list scrolls
+    chip = CreateFrame("Frame", nil, bar)
+    chip:SetHeight(14)
+    chip:SetPoint("LEFT", title, "RIGHT", 6, 0)
+    local chipBg = S.Solid(chip, "BACKGROUND", C.selected)
+    chipBg:SetAllPoints()
+    chipText = S.Text(chip, "small", C.muted)
+    chipText:SetPoint("CENTER")
+    scrollUp = bar:CreateTexture(nil, "ARTWORK")
+    scrollDown = bar:CreateTexture(nil, "ARTWORK")
+    for i, arrow in ipairs({ scrollUp, scrollDown }) do
+        arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+        arrow:SetDesaturated(true)
+        arrow:SetVertexColor(unpack(C.arrow))
+        arrow:SetSize(8, 7)
+        arrow:SetPoint("LEFT", chip, "RIGHT", 6 + (i - 1) * 10, 0)
+    end
+    scrollUp:SetTexCoord(0, 0.5625, 1, 0)
+    scrollDown:SetTexCoord(0, 0.5625, 0, 1)
 
     menu = CreateFrame("Frame", nil, frame)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
