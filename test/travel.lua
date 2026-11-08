@@ -135,3 +135,36 @@ check("cast", cast == 1)
 RT.Stop()
 table.remove(TR.teleportHooks)
 check("no route without it", NS.TrackerFrame.RouteOption(790) == nil)
+
+-- A teleport within the zone (an attuned warp lands anywhere in it) has to save 30 seconds over riding: 600 yards
+-- at a 100% mount is worth a 12-second cast, 200 yards isn't
+local here = 0
+local function HereWarp(map, x, y)
+    return map == here and { { key = "warpHere", label = "Warp to Dun Morogh", seconds = 12, map = map, x = x, y = y,
+        cast = function() cast = cast + 1 end, hint = "Click to Warp" } } or nil
+end
+TR.AddTeleports(HereWarp)
+local px, py = ironforge[2], ironforge[3]
+local opts = Opts(2, 14, {})
+check("warp across the zone", TR.Plan(0, px, py, 0, px + 600, py, opts) ~= nil)
+check("ride a short way", TR.Plan(0, px, py, 0, px + 200, py, opts) == nil)
+
+-- A zone route warps to its first stop when that's far enough, and plans again from scratch once the warp is cast
+-- and has had time to land, though no stop was done
+st.log, st.readAt = {}, 402
+NS.db.route.completionist = true
+RT.Start(nil)
+-- From Ironforge the zone's first stop is out in Dun Morogh, far enough to warp to: the warp comes first and lands
+-- on that stop
+local warpStop, firstStop = RT.route[1], RT.route[2]
+check("zone route warps", warpStop and warpStop.key == "warpHere" and warpStop.cast ~= nil and firstStop
+    and warpStop.landX == firstStop.x and NS.Route.Distance(px, py, firstStop.x, firstStop.y) > 400,
+    warpStop and warpStop.key)
+-- Having landed, nothing changed in the stops, so only a forced plan drops the warp
+table.remove(TR.teleportHooks)
+RT.Update(false)
+check("no replan without force", RT.route[1] == warpStop)
+RT.Soon(0, true)
+RT.timer:GetScript("OnUpdate")(RT.timer, 1)
+check("forced replan after warp", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
+RT.Stop()

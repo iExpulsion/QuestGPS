@@ -14,6 +14,8 @@ NS.Travel = TR
 TR.FLIGHT_OVERHEAD = 20
 -- How much longer riding is than the straight line, going around cliffs and along roads
 TR.RIDE_DETOUR = 1.3
+-- Seconds a teleport has to save over riding or flying before a route asks you to stop and cast it
+TR.TELEPORT_SAVING = 30
 local MAP, X, Y, NAME, SIDE = 1, 2, 3, 4, 5
 local NONE = {}
 
@@ -181,7 +183,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     best = plan and plan.seconds or best
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
         local total = t.seconds + R.Distance(t.x, t.y, tx, ty) * ride
-        if t.map == tmap and total < best then
+        if t.map == tmap and total + TR.TELEPORT_SAVING < best then
             best, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
     end

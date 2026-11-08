@@ -388,13 +388,12 @@ local function KeySet(stops, state)
     return table.concat(keys, ",")
 end
 
--- A quest route's way to where the quest goes next (tx, ty on continent tmap) when riding isn't quickest: a
--- "travel" stop, with where it lands (landX, landY, landMap). A flight's stop is at the flight master and done
--- once in the air; a teleport's is cast where the player stands, by clicking the arrow (stop.cast). Nil in
--- flight and for zone routes.
+-- The way to (tx, ty on continent tmap) when riding isn't quickest: a "travel" stop, with where it lands (landX,
+-- landY, landMap). A flight's stop is at the flight master and done once in the air; a teleport's is cast where
+-- the player stands, by clicking the arrow (stop.cast). Nil in flight.
 function RT.TravelStop(state, map, x, y, tmap, tx, ty)
     local TR = NS.Travel
-    local plan = RT.quest and UnitOnTaxi("player") ~= 1 and TR.Plan(map, x, y, tmap, tx, ty, {
+    local plan = UnitOnTaxi("player") ~= 1 and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
         known = NS.charDB.taxi }) or nil
     local stop
@@ -442,6 +441,9 @@ function RT.Update(force)
                     end
                 end
                 local route = RT.Order(todo, ox, oy)
+                -- a zone route travels to its first stop when that's quicker (an attuned warp across the zone)
+                travel = travel or (not RT.quest and route[1]
+                    and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y))
                 if travel then
                     table.insert(route, 1, travel)
                 end
@@ -570,21 +572,26 @@ NS.On("QGPS_DB_READY", function()
 end)
 
 -- Quest log updates come in bursts: plan once they settle
-local wait = 0
+local wait, forced = 0, false
 local timer = CreateFrame("Frame")
 timer:Hide()
+RT.timer = timer
 timer:SetScript("OnUpdate", function(self, elapsed)
     wait = wait - elapsed
     if wait <= 0 then
         self:Hide()
-        RT.Update(false)
+        local force = forced
+        forced = false
+        RT.Update(force)
     end
 end)
 
--- Plans again shortly, or after `delay` seconds (a teleport's cast and landing)
-function RT.Soon(delay)
+-- Plans again shortly, or after `delay` seconds; `force` plans from scratch even when no stop changed (a
+-- teleport's cast and landing, which moves the player without finishing a stop)
+function RT.Soon(delay, force)
     if RT.active then
         wait = type(delay) == "number" and delay or 0.5
+        forced = forced or force == true
         timer:Show()
     end
 end

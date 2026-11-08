@@ -283,7 +283,7 @@ NS.On("PLAYER_LOGIN", function()
             local stop = target and target.stop
             if stop and stop.cast then
                 stop.cast()
-                RT.Soon(15)
+                RT.Soon(15, true)
             end
         end,
         onMenu = function()
