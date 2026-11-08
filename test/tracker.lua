@@ -92,6 +92,12 @@ local d18 = T.Distance(st, 18, 0, gx, gy)
 local d7 = T.Distance(st, 7, 0, gx, gy)
 check("objective distance", d18 and d18 < 1500, d18)
 check("turn-in distance", d7 and d7 > 500, d7)
+-- Tooga's Quest is an escort with nothing to place: its objective area, at Torta in Tanaris, stands in
+st.log[1560], st.readAt = S.INCOMPLETE, 2
+local tooga = T.Points(st, 1560, 1)
+check("escort goes by objective area", #tooga == 2 and tooga[1] < -7000 and tooga[1] > -8000,
+    tooga[1] and (tooga[1] .. "," .. tooga[2]))
+st.log[1560] = nil
 check("format", T.FormatDistance(42.4) == "42 yd" and T.FormatDistance(1530) == "1.5k yd" and T.FormatTime(75) == "1:15")
 -- Sorted by distance, the nearer quest moves up within its zone
 local sorted = T.Rows(st, Opts({ sort = "distance", distances = { [7] = 900, [18] = 100, [33] = 500 } }))

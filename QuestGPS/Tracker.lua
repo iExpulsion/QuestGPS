@@ -42,6 +42,15 @@ local function AddSpawns(out, gkind, id, map, events)
     end
 end
 
+local function Centroid(packed)
+    local pts = NS.Spawns.Unpack(packed)
+    local sx, sy = 0, 0
+    for i = 1, #pts, 2 do
+        sx, sy = sx + pts[i], sy + pts[i + 1]
+    end
+    return sx / (#pts / 2), sy / (#pts / 2)
+end
+
 function T.Points(state, qid, map)
     if pointsReadAt ~= state.readAt then
         pointCache, pointsReadAt = {}, state.readAt
@@ -72,6 +81,18 @@ function T.Points(state, qid, map)
                         AddSpawns(out, s[1], s[2], map, state.events)
                     end
                 end
+            end
+            -- Objectives with nothing to place (escorts, scripted events) go by Blizzard's objective areas, and
+            -- failing those by where the quest is turned in
+            for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
+                if poi[1] >= 0 and poi[2] == map then
+                    local x, y = Centroid(poi[5])
+                    out[#out + 1] = x
+                    out[#out + 1] = y
+                end
+            end
+            for _, npc in ipairs(#out == 0 and q[Q.END_NPCS] or {}) do
+                AddSpawns(out, "n", npc, map, state.events)
             end
         end
         pointCache[key] = out
