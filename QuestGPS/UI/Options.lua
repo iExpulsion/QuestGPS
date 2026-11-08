@@ -12,8 +12,10 @@ NS.Options = O
 
 local W, H, TITLE_H, NAV_W, NAV_H, GROUP_H = 640, 480, 30, 150, 26, 22
 local ROW_H, PLAIN_H, SECTION_H, GRID_H, CONTROL_W, INDENT = 40, 30, 30, 24, 200, 16
--- a page's width inside its padding and scroll bar
-local CONTENT_W = W - NAV_W - 2 * S.PAD - 10
+-- a page's width inside its padding and scroll bar, less a few pixels: the scroll frame clips at its edge, and a
+-- check box's outline reaches just past its bounds
+local CLIP_MARGIN = 4
+local CONTENT_W = W - NAV_W - 2 * S.PAD - 10 - CLIP_MARGIN
 -- the Map and Minimap columns of a grid section, from the right edge
 local COLUMN_W = 64
 local GROUP_ORDER = { "Map", "Questing", "Other" }
