@@ -58,6 +58,19 @@ function S.MapArea(apiMapId)
     return apiMapId and NS.Data.maps[apiMapId - 1]
 end
 
+-- Azeroth's world map in WorldMapContinent's units (tiles at the continents' scale), fitted to where the client
+-- draws the player
+S.WORLD_W, S.WORLD_H = 62.625, 41.75
+local TILE = 1600 / 3
+
+-- 0..1 position on a continent map (key: its NS.Data.maps key) -> 0..1 position on Azeroth's world map
+function S.ToWorldMap(key, x, y)
+    local area, place = NS.Data.maps[key], NS.Data.world[key]
+    local wy = area[4] - x * (area[4] - area[5])
+    local wx = area[6] - y * (area[6] - area[7])
+    return 0.5 + (place[1] - place[3] * wy / TILE) / S.WORLD_W, 0.5 + (place[2] - place[3] * wx / TILE) / S.WORLD_H
+end
+
 -- World position -> 0..1 position on a zone map (NS.Data.maps record), or nil when it's off that map
 function S.ToZone(area, x, y)
     local left, right, top, bottom = area[4], area[5], area[6], area[7]

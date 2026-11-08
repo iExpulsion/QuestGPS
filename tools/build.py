@@ -376,6 +376,12 @@ def main():
     zone_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)}
     out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1),
                        zone_names.get(r[2], r[3])] for r in wma}
+    # WorldMapContinent: where each continent map sits on the world map (offset in tiles, scale), keyed by the
+    # continent's WorldMapArea; only those drawn on Azeroth's world map (Outland has its own)
+    continent_area = {r[1]: r[0] for r in wma if r[2] == 0}
+    out_world = {continent_area[r[1]]: [r[6], r[7], round(r[8], 3)]
+                 for r in dbc.load(os.path.join(a.dbc, "WorldMapContinent.dbc"), "iiiiiifffffffi")
+                 if r[13] == 1 and r[1] in continent_area}
 
     # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events
     # they run. Several events can share a holiday as stages (Darkmoon Faire Building, then the Faire):
@@ -400,7 +406,7 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
     luawrite.write_split(os.path.join(a.out, "Items.lua"), "items", out_items)
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
-                         extra={"skills": out_skills, "factions": out_factions, "maps": out_maps,
+                         extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))

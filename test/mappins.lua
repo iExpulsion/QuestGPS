@@ -1,5 +1,5 @@
 -- Drawing the markers on a mocked world map: pins appear for Elwynn, the tooltip lists the giver's
--- quests, and turning markers off clears them
+-- quests, Azeroth's world map shows the continents' markers, and turning markers off clears them
 
 NS.Fire("ADDON_LOADED", "QuestGPS")
 WorldMapButton = CreateFrame()
@@ -93,6 +93,28 @@ lines = {}
 check("under mouse", NS.MapPins.FillUnderMouse(WorldMapTooltip, true) and lines[1] == " "
     and lines[2] == "Kobold Vermin", table.concat(lines, " | "))
 kobold.IsMouseOver = nil
+
+-- A Kalimdor spot lands where the client drew the player on Azeroth's world map (55.65, 67.88 -> 24.91, 70.05)
+local wx, wy = NS.Spawns.ToWorldMap(13, 0.5565, 0.6788)
+check("world map spot", math.abs(wx - 0.2491) < 0.0005 and math.abs(wy - 0.7005) < 0.0005, wx, wy)
+
+-- Azeroth's world map gets the continents' markers, Elwynn's kobolds among them, inside the map
+function GetCurrentMapAreaID() return 0 end
+function GetCurrentMapContinent() return 0 end
+function GetMapInfo() return "World" end
+NS.MapPins.Draw()
+local inside, worldKobolds = true, false
+for _, f in ipairs(ShownPins()) do
+    inside = inside and f.pin.x >= 0 and f.pin.x <= 1 and f.pin.y >= 0 and f.pin.y <= 1
+    worldKobolds = worldKobolds or (f.pin.entries and f.pin.entries[1].qid == 7)
+end
+check("world map pins", worldKobolds and inside, #ShownPins())
+-- The cosmic map (Azeroth and Outland) gets none
+function GetCurrentMapContinent() return -1 end
+function GetMapInfo() return "Cosmic" end
+NS.MapPins.Draw()
+check("cosmic map empty", #ShownPins() == 0)
+function GetCurrentMapAreaID() return 31 end
 
 -- Turned off, the next draw hides them all
 NS.db.markers.enabled = false

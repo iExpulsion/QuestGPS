@@ -241,19 +241,41 @@ end
 
 -- Pins already shown are reused in place rather than hidden first: hiding the pin under the mouse would
 -- close its tooltip on every redraw
+-- The markers of one map: the map shown, or on Azeroth's world map those of each continent moved onto it
+local function Gather(collect, mapId, area)
+    local out
+    if area then
+        out = collect(area, mapId)
+    else
+        out = {}
+        for key in pairs(NS.Data.world) do
+            for _, pin in ipairs(collect(NS.Data.maps[key], key + 1)) do
+                pin.x, pin.y = NS.Spawns.ToWorldMap(key, pin.x, pin.y)
+                out[#out + 1] = pin
+            end
+        end
+    end
+    return out
+end
+
+function P.IsWorldMap()
+    return GetCurrentMapContinent() == 0 and GetMapInfo() == "World"
+end
+
 function P.Draw()
     local lastUsed = used
     used = 0
     local s = Settings()
     local mapId = GetCurrentMapAreaID()
     local area = NS.Spawns.MapArea(mapId)
-    if s.enabled and area and GetCurrentMapDungeonLevel() == 0 then
+    if s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0 then
         P.Classified()
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)
         local state = NS.Player.state
         if s.objectives then
-            local marks = NS.Objectives.Collect(state, area, mapId, state.events)
+            local marks = Gather(function(a, key) return NS.Objectives.Collect(state, a, key, state.events) end,
+                mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             for _, pin in ipairs(marks) do
                 local look = OBJECTIVE_LOOK[pin.kind]
@@ -262,7 +284,7 @@ function P.Draw()
             end
         end
         -- Givers above objectives, and the important kinds last so they sit on top
-        local pins = M.Collect(classified, area, mapId, state.events)
+        local pins = Gather(function(a, key) return M.Collect(classified, a, key, state.events) end, mapId, area)
         table.sort(pins, function(a, b) return a.kind > b.kind end)
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]
