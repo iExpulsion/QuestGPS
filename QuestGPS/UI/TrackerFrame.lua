@@ -697,16 +697,21 @@ function TF.Corner()
     return p and p[1] or "TOPRIGHT"
 end
 
--- Pins the tracker by its anchor corner where it now stands, and saves that
+-- Pins the tracker by its anchor corner where it now stands, and saves that. A pixel-scaled tracker measures in
+-- its own units, so the screen's size is taken in them too, and the offsets land on whole pixels.
 function TF.Reanchor()
     local left = frame and frame:GetLeft()
     local right, top, bottom = left and frame:GetRight(), left and frame:GetTop(), left and frame:GetBottom()
     if left and top then
         local cx, cy = frame:GetCenter()
-        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        local k = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+        local w, h = UIParent:GetWidth() * k, UIParent:GetHeight() * k
         local corner = TF.CornerFor(Settings().anchor, cx, cy, w, h)
         local x = corner:find("LEFT") and left or (right - w)
         local y = corner:find("TOP") and (top - h) or bottom
+        if NS.db.pixelScale then
+            x, y = S.Snap(frame, x), S.Snap(frame, y)
+        end
         Settings().point = { corner, corner, x, y }
         frame:ClearAllPoints()
         frame:SetPoint(corner, UIParent, corner, x, y)
@@ -779,6 +784,7 @@ function TF.Build()
     frame:SetFrameStrata("LOW")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
+    NS.PixelScale(frame, TF.Reanchor)
     PlaceFrame()
     S.Frame(frame, "window")
     TF.ApplyOpacity()

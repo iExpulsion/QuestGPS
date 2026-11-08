@@ -88,6 +88,13 @@ p = NS.db.tracker.point
 check("anchor top right", NS.db.tracker.anchor == "TOPRIGHT" and p[1] == "TOPRIGHT" and p[3] == 300 - 1920
     and p[4] == 400 - 1080, p[3] .. " " .. p[4])
 
+-- A pixel-scaled tracker (here 0.8 of UIParent's scale) measures the screen in its own units: 1920 wide is 2400
+f.GetEffectiveScale = function() return 0.8 end
+TF.Reanchor()
+p = NS.db.tracker.point
+check("scaled anchor", p[1] == "TOPRIGHT" and math.abs(p[3] - (300 - 2400)) < 0.01, p[3] .. " " .. p[4])
+f.GetEffectiveScale = nil
+
 -- Reset buttons put the tracker back (pinned again by its anchor corner) and clear the arrow's saved position
 NS.db.tracker.point = { "CENTER", "CENTER", 10, 10 }
 local reset = Row(tracker, "Tracker Position").control

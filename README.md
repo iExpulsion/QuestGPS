@@ -46,7 +46,7 @@ Routes stay in one zone; stops in other zones are left out.
   - **Nameplates**: the icons, their count and where they sit.
   - **Tracker**: what it lists and in what order, finished quests, combat and dungeons, clicks, level badges, text sizes, size, opacity, anchor and lock.
   - **Tooltips**, **Routes**, **Automation** and **Sounds**.
-  - **General**: the theme (Material, Classic or Cognac, after a reload), and Reset All.
+  - **General**: the theme (Material, Classic or Cognac, after a reload), Snap to Screen Pixels (the tracker and options window scaled so their thin lines stay sharp), and Reset All.
 
 ## Commands
 

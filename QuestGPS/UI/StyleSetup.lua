@@ -37,10 +37,12 @@ end)
 -- QuestGPS's windows are pixel-scaled (S.PixelScale) unless the player turned it off, so their edges and 1px
 -- borders land on whole screen pixels, as in the other addons that share the style kit. NS.PixelScale registers
 -- one as it's made.
+-- A frame that keeps its own anchor (the tracker, pinned by a corner) passes `place`, which puts it back after its
+-- scale changes; the others are snapped to a pixel by their top left.
 local pixelFrames = {}
 
-function NS.PixelScale(frame)
-    pixelFrames[#pixelFrames + 1] = frame
+function NS.PixelScale(frame, place)
+    pixelFrames[#pixelFrames + 1] = { frame = frame, place = place }
     S.PixelScale(frame, NS.db.pixelScale)
     return frame
 end
@@ -52,13 +54,28 @@ function NS.SnapPosition(frame)
     end
 end
 
-function NS.SetPixelScale(on)
-    NS.db.pixelScale = on
-    for _, frame in ipairs(pixelFrames) do
-        S.PixelScale(frame, on)
-        NS.SnapPosition(frame)
+local function Replace()
+    for _, entry in ipairs(pixelFrames) do
+        if entry.place then
+            entry.place()
+        else
+            NS.SnapPosition(entry.frame)
+        end
     end
 end
+
+function NS.SetPixelScale(on)
+    NS.db.pixelScale = on
+    for _, entry in ipairs(pixelFrames) do
+        S.PixelScale(entry.frame, on)
+    end
+    Replace()
+end
+
+-- The style kit snaps every pixel-scaled frame by its top left when the UI scale or screen size changes; frames
+-- with an anchor of their own are put back by it afterward
+NS.On("UI_SCALE_CHANGED", Replace)
+NS.On("DISPLAY_SIZE_CHANGED", Replace)
 
 StaticPopupDialogs.QUESTGPS_RELOAD = {
     text = "QuestGPS switches to the %s theme after a reload. Reload now?",
