@@ -404,6 +404,8 @@ O.PAGES = {
             Check("Snap to Screen Pixels",
                 "Scales QuestGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
                 General, "pixelScale", function() NS.SetPixelScale(NS.db.pixelScale) end),
+            Button("Options Window Position", "Reset", "Puts this window back at its default place.",
+                function() O.ResetPosition() end),
             Section("Reset"),
             Button("Every Setting", "Reset All", "Puts every QuestGPS setting, on every page, back to its default.",
                 function() StaticPopup_Show("QUESTGPS_RESET_ALL") end, "danger"),
@@ -760,6 +762,15 @@ end
 
 O.ResetPage = ResetPage
 
+-- Back at the default spot every window of the style kit opens at, and forgets the saved one
+function O.ResetPosition()
+    NS.db.optionsPoint = nil
+    if frame then
+        S.PlaceWindow(frame)
+        NS.SnapPosition(frame)
+    end
+end
+
 -- Every page's settings back to their defaults, and the tracker and arrow back in place
 function O.ResetAll()
     for _, def in ipairs(O.PAGES) do
@@ -771,6 +782,7 @@ function O.ResetAll()
     end
     NS.TrackerFrame.ResetPosition()
     NS.RouteView.ResetArrow()
+    O.ResetPosition()
     if frame and frame.pages[current] then
         RefreshPage(frame.pages[current])
     end

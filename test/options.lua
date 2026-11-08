@@ -142,6 +142,12 @@ snap.scripts.OnClick(snap)
 check("pixels off", NS.db.pixelScale == false and scaled == 1)
 snap.scripts.OnClick(snap)
 
+-- The options window's position resets from General too
+NS.db.optionsPoint = { "CENTER", "CENTER", 40, 40 }
+local windowReset = Row(O.Page("general"), "Options Window Position").control
+windowReset.scripts.OnClick(windowReset)
+check("window position reset", NS.db.optionsPoint == nil)
+
 -- Reset All, from General, puts every page's settings back, the tracker's too, after asking
 NS.db.tracker.titleSize, NS.db.markers.mapDungeon = 16, false
 O.Open("general")
