@@ -125,6 +125,16 @@ check("grid minimap cell", NS.db.markers.miniEvent == false and NS.db.markers.ma
 -- The sidebar lists pages under their groups, in order
 check("nav grouped", O.frame.nav[1].key == "markers" and O.frame.nav[#O.frame.nav].key ~= "markers")
 
+-- Snap to Screen Pixels is on by default; turning it off sets the window's scale back to 1
+local scaled
+O.frame.SetScale = function(_, s) scaled = s end
+O.Open("general")
+local snap = Row(O.Page("general"), "Snap to Screen Pixels").control
+check("pixels on", NS.db.pixelScale == true and snap.on == true)
+snap.scripts.OnClick(snap)
+check("pixels off", NS.db.pixelScale == false and scaled == 1)
+snap.scripts.OnClick(snap)
+
 -- Reset All, from General, puts every page's settings back, the tracker's too, after asking
 NS.db.tracker.titleSize, NS.db.markers.mapDungeon = 16, false
 O.Open("general")

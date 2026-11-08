@@ -46,7 +46,7 @@ local function RouteView()
     return NS.db.routeView, NS.RouteView.defaults
 end
 
-local GENERAL_DEFAULTS = { tooltips = true, tooltipLevels = false }
+local GENERAL_DEFAULTS = { tooltips = true, tooltipLevels = false, pixelScale = true }
 local function General()
     return NS.db, GENERAL_DEFAULTS
 end
@@ -401,6 +401,9 @@ O.PAGES = {
                 get = function() return NS.db.skin end,
                 set = function(v) NS.SetSkin(v) end,
             },
+            Check("Snap to Screen Pixels",
+                "Scales QuestGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
+                General, "pixelScale", function() NS.SetPixelScale(NS.db.pixelScale) end),
             Section("Reset"),
             Button("Every Setting", "Reset All", "Puts every QuestGPS setting, on every page, back to its default.",
                 function() StaticPopup_Show("QUESTGPS_RESET_ALL") end, "danger"),
@@ -661,12 +664,14 @@ local function Create()
     f:EnableMouse(true)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
+    NS.PixelScale(f)
     local p = NS.db.optionsPoint
     if p then
         f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else
         S.PlaceWindow(f)
     end
+    NS.SnapPosition(f)
     S.Frame(f, "window")
     tinsert(UISpecialFrames, "QuestGPSOptions")
     f:Hide()
@@ -683,6 +688,7 @@ local function Create()
     end)
     bar:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
+        NS.SnapPosition(f)
         SavePosition()
     end)
     S.Rule(bar, "BOTTOM")

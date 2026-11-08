@@ -28,8 +28,37 @@ NS.On("QGPS_DB_READY", function()
     if not Known(NS.db.skin) then
         NS.db.skin = "material"
     end
+    if NS.db.pixelScale == nil then
+        NS.db.pixelScale = true
+    end
     S.UseSkin(NS.db.skin, YELLOW)
 end)
+
+-- QuestGPS's windows are pixel-scaled (S.PixelScale) unless the player turned it off, so their edges and 1px
+-- borders land on whole screen pixels, as in the other addons that share the style kit. NS.PixelScale registers
+-- one as it's made.
+local pixelFrames = {}
+
+function NS.PixelScale(frame)
+    pixelFrames[#pixelFrames + 1] = frame
+    S.PixelScale(frame, NS.db.pixelScale)
+    return frame
+end
+
+-- Snaps a window's position to whole pixels, when pixel scaling is on
+function NS.SnapPosition(frame)
+    if NS.db.pixelScale then
+        S.SnapPosition(frame)
+    end
+end
+
+function NS.SetPixelScale(on)
+    NS.db.pixelScale = on
+    for _, frame in ipairs(pixelFrames) do
+        S.PixelScale(frame, on)
+        NS.SnapPosition(frame)
+    end
+end
 
 StaticPopupDialogs.QUESTGPS_RELOAD = {
     text = "QuestGPS switches to the %s theme after a reload. Reload now?",
