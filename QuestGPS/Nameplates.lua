@@ -65,12 +65,25 @@ local function NameText(...)
     return text
 end
 
-local function HasBar(...)
-    local found = false
+-- The plate's own health bar: its first StatusBar child, or nil
+local function HealthBar(...)
+    local bar
     for i = 1, select("#", ...) do
-        found = found or select(i, ...):GetObjectType() == "StatusBar"
+        local child = select(i, ...)
+        if not bar and child:GetObjectType() == "StatusBar" then
+            bar = child
+        end
     end
-    return found
+    return bar
+end
+
+-- The bar the player sees, which the icon is placed against: ElvUI draws its own (plate.UnitFrame.Health) in
+-- place of the plate's, smaller than the plate frame. Looked up each time, since ElvUI may set up its frame after
+-- QuestGPS takes the plate on.
+local function VisibleBar(plate)
+    local elv = rawget(plate, "UnitFrame")
+    local health = type(elv) == "table" and rawget(elv, "Health")
+    return health or plate.qgpsBar
 end
 
 local plates = {}
@@ -100,7 +113,7 @@ function NP.Update(plate)
         m:SetSize(size, size)
         local a = NP.ANCHORS[s.anchor] or NP.ANCHORS.belowRight
         m:ClearAllPoints()
-        m:SetPoint(a[1], plate, a[2], a[3] + s.x, a[4] + s.y)
+        m:SetPoint(a[1], VisibleBar(plate), a[2], a[3] + s.x, a[4] + s.y)
         -- the count goes on the icon's inner side, so at the bar's right end it stays under the bar
         m.text:ClearAllPoints()
         if a[1] == "TOPRIGHT" then
@@ -123,9 +136,10 @@ end
 
 -- Takes a WorldFrame child on as a nameplate if it is one
 local function Adopt(frame)
-    local name = frame:GetName() == nil and HasBar(frame:GetChildren()) and NameText(frame:GetRegions())
+    local bar = frame:GetName() == nil and HealthBar(frame:GetChildren())
+    local name = bar and NameText(frame:GetRegions())
     if name then
-        frame.qgpsName, frame.qgpsMark = name, false
+        frame.qgpsName, frame.qgpsMark, frame.qgpsBar = name, false, bar
         frame:HookScript("OnShow", OnPlateShow)
         frame:HookScript("OnHide", OnPlateShow)
         plates[#plates + 1] = frame

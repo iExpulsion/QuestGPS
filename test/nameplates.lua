@@ -22,7 +22,8 @@ end
 local function Plate(name)
     local p = CreateFrame()
     p.GetName = function() return nil end
-    p.GetChildren = function() return Typed("StatusBar") end
+    p.bar = Typed("StatusBar")
+    p.GetChildren = function() return p.bar end
     p.GetRegions = function() return Typed("Texture"), Typed("FontString", name) end
     p.GetAlpha = function() return 1 end
     p:Show()
@@ -39,15 +40,21 @@ WorldFrame.GetChildren = function() return unpack(children) end
 NP.Watch(nil, 1)
 -- The kobold's plate gets the kill icon; the wolf's and the named frame get nothing
 check("kill icon", kobold.qgpsMark and kobold.qgpsMark.shown == true)
--- By default it sits below the health bar at its right end; Above puts it over the plate
+-- By default it sits below the plate's health bar at its right end; Above puts it over the bar
 local placed
 kobold.qgpsMark.SetPoint = function(_, ...) placed = { ... } end
 NP.Refresh()
-check("below right", placed[1] == "TOPRIGHT" and placed[2] == kobold and placed[3] == "BOTTOMRIGHT")
+check("below right", placed[1] == "TOPRIGHT" and placed[2] == kobold.bar and placed[3] == "BOTTOMRIGHT")
 NS.db.nameplates.anchor = "above"
 NP.Refresh()
 check("above", placed[1] == "BOTTOM" and placed[3] == "TOP")
 NS.db.nameplates.anchor = "belowRight"
+-- With ElvUI's own health bar on the plate, the icon goes by that one
+local elvBar = CreateFrame()
+rawset(kobold, "UnitFrame", { Health = elvBar })
+NP.Refresh()
+check("elvui bar", placed[2] == elvBar)
+rawset(kobold, "UnitFrame", nil)
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
 -- The count shows when turned on; with Only on Your Target, only once there's a target
 NS.db.nameplates.text = true
