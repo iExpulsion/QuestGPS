@@ -84,6 +84,31 @@ check("format", T.FormatDistance(42.4) == "42 yd" and T.FormatDistance(1530) == 
 local sorted = T.Rows(st, Opts({ sort = "distance", distances = { [7] = 900, [18] = 100, [33] = 500 } }))
 check("sorted by distance", Kinds(sorted):find("^#Elwynn Forest 18 . 33 . 7 .") ~= nil, Kinds(sorted))
 
+-- Quest rows carry the plain title; an objective's "label: have/need" splits for its count and progress bar,
+-- and a line without a count keeps its text whole
+local bandana, quest18
+for _, r in ipairs(T.Rows(st, Opts())) do
+    if r.qid == 18 and r.kind == "objective" then bandana = r end
+    if r.qid == 18 and r.kind == "quest" then quest18 = r end
+end
+check("plain title", quest18.text == "Brotherhood of Thieves" and quest18.level == 4)
+check("objective count", bandana.text == "Red Burlap Bandana" and bandana.have == 4 and bandana.need == 12)
+st.objectives[18][1].text = "Explore the mine"
+local plainLine
+for _, r in ipairs(T.Rows(st, Opts())) do
+    if r.qid == 18 and r.kind == "objective" then plainLine = r end
+end
+check("objective without count", plainLine.text == "Explore the mine" and plainLine.need == nil)
+st.objectives[18][1].text = "Red Burlap Bandana: 4/12"
+-- A route is one card on top: the next stop with its place and distance, the stops left, and the next two after it
+local routed = T.Rows(st, Opts({ route = { left = 8, stops = {
+    { label = "Turn in Seek Out Tabetha", place = "Tabetha", distance = 256 },
+    { label = "Pick up Raze Direhorn Post!" }, { label = "East Tent" } } } }))
+local card = routed[1]
+check("route card", card.kind == "route" and card.text == "Turn in Seek Out Tabetha" and card.place == "Tabetha"
+    and card.left == 8 and #card.later == 2 and routed[2].kind == "header")
+check("route done card", T.Rows(st, Opts({ route = { left = 0, stops = {} } }))[1].done == true)
+
 ------------------------------------------------------------------------ the window
 
 function GetRealZoneText() return "Elwynn Forest" end
@@ -127,7 +152,19 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 -- Every row fits: 2 headings, 4 quests and their lines
 check("rows drawn", shownRows == #T.Rows(st, Opts()), shownRows)
-check("quest row text", questRow and questRow.text:GetText() == "[4] Brotherhood of Thieves")
+check("quest row text", questRow and questRow.text:GetText() == "Brotherhood of Thieves")
+-- The window draws a difficulty bar on quest rows, a ? on quests ready to turn in, and a progress bar under
+-- counted objectives (4 of 12 bandanas: a third of the bar)
+local kobold, bandanaRow
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "row") and f.shown then
+        if f.row.qid == 7 and f.row.kind == "quest" then kobold = f end
+        if f.row.qid == 18 and f.row.kind == "objective" then bandanaRow = f end
+    end
+end
+check("difficulty bar", questRow.difficulty.shown and not questRow.icon.shown)
+check("turn-in icon", kobold.icon.shown)
+check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
 
 -- Right-click opens the menu; Abandon asks the game's own confirmation for that quest
 questRow.scripts.OnClick(questRow, "RightButton")

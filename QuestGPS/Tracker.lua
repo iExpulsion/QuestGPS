@@ -118,7 +118,10 @@ local function QuestLines(rows, state, qid, now, doneAt, fade)
                 doneAt[key] = nil
             end
             if show then
-                rows[#rows + 1] = { kind = "objective", qid = qid, text = line.text, done = line.done }
+                -- "Kobold Vermin slain: 3/8" splits into its label and count, for the count column and progress bar
+                local label, have, need = line.text:match("^(.-):%s*(%d+)%s*/%s*(%d+)$")
+                rows[#rows + 1] = { kind = "objective", qid = qid, text = label or line.text, done = line.done,
+                    have = tonumber(have), need = tonumber(need) }
             end
         end
     end
@@ -156,12 +159,15 @@ function T.Rows(state, opts)
     end)
     local distances = opts.distances or {}
     local rows = {}
-    -- The route's next stops on top: opts.route = { left = n, stops = { {label, distance} } }
+    -- The route as one card on top: its next stop, and the two after it. opts.route = { left = n, stops =
+    -- { {label, place, distance} } }
     if opts.route then
-        rows[#rows + 1] = { kind = "routeHeader", text = "Route", count = opts.route.left }
-        for i, s in ipairs(opts.route.stops) do
-            rows[#rows + 1] = { kind = "route", text = s.label, distance = s.distance, next = i == 1 }
+        local first, later = opts.route.stops[1], {}
+        for i = 2, #opts.route.stops do
+            later[#later + 1] = opts.route.stops[i].label
         end
+        rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
+            distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
     end
     for _, g in ipairs(groups) do
         if opts.sort == "distance" then
@@ -178,12 +184,12 @@ function T.Rows(state, opts)
             end)
         end
         local collapsed = opts.collapsed and opts.collapsed[g.header]
-        rows[#rows + 1] = { kind = "header", text = g.header, count = #g.quests, collapsed = collapsed }
+        rows[#rows + 1] = { kind = "header", text = g.header, count = #g.quests, collapsed = collapsed, here = g.here }
         if not collapsed then
             for _, qid in ipairs(g.quests) do
                 local entry = state.entries[qid]
                 rows[#rows + 1] = {
-                    kind = "quest", qid = qid, text = ("[%d] %s"):format(entry.level, entry.title), level = entry.level,
+                    kind = "quest", qid = qid, text = entry.title, level = entry.level,
                     status = state.log[qid], distance = distances[qid], timeLeft = entry.timeLeft,
                     pinned = opts.pinned and opts.pinned[qid], focused = opts.focus == qid,
                 }
