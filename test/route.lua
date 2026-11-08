@@ -184,8 +184,8 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
 
--- A quest's menu routes the zone where it goes next: Elwynn's own quest says This Zone, a Westfall quest names
--- Westfall, and one in Durotar is grayed out as another continent
+-- A quest's menu routes the zone where it goes next when that's another zone on this continent: a Westfall quest
+-- names Westfall, while Elwynn's own quest (the title bar's button) and one in Durotar get no item
 RT.Stop()
 st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
 st.objectives, st.readAt = {}, 200
@@ -196,10 +196,26 @@ local key790, same790 = RT.QuestZone(st, 790, 0, wx, wy)
 local DUROTAR = 5
 check("durotar other continent", key790 == DUROTAR and same790 == false, key790)
 local TF = NS.TrackerFrame
-check("menu this zone", TF.RouteOption(7).text == "Route This Zone")
+check("menu this zone", TF.RouteOption(7) == nil)
 check("menu westfall", TF.RouteOption(12).text == "Route Westfall", TF.RouteOption(12).text)
-local far = TF.RouteOption(790)
-check("menu durotar", far.text == "Route Durotar (Other Continent)" and far.disabled and far.action == nil, far.text)
+check("menu durotar", TF.RouteOption(790) == nil)
+-- The full menu has no hole where the route item is left out
+local menu7 = TF.MenuOptions(7)
+check("menu without route", menu7[2].text == "Show on Map", menu7[2].text)
+-- Show on Map turns the map to Westfall for the Westfall quest, and to the player's zone when no continent lists it
+local zoomed, current
+local saved = { GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone }
+function GetMapContinents() return "Kalimdor", "Eastern Kingdoms" end
+function GetMapZones(c) return "A", "B", "C" end
+function SetMapZoom(c, z) zoomed = c * 100 + z end
+function GetCurrentMapAreaID() return zoomed == 202 and WESTFALL or 1 end
+function SetMapToCurrentZone() current = true end
+ShowUIPanel = ShowUIPanel or function() end
+TF.ShowOnMap(12)
+check("map westfall", zoomed == 202 and not current, zoomed)
+TF.ShowOnMap(790)
+check("map fallback", current == true)
+GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone = unpack(saved, 1, 5)
 -- Starting it plans Westfall from Elwynn, and the route stays on Westfall while the player is in Elwynn
 TF.RouteOption(12).action()
 local westfall = NS.Spawns.MapArea(WESTFALL)
@@ -210,7 +226,7 @@ end
 check("route in westfall", RT.mapKey == WESTFALL and allInWestfall, RT.mapKey .. " " .. #RT.route)
 RT.Update(true)
 check("stays on westfall", RT.mapKey == WESTFALL)
-check("menu stop", TF.RouteOption(12).text == "Stop Route")
+check("no item for routed zone", TF.RouteOption(12) == nil)
 RT.Stop()
 check("stop clears zone", RT.zoneKey == nil)
 

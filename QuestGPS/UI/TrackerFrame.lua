@@ -126,17 +126,19 @@ function TF.MenuOptions(qid)
         { text = T.focus == qid and "Stop Focusing" or "Focus", action = function()
             T.SetFocus(T.focus ~= qid and qid or nil)
         end },
-        TF.RouteOption(qid),
-        { text = "Show on Map", action = function()
-            ShowUIPanel(WorldMapFrame)
-            SetMapToCurrentZone()
-        end },
+    }
+    options[#options + 1] = TF.RouteOption(qid)
+    local more = {
+        { text = "Show on Map", action = function() TF.ShowOnMap(qid) end },
         { text = pinned and "Unpin" or "Pin", action = function()
             NS.charDB.pinned[qid] = not pinned or nil
             TF.Refresh()
         end },
         { text = "Link to Chat", action = function() LinkQuest(qid) end },
     }
+    for _, opt in ipairs(more) do
+        options[#options + 1] = opt
+    end
     for _, fn in ipairs(TF.menuHooks) do
         options[#options + 1] = fn(qid)
     end
@@ -168,26 +170,42 @@ function TF.AddMenuOption(fn)
     TF.menuHooks[#TF.menuHooks + 1] = fn
 end
 
--- Stop Route while one runs; otherwise a route through the quest's zone, named, and grayed out when that zone
--- is on another continent
+-- A route through the zone the quest leads to, named, when that's another zone on this continent and not the
+-- one being routed; the title bar's button covers this zone and stopping
 function TF.RouteOption(qid)
     local RT = NS.Router
+    local x, y, map, playerKey = NS.Position.Player()
+    local key, sameContinent = RT.QuestZone(NS.Player.state, qid, map, x, y)
+    local area = key and NS.Spawns.MapArea(key)
+    local routed = RT.active and (RT.zoneKey or RT.mapKey)
     local option
-    if RT.active then
-        option = { text = "Stop Route", action = RT.Stop }
-    else
-        local x, y, map, playerKey = NS.Position.Player()
-        local key, sameContinent = RT.QuestZone(NS.Player.state, qid, map, x, y)
-        local area = key and NS.Spawns.MapArea(key)
-        if not area or key == playerKey then
-            option = { text = "Route This Zone", action = function() RT.Start(nil) end }
-        elseif sameContinent then
-            option = { text = "Route " .. area[8], action = function() RT.Start(key) end }
-        else
-            option = { text = "Route " .. area[8] .. " (Other Continent)", disabled = true }
-        end
+    if area and sameContinent and key ~= playerKey and key ~= routed then
+        option = { text = "Route " .. area[8], action = function() RT.Start(key) end }
     end
     return option
+end
+
+-- Turns the open world map to the zone with this map key; false when no continent lists it
+function TF.SetMapZone(key)
+    for c = 1, select("#", GetMapContinents()) do
+        for z = 1, select("#", GetMapZones(c)) do
+            SetMapZoom(c, z)
+            if GetCurrentMapAreaID() == key then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Opens the world map on the zone the quest leads to, or the player's own zone when it has none
+function TF.ShowOnMap(qid)
+    local x, y, map = NS.Position.Player()
+    local key = NS.Router.QuestZone(NS.Player.state, qid, map, x, y)
+    ShowUIPanel(WorldMapFrame)
+    if not (key and TF.SetMapZone(key)) then
+        SetMapToCurrentZone()
+    end
 end
 
 -- The route rows' menu
@@ -237,10 +255,7 @@ end
 TF.CLICK_ACTIONS = {
     focus = function(qid) T.SetFocus(T.focus ~= qid and qid or nil) end,
     link = LinkQuest,
-    map = function()
-        ShowUIPanel(WorldMapFrame)
-        SetMapToCurrentZone()
-    end,
+    map = function(qid) TF.ShowOnMap(qid) end,
     log = function(qid)
         local entry = NS.Player.state.entries[qid]
         if entry then
