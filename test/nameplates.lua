@@ -1,0 +1,72 @@
+-- Nameplate icons: WorldFrame children with a health bar and a name are taken on as nameplates, a creature a quest
+-- still needs gets a kill icon (and its count, on the target only when set), others none, and watching the
+-- WorldFrame makes no garbage while nothing changes
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local NP, S = NS.Nameplates, NS.STATUS
+local st = NS.Player.state
+st.level = 3
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } } }
+local hasTarget = false
+function UnitExists() return hasTarget end
+
+-- A nameplate as the client makes it: an unnamed frame with a health bar child and its regions, the name text
+-- among them
+local function Typed(kind, text)
+    local r = CreateFrame()
+    r.GetObjectType = function() return kind end
+    r.GetText = function() return text end
+    return r
+end
+local function Plate(name)
+    local p = CreateFrame()
+    p.GetName = function() return nil end
+    p.GetChildren = function() return Typed("StatusBar") end
+    p.GetRegions = function() return Typed("Texture"), Typed("FontString", name) end
+    p.GetAlpha = function() return 1 end
+    p:Show()
+    return p
+end
+local kobold, wolf = Plate("Kobold Vermin"), Plate("Young Wolf")
+local named = CreateFrame()
+named.GetName = function() return "ChatFrame1" end
+local children = { named, kobold, wolf }
+WorldFrame = CreateFrame()
+WorldFrame.GetNumChildren = function() return #children end
+WorldFrame.GetChildren = function() return unpack(children) end
+
+NP.Watch(nil, 1)
+-- The kobold's plate gets the kill icon; the wolf's and the named frame get nothing
+check("kill icon", kobold.qgpsMark and kobold.qgpsMark.shown == true)
+check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
+-- The count shows when turned on; with Only on Your Target, only once there's a target
+NS.db.nameplates.text = true
+NP.Refresh()
+check("count shown", kobold.qgpsMark.text:GetText() == "3/8", kobold.qgpsMark.text:GetText())
+NS.db.nameplates.textTargetOnly = true
+NP.Refresh()
+check("count waits for target", kobold.qgpsMark.text:GetText() == "")
+hasTarget = true
+NP.Refresh()
+check("count on target", kobold.qgpsMark.text:GetText() == "3/8")
+-- Once the kobolds are done the icon goes
+st.objectives[7][1] = { text = "Kobold Vermin slain: 8/8", type = "monster", done = true }
+NS.Fire("QGPS_STATE_CHANGED")
+check("done hides", not kobold.qgpsMark.shown)
+-- Turned off, no icons
+st.objectives[7][1] = { text = "Kobold Vermin slain: 3/8", type = "monster", done = false }
+NS.Fire("QGPS_STATE_CHANGED")
+NS.db.nameplates.enabled = false
+NP.Refresh()
+check("off hides", not kobold.qgpsMark.shown)
+NS.db.nameplates.enabled, NS.db.nameplates.textTargetOnly = true, false
+
+-- Watching with nothing new makes no garbage
+for _ = 1, 50 do NP.Watch(nil, 0.3) end
+collectgarbage("stop")
+local before = collectgarbage("count")
+for _ = 1, 2000 do NP.Watch(nil, 0.3) end
+local made = collectgarbage("count") - before
+collectgarbage("restart")
+check("watch makes none", made < 1, ("%.2f KB"):format(made))

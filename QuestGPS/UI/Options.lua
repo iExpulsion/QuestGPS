@@ -143,6 +143,22 @@ local function Accepting()
     return Automation().accept
 end
 
+local function Nameplates()
+    return NS.db.nameplates, NS.Nameplates.defaults
+end
+
+local function NameplatesChanged()
+    NS.Nameplates.Refresh()
+end
+
+local function PlatesOn()
+    return Nameplates().enabled
+end
+
+local function PlateTextOn()
+    return Nameplates().enabled and Nameplates().text
+end
+
 local CLICK_CHOICES = {
     { value = "focus", text = "Focus" },
     { value = "link", text = "Link to Chat" },
@@ -209,6 +225,25 @@ O.PAGES = {
                 Percent, MarkersChanged, MarkersOn, 100),
             Slider("Minimap Marker Size", "How big the markers are on the minimap.", Markers, "minimapScale", 50,
                 200, 5, Percent, MarkersChanged, MarkersOn, 100),
+        },
+    },
+    {
+        key = "nameplates", title = "Nameplates", group = "Map",
+        settings = {
+            Section("Show"),
+            Check("Objective Icons", "An icon over the nameplates of creatures your quests need to kill or loot.",
+                Nameplates, "enabled", NameplatesChanged),
+            Indent(Check("Objective Count", "The objective's count beside the icon, as in 3/8.", Nameplates, "text",
+                NameplatesChanged, PlatesOn)),
+            Indent(Check("Only on Your Target", "The count shows on your target's nameplate alone.", Nameplates,
+                "textTargetOnly", NameplatesChanged, PlateTextOn)),
+            Section("Place"),
+            Slider("Icon Size", "How big the icon is.", Nameplates, "scale", 50, 200, 10, Percent,
+                NameplatesChanged, PlatesOn, 100),
+            Slider("Across", "Moves the icon left or right of the nameplate's middle.", Nameplates, "x", -100, 100, 2,
+                nil, NameplatesChanged, PlatesOn),
+            Slider("Up", "Moves the icon up from the top of the nameplate.", Nameplates, "y", -40, 60, 2, nil,
+                NameplatesChanged, PlatesOn),
         },
     },
     {

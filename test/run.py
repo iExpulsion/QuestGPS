@@ -12,7 +12,7 @@ ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import luawrite
 
-TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "memory.lua"]
+TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "memory.lua"]
 # A server module's tests run here too: QGPS_MODULE is the module addon's folder; its files load after QuestGPS's,
 # in its .toc order, with an addon table of their own, and test paths may then point at the module's tests.
 MODULE = os.environ.get("QGPS_MODULE")

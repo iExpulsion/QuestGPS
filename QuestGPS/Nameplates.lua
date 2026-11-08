@@ -1,0 +1,170 @@
+local _, NS = ...
+
+-- Quest objective icons over the nameplates of creatures a quest in the log still needs: crossed swords for a
+-- kill, a bag for loot, and the objective's count beside it when that's on. 3.3.5 nameplates have no unit token:
+-- they're unnamed children of WorldFrame with a health bar, known by the name on them.
+
+local OK = NS.Objectives.KIND
+
+local NP = {}
+NS.Nameplates = NP
+
+NP.defaults = { enabled = true, text = false, textTargetOnly = false, x = 0, y = 4, scale = 1 }
+NP.ICON = {
+    [OK.KILL] = "Interface\\Icons\\Ability_DualWield",
+    [OK.LOOT] = "Interface\\Icons\\INV_Misc_Bag_10",
+}
+local ICON_SIZE = 18
+
+local function Settings()
+    return NS.db.nameplates
+end
+
+-- Creature name -> the first unfinished kill or loot objective that needs it: { kind, count }
+local needs
+function NP.Build(state)
+    needs = {}
+    for qid, status in pairs(state.log) do
+        local targets = NS.Data.quests[qid] and status == NS.STATUS.INCOMPLETE and NS.Objectives.Targets(qid) or {}
+        for i, t in ipairs(targets) do
+            local line = NS.Objectives.Line(state, qid, targets, i)
+            local wanted = NP.ICON[t.kind] and not (line and line.done)
+            for _, s in ipairs(wanted and t.sources or {}) do
+                local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+                if rec and not needs[rec[1]] then
+                    needs[rec[1]] = { kind = t.kind, count = line and line.text:match("(%d+%s*/%s*%d+)%s*$") or "" }
+                end
+            end
+        end
+    end
+    return needs
+end
+
+function NP.Need(name)
+    if not needs then
+        NP.Build(NS.Player.state)
+    end
+    return name and needs[name]
+end
+
+-- A WorldFrame child is a nameplate when it has no name, a health bar child and a name text among its regions
+local function NameText(...)
+    local text
+    for i = 1, select("#", ...) do
+        local region = select(i, ...)
+        if not text and region:GetObjectType() == "FontString" then
+            text = region
+        end
+    end
+    return text
+end
+
+local function HasBar(...)
+    local found = false
+    for i = 1, select("#", ...) do
+        found = found or select(i, ...):GetObjectType() == "StatusBar"
+    end
+    return found
+end
+
+local plates = {}
+
+local function Mark(plate)
+    local m = plate.qgpsMark
+    if not m then
+        m = CreateFrame("Frame", nil, plate)
+        m.icon = m:CreateTexture(nil, "OVERLAY")
+        m.icon:SetAllPoints()
+        m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        m.text = NS.Style.Text(m, "small", NS.Style.colors.text)
+        m.text:SetPoint("LEFT", m, "RIGHT", 3, 0)
+        plate.qgpsMark = m
+    end
+    return m
+end
+
+-- Shows or hides a plate's icon for the creature it names now
+function NP.Update(plate)
+    local s = Settings()
+    local need = s.enabled and plate:IsShown() and NP.Need(plate.qgpsName:GetText())
+    local m = plate.qgpsMark
+    if need then
+        m = Mark(plate)
+        local size = ICON_SIZE * s.scale
+        m:SetSize(size, size)
+        m:ClearAllPoints()
+        m:SetPoint("BOTTOM", plate, "TOP", s.x, s.y)
+        m.icon:SetTexture(NP.ICON[need.kind])
+        local targeted = UnitExists("target") and plate:GetAlpha() >= 0.99
+        m.text:SetText((s.text and (targeted or not s.textTargetOnly)) and need.count or "")
+        m:Show()
+    elseif m then
+        m:Hide()
+    end
+end
+
+local function OnPlateShow(plate)
+    NP.Update(plate)
+end
+
+-- Takes a WorldFrame child on as a nameplate if it is one
+local function Adopt(frame)
+    local name = frame:GetName() == nil and HasBar(frame:GetChildren()) and NameText(frame:GetRegions())
+    if name then
+        frame.qgpsName, frame.qgpsMark = name, false
+        frame:HookScript("OnShow", OnPlateShow)
+        frame:HookScript("OnHide", OnPlateShow)
+        plates[#plates + 1] = frame
+        NP.Update(frame)
+    end
+end
+
+-- Children are only added, never removed, so only the new ones need a look
+local seen = 0
+local function Scan(...)
+    for i = seen + 1, select("#", ...) do
+        Adopt(select(i, ...))
+    end
+end
+
+function NP.Refresh()
+    for _, plate in ipairs(plates) do
+        NP.Update(plate)
+    end
+end
+
+local wait = 0
+function NP.Watch(_, elapsed)
+    wait = wait - elapsed
+    if wait <= 0 then
+        wait = 0.25
+        local count = WorldFrame:GetNumChildren()
+        if count > seen then
+            Scan(WorldFrame:GetChildren())
+            seen = count
+        end
+        -- the targeted plate turns opaque a moment after the target changes
+        local s = Settings()
+        if s and s.text and s.textTargetOnly then
+            NP.Refresh()
+        end
+    end
+end
+
+local watcher = CreateFrame("Frame")
+watcher:SetScript("OnUpdate", NP.Watch)
+
+NS.On("QGPS_STATE_CHANGED", function()
+    needs = nil
+    NP.Refresh()
+end)
+NS.On("PLAYER_TARGET_CHANGED", NP.Refresh)
+
+NS.On("QGPS_DB_READY", function()
+    NS.db.nameplates = NS.db.nameplates or {}
+    for k, v in pairs(NP.defaults) do
+        if NS.db.nameplates[k] == nil then
+            NS.db.nameplates[k] = v
+        end
+    end
+end)
