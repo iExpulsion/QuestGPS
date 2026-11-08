@@ -246,10 +246,10 @@ O.PAGES = {
                 "textTargetOnly", NameplatesChanged, PlateTextOn)),
             Section("Place"),
             Dropdown("Position", "Where the icon sits on the nameplate.", Nameplates, "anchor", {
+                { value = "right", text = "Right Side" },
                 { value = "belowRight", text = "Below, Right" },
                 { value = "above", text = "Above" },
-                { value = "right", text = "Right Side" },
-            }, "belowRight", NameplatesChanged, PlatesOn),
+            }, "right", NameplatesChanged, PlatesOn),
             Slider("Icon Size", "How big the icon is.", Nameplates, "scale", 50, 200, 10, Percent,
                 NameplatesChanged, PlatesOn, 100),
             Slider("Across", "Nudges the icon left or right of its position.", Nameplates, "x", -100, 100, 2,

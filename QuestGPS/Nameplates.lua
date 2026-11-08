@@ -9,12 +9,12 @@ local OK = NS.Objectives.KIND
 local NP = {}
 NS.Nameplates = NP
 
-NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "belowRight", x = 0, y = 0, scale = 1 }
+NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "right", x = 0, y = 0, scale = 1 }
 -- Where the icon sits on the plate: its point, the plate's point, and a nudge so it clears the bar's edge
 NP.ANCHORS = {
+    right = { "LEFT", "RIGHT", 4, 0 },
     belowRight = { "TOPRIGHT", "BOTTOMRIGHT", 0, -4 },
     above = { "BOTTOM", "TOP", 0, 4 },
-    right = { "LEFT", "RIGHT", 4, 0 },
 }
 NP.ICON = {
     [OK.KILL] = "Interface\\Icons\\Ability_DualWield",
@@ -53,16 +53,21 @@ function NP.Need(name)
     return name and needs[name]
 end
 
--- A WorldFrame child is a nameplate when it has no name, a health bar child and a name text among its regions
-local function NameText(...)
-    local text
+-- A WorldFrame child is a nameplate when it has no name, a health bar child and a name text among its regions.
+-- Its text regions are the name, then the level in the badge past the bar's right end.
+local function Texts(...)
+    local name, level
     for i = 1, select("#", ...) do
         local region = select(i, ...)
-        if not text and region:GetObjectType() == "FontString" then
-            text = region
+        if region:GetObjectType() == "FontString" then
+            if not name then
+                name = region
+            elseif not level then
+                level = region
+            end
         end
     end
-    return text
+    return name, level
 end
 
 -- The plate's own health bar: its first StatusBar child, or nil
@@ -77,16 +82,18 @@ local function HealthBar(...)
     return bar
 end
 
--- The bar the player sees, which the icon is placed against: ElvUI draws its own (plate.UnitFrame.Health) in
--- place of the plate's, smaller than the plate frame. Looked up each time, since ElvUI may set up its frame after
--- QuestGPS takes the plate on.
 -- Blizzard's border art reaches this far past its health bar's edges; ElvUI's bar has none outside it
 local BLIZZARD_BORDER = 3
 
-local function VisibleBar(plate)
+-- What the icon is placed against, and the room its border takes: ElvUI's own bar (plate.UnitFrame.Health) when
+-- it draws one, smaller than the plate frame, else the plate's bar, or on its right side the level badge past the
+-- bar's end. Looked up each time, since ElvUI may set up its frame after QuestGPS takes the plate on.
+local function VisibleBar(plate, anchor)
     local elv = rawget(plate, "UnitFrame")
     local health = type(elv) == "table" and rawget(elv, "Health")
-    return health or plate.qgpsBar, health and 0 or BLIZZARD_BORDER
+    local level = anchor == "right" and plate.qgpsLevel
+    local blizzard = (level and level:IsShown() and level) or plate.qgpsBar
+    return health or blizzard, health and 0 or BLIZZARD_BORDER
 end
 
 local plates = {}
@@ -114,10 +121,11 @@ function NP.Update(plate)
         m = Mark(plate)
         local size = ICON_SIZE * s.scale
         m:SetSize(size, size)
-        local a = NP.ANCHORS[s.anchor] or NP.ANCHORS.belowRight
+        local anchor = NP.ANCHORS[s.anchor] and s.anchor or "right"
+        local a = NP.ANCHORS[anchor]
         m:ClearAllPoints()
         -- the anchor's nudge points away from the bar; the border adds to it the same way
-        local bar, border = VisibleBar(plate)
+        local bar, border = VisibleBar(plate, anchor)
         local bx = a[3] == 0 and 0 or (a[3] > 0 and border or -border)
         local by = a[4] == 0 and 0 or (a[4] > 0 and border or -border)
         m:SetPoint(a[1], bar, a[2], a[3] + bx + s.x, a[4] + by + s.y)
@@ -144,9 +152,12 @@ end
 -- Takes a WorldFrame child on as a nameplate if it is one
 local function Adopt(frame)
     local bar = frame:GetName() == nil and HealthBar(frame:GetChildren())
-    local name = bar and NameText(frame:GetRegions())
+    local name, level
+    if bar then
+        name, level = Texts(frame:GetRegions())
+    end
     if name then
-        frame.qgpsName, frame.qgpsMark, frame.qgpsBar = name, false, bar
+        frame.qgpsName, frame.qgpsMark, frame.qgpsBar, frame.qgpsLevel = name, false, bar, level or false
         frame:HookScript("OnShow", OnPlateShow)
         frame:HookScript("OnHide", OnPlateShow)
         plates[#plates + 1] = frame

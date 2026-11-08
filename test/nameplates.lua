@@ -23,8 +23,10 @@ local function Plate(name)
     local p = CreateFrame()
     p.GetName = function() return nil end
     p.bar = Typed("StatusBar")
+    p.level = Typed("FontString", "52")
+    p.level:Show()
     p.GetChildren = function() return p.bar end
-    p.GetRegions = function() return Typed("Texture"), Typed("FontString", name) end
+    p.GetRegions = function() return Typed("Texture"), Typed("FontString", name), p.level end
     p.GetAlpha = function() return 1 end
     p:Show()
     return p
@@ -40,22 +42,30 @@ WorldFrame.GetChildren = function() return unpack(children) end
 NP.Watch(nil, 1)
 -- The kobold's plate gets the kill icon; the wolf's and the named frame get nothing
 check("kill icon", kobold.qgpsMark and kobold.qgpsMark.shown == true)
--- By default it sits below the plate's health bar at its right end; Above puts it over the bar
+-- By default it sits to the right, past Blizzard's level badge; with a skull in its place, past the bar
 local placed
 kobold.qgpsMark.SetPoint = function(_, ...) placed = { ... } end
+NP.Refresh()
+check("right of level", placed[1] == "LEFT" and placed[2] == kobold.level and placed[3] == "RIGHT"
+    and placed[4] == 7, placed[4])
+kobold.level:Hide()
+NP.Refresh()
+check("right of bar without level", placed[2] == kobold.bar)
+kobold.level:Show()
+-- Below, Right puts it under the bar's right end, clear of the border; Above puts it over the bar
+NS.db.nameplates.anchor = "belowRight"
 NP.Refresh()
 check("below right", placed[1] == "TOPRIGHT" and placed[2] == kobold.bar and placed[3] == "BOTTOMRIGHT"
     and placed[5] == -7, placed[5])
 NS.db.nameplates.anchor = "above"
 NP.Refresh()
 check("above", placed[1] == "BOTTOM" and placed[3] == "TOP")
-NS.db.nameplates.anchor = "belowRight"
--- With ElvUI's own health bar on the plate, the icon goes by that one
+NS.db.nameplates.anchor = "right"
+-- With ElvUI's own health bar on the plate, the icon goes beside that one, with no border to clear
 local elvBar = CreateFrame()
 rawset(kobold, "UnitFrame", { Health = elvBar })
 NP.Refresh()
--- ...a little below it, as it has no border outside the bar
-check("elvui bar", placed[2] == elvBar and placed[5] == -4)
+check("elvui bar", placed[2] == elvBar and placed[4] == 4)
 rawset(kobold, "UnitFrame", nil)
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
 -- The count shows when turned on; with Only on Your Target, only once there's a target
