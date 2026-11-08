@@ -198,8 +198,10 @@ O.PAGES = {
 
 ------------------------------------------------------------------------ rows
 
+-- Beside the row's control, as the style kit's own controls place theirs; the row runs the page's full width, so
+-- its own right edge would put the tooltip past the window
 local function RowTooltip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(self.control or self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.setting.label, 1, 1, 1)
     GameTooltip:AddLine(self.setting.tip, nil, nil, nil, true)
     GameTooltip:Show()
