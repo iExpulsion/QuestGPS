@@ -9,7 +9,7 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - a yellow `!` for quests you can pick up, blue for repeatable ones, grey for low-level ones, and red for quests a level or two above you;
   - a yellow `?` where a finished quest is turned in, and a grey one for quests still in progress.
 
-  Hover a marker to see the giver's quests, colored by difficulty.
+  Hover a marker to see the giver's quests, colored by difficulty. Each map shows its own zone only: givers and targets just across its border stay on their own zone's map, and so do routes.
 - **Objective markers** for the quests in your log, gone once an objective is done:
   - red dots on creatures to kill, blue on objects to use, yellow where quest items drop (with the drop chance) or are sold, green on places to explore;
   - a purple ring on Blizzard's objective area when the target can't be placed, such as creatures a script summons.

@@ -42,4 +42,4 @@ py -I -X utf8 test/run.py
 
 ## Data Cache
 
-The build caches parsed SQL tables in `cache/`; delete it after updating AzerothCore. It prints a report, also saved as `QuestGPS/build_report.txt`.
+The build caches parsed SQL tables in `cache/`; delete it after updating AzerothCore. The first build also reads the zone of every 33-yard terrain chunk from the client's ADT files (`tools/areas.py`, a few minutes) into `cache/areas.pkl`, so the maps can leave out spawns across a zone's border. It prints a report, also saved as `QuestGPS/build_report.txt`.

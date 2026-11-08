@@ -1,0 +1,147 @@
+"""Which zone a world point is in, from the client's terrain: each ADT tile holds 16x16 chunks of 33 1/3 yards, and
+each chunk names its AreaTable area, whose top-level parent is the zone. Read once per map from the Blizzard
+archives and cached in cache/areas.pkl; zone_at(map, x, y) answers 0 where there's no terrain (instances, sea
+without tiles).
+
+    py -I -X utf8 tools/areas.py [--rebuild]    builds the cache if needed (about 20 minutes) and checks known spots
+"""
+import collections, concurrent.futures, os, pickle, struct, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dbc, paths
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.join(ROOT, "cache", "areas.pkl")
+DBC_DIR = os.path.join(ROOT, "dbc")
+# Continents with zone maps, by map ID and terrain folder
+MAPS = {0: "Azeroth", 1: "Kalimdor", 530: "Expansion01", 571: "Northrend", 609: "DeathKnightStart"}
+# Blizzard's archives only, highest priority first; terrain isn't localized
+ARCH = ["patch-3.MPQ", "patch-2.MPQ", "patch.MPQ", "lichking.MPQ", "expansion.MPQ", "common-2.MPQ", "common.MPQ"]
+TILE = 533.0 + 1.0 / 3.0
+
+
+def _listing(archive):
+    path = os.path.join(ROOT, "cache", "mpqlist-" + archive + ".txt")
+    if not os.path.exists(path):
+        out = subprocess.run([paths.MPQCLI, "list", os.path.join(paths.WOW_DATA, archive)], capture_output=True,
+                             text=True, errors="replace").stdout
+        with open(path, "w", encoding="utf8") as f:
+            f.write(out)
+    with open(path, encoding="utf8") as f:
+        return {l.strip().lower() for l in f if l.strip()}
+
+
+def _extract(archive, name):
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run([paths.MPQCLI, "extract", os.path.join(paths.WOW_DATA, archive), "-f", name, "-o", t],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        p = os.path.join(t, name.split("\\")[-1])
+        return open(p, "rb").read() if os.path.isfile(p) else None
+
+
+def _chunk_areas(adt):
+    """The 256 chunk areas of an ADT, row by row (indexY), each row by indexX."""
+    out, pos = [0] * 256, 0
+    while pos + 8 <= len(adt):
+        magic, size = adt[pos:pos + 4], struct.unpack_from("<I", adt, pos + 4)[0]
+        if magic == b"KNCM":
+            ix, iy = struct.unpack_from("<II", adt, pos + 12)
+            out[iy * 16 + ix] = struct.unpack_from("<I", adt, pos + 8 + 0x34)[0]
+        pos += 8 + size
+    return out
+
+
+def _zone_of():
+    """Area -> the nearest area up its parents that has a zone map of its own (so a city with its own map stays
+    itself), else its top-level parent. Also the city maps whose bounds sit inside another zone map's, as (map, outer
+    zone, city, left, right, top, bottom): cities built as one big model (Ironforge, Undercity) sit on their outer
+    zone's terrain, which doesn't know about them."""
+    rows = dbc.load(os.path.join(DBC_DIR, "AreaTable.dbc"), "iii" + "x" * 33)
+    parent = {r[0]: r[2] for r in rows}
+    maps = [r for r in dbc.load(os.path.join(DBC_DIR, "WorldMapArea.dbc"), "iiisffffiii") if r[2]]
+    mapped = {r[2] for r in maps}
+
+    def zone(a):
+        seen = 0
+        while a not in mapped and parent.get(a, 0) and seen < 10:
+            a, seen = parent[a], seen + 1
+        return a
+    # How many terrain chunks each zone has, to tell a city drawn as a model (barely any of its own) from a zone whose
+    # map happens to sit inside a bigger one's (Mulgore in the Barrens' bounds)
+    chunks = collections.Counter()
+    for tiles in (_grids or {}).values():
+        for tile in tiles.values():
+            for a in struct.unpack("<256H", tile):
+                chunks[zone(a)] += 1
+    cities = []
+    for c in maps:
+        size = abs((c[4] - c[5]) * (c[6] - c[7])) / (TILE / 16) ** 2
+        for o in maps:
+            inside = (o is not c and o[1] == c[1] and c[4] != c[5] and o[5] <= c[5] and c[4] <= o[4]
+                      and o[7] <= c[7] and c[6] <= o[6])
+            if inside and chunks[c[2]] < size * 0.15:
+                cities.append((c[1], o[2], c[2], c[4], c[5], c[6], c[7]))
+    return zone, cities
+
+
+def build():
+    paths.need("MPQCLI", "WOW_DIR")
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    listings = [(a, _listing(a)) for a in ARCH]
+    grids = {}
+    for mid, folder in MAPS.items():
+        jobs = []
+        for bx in range(64):
+            for by in range(64):
+                name = "World\\Maps\\%s\\%s_%d_%d.adt" % (folder, folder, bx, by)
+                archive = next((a for a, names in listings if name.lower() in names), None)
+                if archive:
+                    jobs.append((bx, by, archive, name))
+        tiles = {}
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            for (bx, by, _, _), adt in zip(jobs, pool.map(lambda j: _extract(j[2], j[3]), jobs)):
+                if adt:
+                    tiles[(bx, by)] = struct.pack("<256H", *[min(a, 65535) for a in _chunk_areas(adt)])
+        grids[mid] = tiles
+        print("%s: %d tiles" % (folder, len(tiles)))
+    with open(CACHE, "wb") as f:
+        pickle.dump(grids, f)
+    return grids
+
+
+_grids, _zone, _cities = None, None, None
+
+
+def zone_at(mid, x, y):
+    global _grids, _zone, _cities
+    if _grids is None:
+        _grids = pickle.load(open(CACHE, "rb")) if os.path.exists(CACHE) else build()
+        _zone, _cities = _zone_of()
+    tiles = _grids.get(mid)
+    fx, fy = 32 - y / TILE, 32 - x / TILE
+    bx, by = int(fx), int(fy)
+    tile = tiles and tiles.get((bx, by))
+    zone = 0
+    if tile:
+        cx, cy = min(15, int((fx - bx) * 16)), min(15, int((fy - by) * 16))
+        zone = _zone(struct.unpack_from("<H", tile, (cy * 16 + cx) * 2)[0])
+    for cmap, outer, city, left, right, top, bottom in _cities:
+        if cmap == mid and outer == zone and right <= y <= left and bottom <= x <= top:
+            return city
+    return zone
+
+
+if __name__ == "__main__":
+    if "--rebuild" in sys.argv or not os.path.exists(CACHE):
+        build()
+    # Known spots: zones, terrain cities, model-built cities (Ironforge, Undercity, the Exodar), and zones whose map
+    # bounds sit inside another's (Mulgore in the Barrens', Moonglade in Winterspring's)
+    for label, args, want in [
+        ("McBride", (0, -8902, -162), 12), ("Tabetha", (1, -4032, -3393), 15), ("Crossroads", (1, -452, -2650), 17),
+        ("Kharanos", (0, -5582, -500), 1), ("Razor Hill", (1, 315, -4710), 14), ("Bloodhoof", (1, -2340, -370), 215),
+        ("Moonglade", (1, 7900, -2500), 493), ("Ironforge", (0, -4918, -955), 1537),
+        ("Undercity", (0, 1633, 240), 1497), ("Exodar", (530, -3950, -11650), 3557),
+        ("Orgrimmar", (1, 1630, -4420), 1637), ("Stormwind", (0, -8830, 630), 1519),
+        ("Thunder Bluff", (1, -1280, 127), 1638), ("Darnassus", (1, 9950, 2280), 1657),
+        ("Shattrath", (530, -1850, 5400), 3703)]:
+        got = zone_at(*args)
+        print("%-10s zone %d %s" % (label, got, "ok" if got == want else "EXPECTED %d" % want))

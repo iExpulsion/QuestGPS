@@ -25,23 +25,26 @@ local function InZone(area, x, y)
     return NS.Spawns.ToZone(area, x, y) ~= nil
 end
 
--- World points of an NPC's or object's spawns on the zone map
+-- World points of an NPC's or object's spawns in the zone: on its map, and not put in another zone by the terrain
 local function GiverPoints(gkind, id, area, events, out)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
-    local lists = {}
+    local lists, zoneLists = {}, {}
     if rec then
         local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-        lists[1] = spawns and spawns[area[1]]
+        local zones = rec[gkind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
+        lists[1], zoneLists[1] = spawns and spawns[area[1]], zones and zones[area[1]]
         for event, byMap in pairs(rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] or {}) do
             if events and events[event] then
                 lists[#lists + 1] = byMap[area[1]]
             end
         end
     end
-    for _, packed in pairs(lists) do
+    for n, packed in pairs(lists) do
         local pts = NS.Spawns.Unpack(packed)
+        local zone = zoneLists[n] and NS.Spawns.Unpack(zoneLists[n]) or {}
         for i = 1, #pts, 2 do
-            if InZone(area, pts[i], pts[i + 1]) then
+            local z = zone[(i + 1) / 2] or 0
+            if InZone(area, pts[i], pts[i + 1]) and (z == 0 or z == area[2]) then
                 out[#out + 1] = pts[i]
                 out[#out + 1] = pts[i + 1]
             end
@@ -128,7 +131,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local key = "o" .. qid .. ":" .. i
                 local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
                 stops[#stops + 1] = {
-                    key = key, kind = "objective", qid = qid, x = x, y = y, radius = t.point and (t.point[4] + 5) or 40,
+                    key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
+                    radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = after, label = line and line.text or t.name, place = t.name, points = pts,
                 }
                 keys[#keys + 1] = key
@@ -323,9 +327,9 @@ function RT.IsDone(stop, state)
     else
         done = status == STATUS.COMPLETE or (status == nil and state.rewarded[stop.qid] == true)
         if not done and status == STATUS.INCOMPLETE then
-            local i = tonumber(stop.key:match(":(%d+)$"))
+            local i = stop.target
             local targets = NS.Objectives.Targets(stop.qid)
-            local line = stop.key:sub(1, 1) == "o" and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
+            local line = i and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
             done = line and line.done or false
         end
     end

@@ -1,4 +1,5 @@
--- Which quest givers and turn-ins get a map marker, of what kind, and where on the zone map
+-- Which quest givers and turn-ins get a map marker, of what kind, and where on the zone map, and that spawns the
+-- terrain puts in another zone stay off it
 
 local M, K, S, Q = NS.Markers, NS.Markers.KIND, NS.STATUS, NS.Q
 local ELWYNN_KEY = 31
@@ -83,3 +84,16 @@ check("faire shown during the faire", FaireGivers({ [5] = true }) > 0, FaireGive
 
 -- Maps without world bounds (instances drawn from DungeonMap) get no pins
 check("no pins without bounds", #M.Collect(fresh, { 0, 0, "X", 0, 0, 0, 0 }, -1) == 0)
+
+-- A spawn inside Elwynn's map rectangle that the terrain puts in Westfall (40) stays off Elwynn's map; one in
+-- Elwynn (12) and one with no known zone (0) show
+NS.Data.npcs[990010] = { "Border Walker", "", 1, 1,
+    { [0] = NS.Spawns.Pack({ -9000, -100, -9010, -110, -9020, -120 }) }, 1, nil,
+    { [0] = NS.Spawns.Pack({ 12, 0, 40 }) } }
+M.ClearCache()
+local pos = M.Positions("n", 990010, elwynn, ELWYNN_KEY, {})
+check("other zone left out", #pos == 4, #pos)
+-- With no zones at all (data a module added), every point inside the rectangle shows
+NS.Data.npcs[990010][NS.NPC.SPAWN_ZONES] = nil
+M.ClearCache()
+check("no zones keeps all", #M.Positions("n", 990010, elwynn, ELWYNN_KEY, {}) == 6)

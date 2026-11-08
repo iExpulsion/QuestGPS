@@ -66,12 +66,16 @@ function M.Classify(state, opts)
     return out
 end
 
-local function AddOnMap(pos, area, packed)
+-- Points inside the zone map's bounds, leaving out those the terrain puts in another zone (zones, aligned with the
+-- points, may be missing or shorter for spawns a module added: those count as unknown, and stay)
+local function AddOnMap(pos, area, packed, zones)
     if packed then
         local pts = NS.Spawns.Unpack(packed)
+        local zone = zones and NS.Spawns.Unpack(zones) or {}
         for i = 1, #pts, 2 do
             local x, y = NS.Spawns.ToZone(area, pts[i], pts[i + 1])
-            if x then
+            local z = zone[(i + 1) / 2] or 0
+            if x and (z == 0 or z == area[2]) then
                 pos[#pos + 1] = x
                 pos[#pos + 1] = y
             end
@@ -94,7 +98,8 @@ local function Positions(kind, id, area, mapKey, events)
     if not pos then
         pos = {}
         local spawns = rec and rec[kind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-        AddOnMap(pos, area, spawns and spawns[area[1]])
+        local zones = rec and rec[kind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
+        AddOnMap(pos, area, spawns and spawns[area[1]], zones and zones[area[1]])
         perMap[key] = pos
     end
     local eventSpawns = rec and rec[kind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]

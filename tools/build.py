@@ -8,7 +8,7 @@ Player::CanTakeQuest), so the addon can decide availability the way the server d
 """
 import argparse, collections, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths, sqlparse, dbc, luawrite, overrides
+import paths, sqlparse, dbc, luawrite, overrides, areas
 
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
@@ -314,6 +314,21 @@ def main():
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
 
+    # Each usual spawn's zone (from the terrain, tools/areas.py), in the same order as its packed point, so the
+    # maps can leave out spawns across a zone's border. Maps without terrain get none.
+    def spawn_zones(by_map):
+        out = {}
+        for m, pts in sorted(by_map.items()):
+            if m in areas.MAPS:
+                seen, zones = set(), []
+                for x, y in pts:
+                    key = (int(round(x)), int(round(y)))
+                    if key not in seen:
+                        seen.add(key)
+                        zones.append(luawrite.pack_coord(areas.zone_at(m, x, y)))
+                out[m] = "".join(zones)
+        return out
+
     def event_spawns(by_event):
         return {e: spawns(by_map) for e, by_map in sorted(by_event.items())}
 
@@ -324,13 +339,14 @@ def main():
         if r is not None:
             giver = 1 if (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_QUESTGIVER else 0
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
-                             spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {}))]
+                             spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
+                             spawn_zones(npc_spawns.get(cid, {}))]
     out_objects = {}
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)
         if r is not None:
             out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
-                                event_spawns(obj_event_spawns.get(oid, {}))]
+                                event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {}))]
     report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
         len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
