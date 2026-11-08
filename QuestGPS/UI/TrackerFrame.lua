@@ -184,7 +184,11 @@ local function OpenMenu(row, options)
     menu:SetHeight(#options * S.CONTROL_H + 2 * S.metrics.menuInset)
     menu.owner = row
     menu:ClearAllPoints()
-    menu:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 0)
+    if TF.Corner():find("LEFT") then
+        menu:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 0)
+    else
+        menu:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 0)
+    end
     S.CloseMenus()
     menu:Show()
 end
@@ -278,7 +282,7 @@ local function ItemButton(i)
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints()
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetOwner(self, self.onLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
             GameTooltip:SetQuestLogSpecialItem(self.logIndex)
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -288,7 +292,7 @@ local function ItemButton(i)
 end
 
 -- Secure buttons can't move or change in combat: they're laid out again once it ends. They're placed at the
--- tracker rows' screen positions, beside the tracker's left edge.
+-- tracker rows' screen positions, outside the tracker's edge away from the screen side it's anchored to.
 local function PlaceItems(visible)
     if InCombatLockdown() then
         itemsPending = true
@@ -296,6 +300,7 @@ local function PlaceItems(visible)
         itemsPending = false
         local n = 0
         local left, top = frame:GetLeft(), frame:GetTop()
+        local onLeft = TF.Corner():find("LEFT") ~= nil
         local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
@@ -313,7 +318,12 @@ local function PlaceItems(visible)
                 local start, duration, enable = GetQuestLogSpecialItemCooldown(entry.index)
                 CooldownFrame_SetTimer(ib.cooldown, start or 0, duration or 0, enable or 0)
                 ib:ClearAllPoints()
-                ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (top + b.y - b.h / 2) * scale)
+                ib.onLeft = onLeft
+                if onLeft then
+                    ib:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (frame:GetRight() + 2) * scale, (top + b.y - b.h / 2) * scale)
+                else
+                    ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (top + b.y - b.h / 2) * scale)
+                end
                 ib:Show()
             end
         end
@@ -386,9 +396,37 @@ function TF.Refresh()
     end
 end
 
-local function SavePosition()
-    local point, _, relPoint, x, y = frame:GetPoint(1)
-    Settings().point = { point, relPoint, x, y }
+-- The corner of the tracker that stays put while it grows and shrinks: the one the Anchor setting names, or for
+-- Auto the one facing the nearest screen corner, so a tracker at the bottom grows upward
+TF.ANCHORS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+
+function TF.CornerFor(anchor, cx, cy, screenW, screenH)
+    local corner = anchor
+    if anchor == nil or anchor == "auto" then
+        corner = (cy > screenH / 2 and "TOP" or "BOTTOM") .. (cx > screenW / 2 and "RIGHT" or "LEFT")
+    end
+    return corner
+end
+
+function TF.Corner()
+    local p = Settings().point
+    return p and p[1] or "TOPRIGHT"
+end
+
+-- Pins the tracker by its anchor corner where it now stands, and saves that
+function TF.Reanchor()
+    local left = frame and frame:GetLeft()
+    local right, top, bottom = left and frame:GetRight(), left and frame:GetTop(), left and frame:GetBottom()
+    if left and top then
+        local cx, cy = frame:GetCenter()
+        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        local corner = TF.CornerFor(Settings().anchor, cx, cy, w, h)
+        local x = corner:find("LEFT") and left or (right - w)
+        local y = corner:find("TOP") and (top - h) or bottom
+        Settings().point = { corner, corner, x, y }
+        frame:ClearAllPoints()
+        frame:SetPoint(corner, UIParent, corner, x, y)
+    end
 end
 
 local function PlaceFrame()
@@ -401,6 +439,8 @@ function TF.ResetPosition()
     Settings().point = nil
     if frame then
         PlaceFrame()
+        TF.Reanchor()
+        TF.Refresh()
     end
 end
 
@@ -434,7 +474,8 @@ function TF.Build()
     end)
     bar:SetScript("OnDragStop", function()
         frame:StopMovingOrSizing()
-        SavePosition()
+        TF.Reanchor()
+        TF.Refresh()
     end)
     title = S.Text(bar, "normal", C.heading)
     title:SetPoint("LEFT", PAD, 0)
@@ -521,6 +562,7 @@ NS.On("PLAYER_LOGIN", function()
     TF.Build()
     TF.ApplyStockTracker()
     TF.Refresh()
+    TF.Reanchor()
 end)
 
 NS.On("QGPS_STATE_CHANGED", TF.Refresh)

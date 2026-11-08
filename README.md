@@ -24,7 +24,7 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 - **Quest tracker** in place of the stock one: your quests under their zone headings, the zone you're in first, each with its objective lines and the distance to its nearest unfinished objective (or its turn-in, once it's done). Finished objectives grey out and then drop off; timed quests show the time left.
   - Click a quest to focus it: its markers grow on the world map and minimap. Right-click for Focus, Show on Map, Pin, Link to Chat, Share and Abandon. Shift-click links it in chat, and click a zone heading to fold it.
   - Quests with a usable item get its button beside the tracker. It's a secure button, so in combat it stays where it is until combat ends.
-  - Drag the title bar to move it; the `-` button folds it to its title.
+  - Drag the title bar to move it; the `-` button folds it to its title. It grows away from the screen corner it's nearest, so a tracker at the bottom grows upward and one on the left keeps its menus and item buttons on its right. The Anchor option sets a corner instead.
 
 - **Routes** through a zone: QuestGPS orders every pickup, objective and turn-in into one path and leads you along it.
   - An arrow points at the next stop with its distance, and inside a kill or loot area it points at the nearest target. The world map shows the route as a dotted line with numbered stops, the minimap shows dots toward the next few, and the tracker lists the next three stops at its top.

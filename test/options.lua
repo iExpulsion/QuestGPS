@@ -61,11 +61,38 @@ check("opacity shows percent", opacity:GetValue() == 60)
 opacity.scripts.OnValueChanged(opacity, 40)
 check("opacity written", math.abs(NS.db.tracker.opacity - 0.4) < 1e-9)
 
--- Reset buttons clear the saved tracker and arrow positions
+-- Auto anchors the tracker by the corner facing the nearest screen corner; a set anchor always wins
+local TF = NS.TrackerFrame
+check("auto top right", TF.CornerFor("auto", 1700, 900, 1920, 1080) == "TOPRIGHT")
+check("auto bottom left", TF.CornerFor("auto", 200, 100, 1920, 1080) == "BOTTOMLEFT")
+check("set anchor", TF.CornerFor("TOPLEFT", 1700, 100, 1920, 1080) == "TOPLEFT")
+-- A tracker dropped in the bottom left is pinned by its bottom-left corner, so it grows upward
+function InCombatLockdown() return false end
+function GetRealZoneText() return "Elwynn Forest" end
+function GetTime() return 100 end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+TF.Build()
+UIParent.GetWidth, UIParent.GetHeight = function() return 1920 end, function() return 1080 end
+local f = TF.frame
+f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = function() return 40 end, function() return 300 end,
+    function() return 400 end, function() return 100 end
+f.GetCenter = function() return 170, 250 end
+TF.Reanchor()
+local p = NS.db.tracker.point
+check("pinned bottom left", p[1] == "BOTTOMLEFT" and p[2] == "BOTTOMLEFT" and p[3] == 40 and p[4] == 100)
+check("menu opens right", TF.Corner() == "BOTTOMLEFT")
+-- Choosing Top Right in options pins that corner instead, measured from the screen's top right
+local anchor = Row(tracker, "Anchor").control
+anchor.items[3].scripts.OnClick(anchor.items[3])
+p = NS.db.tracker.point
+check("anchor top right", NS.db.tracker.anchor == "TOPRIGHT" and p[1] == "TOPRIGHT" and p[3] == 300 - 1920
+    and p[4] == 400 - 1080, p[3] .. " " .. p[4])
+
+-- Reset buttons put the tracker back (pinned again by its anchor corner) and clear the arrow's saved position
 NS.db.tracker.point = { "CENTER", "CENTER", 10, 10 }
 local reset = Row(tracker, "Tracker Position").control
 reset.scripts.OnClick(reset)
-check("tracker position reset", NS.db.tracker.point == nil)
+check("tracker position reset", NS.db.tracker.point[1] == "TOPRIGHT")
 O.Open("routes")
 NS.db.routeView.position = { "CENTER", "CENTER", 0, 0 }
 local arrowReset = Row(O.Page("routes"), "Arrow Position").control

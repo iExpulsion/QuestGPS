@@ -9,7 +9,7 @@ local C = S.colors
 local O = {}
 NS.Options = O
 
-local W, H, TITLE_H, NAV_W, NAV_H = 600, 420, 30, 150, 28
+local W, H, TITLE_H, NAV_W, NAV_H = 600, 450, 30, 150, 28
 local ROW_H, LABEL_W, CONTROL_W = 32, 200, 220
 
 local frame, current
@@ -154,6 +154,17 @@ O.PAGES = {
                 function() NS.TrackerFrame.ApplyOpacity() end, TrackerOn, 100),
             Slider("Finished Lines Stay", "Seconds a finished objective stays, greyed out, before it drops off.", Tracker,
                 "fade", 0, 10, 1, function(v) return v .. "s" end, TrackerChanged, TrackerOn),
+            Dropdown("Anchor", "The corner that stays put while the tracker grows and shrinks. Auto picks the one nearest the screen corner it's in, so a tracker at the bottom grows upward.",
+                Tracker, "anchor", {
+                    { value = "auto", text = "Auto" },
+                    { value = "TOPLEFT", text = "Top Left" },
+                    { value = "TOPRIGHT", text = "Top Right" },
+                    { value = "BOTTOMLEFT", text = "Bottom Left" },
+                    { value = "BOTTOMRIGHT", text = "Bottom Right" },
+                }, "auto", function()
+                    NS.TrackerFrame.Reanchor()
+                    TrackerChanged()
+                end),
             Check("Lock Tracker and Arrow", "Stops the tracker and the route arrow from being dragged.", Tracker, "locked",
                 function() end),
             {
