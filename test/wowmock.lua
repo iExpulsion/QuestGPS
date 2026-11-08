@@ -41,9 +41,25 @@ FrameMethods.GetAttribute = function(self, k) return (rawget(self, "attributes")
 FrameMethods.SetText = function(self, text) self.text_ = text end
 FrameMethods.GetText = function(self) return rawget(self, "text_") end
 FrameMethods.SetParent = function(self, p) self.parent_ = p end
-function CreateFrame()
+FrameMethods.HookScript = function(self, k, fn)
+    local old = self.scripts[k]
+    self.scripts[k] = old and function(...) old(...) fn(...) end or fn
+end
+FrameMethods.GetVerticalScroll = function(self) return rawget(self, "vscroll") or 0 end
+FrameMethods.SetVerticalScroll = function(self, v) self.vscroll = v end
+FrameMethods.GetVerticalScrollRange = function() return 0 end
+function CreateFrame(_, name, _, template)
     local f = setmetatable({ scripts = {} }, FrameMeta)
     CREATED_FRAMES[#CREATED_FRAMES + 1] = f
+    if name then
+        _G[name] = f
+        -- a scroll frame template's bar and its arrow buttons, by the names the client gives them
+        if template == "UIPanelScrollFrameTemplate" then
+            for _, part in ipairs({ "ScrollBar", "ScrollBarScrollUpButton", "ScrollBarScrollDownButton" }) do
+                _G[name .. part] = CreateFrame()
+            end
+        end
+    end
     return f
 end
 Minimap = CreateFrame()
@@ -69,7 +85,10 @@ function StaticPopup_Show(which, text) LAST_POPUP = { which, text } end
 function InterfaceOptions_AddCategory(panel) OPTIONS_PANEL = panel end
 function HideUIPanel() end
 function PlaySound() end
-FrameMethods.SetThumbTexture = function(self, tex) self.thumb_ = tex end
+-- given a file path, the thumb is a texture of its own, as in the client
+FrameMethods.SetThumbTexture = function(self, tex)
+    self.thumb_ = type(tex) == "table" and tex or self:CreateTexture()
+end
 FrameMethods.GetThumbTexture = function(self) return rawget(self, "thumb_") end
 FrameMethods.GetEffectiveScale = function() return 1 end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) print(msg) end }

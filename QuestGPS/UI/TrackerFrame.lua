@@ -23,11 +23,14 @@ local HEADER_X = PAD + 14
 local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
 local ROUTE_ROWS = 3
 local ITEM_SIZE = 18
+-- the scroll bar's width and its gap from the rows
+local SCROLL_W = 10
 
-local frame, title, chip, chipText, scrollUp, scrollDown, minimize, menu
-local rows, rowPool = {}, {}
+local frame, title, chip, chipText, minimize, menu
+local scroll, content, scrollBar
+local barWanted = false
+local rows, rowPool, visible = {}, {}, {}
 local itemButtons = {}
-local offset = 0
 local doneAt = {}
 local itemsPending = false
 
@@ -266,7 +269,7 @@ local function NewCard(b)
 end
 
 local function NewRow()
-    local b = CreateFrame("Button", nil, frame)
+    local b = CreateFrame("Button", nil, content)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     S.Highlight(b)
     b.bg = S.Solid(b, "BACKGROUND", C.panel)
@@ -480,8 +483,9 @@ local function ItemButton(i)
 end
 
 -- Secure buttons can't move or change in combat: they're laid out again once it ends. They're placed at the
--- tracker rows' screen positions, outside the tracker's edge away from the screen side it's anchored to.
-local function PlaceItems(visible)
+-- tracker rows' screen positions, outside the tracker's edge away from the screen side it's anchored to, for the
+-- rows scrolled into view.
+local function PlaceItems()
     if InCombatLockdown() then
         itemsPending = true
     else
@@ -490,9 +494,12 @@ local function PlaceItems(visible)
         local left, top = frame:GetLeft(), frame:GetTop()
         local onLeft = TF.Corner():find("LEFT") ~= nil
         local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local viewTop = top and (top - S.metrics.edge - TITLE_H)
+        local scrolled, viewH = scroll:GetVerticalScroll(), scroll:GetHeight()
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
-            local entry = r.kind == "quest" and NS.Player.state.entries[r.qid]
+            local mid = b.y - b.h / 2 + scrolled
+            local entry = r.kind == "quest" and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
             local link, icon = nil, nil
             if entry then
                 link, icon = GetQuestLogSpecialItemInfo(entry.index)
@@ -508,9 +515,9 @@ local function PlaceItems(visible)
                 ib:ClearAllPoints()
                 ib.onLeft = onLeft
                 if onLeft then
-                    ib:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (frame:GetRight() + 2) * scale, (top + b.y - b.h / 2) * scale)
+                    ib:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (frame:GetRight() + 2) * scale, (viewTop + mid) * scale)
                 else
-                    ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (top + b.y - b.h / 2) * scale)
+                    ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (viewTop + mid) * scale)
                 end
                 ib:Show()
             end
@@ -531,9 +538,10 @@ local function Toggle(region, on)
     end
 end
 
+-- Scrolls by delta lines of text
 function TF.Scroll(delta)
-    offset = math.max(0, offset + delta)
-    TF.Refresh()
+    local range = scroll:GetVerticalScrollRange() or 0
+    scroll:SetVerticalScroll(math.max(0, math.min(range, scroll:GetVerticalScroll() + delta * ROW_H.normal)))
 end
 
 function TF.Refresh()
@@ -550,29 +558,35 @@ function TF.Refresh()
             local edge = S.metrics.edge
             local rowH = ROW_H[s.font] or ROW_H.normal
             local room = s.maxHeight - TITLE_H - PAD - 2 * edge
-            -- The furthest it can scroll: the last rows that fill the room
-            local tail, last = 0, #rows
-            while last > 0 and tail + RowHeight(rows[last], rowH) <= room do
-                tail, last = tail + RowHeight(rows[last], rowH), last - 1
+            local total = 0
+            for _, r in ipairs(rows) do
+                total = total + RowHeight(r, rowH)
             end
-            offset = math.max(0, math.min(offset, last))
-            local visibleCount, used = 0, 0
-            while not s.minimized and offset + visibleCount < #rows
-                and (visibleCount == 0 or used + RowHeight(rows[offset + visibleCount + 1], rowH) <= room) do
-                visibleCount = visibleCount + 1
-                used = used + RowHeight(rows[offset + visibleCount], rowH)
-            end
+            -- the rows scroll inside a view at most the room high, with the scroll bar beside them when they
+            -- don't fit
+            local viewH = s.minimized and 0 or math.min(total, room)
+            barWanted = viewH > 0 and total > room
+            local barW = barWanted and SCROLL_W or 0
+            local width = s.width - 2 * edge - barW
             frame:SetWidth(s.width)
-            frame:SetHeight(TITLE_H + 2 * edge + (visibleCount > 0 and (used + PAD) or 0))
+            frame:SetHeight(TITLE_H + 2 * edge + (viewH > 0 and (viewH + PAD) or 0))
+            scroll:ClearAllPoints()
+            scroll:SetPoint("TOPLEFT", edge, -edge - TITLE_H)
+            scroll:SetPoint("TOPRIGHT", -edge - barW, -edge - TITLE_H)
+            scroll:SetHeight(math.max(1, viewH))
+            content:SetWidth(width)
+            content:SetHeight(math.max(1, total))
+            Toggle(scroll, viewH > 0)
+            Toggle(scrollBar, barWanted)
             chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
             chip:SetWidth(chipText:GetStringWidth() + 10)
-            Toggle(scrollUp, offset > 0)
-            Toggle(scrollDown, offset + visibleCount < #rows)
             minimize.label:SetText(s.minimized and "+" or "-")
-            local visible = {}
-            local y = -TITLE_H - edge
-            for i = 1, visibleCount do
-                local r = rows[offset + i]
+            for i = #visible, 1, -1 do
+                visible[i] = nil
+            end
+            local y = 0
+            for i = 1, viewH > 0 and #rows or 0 do
+                local r = rows[i]
                 local b = rowPool[i]
                 if not b then
                     b = NewRow()
@@ -583,20 +597,28 @@ function TF.Refresh()
                 b.y, b.h = y, h
                 b:SetHeight(h)
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", frame, "TOPLEFT", edge, y)
-                b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -edge, y)
-                DrawRow(b, r, s, s.width - 2 * edge, rowH)
+                b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+                b:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
+                DrawRow(b, r, s, width, rowH)
                 b:Show()
                 visible[i] = b
                 y = y - h
             end
-            for i = visibleCount + 1, #rowPool do
+            for i = #visible + 1, #rowPool do
                 rowPool[i]:Hide()
             end
-            PlaceItems(visible)
+            scroll:UpdateScrollChildRect()
+            local most = math.max(0, total - viewH)
+            if scroll:GetVerticalScroll() > most then
+                scroll:SetVerticalScroll(most)
+            end
+            PlaceItems()
         else
             frame:Hide()
-            PlaceItems({})
+            for i = #visible, 1, -1 do
+                visible[i] = nil
+            end
+            PlaceItems()
         end
     end
 end
@@ -724,7 +746,7 @@ function TF.Build()
         GameTooltip:Hide()
     end)
     TF.gear = gear
-    -- the quest count in a chip beside the title, and arrows past it when the list scrolls
+    -- the quest count in a chip beside the title
     chip = CreateFrame("Frame", nil, bar)
     chip:SetHeight(14)
     chip:SetPoint("LEFT", title, "RIGHT", 6, 0)
@@ -732,17 +754,16 @@ function TF.Build()
     chipBg:SetAllPoints()
     chipText = S.Text(chip, "small", C.muted)
     chipText:SetPoint("CENTER")
-    scrollUp = bar:CreateTexture(nil, "ARTWORK")
-    scrollDown = bar:CreateTexture(nil, "ARTWORK")
-    for i, arrow in ipairs({ scrollUp, scrollDown }) do
-        arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
-        arrow:SetDesaturated(true)
-        arrow:SetVertexColor(unpack(C.arrow))
-        arrow:SetSize(8, 7)
-        arrow:SetPoint("LEFT", chip, "RIGHT", 6 + (i - 1) * 10, 0)
-    end
-    scrollUp:SetTexCoord(0, 0.5625, 1, 0)
-    scrollDown:SetTexCoord(0, 0.5625, 0, 1)
+
+    -- the rows scroll in a scroll frame with the style kit's flat bar, shown only while they don't fit; the
+    -- template shows its bar again whenever the range changes
+    scroll = CreateFrame("ScrollFrame", "QuestGPSTrackerScroll", frame, "UIPanelScrollFrameTemplate")
+    content = CreateFrame("Frame", nil, scroll)
+    scroll:SetScrollChild(content)
+    scrollBar = S.ScrollBar(scroll, "QuestGPSTrackerScroll")
+    scroll:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
+    scroll:HookScript("OnVerticalScroll", PlaceItems)
+    scroll:HookScript("OnScrollRangeChanged", function() Toggle(scrollBar, barWanted) end)
 
     menu = CreateFrame("Frame", nil, frame)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")

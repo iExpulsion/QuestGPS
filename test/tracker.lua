@@ -167,6 +167,15 @@ check("turn-in check", koboldTurnIn.icon.shown and koboldTurnIn.bg.shown)
 check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
 -- The last line of a card takes its bottom padding
 check("card end", koboldTurnIn.row.last and not questRow.row.last)
+-- The scroll bar shows only while the rows don't fit the tracker's height
+local scrollBar = QuestGPSTrackerScrollScrollBar
+check("no bar when it fits", not scrollBar.shown)
+local maxHeight = NS.db.tracker.maxHeight
+NS.db.tracker.maxHeight = 80
+NS.TrackerFrame.Refresh()
+check("bar when it overflows", scrollBar.shown)
+NS.db.tracker.maxHeight = maxHeight
+NS.TrackerFrame.Refresh()
 
 -- Right-click opens the menu; Abandon asks the game's own confirmation for that quest
 questRow.scripts.OnClick(questRow, "RightButton")
