@@ -69,12 +69,13 @@ local function ArrowText(t, dist)
 end
 
 local sincePosition, sinceMinimap = 1, 1
-local pathPoints = {}
+local pathPoints, pathCount = {}, 0
+local drawnX, drawnY, drawnFacing, drawnCount
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
+    px, py, pmap, pkey = NS.Position.Player()
     if sincePosition >= 0.2 then
         sincePosition = 0
-        px, py, pmap, pkey = NS.Position.Player()
         target = px and RV.Target(NS.Player.state, px, py, pmap)
     end
     local show = NS.db.routeView.arrow and target ~= nil
@@ -92,24 +93,31 @@ local function Tick(_, elapsed)
     else
         arrow:Hide()
     end
+    local pts = pathPoints
     if sinceMinimap >= 0.1 then
         sinceMinimap = 0
-        local pts, n = pathPoints, 0
+        pathCount, drawnCount = 0, nil
         if RT.active and px and NS.db.markers.minimap then
-            pts[1], pts[2], n = px, py, 2
+            pathCount = 2
             local state, shown = NS.Player.state, 0
             for _, s in ipairs(RT.route) do
                 if shown < MINIMAP_STOPS and not RT.skipped[s.key] and not RT.IsDone(s, state) then
                     shown = shown + 1
-                    pts[n + 1], pts[n + 2], n = s.x, s.y, n + 2
+                    pts[pathCount + 1], pts[pathCount + 2], pathCount = s.x, s.y, pathCount + 2
                 end
             end
         end
-        if n >= 4 then
-            minimapPath:Draw(px, py, GetPlayerFacing() or 0, pts, n)
-        else
-            minimapPath:Clear()
+    end
+    local facing = GetPlayerFacing() or 0
+    if pathCount >= 4 and px then
+        if px ~= drawnX or py ~= drawnY or facing ~= drawnFacing or pathCount ~= drawnCount then
+            drawnX, drawnY, drawnFacing, drawnCount = px, py, facing, pathCount
+            pts[1], pts[2] = px, py
+            minimapPath:Draw(px, py, facing, pts, pathCount)
         end
+    elseif drawnCount ~= 0 then
+        drawnCount = 0
+        minimapPath:Clear()
     end
 end
 

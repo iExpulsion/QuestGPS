@@ -101,6 +101,7 @@ end
 -- The client doesn't say whether the minimap uses its indoor or outdoor zoom: change the other zoom
 -- setting for a moment and see which one the minimap follows (as InstanceGPS does)
 local indoors, checking = false, false
+local placedX, placedY, placedFacing, placedZoom, placedWidth
 local function CheckIndoors()
     if not checking then
         checking = true
@@ -111,6 +112,7 @@ local function CheckIndoors()
         indoors = tonumber(GetCVar("minimapZoom")) ~= Minimap:GetZoom()
         Minimap:SetZoom(zoom)
         checking = false
+        placedX = nil
     end
 end
 
@@ -150,19 +152,21 @@ function MM.Place()
     end
 end
 
--- Position five times a second (it can move the world map), placement every frame for rotation
-local sincePosition = 1
-function MM.Tick(_, elapsed)
-    sincePosition = sincePosition + elapsed
-    if sincePosition >= 0.2 then
-        sincePosition = 0
-        local x, y, _, key = NS.Position.Player()
-        px, py = x, y
-        if key and (dirty or key ~= builtFor) then
-            Build(key)
-        end
+-- Position and placement every frame so markers glide; placement only when something moved
+function MM.Tick()
+    local x, y, _, key = NS.Position.Player()
+    px, py = x, y
+    local rebuilt = key and (dirty or key ~= builtFor)
+    if rebuilt then
+        Build(key)
     end
-    MM.Place()
+    local facing = GetCVar("rotateMinimap") == "1" and (GetPlayerFacing() or 0) or 0
+    local zoom, width = Minimap:GetZoom(), frame:GetWidth()
+    if rebuilt or px ~= placedX or py ~= placedY or facing ~= placedFacing or zoom ~= placedZoom
+        or width ~= placedWidth then
+        placedX, placedY, placedFacing, placedZoom, placedWidth = px, py, facing, zoom, width
+        MM.Place()
+    end
 end
 MM.frame = frame
 frame:SetScript("OnUpdate", MM.Tick)
