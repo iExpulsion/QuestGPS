@@ -33,6 +33,7 @@ function CreateFrame()
     CREATED_FRAMES[#CREATED_FRAMES + 1] = f
     return f
 end
+Minimap = CreateFrame()
 function GetAddOnMetadata() return "test" end
 function hooksecurefunc() end
 SlashCmdList = {}

@@ -19,5 +19,8 @@ Player.lua
 Events.lua
 Markers.lua
 Objectives.lua
+Position.lua
 MapPins.lua
+Minimap.lua
+Tooltips.lua
 Commands.lua

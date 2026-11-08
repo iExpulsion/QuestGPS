@@ -18,7 +18,10 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 
 - **World events** from the in-game calendar: holiday quests, and givers that only appear during a holiday (such as the Darkmoon Faire), show while the calendar says it's running. Because the calendar shows what the server sends, this follows the server's own holiday schedule. Events that aren't calendar holidays aren't known yet.
 
-There are no minimap markers or tracker yet.
+- **Minimap markers**: the same givers, turn-ins and objectives around you, following the minimap's zoom and rotation, on round and square minimaps. Hover one for its tooltip.
+- **Tooltips**: creatures, objects and items say which quest in your log needs them and your progress ("Kobold Camp Cleanup: Kobold Vermin slain: 3/8"), with the drop chance on creatures that drop a quest item. Quest givers show the quests they have for you and where to turn in, and items that start a quest say so.
+
+There's no tracker or route yet.
 
 ## Commands
 
@@ -26,7 +29,8 @@ There are no minimap markers or tracker yet.
 - `/qgps why <quest ID or name>`: whether you can take a quest, and if not, why.
 - `/qgps events`: the holidays running now, and the events QuestGPS takes them for.
 - `/qgps markers`: map markers on or off.
-- `/qgps markers low`, `/qgps markers unfinished` and `/qgps markers objectives`: low-level quests, turn-ins for unfinished quests, and objectives, on or off.
+- `/qgps markers low`, `unfinished`, `objectives` and `minimap`: low-level quests, turn-ins for unfinished quests, objectives, and the minimap markers, on or off.
+- `/qgps tooltips`: quest lines on tooltips on or off.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 

@@ -1,0 +1,180 @@
+local _, NS = ...
+
+-- Quest lines on the tooltips of creatures, objects and items: what they're needed for, with progress
+
+local Q, ITEM, STATUS = NS.Q, NS.ITEM, NS.STATUS
+local OK = NS.Objectives.KIND
+local MK = NS.Markers.KIND
+
+local T = {}
+NS.Tooltips = T
+
+local byNpc, byObject, byItem
+
+local function Add(index, key, qid, text)
+    local list = index[key]
+    if not list then
+        list = {}
+        index[key] = list
+    end
+    list[#list + 1] = { qid = qid, text = text }
+end
+
+-- Who and what matters to the quests in the log, rebuilt when the character's state changes
+function T.Build(state)
+    byNpc, byObject, byItem = {}, {}, {}
+    for qid, status in pairs(state.log) do
+        local q = NS.Data.quests[qid]
+        if q and status == STATUS.INCOMPLETE then
+            local targets = NS.Objectives.Targets(qid)
+            for i, t in ipairs(targets) do
+                local line = NS.Objectives.Line(state, qid, targets, i)
+                if not (line and line.done) then
+                    local text = line and line.text or t.name
+                    for _, s in ipairs(t.sources or {}) do
+                        local note = (t.kind == OK.LOOT and s[3]) and (text .. " |cff999999(" .. s[3] .. ")|r") or text
+                        if s[1] == "n" then
+                            Add(byNpc, s[2], qid, note)
+                        else
+                            local rec = NS.Data.objects[s[2]]
+                            if rec then
+                                Add(byObject, rec[1], qid, note)
+                            end
+                        end
+                    end
+                end
+            end
+            for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do
+                local index
+                for i, t in ipairs(targets) do
+                    if t.kind == OK.LOOT and t.slot == o[3] then
+                        index = i
+                    end
+                end
+                local line = index and NS.Objectives.Line(state, qid, targets, index)
+                Add(byItem, o[1], qid, line and line.text or ("Needed: " .. o[2]))
+            end
+        elseif q and status == STATUS.COMPLETE then
+            for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+                Add(byNpc, npc, qid, "Turn in here")
+            end
+            for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
+                local rec = NS.Data.objects[obj]
+                if rec then
+                    Add(byObject, rec[1], qid, "Turn in here")
+                end
+            end
+        end
+    end
+    -- Quests the giver offers now
+    for qid, kind in pairs(NS.MapPins.Classified()) do
+        if kind == MK.AVAILABLE or kind == MK.REPEATABLE then
+            for _, npc in ipairs(NS.Data.quests[qid][Q.START_NPCS] or {}) do
+                Add(byNpc, npc, qid, "Quest available")
+            end
+        end
+    end
+end
+
+local function Index()
+    if not byNpc then
+        T.Build(NS.Player.state)
+    end
+end
+
+local function AddLines(tip, list)
+    local level = NS.Player.state.level
+    local lastQuest
+    for _, e in ipairs(list) do
+        if e.qid ~= lastQuest then
+            local q = NS.Data.quests[e.qid]
+            local color = GetQuestDifficultyColor(NS.Markers.QuestLevel(q, level))
+            tip:AddLine(q[Q.NAME], color.r, color.g, color.b)
+            lastQuest = e.qid
+        end
+        tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
+    end
+end
+
+-- 3.3.5 creature and vehicle GUIDs ("0xF130..." / "0xF150...") carry the creature ID in hex digits 7-12
+function T.NpcId(guid)
+    local kind = guid and guid:sub(3, 5)
+    return (kind == "F13" or kind == "F15") and tonumber(guid:sub(7, 12), 16) or nil
+end
+
+-- Lines for a creature, item or object name; nil when none
+function T.ForNpc(id)
+    Index()
+    return id and byNpc[id]
+end
+
+function T.ForItem(id)
+    Index()
+    local list = id and byItem[id]
+    local rec = id and NS.Data.items[id]
+    local starts = rec and rec[ITEM.STARTS_QUEST] or 0
+    if starts ~= 0 and NS.Data.quests[starts] and NS.Availability.Status(NS.Player.state, starts) == STATUS.NONE then
+        list = { { qid = starts, text = "Starts this quest" }, unpack(list or {}) }
+    end
+    return list
+end
+
+function T.ForObject(name)
+    Index()
+    return name and byObject[name]
+end
+
+local function OnUnit(tip)
+    local _, unit = tip:GetUnit()
+    local list = unit and NS.db.tooltips and T.ForNpc(T.NpcId(UnitGUID(unit)))
+    if list then
+        AddLines(tip, list)
+        tip.qgpsDone = true
+    end
+end
+
+local function OnItem(tip)
+    local _, link = tip:GetItem()
+    local id = link and tonumber(link:match("item:(%d+)"))
+    local list = NS.db.tooltips and T.ForItem(id)
+    if list then
+        AddLines(tip, list)
+        tip.qgpsDone = true
+    end
+end
+
+-- World objects show a plain tooltip with only their name
+local function OnShow(tip)
+    if not tip.qgpsDone and NS.db.tooltips and not tip:GetUnit() and not tip:GetItem() then
+        local first = _G[tip:GetName() .. "TextLeft1"]
+        local list = first and T.ForObject(first:GetText())
+        if list and tip:NumLines() == 1 then
+            tip.qgpsDone = true
+            AddLines(tip, list)
+            tip:Show()
+        end
+    end
+end
+
+local function OnCleared(tip)
+    tip.qgpsDone = nil
+end
+
+NS.On("PLAYER_LOGIN", function()
+    GameTooltip:HookScript("OnTooltipSetUnit", OnUnit)
+    for _, tip in ipairs({ GameTooltip, ItemRefTooltip }) do
+        tip:HookScript("OnTooltipSetItem", OnItem)
+        tip:HookScript("OnTooltipCleared", OnCleared)
+    end
+    GameTooltip:HookScript("OnShow", OnShow)
+end)
+
+NS.On("QGPS_MARKERS_CHANGED", function()
+    byNpc = nil
+end)
+
+NS.On("QGPS_DB_READY", function()
+    if NS.db.tooltips == nil then
+        NS.db.tooltips = true
+    end
+end)

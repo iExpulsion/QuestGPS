@@ -74,7 +74,7 @@ local function OnOff(v)
     return v and "on" or "off"
 end
 
--- /qgps markers [low | unfinished | objectives | upcoming <levels> | size <percent>]
+-- /qgps markers [low | unfinished | objectives | minimap | upcoming <levels> | size <percent>]
 local function Markers(arg)
     local s = NS.db.markers
     local opt, value = arg:lower():match("^(%S*)%s*(.-)$")
@@ -90,6 +90,9 @@ local function Markers(arg)
     elseif opt == "objectives" then
         s.objectives = not s.objectives
         NS.Print("Objective markers " .. OnOff(s.objectives) .. ".")
+    elseif opt == "minimap" then
+        s.minimap = not s.minimap
+        NS.Print("Minimap markers " .. OnOff(s.minimap) .. ".")
     elseif opt == "upcoming" and tonumber(value) then
         s.upcomingLevels = math.max(0, math.floor(tonumber(value)))
         NS.Print(("Quests up to %d levels above you shown."):format(s.upcomingLevels))
@@ -97,7 +100,7 @@ local function Markers(arg)
         s.scale = math.min(300, math.max(50, tonumber(value))) / 100
         NS.Print(("Marker size %d%%."):format(s.scale * 100))
     else
-        NS.Print("/qgps markers [low | unfinished | objectives | upcoming <levels> | size <percent>]")
+        NS.Print("/qgps markers [low | unfinished | objectives | minimap | upcoming <levels> | size <percent>]")
     end
     NS.MapPins.Invalidate()
     if WorldMapFrame:IsShown() then
@@ -128,13 +131,17 @@ SlashCmdList.QUESTGPS = function(msg)
         Markers(arg)
     elseif cmd == "events" then
         Events()
+    elseif cmd == "tooltips" then
+        NS.db.tooltips = not NS.db.tooltips
+        NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")
     else
         NS.Print("Commands:")
         NS.Print("  /qgps here - quests you can pick up in this zone")
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
+        NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
-        NS.Print("  /qgps markers low | unfinished | objectives - low-level quests, turn-ins for unfinished quests, objectives on or off")
+        NS.Print("  /qgps markers low | unfinished | objectives | minimap - low-level quests, turn-ins for unfinished quests, objectives, minimap markers on or off")
         NS.Print("  /qgps markers upcoming <levels> - also mark quests up to this many levels above you")
         NS.Print("  /qgps markers size <percent> - marker size")
     end

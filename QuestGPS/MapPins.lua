@@ -48,11 +48,9 @@ local function SortedQuests(pin)
     return list
 end
 
-local function ShowTooltip(self)
-    local pin = self.pin
-    local tip = WorldMapTooltip
+-- Tooltip text for a giver pin and an objective pin; the minimap markers use the same
+function P.FillGiver(tip, pin)
     local level = NS.Player.state.level
-    tip:SetOwner(self, "ANCHOR_RIGHT")
     tip:AddLine(M.GiverName(pin), 1, 1, 1)
     for _, id in ipairs(SortedQuests(pin)) do
         local q, kind = NS.Data.quests[id], pin.quests[id]
@@ -62,7 +60,12 @@ local function ShowTooltip(self)
         local text = ("[%d] %s"):format(ql, q[Q.NAME]) .. (note and (" |cff999999(" .. note .. ")|r") or "")
         tip:AddLine(text, color.r, color.g, color.b)
     end
-    tip:Show()
+end
+
+local function ShowTooltip(self)
+    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    P.FillGiver(WorldMapTooltip, self.pin)
+    WorldMapTooltip:Show()
 end
 
 local function HideTooltip()
@@ -79,11 +82,10 @@ local OBJECTIVE_LOOK = {
     [OK.AREA] = { MEDIA .. "Ring", 0.8, 0.5, 1, 1.6 },
 }
 
-local function ShowObjectiveTooltip(self)
-    local pin = self.pin
-    local tip = WorldMapTooltip
+P.LOOK, P.OBJECTIVE_LOOK = LOOK, OBJECTIVE_LOOK
+
+function P.FillObjective(tip, pin)
     local level = NS.Player.state.level
-    tip:SetOwner(self, "ANCHOR_RIGHT")
     local names = {}
     for name, note in pairs(pin.sources) do
         names[#names + 1] = note == true and name or (name .. " |cff999999(" .. note .. ")|r")
@@ -105,7 +107,12 @@ local function ShowObjectiveTooltip(self)
         end
         tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
     end
-    tip:Show()
+end
+
+local function ShowObjectiveTooltip(self)
+    WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    P.FillObjective(WorldMapTooltip, self.pin)
+    WorldMapTooltip:Show()
 end
 
 local function NewPin()
@@ -139,6 +146,19 @@ end
 -- Rework which quests to mark after the character's state changed
 function P.Invalidate()
     classified = nil
+    NS.Fire("QGPS_MARKERS_CHANGED")
+end
+
+-- The quests to mark and their kinds (NS.Markers.Classify), worked out once per state change
+function P.Classified()
+    if not classified then
+        local s = Settings()
+        classified = M.Classify(NS.Player.state, {
+            greenRange = GetQuestGreenRange(), low = s.low, upcomingLevels = s.upcomingLevels,
+            unfinished = s.unfinished,
+        })
+    end
+    return classified
 end
 
 function P.Draw()
@@ -150,12 +170,7 @@ function P.Draw()
     local mapId = GetCurrentMapAreaID()
     local area = NS.Spawns.MapArea(mapId)
     if s.enabled and area and GetCurrentMapDungeonLevel() == 0 then
-        if not classified then
-            classified = M.Classify(NS.Player.state, {
-                greenRange = GetQuestGreenRange(), low = s.low, upcomingLevels = s.upcomingLevels,
-                unfinished = s.unfinished,
-            })
-        end
+        P.Classified()
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)
         local state = NS.Player.state
