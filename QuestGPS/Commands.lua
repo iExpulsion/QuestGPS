@@ -224,7 +224,7 @@ local function DebugMouse()
         mouseWatch:SetScript("OnUpdate", function(_, elapsed)
             since = since + elapsed
             if WorldMapFrame:IsShown() then
-                local focus = GetMouseFocus()
+                local focus = NS.MapPins.PinUnderMouse() or GetMouseFocus()
                 if focus ~= last then
                     last = focus
                     NS.Print("Mouse over: " .. FrameText(focus))
@@ -271,6 +271,11 @@ SlashCmdList.QUESTGPS = function(msg)
         Route(arg)
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
+    elseif cmd == "debug" and arg == "map" then
+        local d = NS.MapPins.lastDraw
+        NS.Print(("Last map draw: map %s (%s), %d quests classified, %d objective markers, %d giver and turn-in markers, %d drawn in all, markers %s.")
+            :format(tostring(d.mapId), d.mapName or "none", d.classified, d.objectives, d.givers, d.used,
+                d.drawn and "on" or "off or not on this map"))
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")

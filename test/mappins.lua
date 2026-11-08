@@ -94,6 +94,21 @@ check("under mouse", NS.MapPins.FillUnderMouse(WorldMapTooltip, true) and lines[
     and lines[2] == "Kobold Vermin", table.concat(lines, " | "))
 kobold.IsMouseOver = nil
 
+-- Markers take no mouse, so clicks reach the map; the hover watcher finds the one under the mouse instead, the
+-- topmost when a giver and an objective overlap, and shows its tooltip
+local mcbridePin
+for _, f in ipairs(ShownPins()) do
+    if f.pin.giverId and f.pin.giverId ~= 823 then mcbridePin = mcbridePin or f end
+end
+kobold.IsMouseOver = function() return true end
+mcbridePin.IsMouseOver = function() return true end
+check("topmost under mouse", NS.MapPins.PinUnderMouse() == mcbridePin)
+lines = {}
+NS.MapPins.Hover(nil, 1)
+check("hover shows tooltip", #lines > 0, table.concat(lines, " | "))
+kobold.IsMouseOver, mcbridePin.IsMouseOver = nil, nil
+NS.MapPins.Hover(nil, 1)
+
 -- A Kalimdor spot lands where the client drew the player on Azeroth's world map (55.65, 67.88 -> 24.91, 70.05)
 local wx, wy = NS.Spawns.ToWorldMap(13, 0.5565, 0.6788)
 check("world map spot", math.abs(wx - 0.2491) < 0.0005 and math.abs(wy - 0.7005) < 0.0005, wx, wy)

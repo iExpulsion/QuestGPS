@@ -157,8 +157,11 @@ local function ShowObjectiveTooltip(self)
     tip:Show()
 end
 
+-- Pins take no mouse, so clicks reach the map under them (3.3.5 can't take a hover and let the click through);
+-- the hover watcher below shows their tooltips
 local function NewPin()
     local f = CreateFrame("Button", nil, WorldMapButton)
+    f:EnableMouse(false)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetAllPoints()
     f.ring = f:CreateTexture(nil, "ARTWORK")
@@ -188,7 +191,7 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
         f = NewPin()
         pool[used] = f
     end
-    f.pin = pin
+    f.pin, f.levelOffset = pin, levelOffset
     f:SetFrameLevel(WorldMapButton:GetFrameLevel() + levelOffset)
     f:SetScript("OnEnter", onEnter)
     f:SetSize(size, size)
@@ -200,6 +203,46 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     SetRing(f, size, ring)
     f:Show()
 end
+
+-- The pin under the mouse, the topmost when several overlap (givers sit above objectives), or nil
+function P.PinUnderMouse()
+    local top
+    for i = 1, used do
+        local f = pool[i]
+        if f:IsShown() and f:IsMouseOver() and (not top or f.levelOffset > top.levelOffset) then
+            top = f
+        end
+    end
+    return top
+end
+
+-- Shows the tooltip of the pin under the mouse as it moves over the map, and hides it when it leaves; runs while
+-- the map is open and makes no garbage
+local hovered
+local HOVER_EVERY = 0.05
+local sinceHover = 0
+function P.Hover(_, elapsed)
+    sinceHover = sinceHover + elapsed
+    if sinceHover >= HOVER_EVERY then
+        sinceHover = 0
+        local f = P.PinUnderMouse()
+        if f ~= hovered then
+            if hovered then
+                hovered:GetScript("OnLeave")(hovered)
+            end
+            hovered = f
+            if f then
+                f:GetScript("OnEnter")(f)
+            end
+        end
+    end
+end
+
+local hoverWatch = CreateFrame("Frame", nil, WorldMapButton)
+hoverWatch:SetScript("OnUpdate", P.Hover)
+hoverWatch:SetScript("OnHide", function()
+    hovered = nil
+end)
 
 -- Rework which quests to mark after the character's state changed
 function P.Invalidate()
@@ -263,6 +306,9 @@ function P.IsWorldMap()
     return GetCurrentMapContinent() == 0 and GetMapInfo() == nil
 end
 
+-- What the last draw had to go on, for /qgps debug map
+P.lastDraw = { classified = 0, objectives = 0, givers = 0, used = 0 }
+
 function P.Draw()
     local lastUsed = used
     used = 0
@@ -270,9 +316,15 @@ function P.Draw()
     local mapId = GetCurrentMapAreaID()
     local area = NS.Spawns.MapArea(mapId)
     local zoomedOut = not area or area[2] == 0
-    if s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0
-        and (s.zoomedOut or not zoomedOut) then
+    local d = P.lastDraw
+    d.mapId, d.mapName, d.objectives, d.givers, d.classified = mapId, area and area[8], 0, 0, 0
+    d.drawn = s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0
+        and (s.zoomedOut or not zoomedOut)
+    if d.drawn then
         P.Classified()
+        for _ in pairs(classified) do
+            d.classified = d.classified + 1
+        end
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)
         local state = NS.Player.state
@@ -281,6 +333,7 @@ function P.Draw()
                 return NS.Objectives.Collect(state, a, key, state.events, s.pinnedOnly)
             end, mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
+            d.objectives = #marks
             for _, pin in ipairs(marks) do
                 local look, c = OBJECTIVE_LOOK[pin.kind], NS.QuestColor(pin.qid)
                 local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
@@ -291,6 +344,7 @@ function P.Draw()
         local pins = Gather(function(a, key) return M.Collect(classified, a, key, state.events, "map") end, mapId,
             area)
         table.sort(pins, function(a, b) return a.kind > b.kind end)
+        d.givers = #pins
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]
             local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
@@ -298,6 +352,7 @@ function P.Draw()
                 P.GiverRing(pin))
         end
     end
+    d.used = used
     for i = used + 1, lastUsed do
         pool[i]:Hide()
     end
