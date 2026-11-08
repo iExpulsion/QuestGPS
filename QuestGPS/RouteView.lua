@@ -26,10 +26,32 @@ local function Found(x, y, radius, title, place, left, stop, done)
     return found
 end
 
--- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
-function RV.Target(state, x, y, map)
+-- The focused quest's nearest place to go on this continent, or nil
+local NONE = {}
+local function FocusTarget(state, x, y, map)
     local t
-    if RT.active then
+    local qid = map and NS.Tracker.focus
+    local pts = qid and NS.Tracker.Points(state, qid, map) or NONE
+    local best, bx, by
+    for i = 1, #pts, 2 do
+        local d = R.Distance(x, y, pts[i], pts[i + 1])
+        if not best or d < best then
+            best, bx, by = d, pts[i], pts[i + 1]
+        end
+    end
+    if bx then
+        local entry = state.entries[qid]
+        t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "Turn-In" or nil,
+            nil, nil, nil)
+    end
+    return t
+end
+
+-- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
+-- A focused quest takes the arrow, a route's next stop otherwise; unfocusing hands it back to the route.
+function RV.Target(state, x, y, map)
+    local t = FocusTarget(state, x, y, map)
+    if not t and RT.active then
         local s, left = RT.Next()
         if s then
             local tx, ty = s.x, s.y
@@ -48,21 +70,6 @@ function RV.Target(state, x, y, map)
             t = Found(tx, ty, s.kind == "objective" and 10 or s.radius, s.label, s.place, left, s, nil)
         else
             t = Found(nil, nil, nil, nil, nil, nil, nil, true)
-        end
-    elseif NS.Tracker.focus and map then
-        local qid = NS.Tracker.focus
-        local pts = NS.Tracker.Points(state, qid, map)
-        local best, bx, by
-        for i = 1, #pts, 2 do
-            local d = R.Distance(x, y, pts[i], pts[i + 1])
-            if not best or d < best then
-                best, bx, by = d, pts[i], pts[i + 1]
-            end
-        end
-        local entry = state.entries[qid]
-        if bx then
-            t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "Turn-In" or nil,
-                nil, nil, nil)
         end
     end
     return t

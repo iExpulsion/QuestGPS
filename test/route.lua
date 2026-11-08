@@ -249,6 +249,7 @@ local camp = { key = "o99:1", kind = "objective", x = 0, y = 0, radius = 40, lab
     points = { 0, 0, 10, 10, 300, 0 } }
 RT.Next = function() return camp, 3 end
 RT.active = true
+NS.Tracker.focus = nil
 local far = RV.Target(st, 1000, 1000, 0)
 check("far: camp middle", far.x == 0 and far.y == 0)
 local near = RV.Target(st, 380, 0, 0)
@@ -256,3 +257,18 @@ check("target close by", near.x == 300 and near.y == 0, near.x .. "," .. near.y)
 local inside = RV.Target(st, 12, 12, 0)
 check("inside: nearest target", inside.x == 10 and inside.y == 10)
 RT.Next, RT.active = next, false
+
+-- Focusing a quest during a route takes the arrow to it; unfocusing hands it back to the route's next stop
+RT.Next = function() return camp, 3 end
+RT.active = true
+st.log[7], st.readAt = S.INCOMPLETE, (st.readAt or 0) + 1
+st.objectives[7] = { { text = "Kobold Vermin slain: 0/8", type = "monster", done = false } }
+st.entries[7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" }
+NS.Tracker.focus = 7
+local focused = RV.Target(st, -8900, -150, 0)
+check("focus takes the arrow", focused.title == "Kobold Camp Cleanup" and focused.stop == nil, focused.title)
+NS.Tracker.focus = nil
+local back = RV.Target(st, -8900, -150, 0)
+check("route back after unfocus", back.stop == camp)
+RT.Next, RT.active = next, false
+st.log[7], st.objectives[7], st.entries[7] = nil, nil, nil
