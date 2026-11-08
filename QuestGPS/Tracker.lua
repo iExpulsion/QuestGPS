@@ -9,9 +9,12 @@ local sqrt = math.sqrt
 local T = {}
 NS.Tracker = T
 
+-- finished: what a quest ready to turn in shows ("full" its turn-in line, "title" its title alone, "hide" nothing);
+-- inCombat, inDungeon: "show", "minimize" or "hide" the tracker then
 T.defaults = {
-    enabled = true, mode = "all", width = 260, maxHeight = 420, font = "normal", opacity = 0.6,
-    locked = false, minimized = false, fade = 4, anchor = "auto",
+    enabled = true, mode = "all", width = 260, maxHeight = 420, titleSize = 12, objectiveSize = 10, opacity = 0.6,
+    locked = false, minimized = false, fade = 4, anchor = "auto", levels = true, finished = "full",
+    inCombat = "show", inDungeon = "show",
 }
 
 -- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished
@@ -97,14 +100,17 @@ local function TurnInName(q)
 end
 
 -- The quest's lines under its title. doneAt remembers when each objective was first seen done, so a done
--- line stays (grayed) for `fade` seconds and then goes.
-local function QuestLines(rows, state, qid, now, doneAt, fade)
+-- line stays (grayed) for `fade` seconds and then goes. A quest ready to turn in gets its turn-in line unless
+-- `finished` says its title alone.
+local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     local status = state.log[qid]
     local q = NS.Data.quests[qid]
     if status == STATUS.COMPLETE then
-        local name = q and TurnInName(q)
-        rows[#rows + 1] = { kind = "objective", qid = qid, text = name and ("Turn In to " .. name) or "Ready to Turn In",
-            turnIn = true }
+        if finished ~= "title" then
+            local name = q and TurnInName(q)
+            rows[#rows + 1] = { kind = "objective", qid = qid, turnIn = true,
+                text = name and ("Turn In to " .. name) or "Ready to Turn In" }
+        end
     elseif status == STATUS.FAILED then
         rows[#rows + 1] = { kind = "objective", qid = qid, text = "Failed", failed = true }
     else
@@ -129,13 +135,14 @@ end
 
 -- Rows to draw, top to bottom. opts: mode ("all", "zone" or "pinned"), zone (the current zone's name, as the
 -- log's headings have it), pinned[qid], collapsed[heading], distances[qid], focus, now, doneAt, fade, sort
--- ("log" or "distance")
+-- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in)
 function T.Rows(state, opts)
     local groups, byHeader = {}, {}
     for _, qid in ipairs(state.order or {}) do
         local entry = state.entries[qid]
         local wanted = entry and (opts.mode ~= "pinned" or (opts.pinned and opts.pinned[qid]))
             and (opts.mode ~= "zone" or entry.header == opts.zone)
+            and not (opts.finished == "hide" and state.log[qid] == STATUS.COMPLETE)
         if wanted then
             local header = entry.header ~= "" and entry.header or "Other"
             local group = byHeader[header]
@@ -193,7 +200,7 @@ function T.Rows(state, opts)
                     status = state.log[qid], distance = distances[qid], timeLeft = entry.timeLeft,
                     pinned = opts.pinned and opts.pinned[qid], focused = opts.focus == qid,
                 }
-                QuestLines(rows, state, qid, opts.now or 0, opts.doneAt or {}, opts.fade or 4)
+                QuestLines(rows, state, qid, opts.now or 0, opts.doneAt or {}, opts.fade or 4, opts.finished)
             end
         end
     end

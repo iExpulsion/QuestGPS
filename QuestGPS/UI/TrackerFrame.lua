@@ -10,16 +10,25 @@ local STATUS = NS.STATUS
 local TF = {}
 NS.TrackerFrame = TF
 
-local TITLE_H, PAD = 24, 6
-local ROW_H = { small = 14, normal = 16 }
--- The route card's height, an objective's line and its progress bar
-local CARD_H, OBJECTIVE_H, BAR_H = 52, 14, 3
+local TITLE_H, PAD, SCROLL_STEP = 24, 6, 16
+-- The route card's height and an objective's progress bar
+local CARD_H, BAR_H = 52, 3
 -- A quest card: the gap above it, the padding under its last line, its difficulty edge, and its level badge and
 -- title, where its objectives line up too
 local CARD_GAP, CARD_PAD, EDGE_W = 4, 4, 3
 local BADGE_X, BADGE_W = PAD + EDGE_W + 5, 20
 local TITLE_X = BADGE_X + BADGE_W + 5
 local HEADER_X = PAD + 14
+-- Set by each refresh from the settings: where titles and objective lines start (after the level badge, or in
+-- its place when badges are off) and an objective line's height
+local titleX, objectiveH = TITLE_X, 14
+
+-- A font string at a size of its own, in the style kit's face
+local function SizeFont(fs, kind, size)
+    S.SetFont(fs, kind)
+    local face, _, flags = fs:GetFont()
+    fs:SetFont(face, size, flags)
+end
 local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
 local ROUTE_ROWS = 3
 local ITEM_SIZE = 18
@@ -64,6 +73,7 @@ local function Options()
     return {
         mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
+        finished = s.finished,
         route = route,
     }
 end
@@ -317,7 +327,7 @@ local function RowHeight(r, rowH)
     elseif r.kind == "quest" then
         height = CARD_GAP + rowH + 6
     elseif r.kind == "objective" then
-        height = OBJECTIVE_H + 2 + (r.need and BAR_H + 3 or 0)
+        height = objectiveH + 2 + (r.need and BAR_H + 3 or 0)
     end
     return height + (r.last and CARD_PAD or 0)
 end
@@ -397,15 +407,17 @@ local function DrawRow(b, r, s, width, rowH)
     elseif kind == "quest" then
         local c = DrawCardSlice(b, r)
         local top = -(CARD_GAP + 3)
-        b.badgeBg:ClearAllPoints()
-        b.badgeBg:SetPoint("TOPLEFT", BADGE_X, top - 1)
-        b.badgeBg:SetHeight(rowH - 2)
-        b.badgeBg:SetVertexColor(c.r, c.g, c.b, 0.22)
-        b.badgeBg:Show()
-        b.badge:SetText(r.level)
-        b.badge:SetTextColor(c.r, c.g, c.b)
-        b.badge:Show()
-        S.SetFont(b.text, s.font)
+        if s.levels then
+            b.badgeBg:ClearAllPoints()
+            b.badgeBg:SetPoint("TOPLEFT", BADGE_X, top - 1)
+            b.badgeBg:SetHeight(rowH - 2)
+            b.badgeBg:SetVertexColor(c.r, c.g, c.b, 0.22)
+            b.badgeBg:Show()
+            b.badge:SetText(r.level)
+            b.badge:SetTextColor(c.r, c.g, c.b)
+            b.badge:Show()
+        end
+        SizeFont(b.text, "normal", s.titleSize)
         b.text:SetTextColor(unpack(r.status == STATUS.FAILED and C.bad or r.focused and C.accent or C.text))
         b.text:SetText(r.text .. NS.QuestBadge(r.qid))
         b.right:SetText(r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance))
@@ -413,22 +425,22 @@ local function DrawRow(b, r, s, width, rowH)
         b.text:SetHeight(rowH)
         b.right:SetHeight(rowH)
         b.right:SetPoint("TOPRIGHT", -PAD - 4, top)
-        b.text:SetPoint("TOPLEFT", TITLE_X, top)
+        b.text:SetPoint("TOPLEFT", titleX, top)
         b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
     else
         DrawCardSlice(b, r)
-        local x = TITLE_X
+        local x = titleX
         if r.turnIn then
             b.icon:ClearAllPoints()
             b.icon:SetPoint("TOPLEFT", x, -2)
             b.icon:Show()
             x = x + 14
         end
-        S.SetFont(b.text, "small")
+        SizeFont(b.text, "small", s.objectiveSize)
         b.text:SetTextColor(unpack(r.turnIn and C.good or r.failed and C.bad or r.done and C.disabled or C.muted))
         b.text:SetText(r.text)
-        b.text:SetHeight(OBJECTIVE_H)
-        b.right:SetHeight(OBJECTIVE_H)
+        b.text:SetHeight(objectiveH)
+        b.right:SetHeight(objectiveH)
         b.right:SetPoint("TOPRIGHT", -PAD - 4, -1)
         b.text:SetPoint("TOPLEFT", x, -1)
         b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
@@ -436,12 +448,12 @@ local function DrawRow(b, r, s, width, rowH)
             b.right:SetText(r.have .. "/" .. r.need)
             b.right:SetTextColor(unpack(r.done and C.good or C.muted))
             b.track:ClearAllPoints()
-            b.track:SetPoint("TOPLEFT", TITLE_X, -(OBJECTIVE_H + 3))
-            b.track:SetPoint("TOPRIGHT", -PAD - 4, -(OBJECTIVE_H + 3))
+            b.track:SetPoint("TOPLEFT", titleX, -(objectiveH + 3))
+            b.track:SetPoint("TOPRIGHT", -PAD - 4, -(objectiveH + 3))
             b.track:Show()
             local share = math.min(1, r.have / r.need)
             if share > 0 then
-                b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
+                b.fill:SetWidth((width - titleX - PAD - 4) * share)
                 b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
                 b.fill:Show()
             end
@@ -540,13 +552,27 @@ end
 -- Scrolls by delta lines of text
 function TF.Scroll(delta)
     local range = scroll:GetVerticalScrollRange() or 0
-    scroll:SetVerticalScroll(math.max(0, math.min(range, scroll:GetVerticalScroll() + delta * ROW_H.normal)))
+    scroll:SetVerticalScroll(math.max(0, math.min(range, scroll:GetVerticalScroll() + delta * SCROLL_STEP)))
+end
+
+-- In combat or an instance, the In Combat and In Dungeons settings can fold the tracker to its title or hide it
+local inCombat, inInstance = false, false
+TF.SetSituation = function(combat, instance)
+    inCombat, inInstance = combat, instance
+    TF.Refresh()
+end
+
+local function Situation(s)
+    local combat = inCombat and s.inCombat or "show"
+    local instance = inInstance and s.inDungeon or "show"
+    return combat == "hide" or instance == "hide", s.minimized or combat == "minimize" or instance == "minimize"
 end
 
 function TF.Refresh()
     if frame then
         local s = Settings()
-        local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active)
+        local hidden, folded = Situation(s)
+        local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active) and not hidden
         if shown then
             frame:Show()
             rows = T.Rows(NS.Player.state, Options())
@@ -555,7 +581,8 @@ function TF.Refresh()
                 r.last = (r.kind == "quest" or r.kind == "objective") and not (nextRow and nextRow.kind == "objective")
             end
             local edge = S.metrics.edge
-            local rowH = ROW_H[s.font] or ROW_H.normal
+            local rowH = s.titleSize + 4
+            titleX, objectiveH = s.levels and TITLE_X or BADGE_X, s.objectiveSize + 4
             local room = s.maxHeight - TITLE_H - PAD - 2 * edge
             local total = 0
             for _, r in ipairs(rows) do
@@ -563,7 +590,7 @@ function TF.Refresh()
             end
             -- the rows scroll inside a view at most the room high, with the scroll bar beside them when they
             -- don't fit
-            local viewH = s.minimized and 0 or math.min(total, room)
+            local viewH = folded and 0 or math.min(total, room)
             barWanted = viewH > 0 and total > room
             local barW = barWanted and SCROLL_W or 0
             local width = s.width - 2 * edge - barW
@@ -579,7 +606,7 @@ function TF.Refresh()
             Toggle(scrollBar, barWanted)
             chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
             chip:SetWidth(chipText:GetStringWidth() + 10)
-            minimize.label:SetText(s.minimized and "+" or "-")
+            minimize.label:SetText(folded and "+" or "-")
             PaintIcon(routeButton)
             for i = #visible, 1, -1 do
                 visible[i] = nil
@@ -866,11 +893,16 @@ end)
 NS.On("QGPS_STATE_CHANGED", TF.Refresh)
 NS.On("QGPS_FOCUS_CHANGED", TF.Refresh)
 NS.On("QGPS_ROUTE_CHANGED", TF.Refresh)
-NS.On("ZONE_CHANGED_NEW_AREA", TF.Refresh)
+local function InInstance()
+    local inside, kind = IsInInstance()
+    return inside and (kind == "party" or kind == "raid") or false
+end
+
+NS.On("ZONE_CHANGED_NEW_AREA", function() TF.SetSituation(inCombat, InInstance()) end)
+NS.On("PLAYER_ENTERING_WORLD", function() TF.SetSituation(inCombat, InInstance()) end)
+NS.On("PLAYER_REGEN_DISABLED", function() TF.SetSituation(true, inInstance) end)
 NS.On("PLAYER_REGEN_ENABLED", function()
-    if itemsPending then
-        TF.Refresh()
-    end
+    TF.SetSituation(false, inInstance)
     TF.ApplyStockTracker()
 end)
 NS.On("BAG_UPDATE_COOLDOWN", TF.Refresh)

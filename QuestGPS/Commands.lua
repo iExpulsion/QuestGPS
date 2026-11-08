@@ -113,7 +113,7 @@ local function Markers(arg)
 end
 
 -- /qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]
-local TRACKER_HELP = "/qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font small | normal | reset]"
+local TRACKER_HELP = "/qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]"
 local function Tracker(arg)
     local s = NS.db.tracker
     local opt, value = arg:lower():match("^(%S*)%s*(.-)$")
@@ -143,8 +143,9 @@ local function Tracker(arg)
     elseif opt == "opacity" and n then
         s.opacity = math.min(100, math.max(0, n)) / 100
         NS.TrackerFrame.ApplyOpacity()
-    elseif opt == "font" and (value == "small" or value == "normal") then
-        s.font = value
+    elseif opt == "font" and n then
+        s.titleSize = math.min(20, math.max(8, math.floor(n)))
+        s.objectiveSize = math.min(s.titleSize, s.objectiveSize)
     elseif opt == "reset" then
         NS.TrackerFrame.ResetPosition()
     else

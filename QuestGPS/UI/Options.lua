@@ -44,7 +44,7 @@ local function RouteView()
     return NS.db.routeView, NS.RouteView.defaults
 end
 
-local GENERAL_DEFAULTS = { tooltips = true }
+local GENERAL_DEFAULTS = { tooltips = true, tooltipLevels = false }
 local function General()
     return NS.db, GENERAL_DEFAULTS
 end
@@ -201,13 +201,32 @@ O.PAGES = {
                 { value = "log", text = "Quest Log Order" },
                 { value = "distance", text = "Nearest First" },
             }, "log", TrackerChanged, TrackerOn),
-            Slider("Finished Lines Stay", "Seconds a finished objective stays, grayed out, before it drops off.",
+            Section("Finished"),
+            Slider("Finished Lines Stay", "Seconds a finished objective stays, grayed out. 0 drops it at once.",
                 Tracker, "fade", 0, 10, 1, function(v) return v .. "s" end, TrackerChanged, TrackerOn),
+            Dropdown("Quests Ready to Turn In", "What a quest you can turn in shows.", Tracker, "finished", {
+                { value = "full", text = "Title and Turn-In" },
+                { value = "title", text = "Title Only" },
+                { value = "hide", text = "Hidden" },
+            }, "full", TrackerChanged, TrackerOn),
+            Section("Combat and Dungeons"),
+            Dropdown("In Combat", "What the tracker does while you fight.", Tracker, "inCombat", {
+                { value = "show", text = "Stay Open" },
+                { value = "minimize", text = "Fold to Its Title" },
+                { value = "hide", text = "Hide" },
+            }, "show", TrackerChanged, TrackerOn),
+            Dropdown("In Dungeons", "What the tracker does inside a dungeon or raid.", Tracker, "inDungeon", {
+                { value = "show", text = "Stay Open" },
+                { value = "minimize", text = "Fold to Its Title" },
+                { value = "hide", text = "Hide" },
+            }, "show", TrackerChanged, TrackerOn),
             Section("Look"),
-            Dropdown("Text Size", "The size of quest titles; objective lines stay small.", Tracker, "font", {
-                { value = "small", text = "Small" },
-                { value = "normal", text = "Normal" },
-            }, "normal", TrackerChanged, TrackerOn),
+            Check("Level Badges", "Each quest's level in a badge before its title.", Tracker, "levels",
+                TrackerChanged, TrackerOn),
+            Slider("Title Size", "The size of quest titles.", Tracker, "titleSize", 8, 20, 1, nil, TrackerChanged,
+                TrackerOn),
+            Slider("Objective Size", "The size of objective lines.", Tracker, "objectiveSize", 8, 18, 1, nil,
+                TrackerChanged, TrackerOn),
             Slider("Width", "The tracker's width.", Tracker, "width", 160, 500, 10, nil, TrackerChanged, TrackerOn),
             Slider("Height Before Scrolling", "How tall the tracker grows before it scrolls.", Tracker,
                 "maxHeight", 80, 900, 20, nil, TrackerChanged, TrackerOn),
@@ -238,6 +257,8 @@ O.PAGES = {
             Check("Quest Lines on Tooltips",
                 "Creatures, objects and items say which quest needs them; quest givers list their quests.",
                 General, "tooltips", function() end),
+            Indent(Check("Quest Levels", "Each quest's level before its name, as in [42] Frostmaw.", General,
+                "tooltipLevels", function() end, function() return NS.db.tooltips end)),
         },
     },
     {
@@ -275,8 +296,18 @@ O.PAGES = {
                 get = function() return NS.db.skin end,
                 set = function(v) NS.SetSkin(v) end,
             },
+            Section("Reset"),
+            Button("Every Setting", "Reset All", "Puts every QuestGPS setting, on every page, back to its default.",
+                function() StaticPopup_Show("QUESTGPS_RESET_ALL") end),
         },
     },
+}
+
+StaticPopupDialogs.QUESTGPS_RESET_ALL = {
+    text = "Put every QuestGPS setting back to its default?",
+    button1 = YES, button2 = NO,
+    OnAccept = function() O.ResetAll() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
 }
 
 ------------------------------------------------------------------------ rows
@@ -607,6 +638,22 @@ function O.Page(key)
 end
 
 O.ResetPage = ResetPage
+
+-- Every page's settings back to their defaults, and the tracker and arrow back in place
+function O.ResetAll()
+    for _, def in ipairs(O.PAGES) do
+        for _, setting in ipairs(def.settings) do
+            if setting.reset then
+                setting.reset()
+            end
+        end
+    end
+    NS.TrackerFrame.ResetPosition()
+    NS.RouteView.ResetArrow()
+    if frame and frame.pages[current] then
+        RefreshPage(frame.pages[current])
+    end
+end
 
 ------------------------------------------------------------------------ Interface Options > AddOns
 

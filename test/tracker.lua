@@ -59,6 +59,10 @@ for _, r in ipairs(rows) do
     end
 end
 check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn In to Marshal McBride", turnIn and turnIn.text)
+-- Quests ready to turn in can show their title alone, or not at all
+check("finished title only", Kinds(T.Rows(st, Opts({ finished = "title", collapsed = { Westfall = true } })))
+    == "#Elwynn Forest 7 18 . 33 . #Westfall", Kinds(T.Rows(st, Opts({ finished = "title" }))))
+check("finished hidden", not Kinds(T.Rows(st, Opts({ finished = "hide" }))):find(" 7 ", 1, true))
 
 -- A done objective stays grayed for the fade time, then goes
 local doneAt = {}
@@ -226,6 +230,17 @@ check("item kept in combat", items[1].shown)
 combat = false
 NS.Fire("PLAYER_REGEN_ENABLED")
 check("item hidden after combat", not items[1].shown)
+
+-- In Combat set to Hide puts the tracker away during a fight and back after; Fold to Its Title keeps the title bar
+NS.db.tracker.inCombat = "hide"
+NS.TrackerFrame.SetSituation(true, false)
+check("hidden in combat", not tf.shown)
+NS.db.tracker.inCombat = "minimize"
+NS.TrackerFrame.Refresh()
+check("folded in combat", tf.shown and not QuestGPSTrackerScroll.shown)
+NS.TrackerFrame.SetSituation(false, false)
+check("open after combat", tf.shown and QuestGPSTrackerScroll.shown)
+NS.db.tracker.inCombat = "show"
 
 -- The stock watch frame goes out of sight while the tracker is on, and comes back when it's off
 NS.TrackerFrame.ApplyStockTracker()

@@ -124,6 +124,14 @@ check("grid minimap cell", NS.db.markers.miniEvent == false and NS.db.markers.ma
 -- The sidebar lists pages under their groups, in order
 check("nav grouped", O.frame.nav[1].key == "markers" and O.frame.nav[#O.frame.nav].key ~= "markers")
 
+-- Reset All, from General, puts every page's settings back, the tracker's too, after asking
+NS.db.tracker.titleSize, NS.db.markers.mapDungeon = 16, false
+O.Open("general")
+Row(O.Page("general"), "Every Setting").control.scripts.OnClick(Row(O.Page("general"), "Every Setting").control)
+check("reset all asks", LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RESET_ALL")
+StaticPopupDialogs.QUESTGPS_RESET_ALL.OnAccept()
+check("reset all", NS.db.tracker.titleSize == 12 and NS.db.markers.mapDungeon == true)
+
 -- /qgps again closes it
 SlashCmdList.QUESTGPS("")
 check("toggle closes", O.frame.shown == false)

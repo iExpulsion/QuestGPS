@@ -90,8 +90,10 @@ local function AddLines(tip, list)
     for _, e in ipairs(list) do
         if e.qid ~= lastQuest then
             local q = NS.Data.quests[e.qid]
-            local color = GetQuestDifficultyColor(NS.Markers.QuestLevel(q, level))
-            tip:AddLine(q[Q.NAME] .. NS.QuestBadge(e.qid), color.r, color.g, color.b)
+            local ql = NS.Markers.QuestLevel(q, level)
+            local color = GetQuestDifficultyColor(ql)
+            local prefix = NS.db.tooltipLevels and ("[" .. ql .. "] ") or ""
+            tip:AddLine(prefix .. q[Q.NAME] .. NS.QuestBadge(e.qid), color.r, color.g, color.b)
             lastQuest = e.qid
         end
         if e.text ~= "" then
