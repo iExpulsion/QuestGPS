@@ -170,17 +170,15 @@ function TF.AddMenuOption(fn)
     TF.menuHooks[#TF.menuHooks + 1] = fn
 end
 
--- A route through the zone the quest leads to, named, when that's another zone on this continent and not the
--- one being routed; the title bar's button covers this zone and stopping
+-- Route to Quest, for a quest that leads somewhere on this continent and isn't the one being routed; the title
+-- bar's button covers whole zones and stopping
 function TF.RouteOption(qid)
     local RT = NS.Router
-    local x, y, map, playerKey = NS.Position.Player()
+    local x, y, map = NS.Position.Player()
     local key, sameContinent = RT.QuestZone(NS.Player.state, qid, map, x, y)
-    local area = key and NS.Spawns.MapArea(key)
-    local routed = RT.active and (RT.zoneKey or RT.mapKey)
     local option
-    if area and sameContinent and key ~= playerKey and key ~= routed then
-        option = { text = "Route " .. area[8], action = function() RT.Start(key) end }
+    if key and sameContinent and not (RT.active and RT.quest == qid) then
+        option = { text = "Route to Quest", action = function() RT.StartQuest(qid) end }
     end
     return option
 end

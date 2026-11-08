@@ -184,8 +184,8 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
 
--- A quest's menu routes the zone where it goes next when that's another zone on this continent: a Westfall quest
--- names Westfall, while Elwynn's own quest (the title bar's button) and one in Durotar get no item
+-- A quest's menu offers Route to Quest for quests on this continent, in this zone or the next; one in Durotar
+-- gets no item
 RT.Stop()
 st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
 st.objectives, st.readAt = {}, 200
@@ -196,12 +196,12 @@ local key790, same790 = RT.QuestZone(st, 790, 0, wx, wy)
 local DUROTAR = 5
 check("durotar other continent", key790 == DUROTAR and same790 == false, key790)
 local TF = NS.TrackerFrame
-check("menu this zone", TF.RouteOption(7) == nil)
-check("menu westfall", TF.RouteOption(12).text == "Route Westfall", TF.RouteOption(12).text)
+check("menu this zone", TF.RouteOption(7).text == "Route to Quest")
+check("menu westfall", TF.RouteOption(12).text == "Route to Quest")
 check("menu durotar", TF.RouteOption(790) == nil)
 -- The full menu has no hole where the route item is left out
-local menu7 = TF.MenuOptions(7)
-check("menu without route", menu7[2].text == "Show on Map", menu7[2].text)
+local menu790 = TF.MenuOptions(790)
+check("menu without route", menu790[2].text == "Show on Map", menu790[2].text)
 -- Show on Map turns the map to Westfall for the Westfall quest, and to the player's zone when no continent lists it
 local zoomed, current
 local saved = { GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone }
@@ -216,19 +216,21 @@ check("map westfall", zoomed == 202 and not current, zoomed)
 TF.ShowOnMap(790)
 check("map fallback", current == true)
 GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone = unpack(saved, 1, 5)
--- Starting it plans Westfall from Elwynn, and the route stays on Westfall while the player is in Elwynn
+-- Routing the Westfall quest from Elwynn plans its stops in Westfall alone, none of Elwynn's quest or pickups,
+-- and stays there while the player is in Elwynn
 TF.RouteOption(12).action()
 local westfall = NS.Spawns.MapArea(WESTFALL)
-local allInWestfall = #RT.route > 0
+local onlyQuest = #RT.route > 0
 for _, s in ipairs(RT.route) do
-    allInWestfall = allInWestfall and NS.Spawns.ToZone(westfall, s.x, s.y) ~= nil
+    onlyQuest = onlyQuest and s.qid == 12 and NS.Spawns.ToZone(westfall, s.x, s.y) ~= nil
 end
-check("route in westfall", RT.mapKey == WESTFALL and allInWestfall, RT.mapKey .. " " .. #RT.route)
+check("quest route in westfall", RT.mapKey == WESTFALL and onlyQuest, RT.mapKey .. " " .. #RT.route)
 RT.Update(true)
 check("stays on westfall", RT.mapKey == WESTFALL)
-check("no item for routed zone", TF.RouteOption(12) == nil)
+-- The routed quest's menu has no item; another quest's still does
+check("no item for routed quest", TF.RouteOption(12) == nil and TF.RouteOption(7) ~= nil)
 RT.Stop()
-check("stop clears zone", RT.zoneKey == nil)
+check("stop clears quest", RT.zoneKey == nil and RT.quest == nil)
 
 -- Frostmaw's mane comes from Alterac: routing Thunder Bluff with it unfinished leaves out its turn-in to Melor
 -- Stonehoof, and puts it back once the quest is done

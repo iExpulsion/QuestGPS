@@ -260,12 +260,12 @@ local function Wanted(qid)
 end
 
 -- Every stop for the zone. opts: completionist (pick up the zone's quests on offer, low-level ones included,
--- and their follow-ups)
-function RT.Build(state, area, mapKey, px, py, opts)
+-- and their follow-ups). With `only`, just that quest's stops.
+function RT.Build(state, area, mapKey, px, py, opts, only)
     local stops = {}
     local planned = {}
     for qid, status in pairs(state.log) do
-        if NS.Data.quests[qid] then
+        if NS.Data.quests[qid] and (only == nil or qid == only) then
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
                 local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
@@ -277,7 +277,7 @@ function RT.Build(state, area, mapKey, px, py, opts)
             end
         end
     end
-    if opts.completionist then
+    if opts.completionist and only == nil then
         local turnIns = {}
         for _, s in ipairs(stops) do
             if s.kind == "turnin" then turnIns[s.qid] = s.key end
@@ -392,11 +392,12 @@ function RT.Update(force)
     local changed = false
     if RT.active then
         local x, y, map, playerKey = NS.Position.Player()
-        local mapKey = RT.zoneKey or playerKey
+        local state = NS.Player.state
+        -- a quest's route follows it: the zone it leads to now, so it moves on once a zone's part is done
+        local mapKey = RT.quest and RT.QuestZone(state, RT.quest, map, x, y) or RT.zoneKey or playerKey
         local area = mapKey and NS.Spawns.MapArea(mapKey)
         if x and area and area[1] == map then
-            local state = NS.Player.state
-            local stops = RT.Build(state, area, mapKey, x, y, NS.db.route)
+            local stops = RT.Build(state, area, mapKey, x, y, NS.db.route, RT.quest)
             local keys = KeySet(stops, state)
             if force or keys ~= RT.keys or mapKey ~= RT.mapKey then
                 local todo = {}
@@ -497,12 +498,18 @@ end
 -- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
 -- zone the player is in when it's nil
 function RT.Start(zoneKey)
-    RT.active, RT.skipped, RT.keys, RT.zoneKey = true, {}, nil, zoneKey
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest = true, {}, nil, zoneKey, nil
+    RT.Update(true)
+end
+
+-- Starts a route through one quest's stops, zone after zone, ending at its turn-in
+function RT.StartQuest(qid)
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest = true, {}, nil, nil, qid
     RT.Update(true)
 end
 
 function RT.Stop()
-    RT.active, RT.route, RT.keys, RT.zoneKey = false, {}, nil, nil
+    RT.active, RT.route, RT.keys, RT.zoneKey, RT.quest = false, {}, nil, nil, nil
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 
