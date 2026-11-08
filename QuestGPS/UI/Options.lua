@@ -587,17 +587,18 @@ local function NewPage(def)
     page.content:SetWidth(CONTENT_W)
     page.scroll:SetScrollChild(page.content)
     page.bar = S.ScrollBar(page.scroll, name)
-    -- Reset This Page sits across from the heading, in the danger color. It starts at the content's top edge: the
-    -- scroll frame clips anything above it.
+    -- Reset This Page sits across from the heading, in the danger color, a little inside the content's top edge:
+    -- the scroll frame clips anything past it
+    local top = 2
     local reset = S.Button(page.content, "Reset This Page", "danger", 120, function() ResetPage(page) end,
         "Puts this page's settings back to their defaults.")
-    reset:SetPoint("TOPRIGHT", 0, 0)
+    reset:SetPoint("TOPRIGHT", 0, -top)
     page.reset = reset
     local heading = S.Text(page.content, "large", C.heading)
-    heading:SetPoint("LEFT", page.content, "TOPLEFT", 0, -S.CONTROL_H / 2)
+    heading:SetPoint("LEFT", page.content, "TOPLEFT", 0, -top - S.CONTROL_H / 2)
     heading:SetText(def.title)
     page.rows = {}
-    local y = -S.CONTROL_H - 6
+    local y = -top - S.CONTROL_H - 12
     for _, setting in ipairs(def.settings) do
         local row = setting.kind == "section" and NewSection(page, setting, y) or NewRow(page, setting, y)
         if setting.kind ~= "section" then
