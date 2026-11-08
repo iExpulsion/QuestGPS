@@ -183,25 +183,63 @@ function TF.RouteOption(qid)
     return option
 end
 
--- Turns the open world map to the zone with this map key; false when no continent lists it
-function TF.SetMapZone(key)
+-- SetMapZoom's continent index for each continent's map ID
+local CONTINENT_INDEX = { [1] = 1, [0] = 2, [530] = 3, [571] = 4 }
+local zoomFor = {}
+
+-- The zone's index in its continent's zone list, by its name
+local function ZoneIndex(c, name)
+    for z, zone in ipairs({ GetMapZones(c) }) do
+        if zone == name then
+            return z
+        end
+    end
+    return nil
+end
+
+-- Every continent's zones in turn until one is this map key
+local function SearchZoom(key)
     for c = 1, select("#", GetMapContinents()) do
         for z = 1, select("#", GetMapZones(c)) do
             SetMapZoom(c, z)
             if GetCurrentMapAreaID() == key then
-                return true
+                return { c, z }
             end
         end
     end
-    return false
+    return nil
+end
+
+-- SetMapZoom's continent and zone for this map key, found by name; failing that by trying every zone, which
+-- fires a map update each time, so it runs before the map opens and is remembered
+function TF.MapZoom(key)
+    local found = zoomFor[key]
+    if not found then
+        local area = NS.Spawns.MapArea(key)
+        local c = area and CONTINENT_INDEX[area[1]]
+        local z = c and ZoneIndex(c, area[8])
+        if z then
+            SetMapZoom(c, z)
+        end
+        if z and GetCurrentMapAreaID() == key then
+            found = { c, z }
+        else
+            found = SearchZoom(key)
+        end
+        zoomFor[key] = found or false
+    end
+    return found or nil
 end
 
 -- Opens the world map on the zone the quest leads to, or the player's own zone when it has none
 function TF.ShowOnMap(qid)
     local x, y, map = NS.Position.Player()
     local key = NS.Router.QuestZone(NS.Player.state, qid, map, x, y)
+    local zoom = key and TF.MapZoom(key)
     ShowUIPanel(WorldMapFrame)
-    if not (key and TF.SetMapZone(key)) then
+    if zoom then
+        SetMapZoom(zoom[1], zoom[2])
+    else
         SetMapToCurrentZone()
     end
 end

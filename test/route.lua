@@ -202,17 +202,22 @@ check("menu durotar", TF.RouteOption(790) == nil)
 -- The full menu has no hole where the route item is left out
 local menu790 = TF.MenuOptions(790)
 check("menu without route", menu790[2].text == "Show on Map", menu790[2].text)
--- Show on Map turns the map to Westfall for the Westfall quest, and to the player's zone when no continent lists it
-local zoomed, current
+-- Show on Map finds Westfall by name in the Eastern Kingdoms' zone list with one zoom (each zoom redraws every
+-- addon's map markers), opens the map there, and remembers it; with no continent listing it, the player's zone
+local zoomed, current, zooms
 local saved = { GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone }
 function GetMapContinents() return "Kalimdor", "Eastern Kingdoms" end
-function GetMapZones(c) return "A", "B", "C" end
-function SetMapZoom(c, z) zoomed = c * 100 + z end
+function GetMapZones(c) return "A", "Westfall", "C" end
+function SetMapZoom(c, z) zoomed, zooms = c * 100 + z, zooms + 1 end
 function GetCurrentMapAreaID() return zoomed == 202 and WESTFALL or 1 end
 function SetMapToCurrentZone() current = true end
 ShowUIPanel = ShowUIPanel or function() end
+zooms = 0
 TF.ShowOnMap(12)
-check("map westfall", zoomed == 202 and not current, zoomed)
+check("map westfall by name", zoomed == 202 and not current and zooms == 2, zooms)
+zooms = 0
+TF.ShowOnMap(12)
+check("map remembered", zoomed == 202 and zooms == 1, zooms)
 TF.ShowOnMap(790)
 check("map fallback", current == true)
 GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone = unpack(saved, 1, 5)
