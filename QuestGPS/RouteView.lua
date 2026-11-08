@@ -127,12 +127,18 @@ local pins = {}
 
 local function PinOnEnter(self)
     WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    WorldMapTooltip:AddLine(self.order .. ". " .. self.stop.label, 1, 1, 1)
-    if self.stop.place then
-        WorldMapTooltip:AddLine(self.stop.place, 0.8, 0.8, 0.8)
+    for i = 1, self.count do
+        local s = self.stops[i]
+        WorldMapTooltip:AddLine(self.orders[i] .. ". " .. s.label, 1, 1, 1)
+        if s.place and s.place ~= (self.stops[i + 1] or {}).place then
+            WorldMapTooltip:AddLine(s.place, 0.8, 0.8, 0.8)
+        end
     end
     WorldMapTooltip:Show()
 end
+
+-- Stops this close together on the map share one ring
+local SHARED_PIXELS = 10
 
 local function Pin(i)
     local p = pins[i]
@@ -145,11 +151,24 @@ local function Pin(i)
         p.ring:SetTexture(R.MEDIA .. "Ring")
         p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         p.num:SetPoint("CENTER")
+        p.stops, p.orders = {}, {}
         p:SetScript("OnEnter", PinOnEnter)
         p:SetScript("OnLeave", function() WorldMapTooltip:Hide() end)
         pins[i] = p
     end
     return p
+end
+
+-- The ring among the first `used` already placed within SHARED_PIXELS of a map point
+function RV.PinAt(used, sx, sy)
+    for i = 1, used do
+        local p = pins[i]
+        local dx, dy = p.sx - sx, p.sy - sy
+        if dx * dx + dy * dy <= SHARED_PIXELS * SHARED_PIXELS then
+            return p
+        end
+    end
+    return nil
 end
 
 function RV.DrawMap()
@@ -166,19 +185,31 @@ function RV.DrawMap()
             pts[1], pts[2], n = x, y, 2
         end
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+        local order = 0
         for _, s in ipairs(RT.route) do
             if not RT.skipped[s.key] and not RT.IsDone(s, state) then
                 local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
                 if zx then
                     pts[n + 1], pts[n + 2], n = zx, zy, n + 2
-                    used = used + 1
-                    local p = Pin(used)
-                    p.stop, p.order = s, used
-                    p.num:SetText(used)
-                    p.ring:SetVertexColor(used == 1 and 1 or 0.9, used == 1 and 0.82 or 0.6, used == 1 and 0.1 or 0.2)
-                    p:ClearAllPoints()
-                    p:SetPoint("CENTER", WorldMapButton, "TOPLEFT", zx * w, -zy * h)
-                    p:Show()
+                    order = order + 1
+                    local sx, sy = zx * w, zy * h
+                    local p = RV.PinAt(used, sx, sy)
+                    if p then
+                        p.count = p.count + 1
+                        p.num:SetText(p.orders[1] .. "+")
+                    else
+                        used = used + 1
+                        p = Pin(used)
+                        p.count, p.sx, p.sy = 1, sx, sy
+                        p.stop, p.order = s, order
+                        p.num:SetText(order)
+                        p.ring:SetVertexColor(order == 1 and 1 or 0.9, order == 1 and 0.82 or 0.6, order == 1 and 0.1 or 0.2)
+                        p:SetFrameLevel(mapPath.frame:GetFrameLevel() + 3)
+                        p:ClearAllPoints()
+                        p:SetPoint("CENTER", WorldMapButton, "TOPLEFT", sx, -sy)
+                        p:Show()
+                    end
+                    p.stops[p.count], p.orders[p.count] = s, order
                 end
             end
         end

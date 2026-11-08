@@ -147,3 +147,18 @@ for _, f in ipairs(CREATED_FRAMES) do
     if rawget(f, "stop") and f.shown then ringPins = ringPins + 1 end
 end
 check("route on map", ringPins == 2, ringPins)
+
+-- Two stops on the same spot share one ring, numbered by the first, and its tooltip lists both
+local copy = {}
+for k, v in pairs(RT.route[1]) do copy[k] = v end
+copy.key, copy.label = "same-spot", "Same Spot"
+table.insert(RT.route, 2, copy)
+NS.RouteView.DrawMap()
+local shown, shared = 0, nil
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "stop") and f.shown then
+        shown = shown + 1
+        if f.count == 2 then shared = f end
+    end
+end
+check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
