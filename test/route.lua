@@ -213,3 +213,21 @@ check("stays on westfall", RT.mapKey == WESTFALL)
 check("menu stop", TF.RouteOption(12).text == "Stop Route")
 RT.Stop()
 check("stop clears zone", RT.zoneKey == nil)
+
+-- Frostmaw's mane comes from Alterac: routing Thunder Bluff with it unfinished leaves out its turn-in to Melor
+-- Stonehoof, and puts it back once the quest is done
+local bluffKey = 363
+local bluff = NS.Spawns.MapArea(bluffKey)
+local frostmaw = { level = 37, race = NS.RACE_BIT.Tauren, class = NS.CLASS_BIT.WARRIOR, rewarded = {},
+    log = { [1136] = S.INCOMPLETE }, objectives = { [1136] = { { text = "Frostmaw's Mane: 0/1", done = false } } },
+    events = {}, entries = {} }
+local function HasTurnIn(stopList)
+    local found = false
+    for _, s in ipairs(stopList) do
+        found = found or s.key == "t1136"
+    end
+    return found
+end
+check("no turn-in while unfinished", not HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
+frostmaw.log[1136] = S.COMPLETE
+check("turn-in once done", HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))

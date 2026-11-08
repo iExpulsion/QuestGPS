@@ -107,7 +107,8 @@ local function Centroid(packed)
     return sx / (#pts / 2), sy / (#pts / 2)
 end
 
--- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet)
+-- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet). Also says
+-- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -115,7 +116,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local counts = {}
     for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
     for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
-    local covered = {}
+    local covered, unplaced, unplacedOther = {}, {}, false
     for i, t in ipairs(targets) do
         local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
         if not (line and line.done) then
@@ -139,6 +140,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 if t.slot then
                     covered[t.slot] = true
                 end
+            elseif t.slot then
+                unplaced[t.slot] = true
+            else
+                unplacedOther = true
             end
         elseif t.slot then
             covered[t.slot] = true
@@ -158,7 +163,11 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             end
         end
     end
-    return keys
+    local allPlaced = not unplacedOther
+    for slot in pairs(unplaced) do
+        allPlaced = allPlaced and covered[slot] == true
+    end
+    return keys, allPlaced
 end
 
 local function TurnInStop(stops, qid, area, events, near, after)
@@ -216,15 +225,18 @@ local function Center(stops, keys, fallback)
     return n > 0 and { sx / n, sy / n } or fallback
 end
 
--- A quest the route picks up: its pickup, objectives and turn-in. Returns the turn-in key, if it's in the zone.
+-- A quest the route picks up: its pickup, objectives and turn-in. Returns the turn-in key, if it's in the zone
+-- and so are all its objectives.
 local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
     local pickup = PickupStop(stops, qid, area, state.events, px, py, after)
     local turnIn
     if pickup then
-        local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, { pickup })
+        local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, { pickup })
         local afterAll = { pickup }
         for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
-        turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), afterAll)
+        if allPlaced then
+            turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), afterAll)
+        end
     end
     return pickup, turnIn
 end
@@ -256,8 +268,10 @@ function RT.Build(state, area, mapKey, px, py, opts)
         if NS.Data.quests[qid] then
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
-                local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
-                TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), objectives)
+                local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
+                if allPlaced then
+                    TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), objectives)
+                end
             elseif status == STATUS.COMPLETE then
                 TurnInStop(stops, qid, area, state.events, { px, py }, nil)
             end
