@@ -167,6 +167,19 @@ check("turn-in check", koboldTurnIn.icon.shown and koboldTurnIn.bg.shown)
 check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
 -- The last line of a card takes its bottom padding
 check("card end", koboldTurnIn.row.last and not questRow.row.last)
+-- The title bar's route button routes the zone, then stops the route, its tooltip saying which it'll do
+local RT, routeCalls = NS.Router, {}
+local start, stop = RT.Start, RT.Stop
+RT.Start = function(key) routeCalls[#routeCalls + 1] = "start " .. tostring(key) RT.active = true end
+RT.Stop = function() routeCalls[#routeCalls + 1] = "stop" RT.active = false end
+GameTooltip = GameTooltip or CreateFrame()
+GameTooltip.SetText = function(_, text) routeCalls[#routeCalls + 1] = text end
+local routeButton = NS.TrackerFrame.routeButton
+routeButton:GetScript("OnClick")(routeButton)
+routeButton:GetScript("OnClick")(routeButton)
+check("route button", table.concat(routeCalls, ",") == "start nil,Stop Route,stop,Route This Zone",
+    table.concat(routeCalls, ","))
+RT.Start, RT.Stop, GameTooltip.SetText = start, stop, nil
 -- The scroll bar shows only while the rows don't fit the tracker's height
 local scrollBar = QuestGPSTrackerScrollScrollBar
 check("no bar when it fits", not scrollBar.shown)

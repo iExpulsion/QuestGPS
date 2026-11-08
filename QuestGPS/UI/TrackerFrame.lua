@@ -27,7 +27,7 @@ local ITEM_SIZE = 18
 local SCROLL_W = 10
 
 local frame, title, chip, chipText, minimize, menu
-local scroll, content, scrollBar
+local scroll, content, scrollBar, routeButton
 local barWanted = false
 local rows, rowPool, visible = {}, {}, {}
 local itemButtons = {}
@@ -530,6 +530,13 @@ end
 
 ------------------------------------------------------------------------ layout
 
+-- A title bar icon: muted at rest, full color under the mouse, the accent color while b.lit() says so
+local function PaintIcon(b)
+    local lit = b.lit and b.lit()
+    b.icon:SetDesaturated(not (b.hovered and b.crop))
+    b.icon:SetVertexColor(unpack(b.hovered and C.text or lit and C.accent or C.muted))
+end
+
 local function Toggle(region, on)
     if on then
         region:Show()
@@ -581,6 +588,7 @@ function TF.Refresh()
             chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
             chip:SetWidth(chipText:GetStringWidth() + 10)
             minimize.label:SetText(s.minimized and "+" or "-")
+            PaintIcon(routeButton)
             for i = #visible, 1, -1 do
                 visible[i] = nil
             end
@@ -684,6 +692,39 @@ function TF.ApplyOpacity()
     end
 end
 
+-- An icon button in the title bar (PaintIcon above), with tooltip() as its tooltip. crop trims a stock icon's
+-- border.
+local function TitleIcon(bar, texture, crop, onClick, tooltip)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(14, 14)
+    b.crop = crop
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture(texture)
+    if crop then
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    b:SetScript("OnClick", function(self)
+        onClick()
+        PaintIcon(self)
+        GameTooltip:SetText(tooltip())
+    end)
+    b:SetScript("OnEnter", function(self)
+        self.hovered = true
+        PaintIcon(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(tooltip())
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.hovered = false
+        PaintIcon(self)
+        GameTooltip:Hide()
+    end)
+    PaintIcon(b)
+    return b
+end
+
 function TF.Build()
     frame = CreateFrame("Frame", "QuestGPSTracker", UIParent)
     frame:SetFrameStrata("LOW")
@@ -723,29 +764,21 @@ function TF.Build()
     end, "Minimize or expand the tracker.")
     minimize:SetHeight(TITLE_H - 4)
     minimize:SetPoint("RIGHT", -2, 0)
-    local gear = CreateFrame("Button", nil, bar)
-    gear:SetSize(14, 14)
+    local gear = TitleIcon(bar, "Interface\\Icons\\INV_Misc_Gear_01", true, function() NS.Options.Toggle() end,
+        function() return "QuestGPS Options" end)
     gear:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
-    gear.icon = gear:CreateTexture(nil, "ARTWORK")
-    gear.icon:SetAllPoints()
-    gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
-    gear.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    gear.icon:SetDesaturated(true)
-    gear.icon:SetVertexColor(unpack(C.muted))
-    gear:SetScript("OnClick", function() NS.Options.Toggle() end)
-    gear:SetScript("OnEnter", function(self)
-        self.icon:SetDesaturated(false)
-        self.icon:SetVertexColor(1, 1, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("QuestGPS Options")
-        GameTooltip:Show()
-    end)
-    gear:SetScript("OnLeave", function(self)
-        self.icon:SetDesaturated(true)
-        self.icon:SetVertexColor(unpack(C.muted))
-        GameTooltip:Hide()
-    end)
     TF.gear = gear
+    -- Route This Zone, or Stop Route while one runs, lit in the accent color then
+    routeButton = TitleIcon(bar, NS.Route.MEDIA .. "Arrow", false, function()
+        if NS.Router.active then
+            NS.Router.Stop()
+        else
+            NS.Router.Start(nil)
+        end
+    end, function() return NS.Router.active and "Stop Route" or "Route This Zone" end)
+    routeButton:SetPoint("RIGHT", gear, "LEFT", -6, 0)
+    routeButton.lit = function() return NS.Router.active end
+    TF.routeButton = routeButton
     -- the quest count in a chip beside the title
     chip = CreateFrame("Frame", nil, bar)
     chip:SetHeight(14)
