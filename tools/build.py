@@ -356,7 +356,10 @@ def main():
     out_factions = {r[0]: r[1] for r in factions if r[0] in used_factions}
     # WorldMapArea: the zone maps' world bounds, for placing points on them
     wma = dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
-    out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1)] for r in wma}
+    # AreaTable: the zones' display names ("Dustwallow Marsh", where WorldMapArea says "Dustwallow")
+    zone_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)}
+    out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1),
+                       zone_names.get(r[2], r[3])] for r in wma}
 
     # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events
     # they run. Several events can share a holiday as stages (Darkmoon Faire Building, then the Faire):

@@ -183,3 +183,33 @@ for _, f in ipairs(CREATED_FRAMES) do
     end
 end
 check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
+
+-- A quest's menu routes the zone where it goes next: Elwynn's own quest says This Zone, a Westfall quest names
+-- Westfall, and one in Durotar is greyed out as another continent
+RT.Stop()
+st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
+st.objectives, st.readAt = {}, 200
+local WESTFALL = 40
+local key12, same12 = RT.QuestZone(st, 12, 0, wx, wy)
+check("westfall zone", key12 == WESTFALL and same12 == true, key12)
+local key790, same790 = RT.QuestZone(st, 790, 0, wx, wy)
+local DUROTAR = 5
+check("durotar other continent", key790 == DUROTAR and same790 == false, key790)
+local TF = NS.TrackerFrame
+check("menu this zone", TF.RouteOption(7).text == "Route This Zone")
+check("menu westfall", TF.RouteOption(12).text == "Route Westfall", TF.RouteOption(12).text)
+local far = TF.RouteOption(790)
+check("menu durotar", far.text == "Route Durotar (Other Continent)" and far.disabled and far.action == nil, far.text)
+-- Starting it plans Westfall from Elwynn, and the route stays on Westfall while the player is in Elwynn
+TF.RouteOption(12).action()
+local westfall = NS.Spawns.MapArea(WESTFALL)
+local allInWestfall = #RT.route > 0
+for _, s in ipairs(RT.route) do
+    allInWestfall = allInWestfall and NS.Spawns.ToZone(westfall, s.x, s.y) ~= nil
+end
+check("route in westfall", RT.mapKey == WESTFALL and allInWestfall, RT.mapKey .. " " .. #RT.route)
+RT.Update(true)
+check("stays on westfall", RT.mapKey == WESTFALL)
+check("menu stop", TF.RouteOption(12).text == "Stop Route")
+RT.Stop()
+check("stop clears zone", RT.zoneKey == nil)

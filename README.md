@@ -26,12 +26,12 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - Quests with a usable item get its button beside the tracker. It's a secure button, so in combat it stays where it is until combat ends.
   - Drag the title bar to move it; the `-` button folds it to its title.
 
-- **Routes** through the zone you're in: QuestGPS orders every pickup, objective and turn-in into one path and leads you along it.
+- **Routes** through a zone: QuestGPS orders every pickup, objective and turn-in into one path and leads you along it.
   - An arrow points at the next stop with its distance, and inside a kill or loot area it points at the nearest target. The world map shows the route as a dotted line with numbered stops, the minimap shows dots toward the next few, and the tracker lists the next three stops at its top.
   - Kill and collect objectives go to their densest camp, and a big objective weighs more than a single NPC. A quest is always picked up before its objectives and turned in after them.
   - **Completionist Assist** (on by default) also picks up every quest in the zone you can take, low-level ones included, and adds the follow-ups each turn-in opens, up to three steps down a chain.
   - The order stays put while you walk; it's worked out again when a stop is done, when you skip one, or when you change zones. Straight lines for now: cliffs and caves aren't walked around yet.
-  - Start a route from a quest's menu in the tracker (Route This Zone) or with `/qgps route`. Right-click the arrow or a route line in the tracker to skip a stop. Without a route, the arrow points at the quest you've focused.
+  - Start a route from a quest's menu in the tracker: it routes the zone the quest leads to next, named in the menu ("Route Westfall", or "Route This Zone" when that's where you are), and the arrow takes you there first. Quests leading to another continent can't be routed from here. `/qgps route` routes the zone you're in. Right-click the arrow or a route line in the tracker to skip a stop. Without a route, the arrow points at the quest you've focused.
 
 Routes stay in one zone; stops in other zones are left out.
 

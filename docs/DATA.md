@@ -51,4 +51,4 @@ Spawns are `{[map] = points}`. Event spawns are `{[event] = {[map] = points}}`: 
 
 - `skills[id]` and `factions[id]`: English names of the skills and factions quests refer to, to match the game's skill list.
 - `holidays`: `{{name, texture, events}}`, the calendar holidays (`Holidays.dbc`, English name from `HolidayNames.dbc`) with the AzerothCore events (`game_event.holiday`) they run. Only the highest `holidayStage` is kept, the stage the calendar shows (the Darkmoon Faire itself, not its Building stage).
-- `maps[worldMapAreaId]`: map, AreaTable zone, name, and the map's world bounds (left, right, top, bottom), for `NS.Spawns.ToZone`. The game's `GetCurrentMapAreaID()` is one more than this ID; use `NS.Spawns.MapArea`.
+- `maps[worldMapAreaId]`: map, AreaTable zone (0 for a continent), internal name, the map's world bounds (left, right, top, bottom) for `NS.Spawns.ToZone`, and the zone's display name from AreaTable. The game's `GetCurrentMapAreaID()` is one more than this ID; use `NS.Spawns.MapArea`.

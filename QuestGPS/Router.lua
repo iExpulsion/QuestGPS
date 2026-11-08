@@ -1,6 +1,6 @@
 local _, NS = ...
 
--- Plans a route through the current zone: picking quests up, doing their objectives and turning them in, in
+-- Plans a route through one zone (the player's, or one chosen from a quest): picking quests up, doing their objectives and turning them in, in
 -- an order RouteUtils works out. RouteView.lua shows it.
 --
 -- A stop is { key, kind = "pickup" | "objective" | "turnin", qid, x, y (world yards), radius, stay, after =
@@ -359,9 +359,10 @@ end
 function RT.Update(force)
     local changed = false
     if RT.active then
-        local x, y, _, mapKey = NS.Position.Player()
+        local x, y, map, playerKey = NS.Position.Player()
+        local mapKey = RT.zoneKey or playerKey
         local area = mapKey and NS.Spawns.MapArea(mapKey)
-        if x and area then
+        if x and area and area[1] == map then
             local state = NS.Player.state
             local stops = RT.Build(state, area, mapKey, x, y, NS.db.route)
             local keys = KeySet(stops, state)
@@ -383,6 +384,71 @@ function RT.Update(force)
     return changed
 end
 
+-- The continents' map IDs, from the continent maps (no AreaTable zone)
+local continents
+local function Continents()
+    if not continents then
+        continents = {}
+        for _, area in pairs(NS.Data.maps) do
+            if area[2] == 0 then
+                continents[#continents + 1] = area[1]
+            end
+        end
+        table.sort(continents)
+    end
+    return continents
+end
+
+-- Where the quest goes next, as a world point and its continent: the nearest next point on the player's
+-- continent, or the first one found on another
+local function NextPoint(state, qid, pmap, px, py)
+    local bx, by, best
+    local pts = (pmap and px) and NS.Tracker.Points(state, qid, pmap) or {}
+    for i = 1, #pts, 2 do
+        local dx, dy = pts[i] - px, pts[i + 1] - py
+        local d = dx * dx + dy * dy
+        if not best or d < best then
+            bx, by, best = pts[i], pts[i + 1], d
+        end
+    end
+    if bx then
+        return bx, by, pmap
+    end
+    for _, c in ipairs(Continents()) do
+        pts = c ~= pmap and NS.Tracker.Points(state, qid, c) or {}
+        if pts[1] then
+            return pts[1], pts[2], c
+        end
+    end
+    return nil
+end
+
+-- The zone a route for this quest covers, as a map key: the zone map holding where the quest goes next (the
+-- quest's own zone first when several maps hold it, then the smallest, so a city wins over the zone around
+-- it), or the quest's own zone when it has no point at all. Also says whether that zone is on the player's
+-- continent.
+function RT.QuestZone(state, qid, pmap, px, py)
+    local q = NS.Data.quests[qid]
+    local questZone = q and (q[Q.SORT] or 0) > 0 and q[Q.SORT] or nil
+    local bx, by, bmap = NextPoint(state, qid, pmap, px, py)
+    local key, keyArea, size
+    for id, area in pairs(NS.Data.maps) do
+        local fits
+        if bx then
+            fits = area[1] == bmap and area[2] ~= 0 and InZone(area, bx, by)
+        else
+            fits = questZone ~= nil and area[2] == questZone
+        end
+        if fits then
+            local s = area[2] == questZone and 0 or math.abs((area[4] - area[5]) * (area[6] - area[7]))
+            if not size or s < size then
+                key, keyArea, size = id + 1, area, s
+            end
+        end
+    end
+    return key, keyArea ~= nil and keyArea[1] == pmap
+end
+
 -- The next stop not done yet, and how many are left
 function RT.Next()
     local state = NS.Player.state
@@ -396,13 +462,15 @@ function RT.Next()
     return first, left
 end
 
-function RT.Start()
-    RT.active, RT.skipped, RT.keys = true, {}, nil
+-- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
+-- zone the player is in when it's nil
+function RT.Start(zoneKey)
+    RT.active, RT.skipped, RT.keys, RT.zoneKey = true, {}, nil, zoneKey
     RT.Update(true)
 end
 
 function RT.Stop()
-    RT.active, RT.route, RT.keys = false, {}, nil
+    RT.active, RT.route, RT.keys, RT.zoneKey = false, {}, nil, nil
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 

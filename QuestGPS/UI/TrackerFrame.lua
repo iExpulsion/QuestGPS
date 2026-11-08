@@ -103,7 +103,7 @@ function TF.MenuOptions(qid)
         { text = T.focus == qid and "Stop Focusing" or "Focus", action = function()
             T.SetFocus(T.focus ~= qid and qid or nil)
         end },
-        TF.RouteOption(),
+        TF.RouteOption(qid),
         { text = "Show on Map", action = function()
             ShowUIPanel(WorldMapFrame)
             SetMapToCurrentZone()
@@ -130,9 +130,26 @@ function TF.MenuOptions(qid)
     return options
 end
 
-function TF.RouteOption()
+-- Stop Route while one runs; otherwise a route through the quest's zone, named, and greyed out when that zone
+-- is on another continent
+function TF.RouteOption(qid)
     local RT = NS.Router
-    return RT.active and { text = "Stop Route", action = RT.Stop } or { text = "Route This Zone", action = RT.Start }
+    local option
+    if RT.active then
+        option = { text = "Stop Route", action = RT.Stop }
+    else
+        local x, y, map, playerKey = NS.Position.Player()
+        local key, sameContinent = RT.QuestZone(NS.Player.state, qid, map, x, y)
+        local area = key and NS.Spawns.MapArea(key)
+        if not area or key == playerKey then
+            option = { text = "Route This Zone", action = function() RT.Start(nil) end }
+        elseif sameContinent then
+            option = { text = "Route " .. area[8], action = function() RT.Start(key) end }
+        else
+            option = { text = "Route " .. area[8] .. " (Other Continent)", disabled = true }
+        end
+    end
+    return option
 end
 
 -- The route rows' menu
@@ -146,13 +163,21 @@ function TF.RouteMenuOptions()
 end
 
 local function OpenMenu(row, options)
+    local width = MENU_W
     for i, opt in ipairs(options) do
         local item = MenuItem(i)
         item.text:SetText(opt.text)
-        item.text:SetTextColor(unpack(opt.text == "Abandon" and C.bad or C.text))
+        item.text:SetTextColor(unpack(opt.disabled and C.disabled or opt.text == "Abandon" and C.bad or C.text))
         item.action = opt.action
+        if opt.disabled then
+            item:Disable()
+        else
+            item:Enable()
+        end
         item:Show()
+        width = math.max(width, item.text:GetStringWidth() + 16 + 2 * S.metrics.menuInset)
     end
+    menu:SetWidth(width)
     for i = #options + 1, #menu.items do
         menu.items[i]:Hide()
     end
