@@ -1,0 +1,82 @@
+-- Automation: quest dialogs accept by the rules (repeatable and low-level ones only when allowed, never from
+-- players), finished quests are handed in, a reward choice waits, and the Skip key stops it all
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local AU, S = NS.Automation, NS.STATUS
+function GetQuestGreenRange() return 5 end
+local did = {}
+local shift = nil
+function IsShiftKeyDown() return shift end
+function UnitGUID() return "0xF130000337000001" end -- Deputy Willem, 823
+local playerShares = false
+function UnitIsPlayer() return playerShares end
+function AcceptQuest() did[#did + 1] = "accept" end
+function CompleteQuest() did[#did + 1] = "complete" end
+function GetQuestReward(choice) did[#did + 1] = "reward " .. choice end
+function SelectGossipActiveQuest(i) did[#did + 1] = "active " .. i end
+function SelectGossipAvailableQuest(i) did[#did + 1] = "available " .. i end
+local title, choices, completable = "A Threat Within", 0, 1
+function GetTitleText() return title end
+function GetNumQuestChoices() return choices end
+function IsQuestCompletable() return completable end
+-- The game's gossip lists, with nil for the false flags as the client sends them
+local gossipActive, gossipAvailable = function() end, function() end
+function GetGossipActiveQuests() return gossipActive() end
+function GetGossipAvailableQuests() return gossipAvailable() end
+local st = NS.Player.state
+st.level, st.log = 1, {}
+local s = NS.db.automation
+local function Reset() did = {} end
+
+-- Off by default: nothing happens
+AU.OnDetail()
+check("off by default", #did == 0)
+-- On, Willem's quest is accepted; holding Shift (the Skip key) leaves it to the player
+s.accept = true
+AU.OnDetail()
+check("accepts", did[1] == "accept")
+Reset()
+shift = 1
+AU.OnDetail()
+check("skip key", #did == 0)
+shift = nil
+-- A quest a player shares is never taken
+playerShares = true
+AU.OnDetail()
+check("not from players", #did == 0)
+playerShares = false
+-- At level 20 A Threat Within is low level: taken only with Low-Level Quests on
+st.level = 20
+AU.OnDetail()
+check("low level skipped", #did == 0)
+s.low = true
+AU.OnDetail()
+check("low level taken", did[1] == "accept")
+Reset()
+st.level = 1
+
+-- Gossip: a finished quest is picked first; then the first wanted available one, past a repeatable when those
+-- are off
+s.turnIn = true
+gossipActive = function() return "Kobold Camp Cleanup", 2, nil, nil, "A Threat Within", 2, nil, 1 end
+AU.OnGossip()
+check("gossip turn-in", did[1] == "active 2", table.concat(did, ","))
+Reset()
+gossipActive = function() end
+s.repeatable = false
+gossipAvailable = function() return "Some Daily", 1, nil, 1, nil, "A Threat Within", 2, nil, nil, nil end
+AU.OnGossip()
+check("gossip accept skips repeatable", did[1] == "available 2", table.concat(did, ","))
+Reset()
+
+-- Turning in: a completable quest is completed, a single reward taken, a choice of rewards left alone
+AU.OnProgress()
+check("complete", did[1] == "complete")
+Reset()
+choices = 1
+AU.OnComplete()
+check("single reward", did[1] == "reward 1")
+Reset()
+choices = 3
+AU.OnComplete()
+check("choice waits", #did == 0)

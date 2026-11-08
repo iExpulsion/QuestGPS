@@ -135,6 +135,14 @@ local function Sounds()
     return NS.db.sounds, NS.Sounds.defaults
 end
 
+local function Automation()
+    return NS.db.automation, NS.Automation.defaults
+end
+
+local function Accepting()
+    return Automation().accept
+end
+
 -- A sound picker; picking one plays it
 local function SoundPick(label, tip, field)
     return Dropdown(label, tip, Sounds, field, NS.Sounds.LIST, "off",
@@ -287,6 +295,27 @@ O.PAGES = {
                 "arrow", function() end),
             Button("Arrow Position", "Reset", "Puts the arrow back at the bottom center of the screen.",
                 function() NS.RouteView.ResetArrow() end),
+        },
+    },
+    {
+        key = "automation", title = "Automation", group = "Questing",
+        settings = {
+            Section("Quest Dialogs"),
+            Check("Accept Quests", "Takes the quests NPCs offer, by the rules below. Never quests players share.",
+                Automation, "accept", function() end),
+            Indent(Check("Repeatable Quests", "Dailies and other quests you can do again are taken too.",
+                Automation, "repeatable", function() end, Accepting)),
+            Indent(Check("Low-Level Quests", "Quests far below your level are taken too.", Automation, "low",
+                function() end, Accepting)),
+            Check("Turn In Quests", "Hands in finished quests. A choice of rewards waits for you to pick.",
+                Automation, "turnIn", function() end),
+            Dropdown("Hold to Skip", "Hold this key while talking to an NPC to do it yourself.", Automation,
+                "skipKey", {
+                    { value = "shift", text = "Shift" },
+                    { value = "ctrl", text = "Ctrl" },
+                    { value = "alt", text = "Alt" },
+                    { value = "none", text = "None" },
+                }, "shift", function() end),
         },
     },
     {
