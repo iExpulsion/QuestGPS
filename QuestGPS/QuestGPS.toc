@@ -30,6 +30,7 @@ Tracker.lua
 MapPins.lua
 Minimap.lua
 Tooltips.lua
+Sounds.lua
 Router.lua
 RouteView.lua
 UI\TrackerFrame.lua

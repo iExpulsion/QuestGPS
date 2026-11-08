@@ -131,6 +131,16 @@ local function TrackerChanged()
     NS.TrackerFrame.Refresh()
 end
 
+local function Sounds()
+    return NS.db.sounds, NS.Sounds.defaults
+end
+
+-- A sound picker; picking one plays it
+local function SoundPick(label, tip, field)
+    return Dropdown(label, tip, Sounds, field, NS.Sounds.LIST, "off",
+        function() NS.Sounds.Play(NS.db.sounds[field]) end)
+end
+
 -- For server modules' own pages, which they add to O.PAGES before the window first opens
 O.Check, O.Slider, O.Dropdown, O.Grid, O.Section, O.Button, O.Indent = Check, Slider, Dropdown, Grid, Section,
     Button, Indent
@@ -277,6 +287,17 @@ O.PAGES = {
                 "arrow", function() end),
             Button("Arrow Position", "Reset", "Puts the arrow back at the bottom center of the screen.",
                 function() NS.RouteView.ResetArrow() end),
+        },
+    },
+    {
+        key = "sounds", title = "Sounds", group = "Questing",
+        settings = {
+            Section("Play a Sound When"),
+            SoundPick("A Quest Is Ready to Turn In", "Plays when the last objective of a quest is done.",
+                "questComplete"),
+            SoundPick("An Objective Is Done", "Plays when one of a quest's objectives is done.",
+                "objectiveComplete"),
+            SoundPick("An Objective Moves On", "Plays on each kill or item an objective counts.", "progress"),
         },
     },
     {
