@@ -12,6 +12,8 @@ NS.Options = O
 
 local W, H, TITLE_H, NAV_W, NAV_H, GROUP_H = 640, 480, 30, 150, 26, 22
 local ROW_H, PLAIN_H, SECTION_H, GRID_H, CONTROL_W, INDENT = 40, 30, 30, 24, 200, 16
+-- a page's width inside its padding and scroll bar
+local CONTENT_W = W - NAV_W - 2 * S.PAD - 10
 -- the Map and Minimap columns of a grid section, from the right edge
 local COLUMN_W = 64
 local GROUP_ORDER = { "Map", "Questing", "Other" }
@@ -538,19 +540,25 @@ local function NewRow(page, setting, y)
     end
     control.tooltipText = setting.tip
     row.control = control
-    local textRight = setting.kind == "grid" and (#setting.cells * COLUMN_W) or (CONTROL_W + S.GAP)
+    -- the label and its line run up to their own control: a check or button takes less room than a dropdown
+    local controlW = (setting.kind == "check" and S.CHECK_H) or (setting.kind == "button" and 90) or CONTROL_W
+    local textRight = setting.kind == "grid" and (#setting.cells * COLUMN_W) or (controlW + 2 * S.GAP)
+    local textW = CONTENT_W - x - textRight
+    row.label:SetWidth(textW)
+    row.label:SetJustifyH("LEFT")
     if setting.tip and setting.kind ~= "grid" then
         row.label:SetPoint("TOPLEFT", 0, -4)
+        -- a width alone, no right anchor, so a long line wraps and the row grows to fit it
         row.desc = S.Text(row, "small", C.muted)
         row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
-        row.desc:SetPoint("RIGHT", -textRight, 0)
+        row.desc:SetWidth(textW)
         row.desc:SetJustifyH("LEFT")
         row.desc:SetText(setting.tip)
+        local lines = (row.label:GetStringHeight() or 12) + (row.desc:GetStringHeight() or 12)
+        row:SetHeight(math.max(ROW_H, lines + 14))
     else
         row.label:SetPoint("LEFT", 0, 0)
     end
-    row.label:SetPoint("RIGHT", -textRight, 0)
-    row.label:SetJustifyH("LEFT")
     return row
 end
 
@@ -572,7 +580,7 @@ local function NewPage(def)
     page.scroll:SetPoint("TOPLEFT", S.PAD, -S.PAD)
     page.scroll:SetPoint("BOTTOMRIGHT", -S.PAD - 10, S.PAD)
     page.content = CreateFrame("Frame", nil, page.scroll)
-    page.content:SetWidth(W - NAV_W - 2 * S.PAD - 10)
+    page.content:SetWidth(CONTENT_W)
     page.scroll:SetScrollChild(page.content)
     page.bar = S.ScrollBar(page.scroll, name)
     local heading = S.Text(page.content, "large", C.heading)
@@ -585,7 +593,7 @@ local function NewPage(def)
         if setting.kind ~= "section" then
             page.rows[#page.rows + 1] = row
         end
-        y = y - RowHeight(setting)
+        y = y - (setting.kind == "section" and SECTION_H or row:GetHeight())
     end
     local reset = S.Button(page.content, "Reset This Page", "secondary", 120, function() ResetPage(page) end,
         "Puts this page's settings back to their defaults.")
