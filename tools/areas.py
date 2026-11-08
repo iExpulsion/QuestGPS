@@ -111,19 +111,31 @@ def build():
 _grids, _zone, _cities = None, None, None
 
 
+def _chunk_zone(tiles, gx, gy):
+    """The zone of the chunk at whole-map chunk position (gx, gy), 0 when it has none."""
+    tile = tiles and tiles.get((gx // 16, gy // 16))
+    return _zone(struct.unpack_from("<H", tile, ((gy % 16) * 16 + gx % 16) * 2)[0]) if tile else 0
+
+
+# How many chunks out (33 yards each) a point on a chunk without an area looks for the nearest one with one
+NEAREST_RINGS = 8
+
+
 def zone_at(mid, x, y):
     global _grids, _zone, _cities
     if _grids is None:
         _grids = pickle.load(open(CACHE, "rb")) if os.path.exists(CACHE) else build()
         _zone, _cities = _zone_of()
     tiles = _grids.get(mid)
-    fx, fy = 32 - y / TILE, 32 - x / TILE
-    bx, by = int(fx), int(fy)
-    tile = tiles and tiles.get((bx, by))
-    zone = 0
-    if tile:
-        cx, cy = min(15, int((fx - bx) * 16)), min(15, int((fy - by) * 16))
-        zone = _zone(struct.unpack_from("<H", tile, (cy * 16 + cx) * 2)[0])
+    gx, gy = int((32 - y / TILE) * 16), int((32 - x / TILE) * 16)
+    zone = _chunk_zone(tiles, gx, gy)
+    # Some chunks have no area at all (cliffs and edges, such as above Marshal's Refuge): the nearest chunk that
+    # has one, ring by ring, decides
+    for ring in range(1, NEAREST_RINGS + 1):
+        for dx in range(-ring, ring + 1):
+            for dy in range(-ring, ring + 1):
+                if zone == 0 and max(abs(dx), abs(dy)) == ring:
+                    zone = _chunk_zone(tiles, gx + dx, gy + dy)
     for cmap, outer, city, left, right, top, bottom in _cities:
         if cmap == mid and outer == zone and right <= y <= left and bottom <= x <= top:
             return city
@@ -142,6 +154,6 @@ if __name__ == "__main__":
         ("Undercity", (0, 1633, 240), 1497), ("Exodar", (530, -3950, -11650), 3557),
         ("Orgrimmar", (1, 1630, -4420), 1637), ("Stormwind", (0, -8830, 630), 1519),
         ("Thunder Bluff", (1, -1280, 127), 1638), ("Darnassus", (1, 9950, 2280), 1657),
-        ("Shattrath", (530, -1850, 5400), 3703)]:
+        ("Shattrath", (530, -1850, 5400), 3703), ("J.D. Collie", (1, -6033, -1018), 490)]:
         got = zone_at(*args)
         print("%-10s zone %d %s" % (label, got, "ok" if got == want else "EXPECTED %d" % want))

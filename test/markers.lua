@@ -126,3 +126,8 @@ check("continent keeps all", #M.Positions("n", 990010, continent, 9999, {}) == 6
 NS.Data.npcs[990010][NS.NPC.SPAWN_ZONES] = nil
 M.ClearCache()
 check("no zones keeps all", #M.Positions("n", 990010, elwynn, ELWYNN_KEY, {}) == 6)
+-- J.D. Collie stands on a chunk the terrain gives no area, at the top edge of Un'Goro inside Tanaris's map
+-- rectangle; the nearest chunk with an area puts him in Un'Goro, so Tanaris's map and routes leave him out
+local tanaris, ungoro = NS.Spawns.MapArea(162), NS.Spawns.MapArea(202)
+check("collie off tanaris", #M.Positions("n", 9117, tanaris, 162, {}) == 0
+    and #M.Positions("n", 9117, ungoro, 202, {}) == 2)
