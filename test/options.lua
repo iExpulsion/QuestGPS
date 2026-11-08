@@ -111,8 +111,9 @@ cognac.scripts.OnClick(cognac)
 check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
     and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
 
--- Reset This Page puts a page's settings back to their defaults
+-- Reset This Page sits at the page's top right as a danger button, and puts its settings back to their defaults
 O.Open("markers")
+check("reset at top right", markers.reset.kind == "danger")
 NS.db.markers.scale, NS.db.markers.lowRange, NS.db.markers.miniEvent = 1.5, 0, false
 O.ResetPage(markers)
 check("page reset", NS.db.markers.scale == 1 and NS.db.markers.lowRange == 100 and NS.db.markers.miniEvent == true

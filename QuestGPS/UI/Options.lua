@@ -120,8 +120,9 @@ local function Section(label, columns)
     return { kind = "section", label = label, columns = columns }
 end
 
-local function Button(label, text, tip, action)
-    return { kind = "button", label = label, text = text, tip = tip, set = action }
+-- style: the button kind ("secondary" unless given, "danger" for one that undoes settings)
+local function Button(label, text, tip, action, style)
+    return { kind = "button", label = label, text = text, tip = tip, set = action, style = style }
 end
 
 local function Indent(setting)
@@ -402,7 +403,7 @@ O.PAGES = {
             },
             Section("Reset"),
             Button("Every Setting", "Reset All", "Puts every QuestGPS setting, on every page, back to its default.",
-                function() StaticPopup_Show("QUESTGPS_RESET_ALL") end),
+                function() StaticPopup_Show("QUESTGPS_RESET_ALL") end, "danger"),
         },
     },
 }
@@ -535,7 +536,7 @@ local function NewRow(page, setting, y)
         control:SetOptions(setting.choices())
         control:SetPoint("RIGHT", 0, 0)
     else
-        control = S.Button(row, setting.text, "secondary", 90, function() setting.set() end)
+        control = S.Button(row, setting.text, setting.style or "secondary", 90, function() setting.set() end)
         control:SetPoint("RIGHT", 0, 0)
     end
     control.tooltipText = setting.tip
@@ -586,8 +587,13 @@ local function NewPage(def)
     local heading = S.Text(page.content, "large", C.heading)
     heading:SetPoint("TOPLEFT", 0, 0)
     heading:SetText(def.title)
+    -- Reset This Page sits across from the heading, in the danger color
+    local reset = S.Button(page.content, "Reset This Page", "danger", 120, function() ResetPage(page) end,
+        "Puts this page's settings back to their defaults.")
+    reset:SetPoint("RIGHT", page.content, "TOPRIGHT", 0, -10)
+    page.reset = reset
     page.rows = {}
-    local y = -24
+    local y = -30
     for _, setting in ipairs(def.settings) do
         local row = setting.kind == "section" and NewSection(page, setting, y) or NewRow(page, setting, y)
         if setting.kind ~= "section" then
@@ -595,11 +601,8 @@ local function NewPage(def)
         end
         y = y - (setting.kind == "section" and SECTION_H or row:GetHeight())
     end
-    local reset = S.Button(page.content, "Reset This Page", "secondary", 120, function() ResetPage(page) end,
-        "Puts this page's settings back to their defaults.")
-    reset:SetPoint("TOPRIGHT", 0, y - 12)
-    page.content:SetHeight(-y + 12 + S.CONTROL_H)
-    local fits = -y + 12 + S.CONTROL_H <= H - 2 * S.PAD
+    page.content:SetHeight(-y)
+    local fits = -y <= H - 2 * S.PAD
     if fits then
         page.bar:Hide()
     end
