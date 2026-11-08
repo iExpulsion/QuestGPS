@@ -258,8 +258,9 @@ local function Gather(collect, mapId, area)
     return out
 end
 
+-- GetMapInfo() gives no file name for Azeroth's world map (Blizzard's map code falls back to "World" itself)
 function P.IsWorldMap()
-    return GetCurrentMapContinent() == 0 and GetMapInfo() == "World"
+    return GetCurrentMapContinent() == 0 and GetMapInfo() == nil
 end
 
 function P.Draw()

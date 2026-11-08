@@ -101,7 +101,7 @@ check("world map spot", math.abs(wx - 0.2491) < 0.0005 and math.abs(wy - 0.7005)
 -- Azeroth's world map gets the continents' markers, Elwynn's kobolds among them, inside the map
 function GetCurrentMapAreaID() return 0 end
 function GetCurrentMapContinent() return 0 end
-function GetMapInfo() return "World" end
+function GetMapInfo() return nil end
 NS.MapPins.Draw()
 local inside, worldKobolds = true, false
 for _, f in ipairs(ShownPins()) do
@@ -111,7 +111,6 @@ end
 check("world map pins", worldKobolds and inside, #ShownPins())
 -- The cosmic map (Azeroth and Outland) gets none
 function GetCurrentMapContinent() return -1 end
-function GetMapInfo() return "Cosmic" end
 NS.MapPins.Draw()
 check("cosmic map empty", #ShownPins() == 0)
 function GetCurrentMapAreaID() return 31 end
