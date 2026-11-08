@@ -23,11 +23,24 @@ end
 -- A new human: Deputy Willem has A Threat Within on offer
 st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
 NS.MapPins.Invalidate()
-check("giver offers", Has(T.ForNpc(823), 783, "available"))
--- At level 20 it's low level: listed as such while low-level markers are on, and not once they're off
+-- A quest on offer is its title alone, with no line under it
+local function Offers(list, qid)
+    local found = false
+    for _, e in ipairs(list or {}) do
+        found = found or (e.qid == qid and e.text == "")
+    end
+    return found
+end
+check("giver offers", Offers(T.ForNpc(823), 783))
+local lines = {}
+local tip = { AddLine = function(_, text) lines[#lines + 1] = text end }
+GetQuestDifficultyColor = GetQuestDifficultyColor or function() return { r = 1, g = 1, b = 0 } end
+T.AddLines(tip, T.ForNpc(823))
+check("title alone", #lines == 1 and lines[1]:find("A Threat Within", 1, true) == 1, table.concat(lines, " | "))
+-- At level 20 it's low level: listed while low-level markers are on, and not once they're off
 st.level = 20
 NS.MapPins.Invalidate()
-check("low-level offer", Has(T.ForNpc(823), 783, "Low-level quest available"))
+check("low-level offer", Offers(T.ForNpc(823), 783))
 NS.db.markers.low = false
 NS.MapPins.Invalidate()
 check("low-level off", not Has(T.ForNpc(823), 783))

@@ -67,13 +67,11 @@ function T.Build(state)
         end
     end
     -- Quests the giver offers now, low-level ones too when their markers are on (Classified leaves them out
-    -- otherwise)
+    -- otherwise). They get their title alone: its difficulty color tells low-level ones apart.
     for qid, kind in pairs(NS.MapPins.Classified()) do
-        local text = (kind == MK.AVAILABLE or kind == MK.REPEATABLE) and "Quest available"
-            or kind == MK.LOW and "Low-level quest available"
-        if text then
+        if kind == MK.AVAILABLE or kind == MK.REPEATABLE or kind == MK.LOW then
             for _, npc in ipairs(NS.Data.quests[qid][Q.START_NPCS] or {}) do
-                Add(byNpc, npc, qid, text)
+                Add(byNpc, npc, qid, "")
             end
         end
     end
@@ -85,6 +83,7 @@ local function Index()
     end
 end
 
+-- A tooltip's quest lines: each quest's title in its difficulty color, then its lines (none for a quest on offer)
 local function AddLines(tip, list)
     local level = NS.Player.state.level
     local lastQuest
@@ -95,9 +94,13 @@ local function AddLines(tip, list)
             tip:AddLine(q[Q.NAME] .. NS.QuestBadge(e.qid), color.r, color.g, color.b)
             lastQuest = e.qid
         end
-        tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
+        if e.text ~= "" then
+            tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
+        end
     end
 end
+
+T.AddLines = AddLines
 
 -- 3.3.5 creature and vehicle GUIDs ("0xF130..." / "0xF150...") carry the creature ID in hex digits 7-12
 function T.NpcId(guid)
