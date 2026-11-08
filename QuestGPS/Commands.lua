@@ -20,6 +20,8 @@ local REASON_TEXT = {
     [R.PERIOD] = "was already done today",
     [R.EVENT] = "is only offered during a world event",
     [R.CONDITIONS] = "has a requirement you don't meet",
+    [R.SERVER] = "is turned off on this server",
+    [R.DONE] = "is already done, by the server's count",
 }
 
 local function FindQuest(arg)

@@ -84,6 +84,9 @@ local function TrackerChanged()
     NS.TrackerFrame.Refresh()
 end
 
+-- For server modules' own pages, which they add to O.PAGES before the window first opens
+O.Check, O.Slider, O.Dropdown, O.MarkersChanged = Check, Slider, Dropdown, MarkersChanged
+
 O.PAGES = {
     {
         key = "general", title = "General",

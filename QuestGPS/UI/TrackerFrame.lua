@@ -113,6 +113,11 @@ function TF.MenuOptions(qid)
             TF.Refresh()
         end },
         { text = "Link to Chat", action = function() LinkQuest(qid) end },
+    }
+    for _, fn in ipairs(TF.menuHooks) do
+        options[#options + 1] = fn(qid)
+    end
+    local rest = {
         { text = "Share", action = function()
             WithSelected(entry.index, function()
                 if GetQuestLogPushable() then
@@ -127,7 +132,17 @@ function TF.MenuOptions(qid)
             end)
         end },
     }
+    for _, opt in ipairs(rest) do
+        options[#options + 1] = opt
+    end
     return options
+end
+
+-- Server modules' items for a quest's menu: fn(qid) returns { text, action, disabled } or nil. They go before
+-- Share and Abandon.
+TF.menuHooks = {}
+function TF.AddMenuOption(fn)
+    TF.menuHooks[#TF.menuHooks + 1] = fn
 end
 
 -- Stop Route while one runs; otherwise a route through the quest's zone, named, and greyed out when that zone
@@ -374,7 +389,8 @@ function TF.Refresh()
                 -- a fixed height keeps long titles to one line, cut with an ellipsis
                 b.text:SetHeight(rowH)
                 b.text:SetPoint("LEFT", INDENT[r.kind], 0)
-                b.text:SetText(r.kind == "header" and (r.collapsed and "+ " or "- ") .. r.text or r.text)
+                b.text:SetText(r.kind == "header" and (r.collapsed and "+ " or "- ") .. r.text
+                    or r.kind == "quest" and r.text .. NS.QuestBadge(r.qid) or r.text)
                 b.text:SetTextColor(unpack(RowColor(r)))
                 b.right:SetText(RightText(r))
                 if r.kind == "quest" and r.focused then

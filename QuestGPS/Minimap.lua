@@ -57,6 +57,7 @@ local function Mark(area, pin, look, giver, size)
     m.wx, m.wy = NS.Position.ToWorld(area, pin.x, pin.y)
     m.texture, m.desaturated, m.pin, m.giver = look[1], giver and look[2] or false, pin, giver
     size = NS.Tracker.IsFocused(pin) and size * 1.5 or size
+    m.ring = giver and NS.MapPins.GiverRing(pin) or nil
     if giver then
         m.r, m.g, m.b, m.size = look[3], look[4], look[5], size
     else
@@ -91,6 +92,9 @@ local function Button()
         b = CreateFrame("Button", nil, frame)
         b.icon = b:CreateTexture(nil, "OVERLAY")
         b.icon:SetAllPoints()
+        b.ring = b:CreateTexture(nil, "ARTWORK")
+        b.ring:SetTexture("Interface\\AddOns\\QuestGPS\\Media\\Ring")
+        b.ring:SetPoint("CENTER")
         b:SetScript("OnEnter", ShowTooltip)
         b:SetScript("OnLeave", HideTooltip)
         pool[used] = b
@@ -143,6 +147,7 @@ function MM.Place()
                 b.icon:SetTexture(m.texture)
                 b.icon:SetDesaturated(m.desaturated)
                 b.icon:SetVertexColor(m.r, m.g, m.b)
+                NS.MapPins.SetRing(b, m.size, m.ring)
                 b:Show()
             end
         end

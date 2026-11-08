@@ -75,8 +75,19 @@ function P.FillGiver(tip, pin)
         local colors = KIND_COLOR[kind] or KIND_COLOR[K.AVAILABLE]
         local note = kind == K.UPCOMING and ("level " .. q[Q.MIN_LEVEL]) or NOTE[kind]
         tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, colors[1], q[Q.NAME])
-            .. (note and (" |cff%s(%s)|r"):format(colors[2], note) or ""))
+            .. (note and (" |cff%s(%s)|r"):format(colors[2], note) or "") .. NS.QuestBadge(id))
     end
+end
+
+-- The ring color a server module gives any of a giver pin's quests, or nil
+function P.GiverRing(pin)
+    for id in pairs(pin.quests) do
+        local _, ring = NS.QuestBadge(id)
+        if ring then
+            return ring
+        end
+    end
+    return nil
 end
 
 -- WorldMapTooltip is for the full-screen map, which hides UIParent and GameTooltip with it; on a windowed map
@@ -130,7 +141,8 @@ function P.FillObjective(tip, pin)
             local q = NS.Data.quests[e.qid]
             local ql = M.QuestLevel(q, level)
             local d = GetQuestDifficultyColor(ql)
-            tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, GOLD, q[Q.NAME]))
+            tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, GOLD, q[Q.NAME])
+                .. NS.QuestBadge(e.qid))
             lastQuest = e.qid
         end
         tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
@@ -148,12 +160,27 @@ local function NewPin()
     local f = CreateFrame("Button", nil, WorldMapButton)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetAllPoints()
+    f.ring = f:CreateTexture(nil, "ARTWORK")
+    f.ring:SetTexture(MEDIA .. "Ring")
+    f.ring:SetPoint("CENTER")
     f:SetScript("OnLeave", HideTooltip)
     return f
 end
 
--- One pooled pin: texture, desaturated, color, frame level above the map, tooltip handler
-local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter)
+-- A server module's ring around a marker, or none
+local function SetRing(f, size, ring)
+    if ring then
+        f.ring:SetSize(size * 1.7, size * 1.7)
+        f.ring:SetVertexColor(ring[1], ring[2], ring[3])
+        f.ring:Show()
+    else
+        f.ring:Hide()
+    end
+end
+P.SetRing = SetRing
+
+-- One pooled pin: texture, desaturated, color, frame level above the map, tooltip handler, optional ring color
+local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter, ring)
     used = used + 1
     local f = pool[used]
     if not f then
@@ -169,6 +196,7 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     f.icon:SetTexture(texture)
     f.icon:SetDesaturated(desaturated)
     f.icon:SetVertexColor(r, g, b)
+    SetRing(f, size, ring)
     f:Show()
 end
 
@@ -239,7 +267,8 @@ function P.Draw()
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]
             local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
-            Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip)
+            Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip,
+                P.GiverRing(pin))
         end
     end
     for i = used + 1, lastUsed do

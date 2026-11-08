@@ -1,0 +1,28 @@
+# Server Modules
+
+QuestGPS is built from AzerothCore's data and rules. A server that changes them (quests turned off, custom
+quest givers, its own reward systems) gets a module: an addon of its own, `QuestGPS_<Server>`, in its own repo,
+that lists `## Dependencies: QuestGPS` and reaches QuestGPS through the `QuestGPS` global. QuestGPS itself stays
+free of any one server's details.
+
+## Hooks
+
+| Hook | What it does |
+|---|---|
+| `QuestGPS.Availability.AddVerdict(fn)` | `fn(state, questID, reason)` runs after QuestGPS's own checks and returns the reason to use, or `nil` for "can take". Return `reason` to leave it alone. `REASON.SERVER` ("turned off on this server") and `REASON.DONE` ("already done, by the server's count") are there for modules. |
+| `QuestGPS.AddQuestBadge(fn)` | `fn(questID)` returns a short text shown after the quest's name in tooltips and the tracker (or `nil`), and optionally a color `{ r, g, b }` to ring its giver's marker with. |
+| `QuestGPS.TrackerFrame.AddMenuOption(fn)` | `fn(questID)` returns a menu item `{ text, action, disabled }` for the quest's tracker menu, or `nil`. |
+| `QuestGPS.Router.AddPickupFilter(fn)` | `fn(questID)` returns `false` to keep a quest out of Completionist Assist's pickups. |
+| `QuestGPS.Spawns.Add(kind, id, name, map, points, questGiver)` | Adds spawns the data lacks: kind `"n"` or `"o"`, continent `map`, `points` as `{ x1, y1, ... }` world yards. A missing NPC or object gets a record named `name`; `questGiver` marks a new NPC as one. |
+| `QuestGPS.Options.PAGES` | Insert a page `{ key, title, settings }` before the window first opens. `QuestGPS.Options.Check`, `Slider` and `Dropdown` build its settings the way QuestGPS's own pages do. |
+
+After changing what a hook returns (a setting, new server data), call `QuestGPS.MapPins.Invalidate()` so the
+markers, routes and tracker are worked out again.
+
+## Testing
+
+QuestGPS's test harness runs a module's tests with the module loaded after QuestGPS:
+
+```
+QGPS_MODULE=<module repo>/QuestGPS_<Server> py -I -X utf8 test/run.py <module repo>/test/<test>.lua
+```

@@ -89,7 +89,7 @@ local function AddLines(tip, list)
         if e.qid ~= lastQuest then
             local q = NS.Data.quests[e.qid]
             local color = GetQuestDifficultyColor(NS.Markers.QuestLevel(q, level))
-            tip:AddLine(q[Q.NAME], color.r, color.g, color.b)
+            tip:AddLine(q[Q.NAME] .. NS.QuestBadge(e.qid), color.r, color.g, color.b)
             lastQuest = e.qid
         end
         tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)

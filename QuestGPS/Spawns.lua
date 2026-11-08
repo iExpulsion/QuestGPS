@@ -24,6 +24,35 @@ function S.Unpack(packed)
     return out
 end
 
+-- { x1, y1, x2, y2, ... } in world yards -> "xxxyyy...", the inverse of S.Unpack
+function S.Pack(points)
+    local parts = {}
+    for i = 1, #points do
+        local n = math.floor(points[i] + 0.5) + OFFSET
+        parts[i] = ALPHABET:sub(math.floor(n / 4096) + 1, math.floor(n / 4096) + 1)
+            .. ALPHABET:sub(math.floor(n / 64) % 64 + 1, math.floor(n / 64) % 64 + 1)
+            .. ALPHABET:sub(n % 64 + 1, n % 64 + 1)
+    end
+    return table.concat(parts)
+end
+
+-- Adds spawns a server module knows and the data doesn't: kind "n" (NPC) or "o" (object), on continent `map`, as
+-- { x1, y1, ... } world yards. An NPC or object missing from the data gets a record with `name`; `questGiver`
+-- marks a new NPC as one. Markers built before this are worked out again.
+function S.Add(kind, id, name, map, points, questGiver)
+    local npc = kind == "n"
+    local list = npc and NS.Data.npcs or NS.Data.objects
+    local rec = list[id]
+    if not rec then
+        rec = npc and { name, "", 0, 0, {}, questGiver and 1 or nil } or { name, 0, {} }
+        list[id] = rec
+    end
+    local field = npc and NS.NPC.SPAWNS or NS.OBJ.SPAWNS
+    rec[field] = rec[field] or {}
+    rec[field][map] = (rec[field][map] or "") .. S.Pack(points)
+    NS.Markers.ClearCache()
+end
+
 -- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC)
 function S.MapArea(apiMapId)
     return apiMapId and NS.Data.maps[apiMapId - 1]

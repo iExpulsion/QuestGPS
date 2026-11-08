@@ -229,6 +229,20 @@ local function Repeatable(q)
     return band(q[Q.FLAGS] or 0, QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE) ~= 0
 end
 
+-- Server modules' say on which quests Completionist Assist picks up: fn(qid) returns false to leave one out
+RT.pickupFilters = {}
+function RT.AddPickupFilter(fn)
+    RT.pickupFilters[#RT.pickupFilters + 1] = fn
+end
+
+local function Wanted(qid)
+    local wanted = true
+    for _, fn in ipairs(RT.pickupFilters) do
+        wanted = wanted and fn(qid) ~= false
+    end
+    return wanted
+end
+
 -- Every stop for the zone. opts: completionist (pick up the zone's quests on offer, low-level ones included,
 -- and their follow-ups)
 function RT.Build(state, area, mapKey, px, py, opts)
@@ -252,7 +266,7 @@ function RT.Build(state, area, mapKey, px, py, opts)
         end
         for qid, kind in pairs(NS.MapPins.Classified()) do
             local q = NS.Data.quests[qid]
-            if not planned[qid] and (kind == MK.AVAILABLE or kind == MK.LOW) and not Repeatable(q) then
+            if not planned[qid] and (kind == MK.AVAILABLE or kind == MK.LOW) and not Repeatable(q) and Wanted(qid) then
                 planned[qid] = true
                 local _, turnIn = AddNewQuest(stops, qid, state, area, mapKey, px, py, nil)
                 turnIns[qid] = turnIn
@@ -276,7 +290,7 @@ function RT.Build(state, area, mapKey, px, py, opts)
             local added = false
             for qid, q in pairs(NS.Data.quests) do
                 if not planned[qid] and q[Q.PREV] and NS.Availability.IsOffered(q) and not Repeatable(q)
-                    and NS.Availability.CanTake(sim, qid) then
+                    and Wanted(qid) and NS.Availability.CanTake(sim, qid) then
                     local after = {}
                     for _, p in ipairs(q[Q.PREV]) do
                         local key = p > 0 and turnIns[p] or (p < 0 and ("p" .. -p))

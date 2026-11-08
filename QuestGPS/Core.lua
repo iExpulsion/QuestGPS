@@ -33,6 +33,24 @@ frame:SetScript("OnEvent", function(_, event, ...)
     NS.Fire(event, ...)
 end)
 
+-- Server modules' marks on a quest: fn(qid) returns a short text to show after the quest's name (or nil) and a
+-- color { r, g, b } to ring its giver's marker with (or nil)
+NS.badges = {}
+function NS.AddQuestBadge(fn)
+    NS.badges[#NS.badges + 1] = fn
+end
+
+-- Every module's text for a quest, each after a space ("" for none), and the first ring color given
+function NS.QuestBadge(qid)
+    local text, ring = "", nil
+    for _, fn in ipairs(NS.badges) do
+        local t, c = fn(qid)
+        text = t and (text .. " " .. t) or text
+        ring = ring or c
+    end
+    return text, ring
+end
+
 function NS.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33bbffQuestGPS|r " .. msg)
 end

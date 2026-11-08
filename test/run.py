@@ -12,11 +12,15 @@ ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import luawrite
 
-TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "options.lua"]
+TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "options.lua", "hooks.lua"]
+# A server module's tests run here too: QGPS_MODULE is the module addon's folder; its files load after QuestGPS's,
+# in its .toc order, with an addon table of their own, and test paths may then point at the module's tests.
+MODULE = os.environ.get("QGPS_MODULE")
 
 
-def toc_files():
-    for line in open(os.path.join(ADDON, "QuestGPS.toc"), encoding="utf8"):
+def toc_files(folder):
+    toc = [f for f in os.listdir(folder) if f.endswith(".toc")][0]
+    for line in open(os.path.join(folder, toc), encoding="utf8"):
         line = line.strip()
         if line and not line.startswith("#"):
             yield line.replace("\\", os.sep)
@@ -29,9 +33,16 @@ def run(test):
     loader = L.eval("function(src, name) local f, err = loadstring(src, name) if not f then error(err) end "
                     "f('QuestGPS', NS) end")
     t = time.time()
-    for f in toc_files():
+    for f in toc_files(ADDON):
         loader(open(os.path.join(ADDON, f), encoding="utf8").read(), f)
     L.globals().LOAD_SECONDS = time.time() - t
+    if MODULE:
+        L.execute("MODULE_NS = {}")
+        name = os.path.basename(os.path.normpath(MODULE))
+        module_loader = L.eval("function(src, file, name) local f, err = loadstring(src, file) if not f then error(err) end "
+                               "f(name, MODULE_NS) end")
+        for f in toc_files(MODULE):
+            module_loader(open(os.path.join(MODULE, f), encoding="utf8").read(), f, name)
     # A packed sample from the build's own encoder, for spawns.lua to decode
     L.globals().PACKED_SAMPLE = luawrite.pack_points([(-8913.2, -137.6), (16000, -17000), (0, 0)])
     out = []

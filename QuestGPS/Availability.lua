@@ -23,7 +23,16 @@ A.REASON = {
     PREVIOUS = "previous", TIMED = "timed", NEXT_CHAIN = "nextChain", PREV_CHAIN = "prevChain",
     BREADCRUMB = "breadcrumb", PERIOD = "period", EVENT = "event", CONDITIONS = "conditions",
     NOT_OFFERED = "notOffered",
+    -- reasons a server module's verdict can give: the server turned the quest off, or counts it as done
+    SERVER = "server", DONE = "done",
 }
+
+-- Server modules' verdicts, run after QuestGPS's own checks: fn(state, id, reason) returns the reason to use,
+-- nil for "can take"
+A.verdicts = {}
+function A.AddVerdict(fn)
+    A.verdicts[#A.verdicts + 1] = fn
+end
 local R = A.REASON
 
 local exclusiveGroups, breadcrumbsFor
@@ -311,6 +320,9 @@ function A.CanTake(state, id)
             reason = R.EVENT
         elseif conditions and not Conditions(state, conditions) then
             reason = R.CONDITIONS
+        end
+        for _, verdict in ipairs(A.verdicts) do
+            reason = verdict(state, id, reason)
         end
     end
     return reason == nil, reason

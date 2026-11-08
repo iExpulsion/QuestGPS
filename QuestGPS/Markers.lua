@@ -118,6 +118,10 @@ end
 
 M.Positions = Positions
 
+function M.ClearCache()
+    cache = {}
+end
+
 -- NPCs that only turn into quest givers by script (the chickens of CLUCK!) have no quest giver flag
 local function OffersQuests(gkind, gid)
     local rec = gkind == "n" and NS.Data.npcs[gid]

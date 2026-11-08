@@ -53,6 +53,10 @@ Routes stay in one zone; stops in other zones are left out.
 
 - `/qgps route`: start or stop a route through this zone. `/qgps route skip` skips the next stop, `again` plans the route again from where you are, `completionist` turns Completionist Assist on or off, and `arrow` hides or shows the arrow.
 
+## Server Modules
+
+Servers that change quests get a module of their own: an addon next to QuestGPS that hides the quests the server turned off, adds its quest givers and marks its own rewards. [docs/MODULES.md](docs/MODULES.md) describes the hooks.
+
 ## Building
 
 See [docs/BUILDING.md](docs/BUILDING.md) for the data build and the tests, and [docs/DATA.md](docs/DATA.md) for the database layout.
