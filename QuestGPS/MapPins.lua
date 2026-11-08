@@ -322,8 +322,17 @@ function P.Draw()
         and (s.zoomedOut or not zoomedOut)
     if d.drawn then
         P.Classified()
-        for _ in pairs(classified) do
+        d.kinds = d.kinds or {}
+        for k in pairs(d.kinds) do
+            d.kinds[k] = 0
+        end
+        for _, kind in pairs(classified) do
             d.classified = d.classified + 1
+            d.kinds[kind] = (d.kinds[kind] or 0) + 1
+        end
+        d.level, d.rewarded = NS.Player.state.level, 0
+        for _ in pairs(NS.Player.state.rewarded) do
+            d.rewarded = d.rewarded + 1
         end
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)

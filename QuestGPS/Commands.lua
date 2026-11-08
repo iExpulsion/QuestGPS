@@ -276,6 +276,15 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print(("Last map draw: map %s (%s), %d quests classified, %d objective markers, %d giver and turn-in markers, %d drawn in all, markers %s.")
             :format(tostring(d.mapId), d.mapName or "none", d.classified, d.objectives, d.givers, d.used,
                 d.drawn and "on" or "off or not on this map"))
+        local K = NS.Markers.KIND
+        local kinds = d.kinds or {}
+        NS.Print(("  for level %s, %s completed quests known; available %d, repeatable %d, low level %d, upcoming %d, ready %d, in progress %d.")
+            :format(tostring(d.level), tostring(d.rewarded), kinds[K.AVAILABLE] or 0, kinds[K.REPEATABLE] or 0,
+                kinds[K.LOW] or 0, kinds[K.UPCOMING] or 0, kinds[K.COMPLETE] or 0, kinds[K.UNFINISHED] or 0))
+        local syn = QuestGPSa server
+        if syn and syn.Ready then
+            NS.Print("  a server's quest data " .. (syn.Ready() and "is in." or "hasn't come in yet."))
+        end
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")
