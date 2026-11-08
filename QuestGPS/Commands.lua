@@ -105,6 +105,17 @@ local function Markers(arg)
     end
 end
 
+-- Holidays the calendar shows as running now, and the events QuestGPS takes them for
+local function Events()
+    NS.Events.Update()
+    local today = NS.Events.today or {}
+    NS.Print(#today == 0 and "No holidays running now." or "Holidays running now:")
+    for _, h in ipairs(today) do
+        NS.Print("  " .. h.title .. (h.events and (" (event " .. table.concat(h.events, ", ") .. ")")
+            or " |cffff6060(not matched to an event)|r"))
+    end
+end
+
 SLASH_QUESTGPS1, SLASH_QUESTGPS2 = "/qgps", "/questgps"
 SlashCmdList.QUESTGPS = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
@@ -115,9 +126,12 @@ SlashCmdList.QUESTGPS = function(msg)
         Here()
     elseif cmd == "markers" then
         Markers(arg)
+    elseif cmd == "events" then
+        Events()
     else
         NS.Print("Commands:")
         NS.Print("  /qgps here - quests you can pick up in this zone")
+        NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
         NS.Print("  /qgps markers low | unfinished | objectives - low-level quests, turn-ins for unfinished quests, objectives on or off")

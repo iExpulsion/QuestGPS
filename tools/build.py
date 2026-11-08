@@ -358,12 +358,31 @@ def main():
     wma = dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
     out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1)] for r in wma}
 
+    # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events
+    # they run. Several events can share a holiday as stages (Darkmoon Faire Building, then the Faire):
+    # the calendar shows the main one, the highest stage.
+    ge, gec = T("game_event")
+    by_holiday = collections.defaultdict(list)
+    for r in ge:
+        if r[gec["holiday"]]:
+            by_holiday[r[gec["holiday"]]].append((r[gec["holidayStage"]] or 0, r[gec["eventEntry"]]))
+    holiday_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "HolidayNames.dbc"), "is" + "x" * 16)}
+    out_holidays = []
+    for r in dbc.load(os.path.join(a.dbc, "Holidays.dbc"), "i" * 51 + "s" + "iii"):
+        stages = by_holiday.get(r[0], [])
+        top = max((s for s, _ in stages), default=0)
+        events = sorted(e for s, e in stages if s == top)
+        if events:
+            out_holidays.append([holiday_names.get(r[49], ""), r[51], events])
+    report.append("calendar holidays tied to events: %d" % len(out_holidays))
+
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
     luawrite.write_split(os.path.join(a.out, "Items.lua"), "items", out_items)
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
-                         extra={"skills": out_skills, "factions": out_factions, "maps": out_maps})
+                         extra={"skills": out_skills, "factions": out_factions, "maps": out_maps,
+                                "holidays": out_holidays})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")
