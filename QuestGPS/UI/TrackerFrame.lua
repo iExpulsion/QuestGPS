@@ -302,12 +302,7 @@ TF.CLICK_ACTIONS = {
         NS.charDB.pinned[qid] = not NS.charDB.pinned[qid] or nil
         TF.Refresh()
     end,
-    route = function(qid)
-        local option = TF.RouteOption(qid)
-        if not option.disabled then
-            option.action()
-        end
-    end,
+    route = function(qid) NS.Router.StartQuest(qid) end,
     none = function() end,
 }
 

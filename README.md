@@ -34,7 +34,8 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - Kill and collect objectives go to their densest camp, and a big objective weighs more than a single NPC. A quest is always picked up before its objectives and turned in after them.
   - **Completionist Assist** (on by default) also picks up every quest in the zone you can take, low-level ones included, and adds the follow-ups each turn-in opens, up to three steps down a chain.
   - The order stays put while you walk; it's worked out again when a stop is done, when you skip one, or when you change zones. Straight lines for now: cliffs and caves aren't walked around yet.
-  - The map on the tracker's title bar routes the zone you're in, as does `/qgps route`. For a quest in another zone on your continent, Route to Quest in its menu routes just that quest: its objectives, then its turn-in, moving on to the next zone when its part in one is done. For one in your zone, focus it. Right-click the arrow to skip a stop, or the tracker's route card to skip, plan again or stop. Focusing a quest points the arrow at it, route or not, which leads you through quests a route leaves out, such as escorts; unfocus it and the arrow goes back to the route.
+  - The map on the tracker's title bar routes the zone you're in, as does `/qgps route`. For a quest in another zone on your continent, Route to Quest in its menu routes just that quest: its objectives, then its turn-in, moving on to the next zone when its part in one is done. For one in your zone, focus it.
+  - **Flight paths**: Route to Quest flies when that's quicker than riding there. The arrow takes you to the flight master ("Fly to Thunder Bluff"), and the route goes on from where you land. It only uses flight paths your character knows, which QuestGPS learns each time you open a flight master's map: open one once per continent. `/qgps flights` lists what it knows, and the Routes page can turn this off. Boats, zeppelins and portals aren't known yet. Right-click the arrow to skip a stop, or the tracker's route card to skip, plan again or stop. Focusing a quest points the arrow at it, route or not, which leads you through quests a route leaves out, such as escorts; unfocus it and the arrow goes back to the route.
 
 Routes stay in one zone; stops in other zones are left out.
 
@@ -63,6 +64,7 @@ Routes stay in one zone; stops in other zones are left out.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 
+- `/qgps flights`: the flight paths QuestGPS knows your character has, per continent.
 - `/qgps route`: start or stop a route through this zone. `/qgps route skip` skips the next stop, `again` plans the route again from where you are, `completionist` turns Completionist Assist on or off, and `arrow` hides or shows the arrow.
 
 ## Server Modules

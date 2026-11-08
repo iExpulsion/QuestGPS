@@ -33,6 +33,7 @@ Tooltips.lua
 Sounds.lua
 Automation.lua
 Nameplates.lua
+Travel.lua
 Router.lua
 RouteView.lua
 UI\TrackerFrame.lua

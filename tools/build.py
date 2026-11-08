@@ -6,7 +6,7 @@ The record layouts are documented in docs/DATA.md; QuestGPS/Fields.lua names the
 Quest chains follow the server's own reading of the tables (ObjectMgr::LoadQuests and
 Player::CanTakeQuest), so the addon can decide availability the way the server does.
 """
-import argparse, collections, os, sys
+import argparse, collections, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths, sqlparse, dbc, luawrite, overrides, areas
 
@@ -27,6 +27,13 @@ MIN_DROP_CHANCE = 1.0
 MAX_ITEM_SOURCES = 300
 
 # Condition types QuestGPS evaluates (ConditionMgr.h). Others are kept out of the data and pass.
+UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
+# Continents with flight paths, how far a node's flight master may stand from it (yards), and taxi speed
+# (yards per second) for turning a path's length into flight time
+TAXI_MAPS = {0, 1, 530, 571}
+FLIGHT_MASTER_RANGE = 300
+TAXI_SPEED = 32
+
 CONDITIONS = {5: "REPUTATION_RANK", 7: "SKILL", 8: "QUESTREWARDED", 9: "QUESTTAKEN", 12: "ACTIVE_EVENT",
               14: "QUEST_NONE", 15: "CLASS", 16: "RACE", 28: "QUEST_COMPLETE", 47: "QUESTSTATE"}
 
@@ -416,13 +423,41 @@ def main():
             out_holidays.append([holiday_names.get(r[49], ""), r[51], events])
     report.append("calendar holidays tied to events: %d" % len(out_holidays))
 
+    # Flight paths: the client's taxi nodes on the four continents with a gryphon or wind rider for a faction
+    # (side 1 Horde, 2 Alliance, 3 both), placed on the flight master beside them when AzerothCore spawns one,
+    # and the flights between them in seconds. Quest and test nodes stay in: the addon only flies between
+    # nodes the character's own flight map lists as known.
+    flight_masters = {cid for cid, r in creature_tpl.items() if (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_FLIGHTMASTER}
+    fm_spawns = collections.defaultdict(list)
+    for r in cr:
+        if r[crc["id1"]] in flight_masters:
+            fm_spawns[r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
+    out_taxi_nodes = {}
+    for r in dbc.load(os.path.join(a.dbc, "TaxiNodes.dbc"), "iifffs" + "x" * 16 + "ii"):
+        nid, m, x, y, name, horde, alliance = r[0], r[1], r[2], r[3], r[5], r[6], r[7]
+        if m in TAXI_MAPS and (horde or alliance):
+            near = min(((math.dist((x, y), p), p) for p in fm_spawns.get(m, [])), default=None)
+            if near and near[0] <= FLIGHT_MASTER_RANGE:
+                x, y = near[1]
+            out_taxi_nodes[nid] = [m, round(x), round(y), name, (1 if horde else 0) | (2 if alliance else 0)]
+    path_points = collections.defaultdict(list)
+    for r in dbc.load(os.path.join(a.dbc, "TaxiPathNode.dbc"), "iiiifffiiii"):
+        path_points[r[1]].append((r[2], r[3], r[4], r[5], r[8]))
+    out_taxi_paths = []
+    for pid, src, dst, _ in dbc.load(os.path.join(a.dbc, "TaxiPath.dbc"), "iiii"):
+        pts = sorted(path_points.get(pid, []))
+        if src in out_taxi_nodes and dst in out_taxi_nodes and pts and {p[1] for p in pts} == {out_taxi_nodes[src][0]}:
+            length = sum(math.dist(p[2:4], q[2:4]) for p, q in zip(pts, pts[1:]))
+            out_taxi_paths += [src, dst, round(length / TAXI_SPEED + sum(p[4] for p in pts))]
+    report.append("flight nodes: %d, flights: %d" % (len(out_taxi_nodes), len(out_taxi_paths) // 3))
+
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
     luawrite.write_split(os.path.join(a.out, "Items.lua"), "items", out_items)
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
-                                "holidays": out_holidays})
+                                "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

@@ -3,8 +3,8 @@ local _, NS = ...
 -- Plans a route through one zone (the player's, or one chosen from a quest): picking quests up, doing their objectives and turning them in, in
 -- an order RouteUtils works out. RouteView.lua shows it.
 --
--- A stop is { key, kind = "pickup" | "objective" | "turnin", qid, x, y (world yards), radius, stay, after =
--- { keys of stops that come first }, label, place (the NPC or area name) }.
+-- A stop is { key, kind = "pickup" | "objective" | "turnin" | "travel", qid, x, y (world yards), radius, stay,
+-- after = { keys of stops that come first }, label, place (the NPC, area or flight master's town) }.
 
 local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
 local MK = NS.Markers.KIND
@@ -13,7 +13,7 @@ local band = bit.band
 local RT = {}
 NS.Router = RT
 
-RT.defaults = { completionist = true }
+RT.defaults = { completionist = true, flights = true }
 
 -- Objective spawns closer than this (yards) count as one camp; the densest camp is where the stop goes
 RT.CELL = 80
@@ -334,7 +334,9 @@ end
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
-    if stop.kind == "pickup" then
+    if stop.kind == "travel" then
+        done = UnitOnTaxi("player") == 1
+    elseif stop.kind == "pickup" then
         done = status ~= nil or state.rewarded[stop.qid] == true
     elseif stop.kind == "turnin" then
         done = status == nil and state.rewarded[stop.qid] == true
@@ -386,8 +388,30 @@ local function KeySet(stops, state)
     return table.concat(keys, ",")
 end
 
--- Plans again when the set of stops still to do changed (one finished, one appeared, one skipped); otherwise
--- the order stays as it is so the arrow doesn't flip while the player walks
+-- A quest route's flight to its nearest stop, when flying beats riding there: a "travel" stop at the flight
+-- master, done once the player is in the air. Nil in flight, for zone routes, or with Use Flight Paths off.
+function RT.TravelStop(stops, state, map, x, y)
+    local near, best
+    for _, s in ipairs(RT.quest and NS.db.route.flights and UnitOnTaxi("player") ~= 1 and stops or {}) do
+        local d = not RT.skipped[s.key] and not RT.IsDone(s, state) and NS.Route.Distance(x, y, s.x, s.y)
+        if d and (not best or d < best) then
+            near, best = s, d
+        end
+    end
+    local TR = NS.Travel
+    local plan = near and TR.Plan(map, x, y, near.x, near.y, TR.Side(), TR.RideSpeed(state.level or 1),
+        NS.charDB.taxi)
+    local stop
+    if plan then
+        local from = NS.Data.taxiNodes[plan.from]
+        stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = RT.quest, x = from[2],
+            y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from) }
+    end
+    return stop and not RT.skipped[stop.key] and stop or nil
+end
+
+-- Plans again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
+-- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks
 function RT.Update(force)
     local changed = false
     if RT.active then
@@ -398,7 +422,8 @@ function RT.Update(force)
         local area = mapKey and NS.Spawns.MapArea(mapKey)
         if x and area and area[1] == map then
             local stops = RT.Build(state, area, mapKey, x, y, NS.db.route, RT.quest)
-            local keys = KeySet(stops, state)
+            local travel = RT.TravelStop(stops, state, map, x, y)
+            local keys = KeySet(stops, state) .. (travel and ("," .. travel.key) or "")
             if force or keys ~= RT.keys or mapKey ~= RT.mapKey then
                 local todo = {}
                 for _, s in ipairs(stops) do
@@ -406,7 +431,11 @@ function RT.Update(force)
                         todo[#todo + 1] = s
                     end
                 end
-                RT.route, RT.keys, RT.mapKey, RT.area = RT.Order(todo, x, y), keys, mapKey, area
+                local route = RT.Order(todo, x, y)
+                if travel then
+                    table.insert(route, 1, travel)
+                end
+                RT.route, RT.keys, RT.mapKey, RT.area = route, keys, mapKey, area
                 changed = true
             end
         end
@@ -563,3 +592,6 @@ end
 NS.On("QGPS_STATE_CHANGED", function() RT.RefreshLabels(NS.Player.state) end)
 NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
+-- Taking off drops the flight from the route, landing plans the rest from where the flight ended
+NS.On("PLAYER_CONTROL_LOST", RT.Soon)
+NS.On("PLAYER_CONTROL_GAINED", RT.Soon)

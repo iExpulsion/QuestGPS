@@ -85,6 +85,10 @@ function StaticPopup_Show(which, text) LAST_POPUP = { which, text } end
 function InterfaceOptions_AddCategory(panel) OPTIONS_PANEL = panel end
 function HideUIPanel() end
 function PlaySound() end
+-- flight paths: on the ground, an Alliance character, no flight map open
+function UnitOnTaxi() return nil end
+function UnitFactionGroup() return "Alliance", "Alliance" end
+function NumTaxiNodes() return 0 end
 -- given a file path, the thumb is a texture of its own, as in the client
 FrameMethods.SetThumbTexture = function(self, tex)
     self.thumb_ = type(tex) == "table" and tex or self:CreateTexture()

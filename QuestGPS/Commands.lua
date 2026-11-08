@@ -188,6 +188,21 @@ local function Route(arg)
     end
 end
 
+-- How many flight paths QuestGPS knows the character has, per continent
+local CONTINENT_NAMES = { [0] = "Eastern Kingdoms", [1] = "Kalimdor", [530] = "Outland", [571] = "Northrend" }
+local function Flights()
+    local counts = NS.Travel.KnownCounts()
+    local any = false
+    for _, map in ipairs({ 0, 1, 530, 571 }) do
+        if counts[map] then
+            any = true
+            NS.Print(("  %s: %d known"):format(CONTINENT_NAMES[map], counts[map]))
+        end
+    end
+    NS.Print(any and "Open a flight master's map to update these." or
+        "No flight paths learned yet: open any flight master's map once per continent.")
+end
+
 -- Holidays the calendar shows as running now, and the events QuestGPS takes them for
 local function Events()
     NS.Events.Update()
@@ -269,6 +284,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Tracker(arg)
     elseif cmd == "route" then
         Route(arg)
+    elseif cmd == "flights" then
+        Flights()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
     elseif cmd == "debug" and arg == "map" then
@@ -296,6 +313,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
         NS.Print("  /qgps tracker - the quest tracker on or off; /qgps tracker help for its settings")
         NS.Print("  /qgps route - start or stop a route through this zone; /qgps route help for more")
+        NS.Print("  /qgps flights - the flight paths QuestGPS knows you have")
         NS.Print("  /qgps why <quest ID or name> - whether you can take a quest, and if not, why")
         NS.Print("  /qgps markers - map markers on or off")
         NS.Print("  /qgps markers low | unfinished | objectives | minimap - low-level quests, turn-ins for unfinished quests, objectives, minimap markers on or off")

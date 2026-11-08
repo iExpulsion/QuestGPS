@@ -170,7 +170,7 @@ local CLICK_CHOICES = {
     { value = "map", text = "Show on Map" },
     { value = "log", text = "Open in Quest Log" },
     { value = "pin", text = "Pin or Unpin" },
-    { value = "route", text = "Route Its Zone" },
+    { value = "route", text = "Route to Quest" },
     { value = "none", text = "Nothing" },
 }
 
@@ -350,6 +350,14 @@ O.PAGES = {
             Check("Completionist Assist",
                 "Routes also pick up every quest in the zone you can take, and the follow-ups they open.", Route,
                 "completionist", function()
+                    if NS.Router.active then
+                        NS.Router.Update(true)
+                    end
+                end),
+            Check("Use Flight Paths",
+                "Route to Quest flies when that's quicker than riding there, between flight paths your character "
+                    .. "knows. Open any flight master's map once per continent so QuestGPS learns them.", Route,
+                "flights", function()
                     if NS.Router.active then
                         NS.Router.Update(true)
                     end
