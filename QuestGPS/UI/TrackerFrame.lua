@@ -407,7 +407,8 @@ local function ItemButton(i)
     local b = itemButtons[i]
     if not b then
         b = CreateFrame("Button", "QuestGPSTrackerItem" .. i, UIParent, "SecureActionButtonTemplate")
-        b:SetFrameStrata("MEDIUM")
+        b:SetFrameStrata("LOW")
+        b:SetFrameLevel(frame:GetFrameLevel() + 10)
         b:SetSize(ITEM_SIZE, ITEM_SIZE)
         b:SetAttribute("type", "item")
         b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -588,7 +589,7 @@ end
 
 function TF.Build()
     frame = CreateFrame("Frame", "QuestGPSTracker", UIParent)
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("LOW")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     PlaceFrame()
