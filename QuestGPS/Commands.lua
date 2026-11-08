@@ -66,7 +66,7 @@ local function Here()
         end
     end
     table.sort(names)
-    NS.Print(("%d quests to pick up here."):format(#names))
+    NS.Print(#names == 1 and "1 quest to pick up here." or ("%d quests to pick up here."):format(#names))
     for i = 1, math.min(#names, 20) do
         NS.Print("  " .. names[i])
     end

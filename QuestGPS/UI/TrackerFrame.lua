@@ -149,7 +149,7 @@ function TF.AddMenuOption(fn)
     TF.menuHooks[#TF.menuHooks + 1] = fn
 end
 
--- Stop Route while one runs; otherwise a route through the quest's zone, named, and greyed out when that zone
+-- Stop Route while one runs; otherwise a route through the quest's zone, named, and grayed out when that zone
 -- is on another continent
 function TF.RouteOption(qid)
     local RT = NS.Router
@@ -318,7 +318,7 @@ local function DrawCard(card, r)
     if r.done then
         card.title:SetText("Route Done")
         card.distance:SetText("")
-        card.where:SetText("Right-click to plan again or stop")
+        card.where:SetText("Right-Click to Plan Again or Stop")
         card.later:SetText("")
     else
         card.title:SetText(r.text)
@@ -618,7 +618,7 @@ function TF.Build()
     minimize = S.Button(bar, "-", "ghost", 20, function()
         Settings().minimized = not Settings().minimized
         TF.Refresh()
-    end, "Minimize or expand the tracker")
+    end, "Minimize or expand the tracker.")
     minimize:SetHeight(TITLE_H - 4)
     minimize:SetPoint("RIGHT", -2, 0)
     local gear = CreateFrame("Button", nil, bar)

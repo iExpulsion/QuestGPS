@@ -153,7 +153,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local key = "a" .. qid .. ":" .. slot
                 covered[slot] = true
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
-                    after = after, label = "Objective area", place = q[Q.NAME], slot = slot }
+                    after = after, label = "Objective Area", place = q[Q.NAME], slot = slot }
                 keys[#keys + 1] = key
             end
         end
@@ -177,7 +177,7 @@ local function TurnInStop(stops, qid, area, events, near, after)
         local x, y = Nearest(pts, near[1], near[2])
         key = "t" .. qid
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Turn in " .. q[Q.NAME], place = name }
+            label = "Turn In " .. q[Q.NAME], place = name }
     end
     return key
 end
@@ -200,12 +200,12 @@ local function PickupStop(stops, qid, area, events, px, py, after)
         local x, y = Nearest(pts, px, py)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Pick up " .. q[Q.NAME], place = name }
+            label = "Pick Up " .. q[Q.NAME], place = name }
     end
     return key
 end
 
-local function Centre(stops, keys, fallback)
+local function Center(stops, keys, fallback)
     local sx, sy, n = 0, 0, 0
     local byKey = {}
     for _, s in ipairs(stops) do byKey[s.key] = s end
@@ -224,7 +224,7 @@ local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
         local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, { pickup })
         local afterAll = { pickup }
         for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
-        turnIn = TurnInStop(stops, qid, area, state.events, Centre(stops, objectives, { px, py }), afterAll)
+        turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), afterAll)
     end
     return pickup, turnIn
 end
@@ -257,7 +257,7 @@ function RT.Build(state, area, mapKey, px, py, opts)
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
                 local objectives = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
-                TurnInStop(stops, qid, area, state.events, Centre(stops, objectives, { px, py }), objectives)
+                TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), objectives)
             elseif status == STATUS.COMPLETE then
                 TurnInStop(stops, qid, area, state.events, { px, py }, nil)
             end

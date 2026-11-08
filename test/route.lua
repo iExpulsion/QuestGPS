@@ -185,7 +185,7 @@ end
 check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
 
 -- A quest's menu routes the zone where it goes next: Elwynn's own quest says This Zone, a Westfall quest names
--- Westfall, and one in Durotar is greyed out as another continent
+-- Westfall, and one in Durotar is grayed out as another continent
 RT.Stop()
 st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
 st.objectives, st.readAt = {}, 200

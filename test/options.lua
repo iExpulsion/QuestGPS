@@ -1,5 +1,5 @@
 -- The options window: /qgps opens it on its first page, each kind of control writes its setting and the page
--- follows, markers' sub-options grey out while markers are off, buttons reset positions, and the theme picker saves
+-- follows, markers' sub-options gray out while markers are off, buttons reset positions, and the theme picker saves
 -- the skin and offers a reload
 
 NS.Fire("ADDON_LOADED", "QuestGPS")
@@ -33,7 +33,7 @@ end
 check("all pages, all tooltips", tips)
 check("only the open page shows", O.Page("routes").shown == true and O.Page("general").shown == false)
 
--- Turning markers off writes the setting and greys out the options under it
+-- Turning markers off writes the setting and grays out the options under it
 O.Open("markers")
 local markers = O.Page("markers")
 local show, minimap = Row(markers, "Show Markers").control, Row(markers, "Minimap Markers").control

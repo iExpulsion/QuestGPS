@@ -97,13 +97,13 @@ local function TurnInName(q)
 end
 
 -- The quest's lines under its title. doneAt remembers when each objective was first seen done, so a done
--- line stays (greyed) for `fade` seconds and then goes.
+-- line stays (grayed) for `fade` seconds and then goes.
 local function QuestLines(rows, state, qid, now, doneAt, fade)
     local status = state.log[qid]
     local q = NS.Data.quests[qid]
     if status == STATUS.COMPLETE then
         local name = q and TurnInName(q)
-        rows[#rows + 1] = { kind = "objective", qid = qid, text = name and ("Turn in to " .. name) or "Ready to turn in",
+        rows[#rows + 1] = { kind = "objective", qid = qid, text = name and ("Turn In to " .. name) or "Ready to Turn In",
             turnIn = true }
     elseif status == STATUS.FAILED then
         rows[#rows + 1] = { kind = "objective", qid = qid, text = "Failed", failed = true }

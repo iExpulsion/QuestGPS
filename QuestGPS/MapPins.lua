@@ -25,14 +25,14 @@ local NOTE = {
 }
 
 -- Tooltip colors per marker kind, as hex: the quest's name, then its note
-local GOLD, WHITE, GREY, BLUE, RED, GREEN = "ffd100", "ffffff", "9d9d9d", "6fb7ff", "ff6b5e", "5fe36a"
+local GOLD, WHITE, GRAY, BLUE, RED, GREEN = "ffd100", "ffffff", "9d9d9d", "6fb7ff", "ff6b5e", "5fe36a"
 local KIND_COLOR = {
     [K.COMPLETE] = { GOLD, GREEN },
-    [K.AVAILABLE] = { WHITE, GREY },
+    [K.AVAILABLE] = { WHITE, GRAY },
     [K.REPEATABLE] = { BLUE, BLUE },
-    [K.LOW] = { GREY, GREY },
+    [K.LOW] = { GRAY, GRAY },
     [K.UPCOMING] = { RED, RED },
-    [K.UNFINISHED] = { GREY, GREY },
+    [K.UNFINISHED] = { GRAY, GRAY },
 }
 
 local function Hex(r, g, b)

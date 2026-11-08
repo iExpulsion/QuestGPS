@@ -58,9 +58,9 @@ for _, r in ipairs(rows) do
         turnIn = r
     end
 end
-check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn in to Marshal McBride", turnIn and turnIn.text)
+check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn In to Marshal McBride", turnIn and turnIn.text)
 
--- A done objective stays greyed for the fade time, then goes
+-- A done objective stays grayed for the fade time, then goes
 local doneAt = {}
 local function HasMeatLine(now)
     for _, r in ipairs(T.Rows(st, Opts({ now = now, doneAt = doneAt }))) do
@@ -102,10 +102,10 @@ check("objective without count", plainLine.text == "Explore the mine" and plainL
 st.objectives[18][1].text = "Red Burlap Bandana: 4/12"
 -- A route is one card on top: the next stop with its place and distance, the stops left, and the next two after it
 local routed = T.Rows(st, Opts({ route = { left = 8, stops = {
-    { label = "Turn in Seek Out Tabetha", place = "Tabetha", distance = 256 },
-    { label = "Pick up Raze Direhorn Post!" }, { label = "East Tent" } } } }))
+    { label = "Turn In Seek Out Tabetha", place = "Tabetha", distance = 256 },
+    { label = "Pick Up Raze Direhorn Post!" }, { label = "East Tent" } } } }))
 local card = routed[1]
-check("route card", card.kind == "route" and card.text == "Turn in Seek Out Tabetha" and card.place == "Tabetha"
+check("route card", card.kind == "route" and card.text == "Turn In Seek Out Tabetha" and card.place == "Tabetha"
     and card.left == 8 and #card.later == 2 and routed[2].kind == "header")
 check("route done card", T.Rows(st, Opts({ route = { left = 0, stops = {} } }))[1].done == true)
 

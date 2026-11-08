@@ -57,7 +57,7 @@ function RV.Target(state, x, y, map)
         end
         local entry = state.entries[qid]
         if bx then
-            t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "turn-in" or nil,
+            t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "Turn-In" or nil,
                 nil, nil, nil)
         end
     end
@@ -67,8 +67,9 @@ end
 local function ArrowText(t, dist)
     local hint = ""
     if t.left then
-        hint = (t.place and t.stop and t.stop.kind ~= "objective") and ("at " .. t.place) or ""
-        hint = hint .. (hint ~= "" and "  " or "") .. ("|cffaaaaaa%d left|r"):format(t.left)
+        hint = (t.place and t.stop and t.stop.kind ~= "objective") and ("At " .. t.place) or ""
+        hint = hint .. (hint ~= "" and "  ·  " or "")
+            .. (t.left == 1 and "|cffaaaaaa1 Stop Left|r" or ("|cffaaaaaa%d Stops Left|r"):format(t.left))
     elseif t.place then
         hint = t.place
     end
@@ -95,7 +96,7 @@ local function Tick(_, elapsed)
             arrow:Idle()
             if not shownDone then
                 shownDone, shownTitle = true, nil
-                arrow:SetText("Route done", "", "Right-click to stop")
+                arrow:SetText("Route Done", "", "Right-Click to Stop")
             end
         elseif px then
             local facing = GetPlayerFacing() or 0
@@ -277,9 +278,9 @@ NS.On("PLAYER_LOGIN", function()
         onTooltip = function(tip)
             tip:AddLine("QuestGPS")
             if RT.active then
-                tip:AddLine("Right-click: skip this stop", 1, 1, 1)
+                tip:AddLine("Right-click to skip this stop.", 1, 1, 1)
             else
-                tip:AddLine("Right-click: stop pointing at this quest", 1, 1, 1)
+                tip:AddLine("Right-click to stop pointing at this quest.", 1, 1, 1)
             end
             tip:AddLine("Drag to move.", 0.8, 0.8, 0.8)
         end,
