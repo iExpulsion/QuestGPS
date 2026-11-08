@@ -80,10 +80,13 @@ end
 -- The bar the player sees, which the icon is placed against: ElvUI draws its own (plate.UnitFrame.Health) in
 -- place of the plate's, smaller than the plate frame. Looked up each time, since ElvUI may set up its frame after
 -- QuestGPS takes the plate on.
+-- Blizzard's border art reaches this far past its health bar's edges; ElvUI's bar has none outside it
+local BLIZZARD_BORDER = 5
+
 local function VisibleBar(plate)
     local elv = rawget(plate, "UnitFrame")
     local health = type(elv) == "table" and rawget(elv, "Health")
-    return health or plate.qgpsBar
+    return health or plate.qgpsBar, health and 0 or BLIZZARD_BORDER
 end
 
 local plates = {}
@@ -113,7 +116,11 @@ function NP.Update(plate)
         m:SetSize(size, size)
         local a = NP.ANCHORS[s.anchor] or NP.ANCHORS.belowRight
         m:ClearAllPoints()
-        m:SetPoint(a[1], VisibleBar(plate), a[2], a[3] + s.x, a[4] + s.y)
+        -- the anchor's nudge points away from the bar; the border adds to it the same way
+        local bar, border = VisibleBar(plate)
+        local bx = a[3] == 0 and 0 or (a[3] > 0 and border or -border)
+        local by = a[4] == 0 and 0 or (a[4] > 0 and border or -border)
+        m:SetPoint(a[1], bar, a[2], a[3] + bx + s.x, a[4] + by + s.y)
         -- the count goes on the icon's inner side, so at the bar's right end it stays under the bar
         m.text:ClearAllPoints()
         if a[1] == "TOPRIGHT" then

@@ -44,7 +44,8 @@ check("kill icon", kobold.qgpsMark and kobold.qgpsMark.shown == true)
 local placed
 kobold.qgpsMark.SetPoint = function(_, ...) placed = { ... } end
 NP.Refresh()
-check("below right", placed[1] == "TOPRIGHT" and placed[2] == kobold.bar and placed[3] == "BOTTOMRIGHT")
+check("below right", placed[1] == "TOPRIGHT" and placed[2] == kobold.bar and placed[3] == "BOTTOMRIGHT"
+    and placed[5] == -7, placed[5])
 NS.db.nameplates.anchor = "above"
 NP.Refresh()
 check("above", placed[1] == "BOTTOM" and placed[3] == "TOP")
@@ -53,7 +54,8 @@ NS.db.nameplates.anchor = "belowRight"
 local elvBar = CreateFrame()
 rawset(kobold, "UnitFrame", { Health = elvBar })
 NP.Refresh()
-check("elvui bar", placed[2] == elvBar)
+-- ...right under it, as it has no border outside the bar
+check("elvui bar", placed[2] == elvBar and placed[5] == -2)
 rawset(kobold, "UnitFrame", nil)
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
 -- The count shows when turned on; with Only on Your Target, only once there's a target
