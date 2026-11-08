@@ -553,13 +553,33 @@ end
 
 ------------------------------------------------------------------------ events
 
+-- Whether the once-a-second refresh would change anything: the player moved (distances), a quest is timed, or a
+-- finished line is still fading out. Events refresh the rest, so standing still makes no garbage.
+local tickedX, tickedY
+local NONE = {}
+function TF.NeedsTick()
+    local x, y = NS.Position.Player()
+    local needed = x ~= tickedX or y ~= tickedY
+    tickedX, tickedY = x, y
+    for _, entry in pairs(not needed and NS.Player.state.entries or NONE) do
+        needed = needed or entry.timeLeft ~= nil
+    end
+    local now, fade = GetTime(), Settings().fade + 1
+    for _, at in pairs(doneAt) do
+        needed = needed or now - at < fade
+    end
+    return needed
+end
+
 local sinceTick = 0
 local ticker = CreateFrame("Frame")
 ticker:SetScript("OnUpdate", function(_, elapsed)
     sinceTick = sinceTick + elapsed
     if sinceTick >= 1 then
         sinceTick = 0
-        TF.Refresh()
+        if TF.NeedsTick() then
+            TF.Refresh()
+        end
     end
 end)
 

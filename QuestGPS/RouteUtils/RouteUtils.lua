@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.1.0. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.1.0-1-g6ed2fa7. Change it there, then run tools/sync_route.py.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
 -- copy (RouteUtils/RouteUtils.lua and RouteUtils/Media) and reads it as NS.Route from its addon table.
@@ -274,19 +274,22 @@ function R.NewMinimapPath(color)
 	local dots = R.Pool(frame, R.MEDIA .. "Dot", "ARTWORK")
 	local col = color or { 1, 0.82, 0.1 }
 	local path = { frame = frame }
+	-- Draw can run every frame: the dot callback is made once and reads the view from these, so it makes no garbage
+	local vx, vy, vscale, vradius, vsquare, vc, vs
+	local function mark(x, y)
+		local sx, sy = R.MinimapScreen(vx, vy, x, y, vscale, vc, vs)
+		if R.MinimapInside(sx, sy, vradius, 3, vsquare) then
+			local t = dots:Get()
+			t:SetSize(5, 5)
+			t:SetVertexColor(col[1], col[2], col[3], 1)
+			t:SetPoint("CENTER", frame, "CENTER", sx, sy)
+		end
+	end
 	function path:Draw(px, py, facing, pts, n)
-		local scale, radius, square, c, s = R.MinimapView(frame, facing)
-		local diameter = 2 * radius / scale
+		vscale, vradius, vsquare, vc, vs = R.MinimapView(frame, facing)
+		vx, vy = px, py
 		dots:Begin()
-		R.Sample(pts, n, 7 / scale, diameter, function(x, y)
-			local sx, sy = R.MinimapScreen(px, py, x, y, scale, c, s)
-			if R.MinimapInside(sx, sy, radius, 3, square) then
-				local t = dots:Get()
-				t:SetSize(5, 5)
-				t:SetVertexColor(col[1], col[2], col[3], 1)
-				t:SetPoint("CENTER", frame, "CENTER", sx, sy)
-			end
-		end)
+		R.Sample(pts, n, 7 / vscale, 2 * vradius / vscale, mark)
 		dots:Finish()
 	end
 	function path:Clear()

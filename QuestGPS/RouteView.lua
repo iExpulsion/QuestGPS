@@ -16,7 +16,15 @@ local arrow, minimapPath, mapPath
 local px, py, pmap, pkey
 local target
 
--- What the arrow points at now: { x, y, radius, title, place, left } or nil
+-- The arrow asks five times a second, so its answer is one table, filled again each time
+local found = {}
+local function Found(x, y, radius, title, place, left, stop, done)
+    found.x, found.y, found.radius, found.title, found.place = x, y, radius, title, place
+    found.left, found.stop, found.done = left, stop, done
+    return found
+end
+
+-- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
 function RV.Target(state, x, y, map)
     local t
     if RT.active then
@@ -33,10 +41,9 @@ function RV.Target(state, x, y, map)
                     end
                 end
             end
-            t = { x = tx, y = ty, radius = s.kind == "objective" and 10 or s.radius, title = s.label, place = s.place,
-                left = left, stop = s }
+            t = Found(tx, ty, s.kind == "objective" and 10 or s.radius, s.label, s.place, left, s, nil)
         else
-            t = { done = true }
+            t = Found(nil, nil, nil, nil, nil, nil, nil, true)
         end
     elseif NS.Tracker.focus and map then
         local qid = NS.Tracker.focus
@@ -50,8 +57,8 @@ function RV.Target(state, x, y, map)
         end
         local entry = state.entries[qid]
         if bx then
-            t = { x = bx, y = by, radius = 10, title = entry and entry.title or "",
-                place = state.log[qid] == STATUS.COMPLETE and "turn-in" or nil }
+            t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "turn-in" or nil,
+                nil, nil, nil)
         end
     end
     return t
@@ -68,9 +75,12 @@ local function ArrowText(t, dist)
     return t.title, R.FormatDistance(dist), hint
 end
 
+-- This runs every frame, so it makes no garbage: the arrow's text is only written again when what it says changes
+-- (the target, or the distance it shows), and the route's minimap dots only when the player or the stops moved.
 local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
 local drawnX, drawnY, drawnFacing, drawnCount
+local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
@@ -83,29 +93,43 @@ local function Tick(_, elapsed)
         arrow:Show()
         if target.done then
             arrow:Idle()
-            arrow:SetText("Route done", "", "Right-click to stop")
+            if not shownDone then
+                shownDone, shownTitle = true, nil
+                arrow:SetText("Route done", "", "Right-click to stop")
+            end
         elseif px then
             local facing = GetPlayerFacing() or 0
             local dist = R.Distance(px, py, target.x, target.y)
             arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
-            arrow:SetText(ArrowText(target, dist))
+            local yards = dist >= 1000 and math.floor(dist / 100) * 100 or math.floor(dist)
+            if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
+                or target.left ~= shownLeft or target.stop ~= shownStop then
+                shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
+                shownLeft, shownStop = target.left, target.stop
+                arrow:SetText(ArrowText(target, dist))
+            end
         end
     else
         arrow:Hide()
+        shownTitle, shownDone = nil, false
     end
     local pts = pathPoints
     if sinceMinimap >= 0.1 then
         sinceMinimap = 0
-        pathCount, drawnCount = 0, nil
+        local count, changed = 0, false
         if RT.active and px and NS.db.markers.minimap then
-            pathCount = 2
+            count = 2
             local state, shown = NS.Player.state, 0
             for _, s in ipairs(RT.route) do
                 if shown < MINIMAP_STOPS and not RT.skipped[s.key] and not RT.IsDone(s, state) then
                     shown = shown + 1
-                    pts[pathCount + 1], pts[pathCount + 2], pathCount = s.x, s.y, pathCount + 2
+                    changed = changed or pts[count + 1] ~= s.x or pts[count + 2] ~= s.y
+                    pts[count + 1], pts[count + 2], count = s.x, s.y, count + 2
                 end
             end
+        end
+        if changed or count ~= pathCount then
+            pathCount, drawnCount = count, nil
         end
     end
     local facing = GetPlayerFacing() or 0

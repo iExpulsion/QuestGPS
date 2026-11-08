@@ -1,0 +1,106 @@
+-- Garbage made by the code that runs on timers while the character stands still: the minimap's and the arrow's
+-- every-frame updates must make none, and the tracker's once-a-second refresh as little as it can
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local RT, S = NS.Router, NS.STATUS
+local KEY = 31
+local elwynn = NS.Spawns.MapArea(KEY)
+local zx, zy = NS.Spawns.ToZone(elwynn, -8933, -136)
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+function GetQuestGreenRange() return 5 end
+function UnitRace() return "Human", "Human" end
+function UnitClass() return "Warrior", "WARRIOR" end
+function UnitLevel() return 1 end
+function GetNumQuestLogEntries() return 0 end
+function GetQuestTimers() end
+function GetTime() return 100 end
+function GetNumSkillLines() return 0 end
+function GetFactionInfoByID() end
+function QueryQuestsCompleted() end
+function GetQuestResetTime() return 3600 end
+function time() return os.time() end
+function OpenCalendar() end
+function GetRealZoneText() return "Elwynn Forest" end
+function GetPlayerFacing() return 0 end
+function GetCVar() return "0" end
+function GetMinimapShape() return "ROUND" end
+Minimap.GetZoom = function() return 0 end
+Minimap.GetWidth = function() return 140 end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+function InCombatLockdown() return false end
+function GetQuestLogSpecialItemInfo() end
+WorldMapFrame = CreateFrame()
+WorldMapFrame:Hide()
+WorldMapButton = CreateFrame()
+WatchFrame = CreateFrame()
+GameTooltip, ItemRefTooltip, WorldMapTooltip = CreateFrame(), CreateFrame(), CreateFrame()
+NS.Fire("PLAYER_LOGIN")
+local st = NS.Player.state
+st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
+st.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" } }
+st.order = { 7 }
+st.readAt = 1
+NS.MapPins.Invalidate()
+
+-- KB of garbage `fn` makes over `n` calls, after as many calls again to warm caches and make pooled frames
+local function Garbage(fn, n)
+    for _ = 1, n do
+        fn()
+    end
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for _ = 1, n do
+        fn()
+    end
+    local made = collectgarbage("count") - before
+    collectgarbage("restart")
+    return made
+end
+
+local FRAME = 1 / 60
+-- A minute of frames: the minimap markers
+local minimap = Garbage(function() NS.Minimap.Tick(nil, FRAME) end, 3600)
+check("minimap makes none", minimap < 1, ("%.1f KB/min"):format(minimap))
+-- The arrow pointing at the focused quest, and with a route on, the route's minimap dots
+NS.Tracker.SetFocus(7)
+local arrow = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
+check("arrow makes none", arrow < 1, ("%.1f KB/min"):format(arrow))
+RT.Start()
+local route = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
+check("route makes none", route < 1, ("%.1f KB/min"):format(route))
+-- A minute of the tracker's once-a-second tick: standing still with no timed quest or fading line, it skips the
+-- refresh
+local TF = NS.TrackerFrame
+local tracker = Garbage(function()
+    if TF.NeedsTick() then
+        TF.Refresh()
+    end
+end, 60)
+check("tracker idle makes none", tracker < 1, ("%.1f KB/min"):format(tracker))
+-- Moving, or a timed quest, still refreshes it
+check("tick when timed", (function()
+    st.entries[7].timeLeft = 300
+    local needed = TF.NeedsTick()
+    st.entries[7].timeLeft = nil
+    return needed
+end)())
+
+-- Walking: the minimap markers and the route's dots move every frame and still make none (the arrow's distance
+-- text changes as it goes, which is the one thing that has to)
+local step = 0
+function GetPlayerMapPosition()
+    step = step + 1
+    return zx + (step % 200) * 0.00002, zy
+end
+local walkMinimap = Garbage(function() NS.Minimap.Tick(nil, FRAME) end, 3600)
+check("walking minimap makes none", walkMinimap < 1, ("%.1f KB/min"):format(walkMinimap))
+NS.db.routeView.arrow = false
+local walkDots = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
+check("walking route dots make none", walkDots < 1, ("%.1f KB/min"):format(walkDots))
+NS.db.routeView.arrow = true
