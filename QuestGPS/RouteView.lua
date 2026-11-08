@@ -11,6 +11,8 @@ NS.RouteView = RV
 
 RV.defaults = { arrow = true }
 local MINIMAP_STOPS = 4
+-- Yards within which the arrow turns to an objective's nearest target even outside its camp
+RV.NEAR_TARGET = 120
 
 local arrow, minimapPath, mapPath
 local px, py, pmap, pkey
@@ -31,15 +33,17 @@ function RV.Target(state, x, y, map)
         local s, left = RT.Next()
         if s then
             local tx, ty = s.x, s.y
-            -- inside a camp, point at the nearest of its spawns
-            if s.points and R.Distance(x, y, s.x, s.y) < s.radius + 40 then
-                local best
-                for i = 1, #s.points, 2 do
-                    local d = R.Distance(x, y, s.points[i], s.points[i + 1])
-                    if not best or d < best then
-                        best, tx, ty = d, s.points[i], s.points[i + 1]
-                    end
+            -- inside a camp, or with one of its targets close by on the way there, point at the nearest target
+            -- rather than the camp's middle
+            local best, bx, by
+            for i = 1, s.points and #s.points or 0, 2 do
+                local d = R.Distance(x, y, s.points[i], s.points[i + 1])
+                if not best or d < best then
+                    best, bx, by = d, s.points[i], s.points[i + 1]
                 end
+            end
+            if best and (best < RV.NEAR_TARGET or R.Distance(x, y, s.x, s.y) < s.radius + 40) then
+                tx, ty = bx, by
             end
             t = Found(tx, ty, s.kind == "objective" and 10 or s.radius, s.label, s.place, left, s, nil)
         else

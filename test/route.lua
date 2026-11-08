@@ -240,3 +240,19 @@ labelState.objectives[7][1].text = "Kobold Vermin slain: 3/8"
 RT.RefreshLabels(labelState)
 check("label follows count", RT.route[1].label == "Kobold Vermin slain: 3/8", RT.route[1].label)
 RT.active, RT.route = false, {}
+
+-- The arrow points at an objective's camp from afar, at its nearest target once one is within 120 yards even
+-- outside the camp, and at the nearest target inside the camp
+local RV = NS.RouteView
+local next = RT.Next
+local camp = { key = "o99:1", kind = "objective", x = 0, y = 0, radius = 40, label = "Camp",
+    points = { 0, 0, 10, 10, 300, 0 } }
+RT.Next = function() return camp, 3 end
+RT.active = true
+local far = RV.Target(st, 1000, 1000, 0)
+check("far: camp middle", far.x == 0 and far.y == 0)
+local near = RV.Target(st, 380, 0, 0)
+check("target close by", near.x == 300 and near.y == 0, near.x .. "," .. near.y)
+local inside = RV.Target(st, 12, 12, 0)
+check("inside: nearest target", inside.x == 10 and inside.y == 10)
+RT.Next, RT.active = next, false
