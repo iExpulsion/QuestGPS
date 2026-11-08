@@ -391,16 +391,34 @@ local function SavePosition()
     Settings().point = { point, relPoint, x, y }
 end
 
+local function PlaceFrame()
+    local p = Settings().point or { "TOPRIGHT", "TOPRIGHT", -80, -230 }
+    frame:ClearAllPoints()
+    frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+end
+
+function TF.ResetPosition()
+    Settings().point = nil
+    if frame then
+        PlaceFrame()
+    end
+end
+
+function TF.ApplyOpacity()
+    if frame then
+        local c = C.window
+        frame:SetBackdropColor(c[1], c[2], c[3], Settings().opacity)
+    end
+end
+
 function TF.Build()
-    local s = Settings()
     frame = CreateFrame("Frame", "QuestGPSTracker", UIParent)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
-    local p = s.point or { "TOPRIGHT", "TOPRIGHT", -80, -230 }
-    frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-    local c = C.window
-    S.Panel(frame, { c[1], c[2], c[3], s.opacity }, nil)
+    PlaceFrame()
+    S.Panel(frame, C.window, nil)
+    TF.ApplyOpacity()
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
 
@@ -427,8 +445,31 @@ function TF.Build()
     end, "Minimize or expand the tracker")
     minimize:SetHeight(TITLE_H - 4)
     minimize:SetPoint("RIGHT", -2, 0)
+    local gear = CreateFrame("Button", nil, bar)
+    gear:SetSize(14, 14)
+    gear:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
+    gear.icon = gear:CreateTexture(nil, "ARTWORK")
+    gear.icon:SetAllPoints()
+    gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+    gear.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    gear.icon:SetDesaturated(true)
+    gear.icon:SetVertexColor(unpack(C.muted))
+    gear:SetScript("OnClick", function() NS.Options.Toggle() end)
+    gear:SetScript("OnEnter", function(self)
+        self.icon:SetDesaturated(false)
+        self.icon:SetVertexColor(1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("QuestGPS Options")
+        GameTooltip:Show()
+    end)
+    gear:SetScript("OnLeave", function(self)
+        self.icon:SetDesaturated(true)
+        self.icon:SetVertexColor(unpack(C.muted))
+        GameTooltip:Hide()
+    end)
+    TF.gear = gear
     count = S.Text(bar, "small", C.muted)
-    count:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
+    count:SetPoint("RIGHT", gear, "LEFT", -4, 0)
 
     menu = CreateFrame("Frame", nil, frame)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")

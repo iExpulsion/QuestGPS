@@ -268,6 +268,15 @@ NS.On("PLAYER_LOGIN", function()
     RV.Tick = Tick
 end)
 
+-- Puts the arrow back at its default place, bottom center
+function RV.ResetArrow()
+    NS.db.routeView.position = nil
+    if arrow then
+        arrow:ClearAllPoints()
+        arrow:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 310)
+    end
+end
+
 NS.On("QGPS_ROUTE_CHANGED", function()
     sincePosition = 1
     if WorldMapFrame:IsShown() and mapPath then

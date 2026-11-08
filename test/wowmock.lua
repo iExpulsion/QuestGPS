@@ -62,6 +62,16 @@ function MouseIsOver() return false end
 function GetAddOnMetadata() return "test" end
 function hooksecurefunc() end
 SlashCmdList = {}
+-- what the options window and the theme picker touch
+StaticPopupDialogs, UISpecialFrames = {}, {}
+tinsert = table.insert
+function StaticPopup_Show(which, text) LAST_POPUP = { which, text } end
+function InterfaceOptions_AddCategory(panel) OPTIONS_PANEL = panel end
+function HideUIPanel() end
+function PlaySound() end
+FrameMethods.SetThumbTexture = function(self, tex) self.thumb_ = tex end
+FrameMethods.GetThumbTexture = function(self) return rawget(self, "thumb_") end
+FrameMethods.GetEffectiveScale = function() return 1 end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) print(msg) end }
 
 -- Results the tests check: "name<TAB>true/false"; a false line makes run.py fail

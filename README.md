@@ -35,8 +35,12 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 
 Routes stay in one zone; stops in other zones are left out.
 
+- **Options window**, opened with `/qgps`, the gear on the tracker's title bar, or Interface → AddOns → QuestGPS. Its pages are General (the theme: Material, Classic or Cognac, after a reload; and quest lines on tooltips), Map Markers, Tracker and Routes. Changes apply as you make them, and every setting explains itself on hover.
+
 ## Commands
 
+- `/qgps`: the options window.
+- `/qgps help`: the list of commands.
 - `/qgps here`: the quests you can pick up in the zone you're in.
 - `/qgps why <quest ID or name>`: whether you can take a quest, and if not, why.
 - `/qgps events`: the holidays running now, and the events QuestGPS takes them for.
@@ -55,4 +59,4 @@ See [docs/BUILDING.md](docs/BUILDING.md) for the data build and the tests, and [
 
 ## License
 
-GPL-2.0. The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0) and the 3.3.5a client. `QuestGPS/UI/Style.lua` is [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT.
+GPL-2.0. The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0) and the 3.3.5a client. `QuestGPS/UI/Style.lua` and its skins are [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT. The Cognac art in `QuestGPS/UI/Skins/Cognac` is from [AttuneNext](https://github.com/speedyrulz/AttuneNext) and isn't covered by either license.

@@ -138,12 +138,11 @@ local function Tracker(arg)
         s.maxHeight = math.min(900, math.max(80, math.floor(n)))
     elseif opt == "opacity" and n then
         s.opacity = math.min(100, math.max(0, n)) / 100
-        NS.Print("The tracker's background opacity applies after a /reload.")
+        NS.TrackerFrame.ApplyOpacity()
     elseif opt == "font" and (value == "small" or value == "normal") then
         s.font = value
     elseif opt == "reset" then
-        s.point = nil
-        NS.Print("The tracker goes back to its place after a /reload.")
+        NS.TrackerFrame.ResetPosition()
     else
         NS.Print(TRACKER_HELP)
     end
@@ -251,7 +250,9 @@ SLASH_QUESTGPS1, SLASH_QUESTGPS2 = "/qgps", "/questgps"
 SlashCmdList.QUESTGPS = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
     cmd = cmd:lower()
-    if cmd == "why" and arg ~= "" then
+    if cmd == "" or cmd == "options" then
+        NS.Options.Toggle()
+    elseif cmd == "why" and arg ~= "" then
         Why(arg)
     elseif cmd == "here" then
         Here()
@@ -270,6 +271,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("Quest lines on tooltips " .. OnOff(NS.db.tooltips) .. ".")
     else
         NS.Print("Commands:")
+        NS.Print("  /qgps - the options window")
         NS.Print("  /qgps here - quests you can pick up in this zone")
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")

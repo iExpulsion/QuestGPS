@@ -8,6 +8,9 @@
 
 Core.lua
 UI\Style.lua
+UI\Skins\Cognac\Atlas.lua
+UI\Skins\Cognac\Skin.lua
+UI\Skins\Classic\Skin.lua
 UI\StyleSetup.lua
 RouteUtils\RouteUtils.lua
 Fields.lua
@@ -30,4 +33,5 @@ Tooltips.lua
 Router.lua
 RouteView.lua
 UI\TrackerFrame.lua
+UI\Options.lua
 Commands.lua

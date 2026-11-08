@@ -12,7 +12,8 @@ NS.Markers = M
 M.KIND = { COMPLETE = 1, AVAILABLE = 2, REPEATABLE = 3, LOW = 4, UPCOMING = 5, UNFINISHED = 6 }
 local K = M.KIND
 
-M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true, objectives = true, minimap = true }
+M.defaults = { enabled = true, low = true, upcomingLevels = 2, unfinished = true, objectives = true, minimap = true,
+    scale = 1 }
 
 local function QuestLevel(q, level)
     local ql = q[Q.LEVEL] or 0

@@ -1,0 +1,89 @@
+-- The options window: /qgps opens it on its first page, each kind of control writes its setting and the page
+-- follows, markers' sub-options grey out while markers are off, buttons reset positions, and the theme picker saves
+-- the skin and offers a reload
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+WorldMapFrame = CreateFrame()
+WorldMapFrame:Hide()
+local O = NS.Options
+
+local function Row(page, label)
+    for _, row in ipairs(page.rows) do
+        if row.setting.label == label then
+            return row
+        end
+    end
+    return nil
+end
+
+-- /qgps opens it on General, with that page's entry selected; Interface Options gets a QuestGPS page
+SlashCmdList.QUESTGPS("")
+local general = O.Page("general")
+check("opens on general", general ~= nil and general.shown == true)
+check("interface options page", OPTIONS_PANEL ~= nil and OPTIONS_PANEL.name == "QuestGPS")
+
+-- Every page builds, and every setting has a tooltip
+local tips = true
+for _, def in ipairs(O.PAGES) do
+    O.Open(def.key)
+    for _, row in ipairs(O.Page(def.key).rows) do
+        tips = tips and (row.setting.tip or "") ~= "" and row.control.tooltipText == row.setting.tip
+    end
+end
+check("all pages, all tooltips", tips)
+check("only the open page shows", O.Page("routes").shown == true and O.Page("general").shown == false)
+
+-- Turning markers off writes the setting and greys out the options under it
+O.Open("markers")
+local markers = O.Page("markers")
+local show, minimap = Row(markers, "Show Markers").control, Row(markers, "Minimap Markers").control
+check("markers checked", show.on == true and minimap.usable == true)
+show.scripts.OnClick(show)
+check("markers off", NS.db.markers.enabled == false and show.on == false and minimap.usable == false)
+show.scripts.OnClick(show)
+check("markers back on", NS.db.markers.enabled == true and minimap.usable == true)
+
+-- The size slider shows the scale as a percentage and writes it back as a fraction
+local size = Row(markers, "Marker Size").control
+check("size shows percent", size:GetValue() == 100 and size.valueText:GetText() == "100%", size.valueText:GetText())
+size.scripts.OnValueChanged(size, 152)
+check("size written", NS.db.markers.scale == 1.5, NS.db.markers.scale)
+
+-- The tracker's dropdown writes its choice and shows its text; opacity writes a fraction
+O.Open("tracker")
+local tracker = O.Page("tracker")
+local quests = Row(tracker, "Quests").control
+quests.items[2].scripts.OnClick(quests.items[2])
+check("quests dropdown", NS.db.tracker.mode == "zone" and quests.label:GetText() == "This Zone's Quests",
+    quests.label:GetText())
+local opacity = Row(tracker, "Background Opacity").control
+check("opacity shows percent", opacity:GetValue() == 60)
+opacity.scripts.OnValueChanged(opacity, 40)
+check("opacity written", math.abs(NS.db.tracker.opacity - 0.4) < 1e-9)
+
+-- Reset buttons clear the saved tracker and arrow positions
+NS.db.tracker.point = { "CENTER", "CENTER", 10, 10 }
+local reset = Row(tracker, "Tracker Position").control
+reset.scripts.OnClick(reset)
+check("tracker position reset", NS.db.tracker.point == nil)
+O.Open("routes")
+NS.db.routeView.position = { "CENTER", "CENTER", 0, 0 }
+local arrowReset = Row(O.Page("routes"), "Arrow Position").control
+arrowReset.scripts.OnClick(arrowReset)
+check("arrow position reset", NS.db.routeView.position == nil)
+
+-- The theme picker lists the skins, saves the one picked and offers a reload
+O.Open("general")
+local theme = Row(general, "Theme").control
+local cognac
+for _, item in ipairs(theme.items) do
+    if item.value == "cognac" then cognac = item end
+end
+check("theme choices", #theme.items == 3 and cognac ~= nil and theme.label:GetText() == "Material")
+cognac.scripts.OnClick(cognac)
+check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
+    and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
+
+-- /qgps again closes it
+SlashCmdList.QUESTGPS("")
+check("toggle closes", O.frame.shown == false)
