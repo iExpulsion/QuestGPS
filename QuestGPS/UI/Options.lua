@@ -198,15 +198,6 @@ O.PAGES = {
 
 ------------------------------------------------------------------------ rows
 
--- Beside the row's control, as the style kit's own controls place theirs; the row runs the page's full width, so
--- its own right edge would put the tooltip past the window
-local function RowTooltip(self)
-    GameTooltip:SetOwner(self.control or self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(self.setting.label, 1, 1, 1)
-    GameTooltip:AddLine(self.setting.tip, nil, nil, nil, true)
-    GameTooltip:Show()
-end
-
 local function ChoiceText(setting, value)
     for _, c in ipairs(setting.choices()) do
         if c.value == value then
@@ -248,9 +239,6 @@ local function NewRow(page, setting, y)
     row:SetPoint("TOPLEFT", S.PAD, y)
     row:SetPoint("TOPRIGHT", -S.PAD, y)
     row:SetHeight(ROW_H)
-    row:EnableMouse(true)
-    row:SetScript("OnEnter", RowTooltip)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.setting = setting
     row.label = S.Text(row, "normal")
     row.label:SetPoint("LEFT")
