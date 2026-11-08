@@ -161,10 +161,31 @@ function P.Classified()
     return classified
 end
 
-function P.Draw()
+-- Adds every marker under the mouse to a tooltip, with a blank line before each (before the first too when
+-- `separate`). Route rings sit on top of the markers, so they add these lines to their own tooltip.
+function P.FillUnderMouse(tip, separate)
+    local found = false
     for i = 1, used do
-        pool[i]:Hide()
+        local f = pool[i]
+        if f:IsShown() and f:IsMouseOver() then
+            if found or separate then
+                tip:AddLine(" ")
+            end
+            if f:GetScript("OnEnter") == ShowTooltip then
+                P.FillGiver(tip, f.pin)
+            else
+                P.FillObjective(tip, f.pin)
+            end
+            found = true
+        end
     end
+    return found
+end
+
+-- Pins already shown are reused in place rather than hidden first: hiding the pin under the mouse would
+-- close its tooltip on every redraw
+function P.Draw()
+    local lastUsed = used
     used = 0
     local s = Settings()
     local mapId = GetCurrentMapAreaID()
@@ -190,6 +211,15 @@ function P.Draw()
             local look = LOOK[pin.kind]
             local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
             Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip)
+        end
+    end
+    for i = used + 1, lastUsed do
+        pool[i]:Hide()
+    end
+    for i = 1, used do
+        local f = pool[i]
+        if WorldMapTooltip:IsOwned(f) then
+            f:GetScript("OnEnter")(f)
         end
     end
 end

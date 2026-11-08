@@ -66,6 +66,34 @@ for _, l in ipairs(lines) do
 end
 check("objective tooltip", lines[1] == "Kobold Vermin" and hasLine, table.concat(lines, " | "))
 
+-- A redraw keeps the hovered pin shown and fills its open tooltip again with the new progress
+local owner
+WorldMapTooltip.SetOwner = function(_, f) owner = f end
+WorldMapTooltip.IsOwned = function(_, f) return f == owner end
+kobold:GetScript("OnEnter")(kobold)
+lines = {}
+local hides = 0
+kobold.Hide = function(self) hides = hides + 1; self.shown = false end
+st.objectives[7][1].text = "Kobold Vermin slain: 4/8"
+NS.MapPins.Invalidate()
+NS.MapPins.Draw()
+local refreshed = false
+for _, l in ipairs(lines) do
+    if l:find("4/8", 1, true) then
+        refreshed = true
+    end
+end
+check("hovered pin kept", hides == 0 and kobold.shown == true, hides)
+check("tooltip refreshed", refreshed, table.concat(lines, " | "))
+kobold.Hide = nil
+
+-- A route ring over a marker adds the marker's lines under its own
+kobold.IsMouseOver = function() return true end
+lines = {}
+check("under mouse", NS.MapPins.FillUnderMouse(WorldMapTooltip, true) and lines[1] == " "
+    and lines[2] == "Kobold Vermin", table.concat(lines, " | "))
+kobold.IsMouseOver = nil
+
 -- Turned off, the next draw hides them all
 NS.db.markers.enabled = false
 NS.MapPins.Draw()

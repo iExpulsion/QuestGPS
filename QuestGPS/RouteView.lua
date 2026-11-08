@@ -134,6 +134,7 @@ local function PinOnEnter(self)
             WorldMapTooltip:AddLine(s.place, 0.8, 0.8, 0.8)
         end
     end
+    NS.MapPins.FillUnderMouse(WorldMapTooltip, true)
     WorldMapTooltip:Show()
 end
 
