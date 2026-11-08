@@ -66,11 +66,14 @@ function T.Build(state)
             end
         end
     end
-    -- Quests the giver offers now
+    -- Quests the giver offers now, low-level ones too when their markers are on (Classified leaves them out
+    -- otherwise)
     for qid, kind in pairs(NS.MapPins.Classified()) do
-        if kind == MK.AVAILABLE or kind == MK.REPEATABLE then
+        local text = (kind == MK.AVAILABLE or kind == MK.REPEATABLE) and "Quest available"
+            or kind == MK.LOW and "Low-level quest available"
+        if text then
             for _, npc in ipairs(NS.Data.quests[qid][Q.START_NPCS] or {}) do
-                Add(byNpc, npc, qid, "Quest available")
+                Add(byNpc, npc, qid, text)
             end
         end
     end

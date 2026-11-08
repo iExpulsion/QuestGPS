@@ -24,6 +24,16 @@ end
 st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
 NS.MapPins.Invalidate()
 check("giver offers", Has(T.ForNpc(823), 783, "available"))
+-- At level 20 it's low level: listed as such while low-level markers are on, and not once they're off
+st.level = 20
+NS.MapPins.Invalidate()
+check("low-level offer", Has(T.ForNpc(823), 783, "Low-level quest available"))
+NS.db.markers.low = false
+NS.MapPins.Invalidate()
+check("low-level off", not Has(T.ForNpc(823), 783))
+NS.db.markers.low = true
+st.level = 1
+NS.MapPins.Invalidate()
 
 st.level = 3
 st.rewarded = { [783] = true }
