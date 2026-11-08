@@ -36,9 +36,27 @@ function S.Pack(points)
     return table.concat(parts)
 end
 
+-- The zone a point on continent `map` most likely lies in, for spawns that come without one: of the zone maps
+-- holding it, the one it sits deepest inside (a point near the edge of one zone's map is usually well inside its
+-- neighbor's). 0 when no zone map holds it.
+function S.GuessZone(map, x, y)
+    local zone, depth = 0, -1
+    for _, area in pairs(NS.Data.maps) do
+        if area[1] == map and area[2] ~= 0 and area[4] ~= area[5] and area[6] ~= area[7] then
+            local zx, zy = S.ToZone(area, x, y)
+            local d = zx and math.min(zx, 1 - zx, zy, 1 - zy)
+            if d and d > depth then
+                zone, depth = area[2], d
+            end
+        end
+    end
+    return zone
+end
+
 -- Adds spawns a server module knows and the data doesn't: kind "n" (NPC) or "o" (object), on continent `map`, as
 -- { x1, y1, ... } world yards. An NPC or object missing from the data gets a record with `name`; `questGiver`
--- marks a new NPC as one. Markers built before this are worked out again.
+-- marks a new NPC as one. Each point gets the zone S.GuessZone gives it, so zone maps leave out those across
+-- their borders. Markers built before this are worked out again.
 function S.Add(kind, id, name, map, points, questGiver)
     local npc = kind == "n"
     local list = npc and NS.Data.npcs or NS.Data.objects
@@ -48,8 +66,19 @@ function S.Add(kind, id, name, map, points, questGiver)
         list[id] = rec
     end
     local field = npc and NS.NPC.SPAWNS or NS.OBJ.SPAWNS
+    local zoneField = npc and NS.NPC.SPAWN_ZONES or NS.OBJ.SPAWN_ZONES
     rec[field] = rec[field] or {}
+    rec[zoneField] = rec[zoneField] or {}
+    -- the zones line up with the points: those already there without one count as unknown (0)
+    local zones = S.Unpack(rec[zoneField][map] or "")
+    for i = #zones + 1, #S.Unpack(rec[field][map] or "") / 2 do
+        zones[i] = 0
+    end
+    for i = 1, #points, 2 do
+        zones[#zones + 1] = S.GuessZone(map, points[i], points[i + 1])
+    end
     rec[field][map] = (rec[field][map] or "") .. S.Pack(points)
+    rec[zoneField][map] = S.Pack(zones)
     NS.Markers.ClearCache()
 end
 

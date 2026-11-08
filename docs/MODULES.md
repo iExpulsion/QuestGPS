@@ -13,7 +13,7 @@ free of any one server's details.
 | `QuestGPS.AddQuestBadge(fn)` | `fn(questID)` returns a short text shown after the quest's name in tooltips and the tracker (or `nil`), and optionally a color `{ r, g, b }` to ring its giver's marker with. |
 | `QuestGPS.TrackerFrame.AddMenuOption(fn)` | `fn(questID)` returns a menu item `{ text, action, disabled }` for the quest's tracker menu, or `nil`. |
 | `QuestGPS.Router.AddPickupFilter(fn)` | `fn(questID)` returns `false` to keep a quest out of Completionist Assist's pickups. |
-| `QuestGPS.Spawns.Add(kind, id, name, map, points, questGiver)` | Adds spawns the data lacks: kind `"n"` or `"o"`, continent `map`, `points` as `{ x1, y1, ... }` world yards. A missing NPC or object gets a record named `name`; `questGiver` marks a new NPC as one. |
+| `QuestGPS.Spawns.Add(kind, id, name, map, points, questGiver)` | Adds spawns the data lacks: kind `"n"` or `"o"`, continent `map`, `points` as `{ x1, y1, ... }` world yards. A missing NPC or object gets a record named `name`; `questGiver` marks a new NPC as one. Each point's zone is guessed (the zone map it sits deepest inside), so zone maps and routes leave out points across their borders. |
 | `QuestGPS.Options.PAGES` | Insert a page `{ key, title, settings }` before the window first opens. `QuestGPS.Options.Check`, `Slider` and `Dropdown` build its settings the way QuestGPS's own pages do. |
 
 After changing what a hook returns (a setting, new server data), call `QuestGPS.MapPins.Invalidate()` so the

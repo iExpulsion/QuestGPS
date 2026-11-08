@@ -80,3 +80,15 @@ NS.Spawns.Add("n", 990001, "Custom Giver", 0, { -8940, -140 }, true)
 local custom = NS.Data.npcs[990001]
 check("new giver", custom[NS.NPC.NAME] == "Custom Giver" and custom[NS.NPC.QUEST_GIVER] == 1
     and NS.Markers.OffersQuests("n", 990001))
+-- Added spawns keep their zones lined up with their points: Willem's own spawns keep theirs, his added one gets
+-- Elwynn (12)
+local willemZones = NS.Spawns.Unpack(NS.Data.npcs[823][NS.NPC.SPAWN_ZONES][0])
+check("zones lined up", #willemZones == #NS.Spawns.Unpack(NS.Data.npcs[823][NS.NPC.SPAWNS][0]) / 2
+    and willemZones[#willemZones] == 12, #willemZones)
+-- Rigger Gizelton's spot in Desolace lies inside Mulgore's map rectangle, but deeper inside Desolace's (405), so
+-- an NPC added there stays off Mulgore's map
+check("guessed zone", NS.Spawns.GuessZone(1, -1266, 1231) == 405, NS.Spawns.GuessZone(1, -1266, 1231))
+NS.Spawns.Add("n", 990002, "Desolace Giver", 1, { -1266, 1231 }, true)
+local mulgore = NS.Spawns.MapArea(10)
+check("off mulgore", NS.Spawns.ToZone(mulgore, -1266, 1231) ~= nil
+    and #NS.Markers.Positions("n", 990002, mulgore, 10, {}) == 0)
