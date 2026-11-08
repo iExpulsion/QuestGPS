@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.1.0-1-g6ed2fa7. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.1.0-2-g7681784. Change it there, then run tools/sync_route.py.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
 -- copy (RouteUtils/RouteUtils.lua and RouteUtils/Media) and reads it as NS.Route from its addon table.
@@ -334,9 +334,9 @@ end
 
 -------------------------------------------------------------------------------- arrow
 
--- A movable arrow with a title and two lines under it. opts: name (global frame name), onMenu(arrow) on
--- right-click, onTooltip(tooltip) to fill its tooltip, position = saved { point, relPoint, x, y } or nil,
--- onMoved(position).
+-- A movable arrow with a title and two lines under it. opts: name (global frame name), onClick(arrow) on
+-- left-click (not after a drag), onMenu(arrow) on right-click, onTooltip(tooltip) to fill its tooltip,
+-- position = saved { point, relPoint, x, y } or nil, onMoved(position).
 -- arrow:Point(px, py, facing, x, y, arrived) turns it toward a world point; arrow:Idle() greys it out;
 -- arrow:SetText(title, sub, hint).
 function R.NewArrow(opts)
@@ -346,7 +346,7 @@ function R.NewArrow(opts)
 	arrow:SetMovable(true)
 	arrow:EnableMouse(true)
 	arrow:RegisterForDrag("LeftButton")
-	arrow:RegisterForClicks("RightButtonUp")
+	arrow:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	arrow:SetClampedToScreen(true)
 	arrow:Hide()
 
@@ -371,7 +371,9 @@ function R.NewArrow(opts)
 		arrow:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 310)
 	end
 
+	local dragged = false
 	arrow:SetScript("OnDragStart", function(self)
+		dragged = true
 		if not (opts.locked and opts.locked()) then self:StartMoving() end
 	end)
 	arrow:SetScript("OnDragStop", function(self)
@@ -380,7 +382,12 @@ function R.NewArrow(opts)
 		if opts.onMoved then opts.onMoved({ point, relPoint, x, y }) end
 	end)
 	arrow:SetScript("OnClick", function(self, button)
-		if button == "RightButton" and opts.onMenu then opts.onMenu(self) end
+		if button == "RightButton" and opts.onMenu then
+			opts.onMenu(self)
+		elseif button == "LeftButton" and not dragged and opts.onClick then
+			opts.onClick(self)
+		end
+		dragged = false
 	end)
 	arrow:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

@@ -35,12 +35,42 @@ check("counts", TR.KnownCounts()[0] == 3)
 
 -- From Stormwind's flight master to Sentinel Hill's at level 1, flying wins; a short trip, or nothing known, rides
 local sw, sh = nodes[STORMWIND], nodes[SENTINEL_HILL]
-local plan = TR.Plan(0, sw[2], sw[3], sh[2], sh[3], 2, TR.RideSpeed(1), known)
-check("fly to westfall", plan and plan.from == STORMWIND and plan.to == SENTINEL_HILL, plan and plan.to)
-check("ride short trip", TR.Plan(0, sw[2], sw[3], sw[2] + 200, sw[3], 2, TR.RideSpeed(1), known) == nil)
-check("nothing known", TR.Plan(0, sw[2], sw[3], sh[2], sh[3], 2, 7, {}) == nil)
--- The Horde can't use Alliance nodes
-check("wrong side", TR.Plan(0, sw[2], sw[3], sh[2], sh[3], 1, 7, known) == nil)
+local function Opts(side, speed, knownSet)
+    return { flights = true, side = side, speed = speed, known = knownSet }
+end
+local plan = TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], Opts(2, TR.RideSpeed(1), known))
+check("fly to westfall", plan and plan.kind == "flight" and plan.from == STORMWIND and plan.to == SENTINEL_HILL,
+    plan and plan.to)
+check("ride short trip", TR.Plan(0, sw[2], sw[3], 0, sw[2] + 200, sw[3], Opts(2, TR.RideSpeed(1), known)) == nil)
+check("nothing known", TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], Opts(2, 7, {})) == nil)
+-- The Horde can't use Alliance nodes, and with flights off none are used
+check("wrong side", TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], Opts(1, 7, known)) == nil)
+local off = Opts(2, 7, known)
+off.flights = false
+check("flights off", TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], off) == nil)
+-- Another continent can't be reached by riding or flying
+check("other continent", TR.Plan(0, sw[2], sw[3], 1, -1197, 26, Opts(2, 7, known)) == nil)
+
+-- A server's instant flights leave a flight just its overhead
+check("timed flight", plan.seconds > TR.FLIGHT_OVERHEAD + 30, plan.seconds)
+TR.AddFlightTime(function() return 0 end)
+local instant = TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], Opts(2, 14, known))
+check("instant flight", instant and instant.kind == "flight" and instant.seconds == TR.FLIGHT_OVERHEAD,
+    instant and instant.seconds)
+table.remove(TR.flightTimeHooks)
+
+-- A server's teleport beats riding and flying when it lands closer, and reaches another continent
+local cast = 0
+local function Warps(map, x, y)
+    return map == 1 and { { key = "warp36", label = "Warp to Thunder Bluff", seconds = 12, map = 1, x = x, y = y,
+        cast = function() cast = cast + 1 end, hint = "Click to Warp" } } or nil
+end
+TR.AddTeleports(Warps)
+local warp = TR.Plan(0, sw[2], sw[3], 1, -1197, 26, Opts(2, 7, known))
+check("teleport across", warp and warp.kind == "teleport" and warp.teleport.key == "warp36" and warp.seconds == 12,
+    warp and warp.seconds)
+check("teleports listed", #TR.Teleports(1, 0, 0) == 1 and #TR.Teleports(0, 0, 0) == 0)
+table.remove(TR.teleportHooks)
 -- A Horde rider at Marshal's Refuge bound for Thunder Bluff flies from there, not from Freewind Post 1.5k yards
 -- away across Un'Goro's walls, even though that line plus Freewind's direct flight looks quicker
 local horde = {}
@@ -48,7 +78,7 @@ for _, id in ipairs({ 58, 30, 61, 69, 38, 77, 40, 42, 22, 23, 179, 48, 166, 25, 
     horde[id] = true
 end
 local refuge, bluff = nodes[79], nodes[22]
-local ungoro = TR.Plan(1, refuge[2] + 20, refuge[3] + 20, bluff[2], bluff[3], 1, TR.RideSpeed(80), horde)
+local ungoro = TR.Plan(1, refuge[2] + 20, refuge[3] + 20, 1, bluff[2], bluff[3], Opts(1, TR.RideSpeed(80), horde))
 check("fly from where you stand", ungoro and ungoro.from == 79 and ungoro.to == 22, ungoro and ungoro.from)
 
 -- From Stormwind the Defias camps are quicker to ride to; from Ironforge's flight master, Route to Quest for The
@@ -87,3 +117,21 @@ RT.Update(true)
 RT.Skip()
 check("skip flight", RT.route[1] and RT.route[1].kind ~= "travel")
 RT.Stop()
+
+-- With the teleport to Kalimdor, a Durotar quest gets Route to Quest from Dun Morogh: the route starts with the
+-- teleport, cast where the player stands, then the quest's stops in Durotar, ordered from where it lands
+TR.AddTeleports(Warps)
+st.log[790] = S.INCOMPLETE
+st.readAt = 401
+local option = NS.TrackerFrame.RouteOption(790)
+check("route across continents", option and option.text == "Route to Quest")
+option.action()
+local tp, after = RT.route[1], RT.route[2]
+check("teleport first", tp and tp.kind == "travel" and tp.key == "warp36" and tp.cast ~= nil
+    and tp.label == "Warp to Thunder Bluff", tp and tp.key)
+check("stops after landing", after and after.qid == 790 and RT.area[1] == 1, after and after.label)
+tp.cast()
+check("cast", cast == 1)
+RT.Stop()
+table.remove(TR.teleportHooks)
+check("no route without it", NS.TrackerFrame.RouteOption(790) == nil)

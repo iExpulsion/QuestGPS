@@ -75,8 +75,10 @@ function RV.Target(state, x, y, map)
     return t
 end
 
+-- A stop cast where you stand (a server's teleport) says how to cast it in place of a distance
 local function ArrowText(t, dist)
     local hint = ""
+    local cast = t.stop and t.stop.cast
     if t.left then
         hint = (t.place and t.stop and t.stop.kind ~= "objective") and ("At " .. t.place) or ""
         hint = hint .. (hint ~= "" and "  ·  " or "")
@@ -84,7 +86,7 @@ local function ArrowText(t, dist)
     elseif t.place then
         hint = t.place
     end
-    return t.title, R.FormatDistance(dist), hint
+    return t.title, cast and (t.stop.hint or "Click to Travel") or R.FormatDistance(dist), hint
 end
 
 -- This runs every frame, so it makes no garbage: the arrow's text is only written again when what it says changes
@@ -277,6 +279,13 @@ NS.On("PLAYER_LOGIN", function()
         position = NS.db.routeView.position,
         locked = function() return NS.db.tracker.locked end,
         onMoved = function(pos) NS.db.routeView.position = pos end,
+        onClick = function()
+            local stop = target and target.stop
+            if stop and stop.cast then
+                stop.cast()
+                RT.Soon(15)
+            end
+        end,
         onMenu = function()
             if RT.active and target and not target.done then
                 RT.Skip()
@@ -288,7 +297,9 @@ NS.On("PLAYER_LOGIN", function()
         end,
         onTooltip = function(tip)
             tip:AddLine("QuestGPS")
-            if RT.active then
+            if target and target.stop and target.stop.cast then
+                tip:AddLine("Click to cast it, right-click to skip it.", 1, 1, 1)
+            elseif RT.active then
                 tip:AddLine("Right-click to skip this stop.", 1, 1, 1)
             else
                 tip:AddLine("Right-click to stop pointing at this quest.", 1, 1, 1)

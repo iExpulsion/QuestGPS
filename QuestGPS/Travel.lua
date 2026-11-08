@@ -1,8 +1,8 @@
 local _, NS = ...
 
--- Flight paths: which ones the character knows, read from the flight map whenever it opens, and the quickest
--- way to a point on the same continent that takes a flight: riding to a known flight master, flying (through
--- other known ones, as the game does), and riding on.
+-- Getting somewhere faster than riding: flight paths (which ones the character knows, read from the flight map
+-- whenever it opens; riding to a known flight master, flying through other known ones as the game does, and
+-- riding on), and the teleports server modules add.
 
 local R = NS.Route
 local band = bit.band
@@ -89,11 +89,46 @@ local function Closest(time, done)
     return id
 end
 
--- The quickest trip from (px, py) to (tx, ty) on continent `map` that takes a flight from the nearest known
--- flight master, as { from, to, seconds }, when it beats riding the whole way; nil otherwise. `known` is a set of
--- node IDs. Straight lines can't tell a road from a cliff, so riding to a farther flight master to save a
--- connection is never planned: players take the one they're at.
-function TR.Plan(map, px, py, tx, ty, side, speed, known)
+------------------------------------------------------------------------ server modules' hooks
+
+-- fn(seconds) returns how long a flight of that many seconds really takes (0 for a server's instant flights)
+TR.flightTimeHooks = {}
+function TR.AddFlightTime(fn)
+    TR.flightTimeHooks[#TR.flightTimeHooks + 1] = fn
+end
+
+local function FlightSeconds(seconds)
+    for _, fn in ipairs(TR.flightTimeHooks) do
+        seconds = fn(seconds)
+    end
+    return seconds
+end
+
+-- fn(map, x, y) returns the teleports that land on continent `map` on the way to (x, y), each
+-- { key, label, seconds (casting and loading), map, x, y (where it lands), cast = function, hint }, or nil
+TR.teleportHooks = {}
+function TR.AddTeleports(fn)
+    TR.teleportHooks[#TR.teleportHooks + 1] = fn
+end
+
+-- Every teleport the hooks offer toward (x, y) on continent `map`
+function TR.Teleports(map, x, y)
+    local list = {}
+    for _, fn in ipairs(TR.teleportHooks) do
+        for _, t in ipairs(fn(map, x, y) or NONE) do
+            list[#list + 1] = t
+        end
+    end
+    return list
+end
+
+------------------------------------------------------------------------ planning
+
+-- The quickest flight from (px, py) to (tx, ty) on continent `map` from the nearest known flight master, as
+-- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Straight lines can't tell a road
+-- from a cliff, so riding to a farther flight master to save a connection is never planned: players take the
+-- one they're at.
+local function Flight(map, px, py, tx, ty, side, speed, known, best)
     local nodes = NS.Data.taxiNodes
     local all = Edges()
     local time, origin, done = {}, {}, {}
@@ -116,7 +151,7 @@ function TR.Plan(map, px, py, tx, ty, side, speed, known)
         done[u] = true
         local list = all[u] or NONE
         for i = 1, #list, 2 do
-            local v, t = list[i], time[u] + list[i + 1]
+            local v, t = list[i], time[u] + FlightSeconds(list[i + 1])
             if time[v] and not done[v] and t < time[v] then
                 time[v], origin[v] = t, origin[u]
             end
@@ -125,12 +160,29 @@ function TR.Plan(map, px, py, tx, ty, side, speed, known)
     end
     local plan
     local ride = TR.RIDE_DETOUR / speed
-    local best = R.Distance(px, py, tx, ty) * ride
     for id, t in pairs(time) do
         local n = nodes[id]
         local total = t + R.Distance(n[X], n[Y], tx, ty) * ride
         if origin[id] ~= id and total < best then
-            best, plan = total, { from = origin[id], to = id, seconds = total }
+            best, plan = total, { kind = "flight", from = origin[id], to = id, seconds = total }
+        end
+    end
+    return plan
+end
+
+-- The quickest way from (px, py) on continent `map` to (tx, ty) on continent `tmap` that isn't riding all the way:
+-- a flight (`flights` on, same continent) or a teleport the server modules offer, whichever beats riding.
+-- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
+function TR.Plan(map, px, py, tmap, tx, ty, opts)
+    local ride = TR.RIDE_DETOUR / opts.speed
+    local best = map == tmap and R.Distance(px, py, tx, ty) * ride or math.huge
+    local plan = map == tmap and opts.flights
+        and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
+    best = plan and plan.seconds or best
+    for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
+        local total = t.seconds + R.Distance(t.x, t.y, tx, ty) * ride
+        if t.map == tmap and total < best then
+            best, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
     end
     return plan

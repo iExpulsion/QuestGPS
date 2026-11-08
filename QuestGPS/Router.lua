@@ -388,24 +388,25 @@ local function KeySet(stops, state)
     return table.concat(keys, ",")
 end
 
--- A quest route's flight to its nearest stop, when flying beats riding there: a "travel" stop at the flight
--- master, done once the player is in the air. Nil in flight, for zone routes, or with Use Flight Paths off.
-function RT.TravelStop(stops, state, map, x, y)
-    local near, best
-    for _, s in ipairs(RT.quest and NS.db.route.flights and UnitOnTaxi("player") ~= 1 and stops or {}) do
-        local d = not RT.skipped[s.key] and not RT.IsDone(s, state) and NS.Route.Distance(x, y, s.x, s.y)
-        if d and (not best or d < best) then
-            near, best = s, d
-        end
-    end
+-- A quest route's way to where the quest goes next (tx, ty on continent tmap) when riding isn't quickest: a
+-- "travel" stop, with where it lands (landX, landY, landMap). A flight's stop is at the flight master and done
+-- once in the air; a teleport's is cast where the player stands, by clicking the arrow (stop.cast). Nil in
+-- flight and for zone routes.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty)
     local TR = NS.Travel
-    local plan = near and TR.Plan(map, x, y, near.x, near.y, TR.Side(), TR.RideSpeed(state.level or 1),
-        NS.charDB.taxi)
+    local plan = RT.quest and UnitOnTaxi("player") ~= 1 and TR.Plan(map, x, y, tmap, tx, ty, {
+        flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
+        known = NS.charDB.taxi }) or nil
     local stop
-    if plan then
-        local from = NS.Data.taxiNodes[plan.from]
+    if plan and plan.kind == "flight" then
+        local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
         stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = RT.quest, x = from[2],
-            y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from) }
+            y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from),
+            landX = to[2], landY = to[3], landMap = map }
+    elseif plan then
+        local t = plan.teleport
+        stop = { key = t.key, kind = "travel", qid = RT.quest, x = x, y = y, radius = math.huge, label = t.label,
+            hint = t.hint, cast = t.cast, landX = t.x, landY = t.y, landMap = t.map }
     end
     return stop and not RT.skipped[stop.key] and stop or nil
 end
@@ -418,11 +419,20 @@ function RT.Update(force)
         local x, y, map, playerKey = NS.Position.Player()
         local state = NS.Player.state
         -- a quest's route follows it: the zone it leads to now, so it moves on once a zone's part is done
-        local mapKey = RT.quest and RT.QuestZone(state, RT.quest, map, x, y) or RT.zoneKey or playerKey
+        local mapKey, tx, ty, tmap
+        if RT.quest then
+            mapKey, _, tx, ty, tmap = RT.QuestZone(state, RT.quest, map, x, y)
+        end
+        mapKey = mapKey or RT.zoneKey or playerKey
         local area = mapKey and NS.Spawns.MapArea(mapKey)
-        if x and area and area[1] == map then
-            local stops = RT.Build(state, area, mapKey, x, y, NS.db.route, RT.quest)
-            local travel = RT.TravelStop(stops, state, map, x, y)
+        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty)
+        -- the stops are ordered from where the trip lands
+        local ox, oy, omap = x, y, map
+        if travel then
+            ox, oy, omap = travel.landX, travel.landY, travel.landMap
+        end
+        if ox and area and area[1] == omap then
+            local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, RT.quest)
             local keys = KeySet(stops, state) .. (travel and ("," .. travel.key) or "")
             if force or keys ~= RT.keys or mapKey ~= RT.mapKey then
                 local todo = {}
@@ -431,7 +441,7 @@ function RT.Update(force)
                         todo[#todo + 1] = s
                     end
                 end
-                local route = RT.Order(todo, x, y)
+                local route = RT.Order(todo, ox, oy)
                 if travel then
                     table.insert(route, 1, travel)
                 end
@@ -488,7 +498,7 @@ end
 -- The zone a route for this quest covers, as a map key: the zone map holding where the quest goes next (the
 -- quest's own zone first when several maps hold it, then the smallest, so a city wins over the zone around
 -- it), or the quest's own zone when it has no point at all. Also says whether that zone is on the player's
--- continent.
+-- continent, and gives the point (x, y, continent) when there is one.
 function RT.QuestZone(state, qid, pmap, px, py)
     local q = NS.Data.quests[qid]
     local questZone = q and (q[Q.SORT] or 0) > 0 and q[Q.SORT] or nil
@@ -508,7 +518,7 @@ function RT.QuestZone(state, qid, pmap, px, py)
             end
         end
     end
-    return key, keyArea ~= nil and keyArea[1] == pmap
+    return key, keyArea ~= nil and keyArea[1] == pmap, bx, by, bmap
 end
 
 -- The next stop not done yet, and how many are left
@@ -571,9 +581,10 @@ timer:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
-function RT.Soon()
+-- Plans again shortly, or after `delay` seconds (a teleport's cast and landing)
+function RT.Soon(delay)
     if RT.active then
-        wait = 0.5
+        wait = type(delay) == "number" and delay or 0.5
         timer:Show()
     end
 end
