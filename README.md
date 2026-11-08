@@ -22,7 +22,8 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 - **Tooltips**: creatures, objects and items say which quest in your log needs them and your progress ("Kobold Camp Cleanup: Kobold Vermin slain: 3/8"), with the drop chance on creatures that drop a quest item. Quest givers show the quests they have for you and where to turn in, and items that start a quest say so.
 
 - **Quest tracker** in place of the stock one: your quests under their zone headings, the zone you're in first, each with its objective lines and the distance to its nearest unfinished objective (or its turn-in, once it's done). Each quest is a card with its level in a badge, both colored by difficulty; a check marks the turn-in line of quests ready to turn in, and objectives with a count show it with a progress bar. The window takes the theme's frame, and its title shows how many quests your log holds. Finished objectives gray out and then drop off; timed quests show the time left.
-  - Click a quest to focus it: its markers grow on the world map and minimap. Right-click for Focus, Show on Map, Pin, Link to Chat, Share and Abandon. Shift-click links it in chat, and click a zone heading to fold it.
+  - Click a quest to focus it: its markers grow on the world map and minimap. Right-click for Focus, Show on Map, Pin, Link to Chat, Share and Abandon. Shift-click links it in chat and Ctrl-click shows it on the map; all three clicks can be set to other actions. Click a zone heading to fold it.
+  - In combat or a dungeon it can fold to its title or hide. Quests ready to turn in can show their title only, or drop off.
   - Quests with a usable item get its button beside the tracker. It's a secure button, so in combat it stays where it is until combat ends.
   - The map on the title bar routes the zone you're in, and stops the route while one runs; it lights up then.
   - Drag the title bar to move it; the `-` button folds it to its title. It grows away from the screen corner it's nearest, so a tracker at the bottom grows upward and one on the left keeps its menus and item buttons on its right. The Anchor option sets a corner instead.
@@ -36,7 +37,16 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 
 Routes stay in one zone; stops in other zones are left out.
 
-- **Options window**, opened with `/qgps`, the gear on the tracker's title bar, or Interface → AddOns → QuestGPS. Its pages are General (the theme: Material, Classic or Cognac, after a reload; and quest lines on tooltips), Map Markers, Tracker and Routes. Changes apply as you make them, and every setting explains itself on hover.
+- **Nameplate icons**: crossed swords over the nameplates of creatures a quest still needs killed, a bag over those it needs looted, and the objective's count beside them if you like.
+- **Automation** (off by default): accepts the quests NPCs offer and turns in finished ones. Repeatable and low-level quests have their own switches, a choice of rewards waits for you, quests players share are never taken, and holding Shift (or another key you pick) leaves an NPC to you.
+- **Sounds** (off by default) when a quest is ready to turn in, an objective is done, or an objective moves on.
+
+- **Options window**, opened with `/qgps`, the gear on the tracker's title bar, or Interface → AddOns → QuestGPS. Changes apply as you make them, each setting says what it does, and each page can be reset.
+  - **Map Markers**: markers on the world map, the minimap and zoomed-out maps; each quest type (available, repeatable, world event, dungeon and raid, turn-ins, objectives) on or off for the map and the minimap; low-level quests down to how far below you; quests above your level; Only Pinned Quests; marker sizes.
+  - **Nameplates**: the icons, their count and where they sit.
+  - **Tracker**: what it lists and in what order, finished quests, combat and dungeons, clicks, level badges, text sizes, size, opacity, anchor and lock.
+  - **Tooltips**, **Routes**, **Automation** and **Sounds**.
+  - **General**: the theme (Material, Classic or Cognac, after a reload), and Reset All.
 
 ## Commands
 
@@ -48,7 +58,7 @@ Routes stay in one zone; stops in other zones are left out.
 - `/qgps markers`: map markers on or off.
 - `/qgps markers low`, `unfinished`, `objectives` and `minimap`: low-level quests, turn-ins for unfinished quests, objectives, and the minimap markers, on or off.
 - `/qgps tooltips`: quest lines on tooltips on or off.
-- `/qgps tracker`: the tracker on or off (the stock tracker comes back while it's off). `/qgps tracker all`, `zone` or `pinned` picks what it lists; `lock`, `sort` (log order or distance), `width <px>`, `height <px>` (before it scrolls), `opacity <percent>`, `font small` or `normal`, and `reset` (its position) adjust it.
+- `/qgps tracker`: the tracker on or off (the stock tracker comes back while it's off). `/qgps tracker all`, `zone` or `pinned` picks what it lists; `lock`, `sort` (log order or distance), `width <px>`, `height <px>` (before it scrolls), `opacity <percent>`, `font <size>` (quest titles), and `reset` (its position) adjust it.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 
