@@ -66,16 +66,18 @@ function M.Classify(state, opts)
     return out
 end
 
--- Points inside the zone map's bounds, leaving out those the terrain puts in another zone (zones, aligned with the
--- points, may be missing or shorter for spawns a module added: those count as unknown, and stay)
+-- Points inside the map's bounds. A zone map leaves out those the terrain puts in another zone (zones, aligned with
+-- the points, may be missing or shorter for spawns a module added: those count as unknown, and stay); continent
+-- and world maps keep them all.
 local function AddOnMap(pos, area, packed, zones)
     if packed then
         local pts = NS.Spawns.Unpack(packed)
-        local zone = zones and NS.Spawns.Unpack(zones) or {}
+        local own = area[2]
+        local zone = own ~= 0 and zones and NS.Spawns.Unpack(zones) or {}
         for i = 1, #pts, 2 do
             local x, y = NS.Spawns.ToZone(area, pts[i], pts[i + 1])
             local z = zone[(i + 1) / 2] or 0
-            if x and (z == 0 or z == area[2]) then
+            if x and (z == 0 or z == own) then
                 pos[#pos + 1] = x
                 pos[#pos + 1] = y
             end

@@ -93,6 +93,10 @@ NS.Data.npcs[990010] = { "Border Walker", "", 1, 1,
 M.ClearCache()
 local pos = M.Positions("n", 990010, elwynn, ELWYNN_KEY, {})
 check("other zone left out", #pos == 4, #pos)
+-- The continent map around Elwynn (zone 0) keeps all three
+local continent = { elwynn[1], 0, "Eastern Kingdoms", elwynn[4] + 5000, elwynn[5] - 5000, elwynn[6] + 5000,
+    elwynn[7] - 5000 }
+check("continent keeps all", #M.Positions("n", 990010, continent, 9999, {}) == 6)
 -- With no zones at all (data a module added), every point inside the rectangle shows
 NS.Data.npcs[990010][NS.NPC.SPAWN_ZONES] = nil
 M.ClearCache()
