@@ -51,6 +51,62 @@ local function Centroid(packed)
     return sx / (#pts / 2), sy / (#pts / 2)
 end
 
+-- The continents' map IDs (the maps with no AreaTable zone)
+local continents
+local function Continents()
+    if not continents then
+        continents = {}
+        for _, area in pairs(NS.Data.maps) do
+            if area[2] == 0 then
+                continents[#continents + 1] = area[1]
+            end
+        end
+    end
+    return continents
+end
+
+-- An unfinished quest's objective points on `map`, or Blizzard's objective areas there for objectives with
+-- nothing to place (escorts, scripted events). Cached with the rest.
+local function ObjectivePoints(state, qid, q, map)
+    local key = "o" .. qid .. ":" .. map
+    local out = pointCache[key]
+    if not out then
+        out = {}
+        local targets = NS.Objectives.Targets(qid)
+        for i, t in ipairs(targets) do
+            local line = NS.Objectives.Line(state, qid, targets, i)
+            if not (line and line.done) then
+                if t.point and t.point[1] == map then
+                    out[#out + 1] = t.point[2]
+                    out[#out + 1] = t.point[3]
+                end
+                for _, s in ipairs(t.sources or {}) do
+                    AddSpawns(out, s[1], s[2], map, state.events)
+                end
+            end
+        end
+        for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
+            if poi[1] >= 0 and poi[2] == map then
+                local x, y = Centroid(poi[5])
+                out[#out + 1] = x
+                out[#out + 1] = y
+            end
+        end
+        pointCache[key] = out
+    end
+    return out
+end
+
+-- Whether an unfinished quest's objectives can be placed on some continent other than `map`
+local function PlacedElsewhere(state, qid, q, map)
+    for _, c in ipairs(Continents()) do
+        if c ~= map and #ObjectivePoints(state, qid, q, c) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 function T.Points(state, qid, map)
     if pointsReadAt ~= state.readAt then
         pointCache, pointsReadAt = {}, state.readAt
@@ -69,30 +125,15 @@ function T.Points(state, qid, map)
                 AddSpawns(out, "o", obj, map, state.events)
             end
         elseif q and status == STATUS.INCOMPLETE then
-            local targets = NS.Objectives.Targets(qid)
-            for i, t in ipairs(targets) do
-                local line = NS.Objectives.Line(state, qid, targets, i)
-                if not (line and line.done) then
-                    if t.point and t.point[1] == map then
-                        out[#out + 1] = t.point[2]
-                        out[#out + 1] = t.point[3]
-                    end
-                    for _, s in ipairs(t.sources or {}) do
-                        AddSpawns(out, s[1], s[2], map, state.events)
-                    end
-                end
+            for _, v in ipairs(ObjectivePoints(state, qid, q, map)) do
+                out[#out + 1] = v
             end
-            -- Objectives with nothing to place (escorts, scripted events) go by Blizzard's objective areas, and
-            -- failing those by where the quest is turned in
-            for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
-                if poi[1] >= 0 and poi[2] == map then
-                    local x, y = Centroid(poi[5])
-                    out[#out + 1] = x
-                    out[#out + 1] = y
+            -- Objectives placed nowhere at all go by where the quest is turned in; ones on another continent
+            -- leave this one with nothing
+            if #out == 0 and not PlacedElsewhere(state, qid, q, map) then
+                for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+                    AddSpawns(out, "n", npc, map, state.events)
                 end
-            end
-            for _, npc in ipairs(#out == 0 and q[Q.END_NPCS] or {}) do
-                AddSpawns(out, "n", npc, map, state.events)
             end
         end
         pointCache[key] = out

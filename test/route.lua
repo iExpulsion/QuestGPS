@@ -184,8 +184,8 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
 
--- A quest's menu offers Route to Quest for quests on this continent, in this zone or the next; one in Durotar
--- gets no item
+-- A quest's menu offers Route to Quest for quests in another zone on this continent; Elwynn's own quest and one
+-- in Durotar get no item
 RT.Stop()
 st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
 st.objectives, st.readAt = {}, 200
@@ -196,7 +196,7 @@ local key790, same790 = RT.QuestZone(st, 790, 0, wx, wy)
 local DUROTAR = 5
 check("durotar other continent", key790 == DUROTAR and same790 == false, key790)
 local TF = NS.TrackerFrame
-check("menu this zone", TF.RouteOption(7).text == "Route to Quest")
+check("menu this zone", TF.RouteOption(7) == nil)
 check("menu westfall", TF.RouteOption(12).text == "Route to Quest")
 check("menu durotar", TF.RouteOption(790) == nil)
 -- The full menu has no hole where the route item is left out
@@ -227,8 +227,8 @@ end
 check("quest route in westfall", RT.mapKey == WESTFALL and onlyQuest, RT.mapKey .. " " .. #RT.route)
 RT.Update(true)
 check("stays on westfall", RT.mapKey == WESTFALL)
--- The routed quest's menu has no item; another quest's still does
-check("no item for routed quest", TF.RouteOption(12) == nil and TF.RouteOption(7) ~= nil)
+-- The routed quest's menu has no item
+check("no item for routed quest", TF.RouteOption(12) == nil)
 RT.Stop()
 check("stop clears quest", RT.zoneKey == nil and RT.quest == nil)
 
@@ -247,7 +247,14 @@ local function HasTurnIn(stopList)
     return found
 end
 check("no turn-in while unfinished", not HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
-frostmaw.log[1136] = S.COMPLETE
+-- Unfinished, it has nowhere to go on Kalimdor (its mane is in Alterac, not its turn-in), so it leads to the
+-- Eastern Kingdoms and gets no Route to Quest from Kalimdor
+frostmaw.readAt = 301
+local KALIMDOR, EASTERN_KINGDOMS = 1, 0
+local _, sameFrostmaw = RT.QuestZone(frostmaw, 1136, KALIMDOR, -1280, 130)
+check("frostmaw not on kalimdor", #NS.Tracker.Points(frostmaw, 1136, KALIMDOR) == 0
+    and #NS.Tracker.Points(frostmaw, 1136, EASTERN_KINGDOMS) > 0 and sameFrostmaw == false)
+frostmaw.log[1136], frostmaw.readAt = S.COMPLETE, 302
 check("turn-in once done", HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
 
 -- An objective stop's label follows the quest log as the count goes up, without planning the route again
