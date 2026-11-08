@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.2.0-2-gb97fa03. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.2.0-3-g6977f8a. Change it there, then run tools/sync_style.py.
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
 -- as NS.Style from its addon table; font objects are named after the addon, so copies never clash.
@@ -762,7 +762,14 @@ function S.Dropdown(parent, width, onSelect)
 	b:SetScript("OnClick", function()
 		local open = menu:IsShown()
 		S.CloseMenus()
-		if not open then menu:Show() end
+		if not open then
+			-- opened on UIParent at the dropdown's scale: inside a scroll frame the menu would stay in the scroll
+			-- frame's layer, under the controls after it, and be clipped at its edge
+			menu:SetParent(UIParent)
+			menu:SetScale(b:GetEffectiveScale() / UIParent:GetEffectiveScale())
+			menu:SetFrameStrata("FULLSCREEN_DIALOG")
+			menu:Show()
+		end
 	end)
 	b:HookScript("OnHide", function() menu:Hide() end)
 	return b
