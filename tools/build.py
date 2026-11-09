@@ -120,6 +120,59 @@ def main():
                 credit_from[target].append(cid)
     for target, (sources, _) in overrides.CREDIT_FROM.items():
         credit_from[target].extend(s for s in sources if s not in credit_from[target])
+    # Credit a creature's script gives: smart_scripts action 33 ("killed monster") for the objective, or a spell
+    # whose kill credit effect (90, 134) names it, cast by the script or hitting the creature (event 8), counting the
+    # spells that trigger it. The script's creature is where to go; an action list (source type 9) is its owner's,
+    # numbered owner * 100 + n. Gameobjects' scripts are left out: credit sources are creatures.
+    ss_rows, ssc_ = T("smart_scripts")
+    SPELL_KILL_CREDIT, SAI_KILLED_MONSTER, SAI_CASTS, SAI_SPELLHIT = {90, 134}, 33, {11, 85, 86, 134}, 8
+    # a creature whose script turns it into the objective (action 36, the Felblood Initiates your Fel Siphon makes
+    # Emaciated Felbloods) is one too
+    SAI_UPDATE_TEMPLATE = 36
+    sp_fmt = ["x"] * 234
+    for i in (0, 71, 72, 73, 110, 111, 112, 113, 114, 115):
+        sp_fmt[i] = "i"
+    credit_spell_for = collections.defaultdict(set)
+    triggered_by = collections.defaultdict(set)
+    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sp_fmt)):
+        for k in range(3):
+            if r[1 + k] in SPELL_KILL_CREDIT and r[4 + k]:
+                credit_spell_for[r[0]].add(r[4 + k])
+            if r[7 + k]:
+                triggered_by[r[7 + k]].add(r[0])
+    credited = collections.defaultdict(set)
+    for spell, targets in list(credit_spell_for.items()):
+        todo, seen = [spell], {spell}
+        while todo:
+            s = todo.pop()
+            credited[s] |= targets
+            for p in triggered_by.get(s, set()) - seen:
+                seen.add(p)
+                todo.append(p)
+
+    def script_owner(r):
+        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
+        return entry if src == 0 and entry > 0 else entry // 100 if src == 9 else None
+    # only for objectives whose own creature never spawns (credit bunnies), so real targets keep their markers alone
+    spawned_creatures = set()
+    cr_early, crc_early = T("creature")
+    for r in cr_early:
+        spawned_creatures.update((r[crc_early["id1"]], r[crc_early["id2"]], r[crc_early["id3"]]))
+    derived = 0
+    for r in ss_rows:
+        owner, act = script_owner(r), r[ssc_["action_type"]]
+        targets = set()
+        if act in (SAI_KILLED_MONSTER, SAI_UPDATE_TEMPLATE):
+            targets.add(r[ssc_["action_param1"]])
+        if act in SAI_CASTS:
+            targets |= credited.get(r[ssc_["action_param1"]], set())
+        if r[ssc_["event_type"]] == SAI_SPELLHIT:
+            targets |= credited.get(r[ssc_["event_param1"]], set())
+        for target in targets - spawned_creatures:
+            if owner in creature_tpl and owner != target and owner not in credit_from[target]:
+                credit_from[target].append(owner)
+                derived += 1
+    report.append("kill credit sources from creatures' scripts: %d" % derived)
 
     conds, condc = T("conditions")
     quest_conds = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -163,7 +216,6 @@ def main():
     # choosing their gossip. A row linked from another (event 61) takes the event of the row it follows; a creature
     # whose script runs on its death (event 6) is killed, anything else is used or talked to.
     SMART_COMPLETE, SMART_LINK, SMART_DEATH = {15, 26}, 61, 6
-    ss_rows, ssc_ = T("smart_scripts")
     ss_event = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]): r[ssc_["event_type"]] for r in ss_rows}
     ss_from = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["link"]]): r[ssc_["id"]]
                for r in ss_rows if r[ssc_["link"]]}
@@ -398,27 +450,33 @@ def main():
     sfmt = ["x"] * 234
     for i in (0, 18, 71, 72, 73, 110, 111, 112):
         sfmt[i] = "i"
+    SUMMON_EFFECTS = {28, 41, 42, 56, 74, 75, 76, 87, 112}
     event_focus = collections.defaultdict(set)
     dbc_spell_events = collections.defaultdict(set)
+    spell_summons = collections.defaultdict(set)
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sfmt)):
         for k in range(3):
             if r[2 + k] == SEND_EVENT and r[5 + k] and r[1]:
                 event_focus[r[5 + k]].add(r[1])
                 dbc_spell_events[r[0]].add(r[5 + k])
+            if r[2 + k] in SUMMON_EFFECTS and r[5 + k] and r[1]:
+                spell_summons[r[5 + k]].add((r[1], r[0]))
     focus_spots = collections.defaultdict(list)
     focus_objects = {r[goc["entry"]]: r[goc["Data0"]] for r in got if r[goc["type"]] == 8}
     for r in gr:
         if r[grc["id"]] in focus_objects:
-            focus_spots[focus_objects[r[grc["id"]]]].append((r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]]))
+            focus_spots[focus_objects[r[grc["id"]]]].append(
+                (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]]))
     er, erc = T("event_scripts")
     # The bait: the items whose on-use spell sends the summoning event, after those that send an event spawning the
     # focus it needs (Lar'korwi's Preserved Threshadon Meat leaves the carcass his Pheromone Mixture is used at)
     RESPAWN_OBJECT = 9
-    event_items = collections.defaultdict(list)
-    for spell_owner, r in items_all.items():
+    event_items, spell_items = collections.defaultdict(list), collections.defaultdict(list)
+    for r in items_all.values():
         for k in range(1, 6):
             spell = r[ic["spellid_%d" % k]]
             if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                spell_items[spell].append(r[ic["name"]])
                 for s in dbc_spell_events.get(spell, ()):
                     event_items[s].append(r[ic["name"]])
     focus_of_guid = {r[grc["guid"]]: focus_objects[r[grc["id"]]] for r in gr if r[grc["id"]] in focus_objects}
@@ -432,15 +490,69 @@ def main():
         cid, eid = r[erc["datalong"]], r[erc["id"]]
         if r[erc["command"]] == SUMMON_CREATURE and cid in need_npcs and not npc_spawns.get(cid):
             for focus in sorted(event_focus.get(eid, ())):
-                for m, fx, fy in focus_spots.get(focus, [])[:1]:
-                    x, y = (r[erc["x"]], r[erc["y"]]) if r[erc["x"]] or r[erc["y"]] else (fx, fy)
+                for m, fx, fy, fz in focus_spots.get(focus, [])[:1]:
+                    at = r[erc["x"]] or r[erc["y"]]
+                    x, y, z = (r[erc["x"]], r[erc["y"]], r[erc["z"]]) if at else (fx, fy, fz)
                     npc_spawns[cid][m].append((x, y))
-                    npc_heights[cid][m].append(r[erc["z"]])
+                    npc_heights[cid][m].append(z)
                     summoned += 1
                     bait = [n for e in sorted(spawns_focus.get(focus, ())) for n in event_items.get(e, [])]
                     bait += event_items.get(eid, [])
                     npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + bait)) or None
     report.append("summoned creatures placed at their event's spell focus: %d" % summoned)
+
+    # Other summons of a creature with no spawn: a spell with a summon effect used at its spell focus (the Exorcism
+    # Censer's Terrordale Spirits), at the focus, its items the bait; or a creature's or object's script (smart_scripts
+    # action 12), at the script's target position (target type 8) on its owner's map, else where its owner stands. An
+    # action list (source type 9) is its owner's, numbered owner * 100 + n.
+    SAI_SUMMON, TARGET_POSITION = 12, 8
+    unspawned = {cid for cid in need_npcs if not npc_spawns.get(cid)}
+    for cid in sorted(unspawned):
+        for focus, spell in sorted(spell_summons.get(cid, ())):
+            for m, fx, fy, fz in focus_spots.get(focus, [])[:1]:
+                npc_spawns[cid][m].append((fx, fy))
+                npc_heights[cid][m].append(fz)
+                summoned += 1
+                npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + spell_items.get(spell, []))) or None
+    summon_rows = [r for r in ss_rows if r[ssc_["action_type"]] == SAI_SUMMON and r[ssc_["action_param1"]] in unspawned]
+    owners = collections.defaultdict(list)
+    for r in summon_rows:
+        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
+        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("n", entry // 100) if src == 9 else None
+        if owner:
+            owners[owner] = []
+    for r in cr:
+        if ("n", r[crc["id1"]]) in owners:
+            owners[("n", r[crc["id1"]])].append(
+                (r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]], r[crc["position_z"]]))
+    for r in gr:
+        if ("o", r[grc["id"]]) in owners:
+            owners[("o", r[grc["id"]])].append(
+                (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]]))
+    script_summoned = 0
+    for r in summon_rows:
+        src, entry, cid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
+        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("n", entry // 100) if src == 9 else None
+        stands = owners.get(owner, [])[:10]
+        tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
+        if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) and stands:
+            stands = [(stands[0][0], tx, ty, tz)]
+        for m, x, y, z in stands:
+            if (x, y) not in npc_spawns[cid][m]:
+                npc_spawns[cid][m].append((x, y))
+                npc_heights[cid][m].append(z)
+                script_summoned += 1
+    go_names = {r[goc["entry"]]: r[goc["name"]] for r in got}
+    for cid, (oid, _) in overrides.SUMMONED_AT.items():
+        for r in (gr if cid in unspawned else []):
+            if r[grc["id"]] == oid:
+                npc_spawns[cid][r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
+                npc_heights[cid][r[grc["map"]]].append(r[grc["position_z"]])
+                npc_bait[cid] = [go_names.get(oid, "?")]
+                script_summoned += 1
+    report.append("summoned creatures placed by a spell focus or a script's summon: %d" % (summoned + script_summoned))
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}

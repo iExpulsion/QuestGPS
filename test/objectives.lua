@@ -164,6 +164,24 @@ for _, mark in ipairs(O.Collect(toxic, ungoro, 202, {})) do
 end
 check("credit from ravasaurs", ravasaurs > 0, ravasaurs)
 
+-- Objectives the build traces from the server's scripts: a creature a script turns into the target (Felblood
+-- Initiates becoming Emaciated Felbloods), one whose death frees it (Webbed Creatures), and one summoned where an
+-- object is used (Sangrias Stillblade at the Gilded Brazier, with the brazier as its bait)
+local function SourcesOf(qid)
+    local names = {}
+    for _, t in ipairs(O.Targets(qid)) do
+        for _, s in ipairs(t.sources or {}) do
+            local rec = (s[1] == "n" and NS.Data.npcs or NS.Data.objects)[s[2]]
+            names[rec and rec[1] or "?"] = rec and rec[s[1] == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] ~= nil
+        end
+    end
+    return names
+end
+check("felblood from initiates", SourcesOf(11515)["Felblood Initiate"] == true)
+check("researcher from webbed creatures", SourcesOf(9749)["Webbed Creature"] == true)
+local stillblade = NS.Data.npcs[17716]
+check("stillblade at the brazier", stillblade[NS.NPC.SPAWNS] ~= nil and stillblade[NS.NPC.BAIT][1] == "Gilded Brazier")
+
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
 -- and no objective area (his 4 is covered, his 11 belongs to no objective)
 local alterac = NS.Spawns.MapArea(16)
