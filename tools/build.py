@@ -389,6 +389,36 @@ def main():
             if not ev:
                 obj_heights[oid][r[grc["map"]]].append(r[grc["position_z"]])
 
+    # Creatures with no spawn that a server event summons (event_scripts command 10) where a spell sends that event
+    # (effect 61) at its spell focus, such as Lar'korwi, summoned when his bait is placed on Un'Goro Flat Rock: the
+    # summon's spot, or the focus itself when the summon has none, on the focus's map, counts as a spawn
+    SEND_EVENT, SUMMON_CREATURE = 61, 10
+    sfmt = ["x"] * 234
+    for i in (0, 18, 71, 72, 73, 110, 111, 112):
+        sfmt[i] = "i"
+    event_focus = collections.defaultdict(set)
+    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sfmt)):
+        for k in range(3):
+            if r[2 + k] == SEND_EVENT and r[5 + k] and r[1]:
+                event_focus[r[5 + k]].add(r[1])
+    focus_spots = collections.defaultdict(list)
+    focus_objects = {r[goc["entry"]]: r[goc["Data0"]] for r in got if r[goc["type"]] == 8}
+    for r in gr:
+        if r[grc["id"]] in focus_objects:
+            focus_spots[focus_objects[r[grc["id"]]]].append((r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]]))
+    er, erc = T("event_scripts")
+    summoned = 0
+    for r in er:
+        cid, eid = r[erc["datalong"]], r[erc["id"]]
+        if r[erc["command"]] == SUMMON_CREATURE and cid in need_npcs and not npc_spawns.get(cid):
+            for focus in sorted(event_focus.get(eid, ())):
+                for m, fx, fy in focus_spots.get(focus, [])[:1]:
+                    x, y = (r[erc["x"]], r[erc["y"]]) if r[erc["x"]] or r[erc["y"]] else (fx, fy)
+                    npc_spawns[cid][m].append((x, y))
+                    npc_heights[cid][m].append(r[erc["z"]])
+                    summoned += 1
+    report.append("summoned creatures placed at their event's spell focus: %d" % summoned)
+
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
 

@@ -141,27 +141,39 @@ for _, s in ipairs(NS.Router.Build(pylon, ungoro, 202, -7100, -1100, {})) do
     pylonStop = pylonStop or (s.qid == 4285 and s.kind == "objective")
 end
 check("pylon route stop", pylonStop)
--- The Bait for Lar'korwi: Lar'korwi is summoned, so the stop is his objective area, named for the log line
+-- The Bait for Lar'korwi: he has no spawn, but the event his bait sends summons him at a set spot by Un'Goro Flat
+-- Rock, the bait's spell focus, so the stop is there and not his objective area
 local bait = Char({ [4292] = S.INCOMPLETE }, { [4292] = { { text = "Lar'korwi's Head: 0/1", type = "item", done = false } } })
 local baitStop
 for _, s in ipairs(NS.Router.Build(bait, ungoro, 202, -7100, -1100, {})) do
     baitStop = s.qid == 4292 and s.kind == "objective" and s or baitStop
 end
-check("area stop named", baitStop and baitStop.label == "Lar'korwi's Head: 0/1" and baitStop.note == NS.Router.AREA_ONLY,
-    baitStop and baitStop.label)
+check("summoned target placed", baitStop and baitStop.note == nil and NS.Route.Distance(baitStop.x, baitStop.y,
+    -7196, -2405) < 5, baitStop and (baitStop.x .. "," .. baitStop.y))
 
--- Frostmaw has no spawn: one objective area, in Growless Cave; its area 11 belongs to no objective and stays off
+-- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
+-- and no objective area (his 4 is covered, his 11 belongs to no objective)
 local alterac = NS.Spawns.MapArea(16)
 local frost = Char({ [1136] = S.INCOMPLETE }, { [1136] = { { text = "Frostmaw's Mane: 0/1", type = "item", done = false } } })
-local areas, ring = 0, nil
+local areas, loot = 0, nil
 for _, mark in ipairs(O.Collect(frost, alterac, 16, {})) do
-    if mark.qid == 1136 and mark.kind == K.AREA then
-        areas, ring = areas + 1, mark
+    if mark.qid == 1136 then
+        areas = areas + (mark.kind == K.AREA and 1 or 0)
+        loot = mark.kind == K.LOOT and mark or loot
     end
 end
-check("frostmaw one area", areas == 1, areas)
-check("frostmaw area in growless cave", ring and math.abs(ring.x - 0.375) < 0.03 and math.abs(ring.y - 0.67) < 0.03,
-    ring and (ring.x .. "," .. ring.y))
--- ...named for its objective, and the tracker and arrow know it's only an area
-check("frostmaw area text", ring and ring.entries[1].text == "Frostmaw's Mane: 0/1")
-check("frostmaw area only", NS.Tracker.AreaOnly(frost, 1136, 0) and #NS.Tracker.Points(frost, 1136, 0) == 2)
+check("frostmaw no area", areas == 0, areas)
+check("frostmaw in growless cave", loot and math.abs(loot.x - 0.375) < 0.03 and math.abs(loot.y - 0.67) < 0.03,
+    loot and (loot.x .. "," .. loot.y))
+check("frostmaw not area only", not NS.Tracker.AreaOnly(frost, 1136, 0))
+
+-- A route's stop on an objective area with nothing known there is named for the objective's log line, not
+-- "Objective Area", and says the exact spot is unknown
+local areaChar = Char({ [900100] = S.INCOMPLETE }, { [900100] = { { text = "Mystery Target slain: 0/1",
+    type = "monster", done = false } } })
+local areaStop
+for _, s in ipairs(NS.Router.Build(areaChar, elwynn, KEY, -9460, 60, {})) do
+    areaStop = s.qid == 900100 and s.kind == "objective" and s or areaStop
+end
+check("area stop named", areaStop and areaStop.label == "Mystery Target slain: 0/1"
+    and areaStop.note == NS.Router.AREA_ONLY, areaStop and areaStop.label)
