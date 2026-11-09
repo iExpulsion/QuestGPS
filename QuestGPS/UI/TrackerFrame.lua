@@ -32,7 +32,8 @@ end
 local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
 local SWATCH = 8
 local ROUTE_ROWS = 3
-local ITEM_SIZE = 18
+-- a quest's item button sits in its card under the level badge, as wide as the badge
+local ITEM_SIZE, ITEM_GAP = BADGE_W, 3
 -- the scroll bar's width and its gap from the rows
 local SCROLL_W = 10
 
@@ -401,7 +402,23 @@ local function NewRow()
     return b
 end
 
--- r.last marks a card's last line, which takes the card's bottom padding
+-- The item a quest's button uses: the quest log's own item for the quest, else one it has you use from the bags.
+-- Returns its link, icon and, for a bag item, its ID.
+local function QuestItem(qid)
+    local entry = NS.Player.state.entries[qid]
+    local link, icon, itemId
+    if entry then
+        link, icon = GetQuestLogSpecialItemInfo(entry.index)
+    end
+    if entry and not link then
+        itemId = T.SourceItem(NS.Player.state, qid)
+        link, icon = itemId and ("item:" .. itemId), itemId and GetItemIcon(itemId)
+    end
+    return link, icon, itemId
+end
+
+-- r.last marks a card's last line, which takes the card's bottom padding; r.pad is room added under it for the
+-- card's item button
 local function RowHeight(r, rowH)
     local height = rowH
     if r.kind == "route" then
@@ -413,7 +430,27 @@ local function RowHeight(r, rowH)
     elseif r.kind == "objective" then
         height = objectiveH + 2 + (r.need and BAR_H + 3 or 0)
     end
-    return height + (r.last and CARD_PAD or 0)
+    return height + (r.last and CARD_PAD or 0) + (r.pad or 0)
+end
+
+-- A card with an item button is at least tall enough for the badge, the button under it and the card's padding:
+-- what it lacks goes under its last line
+local function MakeRoomForItems(list, rowH)
+    local i = 1
+    while i <= #list do
+        local r = list[i]
+        local j = i
+        if r.kind == "quest" and QuestItem(r.qid) then
+            local height = RowHeight(r, rowH)
+            while list[j + 1] and list[j + 1].kind == "objective" do
+                j = j + 1
+                height = height + RowHeight(list[j], rowH)
+            end
+            local needed = CARD_GAP + 3 + rowH + ITEM_GAP + ITEM_SIZE + CARD_PAD
+            list[j].pad = needed > height and (needed - height) or nil
+        end
+        i = j + 1
+    end
 end
 
 -- "1 Stop Left", "8 Stops Left"
@@ -579,9 +616,9 @@ local function ItemButton(i)
     return b
 end
 
--- Secure buttons can't move or change in combat: they're laid out again once it ends. They're placed at the
--- tracker rows' screen positions, outside the tracker's edge away from the screen side it's anchored to, for the
--- rows scrolled into view.
+-- Secure buttons can't move or change in combat: they're laid out again once it ends. They sit on the screen over
+-- their quest's card, under its level badge (or with badges off, outside the tracker's edge away from the screen
+-- side it's anchored to), for the cards scrolled into view.
 local function PlaceItems()
     if InCombatLockdown() then
         itemsPending = true
@@ -593,18 +630,15 @@ local function PlaceItems()
         local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local viewTop = top and (top - S.metrics.edge - TITLE_H)
         local scrolled, viewH = scroll:GetVerticalScroll(), scroll:GetHeight()
+        local inCard = Settings().levels
+        local below = CARD_GAP + 3 + Settings().titleSize + 4 + ITEM_GAP + ITEM_SIZE / 2
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
-            local mid = b.y - b.h / 2 + scrolled
+            local mid = (inCard and (b.y - below) or (b.y - b.h / 2)) + scrolled
             local entry = r.kind == "quest" and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
             local link, icon, itemId = nil, nil, nil
             if entry then
-                link, icon = GetQuestLogSpecialItemInfo(entry.index)
-            end
-            -- without an item of the quest log's own, an item the quest has you use from the bags
-            if entry and not link then
-                itemId = T.SourceItem(NS.Player.state, r.qid)
-                link, icon = itemId and ("item:" .. itemId), itemId and GetItemIcon(itemId)
+                link, icon, itemId = QuestItem(r.qid)
             end
             if link then
                 n = n + 1
@@ -621,7 +655,11 @@ local function PlaceItems()
                 CooldownFrame_SetTimer(ib.cooldown, start or 0, duration or 0, enable or 0)
                 ib:ClearAllPoints()
                 ib.onLeft = onLeft
-                if onLeft then
+                ib:SetSize(ITEM_SIZE * scale, ITEM_SIZE * scale)
+                if inCard then
+                    ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
+                        (viewTop + mid) * scale)
+                elseif onLeft then
                     ib:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (frame:GetRight() + 2) * scale, (viewTop + mid) * scale)
                 else
                     ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (viewTop + mid) * scale)
@@ -671,21 +709,52 @@ local function Situation(s)
     return combat == "hide" or instance == "hide", s.minimized or combat == "minimize" or instance == "minimize"
 end
 
+-- Where every card sits and how tall it is, as one number: the same number means the same layout
+local function Layout(list, rowH)
+    local sum = #list
+    for i, r in ipairs(list) do
+        sum = (sum * 31 + i * RowHeight(r, rowH) + (r.qid or 0) + #r.kind) % 2147483647
+    end
+    return sum
+end
+
+local function ItemsShown()
+    local any = false
+    for _, b in ipairs(itemButtons) do
+        any = any or b:IsShown()
+    end
+    return any
+end
+
+-- In combat the item buttons can't move, so while one shows the cards keep their places: a refresh that would move
+-- them waits for combat to end
+local shownLayout, layoutHeld = nil, false
+
 function TF.Refresh()
     if frame then
         local s = Settings()
         local hidden, folded = Situation(s)
         local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active) and not hidden
-        if shown then
+        local newRows = shown and T.Rows(NS.Player.state, Options())
+        local rowH = s.titleSize + 4
+        objectiveH = s.objectiveSize + 4
+        for i, r in ipairs(newRows or {}) do
+            local nextRow = newRows[i + 1]
+            r.last = (r.kind == "quest" or r.kind == "objective") and not (nextRow and nextRow.kind == "objective")
+        end
+        if newRows and s.levels then
+            MakeRoomForItems(newRows, rowH)
+        end
+        local layout = newRows and Layout(newRows, rowH) or 0
+        layoutHeld = InCombatLockdown() and ItemsShown() and layout ~= shownLayout
+        if layoutHeld then
+            itemsPending = true
+        elseif shown then
+            shownLayout = layout
+            rows = newRows
             frame:Show()
-            rows = T.Rows(NS.Player.state, Options())
-            for i, r in ipairs(rows) do
-                local nextRow = rows[i + 1]
-                r.last = (r.kind == "quest" or r.kind == "objective") and not (nextRow and nextRow.kind == "objective")
-            end
             local edge = S.metrics.edge
-            local rowH = s.titleSize + 4
-            titleX, objectiveH = s.levels and TITLE_X or BADGE_X, s.objectiveSize + 4
+            titleX = s.levels and TITLE_X or BADGE_X
             local room = s.maxHeight - TITLE_H - PAD - 2 * edge
             local total = 0
             for _, r in ipairs(rows) do
@@ -1023,5 +1092,8 @@ NS.On("PLAYER_REGEN_DISABLED", function() TF.SetSituation(true, inInstance) end)
 NS.On("PLAYER_REGEN_ENABLED", function()
     TF.SetSituation(false, inInstance)
     TF.ApplyStockTracker()
+    if layoutHeld then
+        TF.Refresh()
+    end
 end)
 NS.On("BAG_UPDATE_COOLDOWN", TF.Refresh)

@@ -96,12 +96,16 @@ function NumTaxiNodes() return 0 end
 -- the bags hold what ITEM_COUNTS says
 ITEM_COUNTS = {}
 function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
+-- no quest gives an item of its own unless a test says so
+function GetQuestLogSpecialItemInfo() return nil end
+function GetItemIcon() return nil end
 -- given a file path, the thumb is a texture of its own, as in the client
 FrameMethods.SetThumbTexture = function(self, tex)
     self.thumb_ = type(tex) == "table" and tex or self:CreateTexture()
 end
 FrameMethods.GetThumbTexture = function(self) return rawget(self, "thumb_") end
 FrameMethods.GetEffectiveScale = function() return 1 end
+FrameMethods.SetSize = function(self, w, h) self.w_, self.h_ = w, h end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) print(msg) end }
 
 -- Results the tests check: "name<TAB>true/false"; a false line makes run.py fail

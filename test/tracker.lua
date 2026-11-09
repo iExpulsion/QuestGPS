@@ -268,19 +268,22 @@ NS.TrackerFrame.Refresh()
 local phial = PhialButton()
 check("phial button", phial and phial:GetAttribute("item") == "item:5867" and phial.icon.texture_ ~= false,
     phial and phial:GetAttribute("item"))
+-- It sits in the card under the level badge, as wide as the badge, and the card is tall enough to hold it
+check("in the card", rawget(phial, "w_") == 20, rawget(phial, "w_"))
+-- In combat it stays as it is, and so do the cards: a refresh that would move them waits; once combat ends the
+-- tracker catches up and the button goes with its quest
+combat = true
+st.log, st.entries, st.order = { [7] = S.INCOMPLETE }, { [7] = savedEntries[7] }, { 7 }
+NS.TrackerFrame.Refresh()
+check("item kept in combat", phial.shown)
+combat = false
+NS.Fire("PLAYER_REGEN_ENABLED")
+check("item hidden after combat", not phial.shown)
 ITEM_COUNTS[5867] = nil
 st.log, st.objectives, st.entries = savedLog, savedObjectives, savedEntries
-st.order = { 7, 33, 36, 18 }
-NS.TrackerFrame.Refresh()
--- In combat it stays as it is; it's hidden once combat ends if the quest has gone
-combat = true
 st.log[18], st.entries[18] = nil, nil
 st.order = { 7, 33, 36 }
 NS.TrackerFrame.Refresh()
-check("item kept in combat", items[1].shown)
-combat = false
-NS.Fire("PLAYER_REGEN_ENABLED")
-check("item hidden after combat", not items[1].shown)
 
 -- In Combat set to Hide puts the tracker away during a fight and back after; Fold to Its Title keeps the title bar
 NS.db.tracker.inCombat = "hide"
