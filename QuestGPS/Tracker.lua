@@ -39,6 +39,8 @@ end
 function T.InvalidatePoints()
     pointCache = {}
 end
+-- ...or a module placed spawns QuestGPS had none for
+NS.On("QGPS_MARKERS_CHANGED", function() T.InvalidatePoints() end)
 
 local function AddSpawns(out, gkind, id, map, events)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
