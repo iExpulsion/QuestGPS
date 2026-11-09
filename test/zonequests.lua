@@ -157,3 +157,14 @@ check("scaled level", allScaled and sawAny)
 st.level = 1
 ZF.Toggle()
 check("closes", not f:IsShown())
+
+-- In Dalaran the map has floors and gives no position, but the window still opens on Dalaran, in Northrend
+local DALARAN = 505
+function GetCurrentMapAreaID() return DALARAN end
+function GetCurrentMapDungeonLevel() return 1 end
+function GetPlayerMapPosition() return 0.5, 0.5 end
+function SetMapToCurrentZone() end
+WorldMapFrame:Hide()
+ZF.Open()
+check("opens in dalaran", f.zonePicker.label:GetText() == "Dalaran" and f.continentMenu.label:GetText() == "Northrend",
+    f.zonePicker.label:GetText() .. " / " .. tostring(f.continentMenu.label:GetText()))

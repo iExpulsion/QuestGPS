@@ -280,8 +280,10 @@ end
 -- Opens the window on the zone the player is in (or the first one of its continent with quests)
 function ZF.Open()
     frame = frame or Create()
-    local _, _, map, playerKey = NS.Position.Player()
-    local area = playerKey and NS.Spawns.MapArea(playerKey)
+    local _, _, map = NS.Position.Player()
+    local zoneKey = NS.Position.Zone()
+    local area = zoneKey and NS.Spawns.MapArea(zoneKey)
+    map = map or (area and area[1])
     local zone = area and area[2] ~= 0 and ZQ.Index()[area[2]] and area[2]
     NS.Window.Show(frame)
     if zone then

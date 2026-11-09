@@ -38,3 +38,15 @@ function Pos.Player()
     end
     return last.x, last.y, last.map, last.key
 end
+
+-- The map key of the zone the player is in, even where there's no position to read (Dalaran's floors): the
+-- position's zone when there is one, else the zone map the game puts them on. With the world map open on
+-- another map, only the position's zone counts.
+function Pos.Zone()
+    local _, _, _, key = Pos.Player()
+    if not key and not WorldMapFrame:IsShown() then
+        SetMapToCurrentZone()
+        key = GetCurrentMapAreaID()
+    end
+    return key
+end
