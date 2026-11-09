@@ -121,11 +121,21 @@ def _chunk_zone(tiles, gx, gy):
 NEAREST_RINGS = 8
 
 
-def zone_at(mid, x, y):
+def _load():
     global _grids, _zone, _cities
     if _grids is None:
         _grids = pickle.load(open(CACHE, "rb")) if os.path.exists(CACHE) else build()
         _zone, _cities = _zone_of()
+
+
+def zone_of_area(area):
+    """The zone an AreaTable area belongs to: the nearest area up its parents with a zone map of its own."""
+    _load()
+    return _zone(area)
+
+
+def zone_at(mid, x, y):
+    _load()
     tiles = _grids.get(mid)
     gx, gy = int((32 - y / TILE) * 16), int((32 - x / TILE) * 16)
     zone = _chunk_zone(tiles, gx, gy)

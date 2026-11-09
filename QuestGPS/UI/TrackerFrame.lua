@@ -893,6 +893,10 @@ function TF.Build()
     routeButton:SetPoint("RIGHT", gear, "LEFT", -6, 0)
     routeButton.lit = function() return NS.Router.active end
     TF.routeButton = routeButton
+    local zoneButton = TitleIcon(bar, "Interface\\Icons\\INV_Misc_Book_09", true,
+        function() NS.ZoneQuestsFrame.Toggle() end, function() return "Zone Quests" end)
+    zoneButton:SetPoint("RIGHT", routeButton, "LEFT", -6, 0)
+    TF.zoneButton = zoneButton
     -- the quest count in a chip beside the title
     chip = CreateFrame("Frame", nil, bar)
     chip:SetHeight(14)

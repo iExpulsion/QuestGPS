@@ -39,6 +39,7 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
 
 Routes stay in one zone; stops in other zones are left out.
 
+- **Zone Quests**: every quest of a zone, opened with the book on the tracker's title bar or `/qgps zone`. It opens on the zone you're in; the menus on its title bar pick another. Quests are grouped as In Progress, Available, Repeatable, Upcoming (with the level they open at), Unavailable (with why, such as "Needs an earlier quest first") and Completed, each by level; quests for another class, race or faction aren't listed. A quest is listed under the zone its quest log heading names (a dungeon's quests under the zone with its entrance, a city's under the city), or, for class, profession and holiday quests, where its givers stand. Hover a quest for its level and givers; click it for the zone's map.
 - **Nameplate icons**: crossed swords over the nameplates of creatures a quest still needs killed, a bag over those it needs looted, and the objective's count beside them if you like.
 - **Automation** (off by default): accepts the quests NPCs offer and turns in finished ones. Repeatable and low-level quests have their own switches, a choice of rewards waits for you, quests players share are never taken, and holding Shift (or another key you pick) leaves an NPC to you.
 - **Sounds** (off by default) when a quest is ready to turn in, an objective is done, or an objective moves on.
@@ -64,6 +65,7 @@ Routes stay in one zone; stops in other zones are left out.
 - `/qgps markers upcoming <levels>`: also mark quests up to this many levels above you (2 by default, 0 for none).
 - `/qgps markers size <percent>`: marker size.
 
+- `/qgps zone`: the Zone Quests window.
 - `/qgps flights`: the flight paths QuestGPS knows your character has, per continent.
 - `/qgps route`: start or stop a route through this zone. `/qgps route skip` skips the next stop, `again` plans the route again from where you are, `completionist` turns Completionist Assist on or off, and `arrow` hides or shows the arrow.
 

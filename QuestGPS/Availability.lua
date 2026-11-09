@@ -27,6 +27,30 @@ A.REASON = {
     SERVER = "server", DONE = "done",
 }
 
+-- Each reason as the rest of a sentence after the quest's name ("Frostmaw needs a higher level")
+A.REASON_TEXT = {
+    missing = "isn't in QuestGPS's database",
+    status = "is already in your log or turned in",
+    exclusive = "is locked out by another quest you took",
+    class = "is for another class",
+    race = "is for another race or faction",
+    levelLow = "needs a higher level",
+    levelHigh = "is for lower levels",
+    skill = "needs a higher profession skill",
+    reputation = "needs a different reputation",
+    previous = "needs an earlier quest first",
+    timed = "can't be taken while you have another timed quest",
+    nextChain = "is skipped: you're past it in the chain",
+    prevChain = "opens once you turn in the quest before it",
+    breadcrumb = "is a lead-in to a quest you already have or did",
+    period = "was already done today",
+    event = "is only offered during a world event",
+    conditions = "has a requirement you don't meet",
+    notOffered = "isn't offered by anyone",
+    server = "is turned off on this server",
+    done = "is already done, by the server's count",
+}
+
 -- Server modules' verdicts, run after QuestGPS's own checks: fn(state, id, reason) returns the reason to use,
 -- nil for "can take"
 A.verdicts = {}

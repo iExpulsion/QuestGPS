@@ -374,6 +374,44 @@ def main():
         len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
         len(out_objects), sum(1 for v in out_objects.values() if not v[2])))
 
+    # Each quest's zones, for the zone quest list: its QuestSortID area up AreaTable's parents to a zone with a map
+    # (a dungeon's area goes to the zone its entrance is in, from Map.dbc's corpse point), else the terrain zones
+    # its givers stand in, failing those where it's turned in
+    area_map = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "iii" + "x" * 33)}
+    entrance = {r[0]: (r[59], r[60], r[61])
+                for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "i" * 58 + "fiff" + "i" * 4)}
+    zone_maps = {r[2] for r in dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
+                 if r[2] and r[1] in areas.MAPS}
+
+    def area_zone(area):
+        m = area_map.get(area)
+        zone = 0
+        if m in areas.MAPS:
+            zone = areas.zone_of_area(area)
+        elif m in entrance and entrance[m][0] in areas.MAPS:
+            zone = areas.zone_at(*entrance[m])
+        return zone if zone in zone_maps else 0
+
+    def spawn_zone_set(kind, ids):
+        found = set()
+        usual, by_event = (npc_spawns, npc_event_spawns) if kind == "n" else (obj_spawns, obj_event_spawns)
+        for i in ids:
+            for by_map in [usual.get(i, {})] + list(by_event.get(i, {}).values()):
+                for m, pts in by_map.items():
+                    if m in areas.MAPS:
+                        found.update(areas.zone_at(m, x, y) for x, y in pts)
+        return found & zone_maps
+
+    zoned = collections.Counter()
+    for qid, rec in out_quests.items():
+        zone = area_zone(rec[4]) if rec[4] > 0 else 0
+        zones = {zone} if zone else spawn_zone_set("n", rec[8]) | spawn_zone_set("o", rec[9])
+        zones = zones or spawn_zone_set("n", rec[11]) | spawn_zone_set("o", rec[12])
+        rec.append(sorted(zones))
+        zoned["sort" if zone else ("spawns" if zones else "none")] += 1
+    report.append("quest zones: %d from their sort, %d from givers or turn-ins, %d with none" % (
+        zoned["sort"], zoned["spawns"], zoned["none"]))
+
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")
     used_at = {t for q in out_quests.values() for t in q[25]}

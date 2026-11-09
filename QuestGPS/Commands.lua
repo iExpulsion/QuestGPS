@@ -1,28 +1,7 @@
 local _, NS = ...
 
-local Q, R = NS.Q, NS.Availability.REASON
-
-local REASON_TEXT = {
-    [R.MISSING] = "isn't in QuestGPS's database",
-    [R.STATUS] = "is already in your log or turned in",
-    [R.EXCLUSIVE] = "is locked out by another quest you took",
-    [R.CLASS] = "is for another class",
-    [R.RACE] = "is for another race or faction",
-    [R.LEVEL_LOW] = "needs a higher level",
-    [R.LEVEL_HIGH] = "is for lower levels",
-    [R.SKILL] = "needs a higher profession skill",
-    [R.REPUTATION] = "needs a different reputation",
-    [R.PREVIOUS] = "needs an earlier quest first",
-    [R.TIMED] = "can't be taken while you have another timed quest",
-    [R.NEXT_CHAIN] = "is skipped: you're past it in the chain",
-    [R.PREV_CHAIN] = "opens once you turn in the quest before it",
-    [R.BREADCRUMB] = "is a lead-in to a quest you already have or did",
-    [R.PERIOD] = "was already done today",
-    [R.EVENT] = "is only offered during a world event",
-    [R.CONDITIONS] = "has a requirement you don't meet",
-    [R.SERVER] = "is turned off on this server",
-    [R.DONE] = "is already done, by the server's count",
-}
+local Q = NS.Q
+local REASON_TEXT = NS.Availability.REASON_TEXT
 
 local function FindQuest(arg)
     local id = tonumber(arg)
@@ -286,6 +265,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Route(arg)
     elseif cmd == "flights" then
         Flights()
+    elseif cmd == "zone" then
+        NS.ZoneQuestsFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
     elseif cmd == "debug" and arg == "map" then
@@ -309,6 +290,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("Commands:")
         NS.Print("  /qgps - the options window")
         NS.Print("  /qgps here - quests you can pick up in this zone")
+        NS.Print("  /qgps zone - every quest of a zone, by where you stand with it")
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
         NS.Print("  /qgps tracker - the quest tracker on or off; /qgps tracker help for its settings")

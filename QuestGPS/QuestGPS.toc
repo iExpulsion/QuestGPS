@@ -36,6 +36,8 @@ Nameplates.lua
 Travel.lua
 Router.lua
 RouteView.lua
+ZoneQuests.lua
 UI\TrackerFrame.lua
+UI\ZoneQuestsFrame.lua
 UI\Options.lua
 Commands.lua
