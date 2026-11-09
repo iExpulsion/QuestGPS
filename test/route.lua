@@ -45,6 +45,25 @@ check("chain depth 2", byKey.p33 and After("p33", "t5261"))
 -- Paladin-only follow-ups stay out for a warrior
 check("no paladin quest", byKey.p3101 == nil)
 
+local function Picks(opts)
+    local out = {}
+    for _, s in ipairs(RT.Build(st, elwynn, KEY, wx, wy, opts)) do out[s.key] = s end
+    return out
+end
+-- The Routes page's quest types leave theirs out of the pickups: A Threat Within taken for a profession quest
+local realType = NS.Markers.Type
+NS.Markers.Type = function(qid, kind) return qid == 783 and "Profession" or realType(qid, kind) end
+check("profession left out", Picks({ completionist = true, pickProfession = false }).p783 == nil)
+check("profession picked up", Picks({ completionist = true, pickProfession = true }).p783 ~= nil)
+NS.Markers.Type = realType
+-- At level 20 Northshire's quests are low-level, and Low-Level Quests off leaves them out
+st.level = 20
+NS.MapPins.Invalidate()
+check("low left out", Picks({ completionist = true, pickLow = false }).p783 == nil)
+check("low picked up", Picks({ completionist = true }).p783 ~= nil)
+st.level = 1
+NS.MapPins.Invalidate()
+
 -- The order keeps every rule
 t = os.clock()
 local route = RT.Order(stops, wx, wy)

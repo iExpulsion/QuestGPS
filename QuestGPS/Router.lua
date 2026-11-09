@@ -13,7 +13,8 @@ local band = bit.band
 local RT = {}
 NS.Router = RT
 
-RT.defaults = { completionist = true, flights = true }
+RT.defaults = { completionist = true, flights = true, pickLow = true, pickEvent = true, pickDungeon = true,
+    pickProfession = true }
 
 -- Objective spawns closer than this (yards) count as one camp; the densest camp is where the stop goes
 RT.CELL = 80
@@ -328,8 +329,12 @@ function RT.AddPickupFilter(fn)
     RT.pickupFilters[#RT.pickupFilters + 1] = fn
 end
 
-local function Wanted(qid)
-    local wanted = true
+-- The Routes page's say: which quest types (NS.Markers.Type) Completionist Assist picks up, by their opts field
+local PICK_FIELD = { Event = "pickEvent", Dungeon = "pickDungeon", Profession = "pickProfession" }
+
+local function Wanted(qid, opts, low)
+    local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
+    local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
     for _, fn in ipairs(RT.pickupFilters) do
         wanted = wanted and fn(qid) ~= false
     end
@@ -361,7 +366,8 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
         end
         for qid, kind in pairs(NS.MapPins.Classified()) do
             local q = NS.Data.quests[qid]
-            if not planned[qid] and (kind == MK.AVAILABLE or kind == MK.LOW) and not Repeatable(q) and Wanted(qid) then
+            if not planned[qid] and (kind == MK.AVAILABLE or kind == MK.LOW) and not Repeatable(q)
+                and Wanted(qid, opts, kind == MK.LOW) then
                 planned[qid] = true
                 local _, turnIn = AddNewQuest(stops, qid, state, area, mapKey, px, py, nil)
                 turnIns[qid] = turnIn
@@ -385,7 +391,8 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             local added = false
             for qid, q in pairs(NS.Data.quests) do
                 if not planned[qid] and q[Q.PREV] and NS.Availability.IsOffered(q) and not Repeatable(q)
-                    and Wanted(qid) and NS.Availability.HasGiver(sim, q) and NS.Availability.CanTake(sim, qid) then
+                    and Wanted(qid, opts, NS.Markers.IsLow(q, state.level, GetQuestGreenRange()))
+                    and NS.Availability.HasGiver(sim, q) and NS.Availability.CanTake(sim, qid) then
                     local after = {}
                     for _, p in ipairs(q[Q.PREV]) do
                         local key = p > 0 and turnIns[p] or (p < 0 and ("p" .. -p))

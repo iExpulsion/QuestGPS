@@ -45,6 +45,16 @@ local function Route()
     return NS.db.route, NS.Router.defaults
 end
 
+local function RouteChanged()
+    if NS.Router.active then
+        NS.Router.Update(true)
+    end
+end
+
+local function Completionist()
+    return NS.db.route.completionist
+end
+
 local function RouteView()
     return NS.db.routeView, NS.RouteView.defaults
 end
@@ -350,19 +360,19 @@ O.PAGES = {
             Section("Planning"),
             Check("Completionist Assist",
                 "Routes also pick up every quest in the zone you can take, and the follow-ups they open.", Route,
-                "completionist", function()
-                    if NS.Router.active then
-                        NS.Router.Update(true)
-                    end
-                end),
+                "completionist", RouteChanged),
+            Indent(Check("Low-Level Quests", "Quests far below your level are picked up too.", Route, "pickLow",
+                RouteChanged, Completionist)),
+            Indent(Check("World Event Quests", "Holiday and world event quests are picked up too.", Route,
+                "pickEvent", RouteChanged, Completionist)),
+            Indent(Check("Dungeon and Raid Quests", "Quests that send you into an instance are picked up too.",
+                Route, "pickDungeon", RouteChanged, Completionist)),
+            Indent(Check("Profession Quests", "Quests for a profession, such as Cooking or Blacksmithing, are "
+                .. "picked up too.", Route, "pickProfession", RouteChanged, Completionist)),
             Check("Use Flight Paths",
                 "Route to Quest flies when that's quicker than riding there, between flight paths your character "
                     .. "knows. Open any flight master's map once per continent so QuestGPS learns them.", Route,
-                "flights", function()
-                    if NS.Router.active then
-                        NS.Router.Update(true)
-                    end
-                end),
+                "flights", RouteChanged),
             Section("Arrow"),
             Check("Show Arrow", "The arrow pointing at the next stop, or at the quest you've focused.", RouteView,
                 "arrow", function() end),
