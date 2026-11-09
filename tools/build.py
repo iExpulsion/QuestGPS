@@ -418,7 +418,7 @@ def main():
     area_map = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "iii" + "x" * 33)}
     entrance = {r[0]: (r[59], r[60], r[61])
                 for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "i" * 58 + "fiff" + "i" * 4)}
-    zone_maps = {r[2] for r in dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
+    zone_maps = {r[2] for r in areas.world_map_areas()
                  if r[2] and r[1] in areas.MAPS}
 
     def area_zone(area):
@@ -468,8 +468,13 @@ def main():
         used_factions.update(q[22][0::2])
         used_factions.update(c[1] for grp in q[27] for c in grp if c[0] == 5)
     out_factions = {r[0]: r[1] for r in factions if r[0] in used_factions}
-    # WorldMapArea: the zone maps' world bounds, for placing points on them
-    wma = dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")
+    # WorldMapArea: the zone maps' world bounds, for placing points on them; a zone map drawn in floors (Dalaran)
+    # has none of its own and takes its first floor's, and each floor's bounds go with it (DungeonMap.dbc)
+    wma = areas.world_map_areas()
+    levels = areas.floors()
+    plain = {r[0]: r[4] != r[5] for r in dbc.load(os.path.join(a.dbc, "WorldMapArea.dbc"), "iiisffffiii")}
+    out_floors = {r[0]: {f: [round(v, 1) for v in b] for f, b in sorted(levels[r[1]].items())}
+                  for r in wma if r[2] and not plain[r[0]] and levels.get(r[1])}
     # AreaTable: the zones' display names ("Dustwallow Marsh", where WorldMapArea says "Dustwallow")
     zone_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)}
     out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1),
@@ -533,7 +538,8 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Items.lua"), "items", out_items)
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
-                                "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths})
+                                "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
+                                "floors": out_floors})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

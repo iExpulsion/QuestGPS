@@ -314,11 +314,12 @@ function P.Draw()
     used = 0
     local s = Settings()
     local mapId = GetCurrentMapAreaID()
-    local area = NS.Spawns.MapArea(mapId)
+    local floor = GetCurrentMapDungeonLevel()
+    local area = NS.Spawns.MapArea(mapId, floor)
     local zoomedOut = not area or area[2] == 0
     local d = P.lastDraw
     d.mapId, d.mapName, d.objectives, d.givers, d.classified = mapId, area and area[8], 0, 0, 0
-    d.drawn = s.enabled and (area or P.IsWorldMap()) and GetCurrentMapDungeonLevel() == 0
+    d.drawn = s.enabled and (area or P.IsWorldMap()) and NS.Spawns.Placeable(mapId, floor)
         and (s.zoomedOut or not zoomedOut)
     if d.drawn then
         P.Classified()

@@ -50,14 +50,36 @@ def _chunk_areas(adt):
     return out
 
 
+def floors():
+    """{map: {floor: (left, right, top, bottom)}}: the floors of a continent zone map drawn in levels (Dalaran's city
+    and Underbelly), from DungeonMap.dbc, in WorldMapArea's order (left and right are y, top and bottom x)."""
+    out = collections.defaultdict(dict)
+    for r in dbc.load(os.path.join(DBC_DIR, "DungeonMap.dbc"), "iiiffffi"):
+        if r[1] in MAPS and r[3] != r[4]:
+            out[r[1]][r[2]] = (r[4], r[3], r[6], r[5])
+    return out
+
+
+def world_map_areas():
+    """WorldMapArea.dbc's rows, with a zone map drawn in floors (no bounds of its own) given its first floor's."""
+    levels = floors()
+    rows = []
+    for r in dbc.load(os.path.join(DBC_DIR, "WorldMapArea.dbc"), "iiisffffiii"):
+        first = levels.get(r[1], {}).get(1)
+        if r[2] and r[4] == r[5] and first:
+            r = r[:4] + list(first) + r[8:]
+        rows.append(r)
+    return rows
+
+
 def _zone_of():
     """Area -> the nearest area up its parents that has a zone map of its own (so a city with its own map stays
     itself), else its top-level parent. Also the city maps whose bounds sit inside another zone map's, as (map, outer
-    zone, city, left, right, top, bottom): cities built as one big model (Ironforge, Undercity) sit on their outer
-    zone's terrain, which doesn't know about them."""
+    zone, city, left, right, top, bottom): cities built as one big model (Ironforge, Undercity, Dalaran) sit on their
+    outer zone's terrain, which doesn't know about them."""
     rows = dbc.load(os.path.join(DBC_DIR, "AreaTable.dbc"), "iii" + "x" * 33)
     parent = {r[0]: r[2] for r in rows}
-    maps = [r for r in dbc.load(os.path.join(DBC_DIR, "WorldMapArea.dbc"), "iiisffffiii") if r[2]]
+    maps = [r for r in world_map_areas() if r[2]]
     mapped = {r[2] for r in maps}
 
     def zone(a):
@@ -164,6 +186,7 @@ if __name__ == "__main__":
         ("Undercity", (0, 1633, 240), 1497), ("Exodar", (530, -3950, -11650), 3557),
         ("Orgrimmar", (1, 1630, -4420), 1637), ("Stormwind", (0, -8830, 630), 1519),
         ("Thunder Bluff", (1, -1280, 127), 1638), ("Darnassus", (1, 9950, 2280), 1657),
-        ("Shattrath", (530, -1850, 5400), 3703), ("J.D. Collie", (1, -6033, -1018), 490)]:
+        ("Shattrath", (530, -1850, 5400), 3703), ("J.D. Collie", (1, -6033, -1018), 490),
+        ("Dalaran", (571, 5813, 448), 4395)]:
         got = zone_at(*args)
         print("%-10s zone %d %s" % (label, got, "ok" if got == want else "EXPECTED %d" % want))

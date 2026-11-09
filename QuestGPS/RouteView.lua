@@ -238,9 +238,11 @@ end
 function RV.DrawMap()
     MapParts()
     local key = GetCurrentMapAreaID()
+    local floor = GetCurrentMapDungeonLevel()
     mapStops:Begin()
-    if RT.active and RT.area and key == RT.mapKey and GetCurrentMapDungeonLevel() == 0 then
-        local area, state = RT.area, NS.Player.state
+    if RT.active and RT.area and key == RT.mapKey and NS.Spawns.Placeable(key, floor) then
+        -- the shown floor's bounds, for a map drawn in floors such as Dalaran's
+        local area, state = NS.Spawns.MapArea(key, floor) or RT.area, NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
         local nextStop = RT.Next()

@@ -27,9 +27,10 @@ function Pos.Player()
         zx, zy = GetPlayerMapPosition("player")
     end
     local apiKey = GetCurrentMapAreaID()
-    local area = NS.Spawns.MapArea(apiKey)
+    local floor = GetCurrentMapDungeonLevel()
+    local area = NS.Spawns.MapArea(apiKey, floor)
     local onZone = area and area[2] ~= 0 and area[4] ~= area[5] and zx and (zx ~= 0 or zy ~= 0)
-        and GetCurrentMapDungeonLevel() == 0
+        and NS.Spawns.Placeable(apiKey, floor)
     if onZone then
         last.x, last.y = Pos.ToWorld(area, zx, zy)
         last.map, last.key = area[1], apiKey

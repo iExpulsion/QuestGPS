@@ -82,9 +82,27 @@ function S.Add(kind, id, name, map, points, questGiver)
     NS.Markers.ClearCache()
 end
 
--- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC)
-function S.MapArea(apiMapId)
-    return apiMapId and NS.Data.maps[apiMapId - 1]
+-- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC).
+-- With a floor (GetCurrentMapDungeonLevel) of a zone map drawn in floors, such as Dalaran's Underbelly, the record
+-- carries that floor's bounds.
+local floorAreas = {}
+function S.MapArea(apiMapId, floor)
+    local area = apiMapId and NS.Data.maps[apiMapId - 1]
+    local bounds = area and floor and floor > 0 and NS.Data.floors and NS.Data.floors[apiMapId - 1]
+    bounds = bounds and bounds[floor]
+    if bounds then
+        local key = apiMapId * 100 + floor
+        floorAreas[key] = floorAreas[key]
+            or { area[1], area[2], area[3], bounds[1], bounds[2], bounds[3], bounds[4], area[8] }
+        area = floorAreas[key]
+    end
+    return area
+end
+
+-- Whether a map shown at this floor can have things placed on it: floor 0, or a floor QuestGPS knows the bounds of
+function S.Placeable(apiMapId, floor)
+    local floors = NS.Data.floors and NS.Data.floors[(apiMapId or 0) - 1]
+    return floor == 0 or (floors ~= nil and floors[floor] ~= nil)
 end
 
 -- Azeroth's world map in WorldMapContinent's units (tiles at the continents' scale), fitted to where the client

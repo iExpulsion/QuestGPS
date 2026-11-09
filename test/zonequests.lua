@@ -168,3 +168,16 @@ WorldMapFrame:Hide()
 ZF.Open()
 check("opens in dalaran", f.zonePicker.label:GetText() == "Dalaran" and f.continentMenu.label:GetText() == "Northrend",
     f.zonePicker.label:GetText() .. " / " .. tostring(f.continentMenu.label:GetText()))
+
+-- Dalaran's floors have bounds of their own, so a position is read on each: the middle of the city's floor and the
+-- middle of the Underbelly's are both in Dalaran, on Northrend, but not the same spot
+local px1, py1, pmap, pkey = NS.Position.Player()
+check("position in dalaran", px1 and pmap == 571 and pkey == DALARAN and math.abs(px1 - 5790) < 20
+    and math.abs(py1 - 637) < 20, tostring(px1) .. ", " .. tostring(py1))
+function GetCurrentMapDungeonLevel() return 2 end
+local px2, py2 = NS.Position.Player()
+check("underbelly position", px2 and (px2 ~= px1 or py2 ~= py1) and math.abs(px2 - 5787) < 20, px2)
+-- Each floor gets its own map record; the map itself has the city floor's bounds
+local city, under, plain = NS.Spawns.MapArea(DALARAN, 1), NS.Spawns.MapArea(DALARAN, 2), NS.Spawns.MapArea(DALARAN)
+check("floor records", city ~= under and city[4] == plain[4] and under[4] ~= plain[4]
+    and NS.Spawns.Placeable(DALARAN, 2) and not NS.Spawns.Placeable(31, 1))

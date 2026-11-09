@@ -114,15 +114,16 @@ local function AddOnMap(pos, area, packed, zones)
     end
 end
 
--- Spawns of one NPC or object on a zone map, as 0..1 positions. The usual spawns are cached per map since
--- they don't move; spawns that only exist during a game event are added while that event runs.
+-- Spawns of one NPC or object on a zone map, as 0..1 positions. The usual spawns are cached per map record (each
+-- floor of a map drawn in floors has its own) since they don't move; spawns that only exist during a game event
+-- are added while that event runs.
 local cache = {}
-local function Positions(kind, id, area, mapKey, events)
+local function Positions(kind, id, area, _, events)
     local key = kind .. id
-    local perMap = cache[mapKey]
+    local perMap = cache[area]
     if not perMap then
         perMap = {}
-        cache[mapKey] = perMap
+        cache[area] = perMap
     end
     local rec = (kind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local pos = perMap[key]
