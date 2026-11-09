@@ -103,6 +103,52 @@ function O.Sources(t)
     return sources
 end
 
+-- For an addon that guides inside instances (InstanceGPS): where the quests in the log have something to do on
+-- instance map `m`, as { { qid, title, text, kind = "objective" | "turnin", points = { x1, y1, ... } } }, the
+-- points in world yards on that map. An objective's entry goes once it's done; a finished quest gets its turn-in
+-- if that's inside.
+function O.InInstance(state, m)
+    local list = {}
+    local function Points(gkind, id)
+        local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+        local spawns = rec and rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+        return spawns and spawns[m] and NS.Spawns.Unpack(spawns[m]) or NONE
+    end
+    for qid, status in pairs(state.log) do
+        local q = NS.Data.quests[qid]
+        local entry = state.entries and state.entries[qid]
+        local title = entry and entry.title or (q and q[Q.NAME])
+        if q and status == STATUS.COMPLETE then
+            local pts = {}
+            for _, npc in ipairs(q[Q.END_NPCS] or NONE) do
+                for _, v in ipairs(Points("n", npc)) do pts[#pts + 1] = v end
+            end
+            for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do
+                for _, v in ipairs(Points("o", obj)) do pts[#pts + 1] = v end
+            end
+            if #pts > 0 then
+                list[#list + 1] = { qid = qid, title = title, text = "Turn In " .. title, kind = "turnin", points = pts }
+            end
+        elseif q and status == STATUS.INCOMPLETE then
+            local targets = O.Targets(qid)
+            for i, t in ipairs(targets) do
+                local line = O.Line(state, qid, targets, i)
+                local pts = {}
+                for _, s in ipairs(not (line and line.done) and O.Sources(t) or NONE) do
+                    for _, v in ipairs(Points(s[1], s[2])) do pts[#pts + 1] = v end
+                end
+                if #pts > 0 then
+                    list[#list + 1] = { qid = qid, title = title, text = line and line.text or t.name,
+                        kind = "objective", points = pts }
+                end
+            end
+        end
+    end
+    return list
+end
+
+function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
+
 -- Looting or using an item another objective item is made from changes where to go: the markers, the tracker's
 -- distances and the route are worked out again. Bag updates come often, so only the counts of those items in the
 -- log's quests are compared.

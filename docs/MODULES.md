@@ -21,6 +21,16 @@ free of any one server's details.
 After changing what a hook returns (a setting, new server data), call `QuestGPS.MapPins.Invalidate()` so the
 markers, routes and tracker are worked out again.
 
+## Other Addons
+
+Addons that work alongside QuestGPS, such as InstanceGPS inside dungeons, have these:
+
+| Hook | Use |
+| --- | --- |
+| `QuestGPS.TrackerFrame.AddCard(fn)` | Puts a card at the top of QuestGPS's tracker, above the route card. `fn()` returns `{ title, right, where, later, menu }` (the card's title, the text on its right such as a distance, the line under the title, a last line, and a function returning the right-click menu's items), or nil for no card. Call `QuestGPS.TrackerFrame.Refresh()` when the card changes. |
+| `QuestGPS.InstanceObjectives(mapId)` | What the quests in the log have to do on an instance map: `{ { qid, title, text, kind, points } }`, `kind` being `"objective"` for an unfinished objective or `"turnin"` for a finished quest whose turn-in is inside, and `points` its spawns as `{ x1, y1, x2, y2, ... }` in world yards on that map. |
+| `QuestGPS.On("QGPS_STATE_CHANGED", fn)` | Runs `fn` when the quest log or its progress changes, which is when `InstanceObjectives` answers differently. |
+
 ## Testing
 
 QuestGPS's test harness runs a module's tests with the module loaded after QuestGPS:

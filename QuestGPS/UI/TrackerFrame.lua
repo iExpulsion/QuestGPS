@@ -76,8 +76,24 @@ local function Options()
         mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
         finished = s.finished,
-        route = route,
+        route = route, cards = TF.Cards(),
     }
+end
+
+-- Cards other addons put on top of the tracker: fn() returns { title, right, where, later, menu } while it has
+-- something to show (menu() returns the right-click menu's items, { text, action, disabled, danger }), else nil.
+-- Call TF.Refresh when what it shows changes.
+TF.cardHooks = {}
+function TF.AddCard(fn)
+    TF.cardHooks[#TF.cardHooks + 1] = fn
+end
+
+function TF.Cards()
+    local list = {}
+    for _, fn in ipairs(TF.cardHooks) do
+        list[#list + 1] = fn()
+    end
+    return list
 end
 
 ------------------------------------------------------------------------ menu
@@ -326,6 +342,10 @@ local function OnRowClick(self, button)
         TF.Refresh()
     elseif r.kind == "route" then
         OpenMenu(self, TF.RouteMenuOptions())
+    elseif r.kind == "card" then
+        if r.card.menu then
+            OpenMenu(self, r.card.menu())
+        end
     elseif button == "RightButton" then
         OpenMenu(self, TF.MenuOptions(r.qid))
     else
@@ -426,7 +446,7 @@ end
 -- card's item button
 local function RowHeight(r, rowH)
     local height = rowH
-    if r.kind == "route" then
+    if r.kind == "route" or r.kind == "card" then
         height = CARD_H
     elseif r.kind == "header" then
         height = rowH + 6
@@ -464,7 +484,13 @@ local function StopsLeft(n)
 end
 
 local function DrawCard(card, r)
-    if r.done then
+    if r.kind == "card" then
+        local c = r.card
+        card.title:SetText(c.title or "")
+        card.distance:SetText(c.right or "")
+        card.where:SetText(c.where or "")
+        card.later:SetText(c.later or "")
+    elseif r.done then
         card.title:SetText("Route Done")
         card.distance:SetText("")
         card.where:SetText("Right-Click to Plan Again or Stop")
@@ -511,7 +537,7 @@ local function DrawRow(b, r, s, width, rowH)
     b.text:ClearAllPoints()
     b.right:ClearAllPoints()
     b.right:SetTextColor(unpack(C.muted))
-    if kind == "route" then
+    if kind == "route" or kind == "card" then
         b.card:Show()
         DrawCard(b.card, r)
     elseif kind == "header" then
@@ -739,7 +765,8 @@ function TF.Refresh()
     if frame then
         local s = Settings()
         local hidden, folded = Situation(s)
-        local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active) and not hidden
+        local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active or #TF.Cards() > 0)
+            and not hidden
         local newRows = shown and T.Rows(NS.Player.state, Options())
         local rowH = s.titleSize + 4
         objectiveH = s.objectiveSize + 4

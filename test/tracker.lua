@@ -127,6 +127,9 @@ local card = routed[1]
 check("route card", card.kind == "route" and card.text == "Turn In Seek Out Tabetha" and card.place == "Tabetha"
     and card.left == 8 and #card.later == 2 and routed[2].kind == "header")
 check("route done card", T.Rows(st, Opts({ route = { left = 0, stops = {} } }))[1].done == true)
+-- Another addon's cards come first, ahead of the route card
+local carded = T.Rows(st, Opts({ cards = { { title = "Deadmines" } }, route = { left = 0, stops = {} } }))
+check("external card first", carded[1].kind == "card" and carded[1].card.title == "Deadmines" and carded[2].kind == "route")
 
 ------------------------------------------------------------------------ the window
 
@@ -304,3 +307,20 @@ NS.TrackerFrame.ApplyStockTracker()
 check("stock back", WatchFrame.parent_ == UIParent)
 NS.TrackerFrame.Refresh()
 check("tracker hidden", not tf.shown)
+
+-- A card another addon adds with AddCard draws on the tracker, and goes when its hook returns nothing
+local external = { title = "Deadmines", right = "40 yd", where = "Boss 2 of 6" }
+NS.db.tracker.enabled = true
+NS.TrackerFrame.AddCard(function() return external end)
+NS.TrackerFrame.Refresh()
+local function CardRow()
+    for _, f in ipairs(CREATED_FRAMES) do
+        if rawget(f, "row") and f.shown and f.row.kind == "card" then
+            return f
+        end
+    end
+end
+check("external card drawn", CardRow() ~= nil)
+external = nil
+NS.TrackerFrame.Refresh()
+check("external card gone", CardRow() == nil)

@@ -249,6 +249,11 @@ function T.Rows(state, opts)
     end)
     local distances = opts.distances or {}
     local rows = {}
+    -- Cards other addons add (InstanceGPS's dungeon route) lead: opts.cards = { { title, right, where, later,
+    -- menu } }
+    for _, c in ipairs(opts.cards or {}) do
+        rows[#rows + 1] = { kind = "card", card = c }
+    end
     -- The route as one card on top: its next stop, and the two after it. opts.route = { left = n, stops =
     -- { {label, place, distance} } }
     if opts.route then

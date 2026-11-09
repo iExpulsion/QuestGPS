@@ -72,7 +72,7 @@ Routes stay in one zone; stops in other zones are left out.
 
 ## Server Modules
 
-Servers that change quests get a module of their own: an addon next to QuestGPS that hides the quests the server turned off, adds its quest givers and marks its own rewards. [docs/MODULES.md](docs/MODULES.md) describes the hooks.
+Servers that change quests get a module of their own: an addon next to QuestGPS that hides the quests the server turned off, adds its quest givers and marks its own rewards. [docs/MODULES.md](docs/MODULES.md) describes the hooks, along with those for addons that work alongside QuestGPS: InstanceGPS can put its dungeon card on QuestGPS's tracker and take the quest objectives inside the dungeon you're in.
 
 ## Building
 

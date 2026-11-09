@@ -95,3 +95,22 @@ for i = 1, #kobolds do
     end
 end
 check("no overlapping markers", #kobolds > 1 and closest >= O.CELL * 0.8, #kobolds .. " markers, closest " .. closest)
+
+-- For InstanceGPS: a quest's open objectives inside an instance map come back with their spawn points there
+NS.Data.npcs[900200] = { "Vault Keeper", nil, 30, 30, { [189] = Pack(100) .. Pack(200) .. Pack(110) .. Pack(210) } }
+NS.Data.npcs[900201] = { "Vault Warden", nil, 30, 30, { [189] = Pack(50) .. Pack(60) } }
+NS.Data.quests[900200] = { "Vault Test", 30, 25, 0, 12, 0, 0, 0, { 1 }, [NS.Q.END_NPCS] = { 900201 },
+    [NS.Q.NPC_OBJECTIVES] = { { 900200, 2, 0 } } }
+local inside = O.InInstance(Char({ [900200] = S.INCOMPLETE },
+    { [900200] = { { text = "Vault Keeper slain: 0/2", type = "monster", done = false } } }), 189)
+check("instance objective", #inside == 1 and inside[1].kind == "objective" and inside[1].qid == 900200
+    and inside[1].text == "Vault Keeper slain: 0/2" and #inside[1].points == 4 and inside[1].points[1] == 100)
+-- A finished objective drops out, and another instance's map gets nothing
+local doneInside = Char({ [900200] = S.INCOMPLETE },
+    { [900200] = { { text = "Vault Keeper slain: 2/2", type = "monster", done = true } } })
+check("instance objective done", #O.InInstance(doneInside, 189) == 0)
+check("other instance empty", #O.InInstance(Char({ [900200] = S.INCOMPLETE }), 36) == 0)
+-- A finished quest whose turn-in stands inside gets a turn-in entry there
+local turnin = O.InInstance(Char({ [900200] = S.COMPLETE }), 189)
+check("instance turn-in", #turnin == 1 and turnin[1].kind == "turnin" and turnin[1].points[1] == 50
+    and turnin[1].text == "Turn In Vault Test")
