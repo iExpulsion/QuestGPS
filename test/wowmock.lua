@@ -106,6 +106,8 @@ end
 FrameMethods.GetThumbTexture = function(self) return rawget(self, "thumb_") end
 FrameMethods.GetEffectiveScale = function() return 1 end
 FrameMethods.SetSize = function(self, w, h) self.w_, self.h_ = w, h end
+FrameMethods.CreateAnimationGroup = function() return CreateFrame() end
+FrameMethods.CreateAnimation = function() return CreateFrame() end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) print(msg) end }
 
 -- Results the tests check: "name<TAB>true/false"; a false line makes run.py fail

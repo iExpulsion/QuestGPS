@@ -101,6 +101,18 @@ local first = RT.route[1]
 check("flight first", first and first.kind == "travel" and first.label == "Fly to Sentinel Hill"
     and first.place == "Ironforge", first and first.label)
 check("arrow at flight master", RT.Next() == first)
+-- Opening the flight map rings Sentinel Hill's button, the flight the route takes; closing it takes the ring away
+TaxiFrame = CreateFrame()
+local taxiNames = { "Ironforge, Dun Morogh", "Stormwind, Elwynn", "Sentinel Hill, Westfall" }
+for i in ipairs(taxiNames) do _G["TaxiButton" .. i] = CreateFrame() end
+function NumTaxiNodes() return #taxiNames end
+function TaxiNodeName(i) return taxiNames[i] end
+function TaxiNodeGetType() return "REACHABLE" end
+NS.Fire("TAXIMAP_OPENED")
+local mark = TR.taxiMark
+check("flight map ring", mark and mark.shown and TR.MarkTaxi() == TaxiButton3, mark and tostring(mark.shown))
+NS.Fire("TAXIMAP_CLOSED")
+check("ring gone", not mark.shown)
 -- Once in the air the flight is done and drops out when the route is planned again
 function UnitOnTaxi() return 1 end
 check("done in the air", RT.IsDone(first, st))

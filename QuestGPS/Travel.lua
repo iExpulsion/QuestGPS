@@ -194,10 +194,76 @@ NS.On("QGPS_DB_READY", function()
     NS.charDB.taxi = NS.charDB.taxi or {}
 end)
 
+------------------------------------------------------------------------ the flight map
+
+-- The flight master's map rings the flight the route takes next: a pulsing gold ring on its destination's button,
+-- the game's own TaxiButton for that node
+local mark
+
+-- The node the route flies to next, or nil
+function TR.NextFlight()
+    local s = NS.Router.active and NS.Router.Next()
+    return s and s.kind == "travel" and s.toNode or nil
+end
+
+-- The flight map's button for a node, found by its name as the map lists it
+function TR.TaxiButton(id)
+    local name = id and NS.Data.taxiNodes[id] and NS.Data.taxiNodes[id][NAME]
+    for i = 1, name and NumTaxiNodes() or 0 do
+        if TaxiNodeName(i) == name then
+            return _G["TaxiButton" .. i]
+        end
+    end
+    return nil
+end
+
+local function Mark()
+    if not mark then
+        mark = CreateFrame("Frame", nil, TaxiFrame)
+        mark:SetSize(34, 34)
+        mark.ring = mark:CreateTexture(nil, "OVERLAY")
+        mark.ring:SetAllPoints()
+        mark.ring:SetTexture(R.MEDIA .. "Ring")
+        mark.ring:SetVertexColor(1, 0.82, 0)
+        local pulse = mark:CreateAnimationGroup()
+        pulse:SetLooping("BOUNCE")
+        local fade = pulse:CreateAnimation("Alpha")
+        fade:SetChange(-0.6)
+        fade:SetDuration(0.6)
+        mark.pulse = pulse
+        TR.taxiMark = mark
+    end
+    return mark
+end
+
+-- Rings the route's next flight on the open flight map, or clears the ring when there's none here
+function TR.MarkTaxi()
+    local button = TR.TaxiButton(TR.NextFlight())
+    if button then
+        local m = Mark()
+        m:ClearAllPoints()
+        m:SetPoint("CENTER", button, "CENTER")
+        m:SetFrameLevel(button:GetFrameLevel() + 2)
+        m:Show()
+        m.pulse:Play()
+    elseif mark then
+        mark.pulse:Stop()
+        mark:Hide()
+    end
+    return button
+end
+
 NS.On("TAXIMAP_OPENED", function()
     local added = TR.Learn()
     if added > 0 then
         NS.Print(added == 1 and "Learned 1 flight path." or ("Learned %d flight paths."):format(added))
         NS.Router.Soon()
+    end
+    TR.MarkTaxi()
+end)
+NS.On("TAXIMAP_CLOSED", function()
+    if mark then
+        mark.pulse:Stop()
+        mark:Hide()
     end
 end)

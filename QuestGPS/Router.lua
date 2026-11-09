@@ -413,7 +413,7 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty)
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
         stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = RT.quest, x = from[2],
             y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from),
-            landX = to[2], landY = to[3], landMap = map }
+            landX = to[2], landY = to[3], landMap = map, toNode = plan.to }
     elseif plan then
         local t = plan.teleport
         stop = { key = t.key, kind = "travel", qid = RT.quest, x = x, y = y, radius = math.huge, label = t.label,
