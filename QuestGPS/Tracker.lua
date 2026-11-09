@@ -54,10 +54,18 @@ local function AddSpawns(out, gkind, id, map, events)
                 list[#list + 1] = byMap[map]
             end
         end
-        for _, p in pairs(list) do
+        -- the usual spawns' terrain zones, kept in out.zones by the index of each point's x
+        local zoneLists = rec[gkind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
+        local zones = zoneLists and zoneLists[map] and NS.Spawns.Unpack(zoneLists[map]) or {}
+        for n, p in pairs(list) do
             local pts = NS.Spawns.Unpack(p)
-            for i = 1, #pts do
-                out[#out + 1] = pts[i]
+            for i = 1, #pts, 2 do
+                local z = n == 1 and zones[(i + 1) / 2] or 0
+                if z ~= 0 then
+                    out.zones = out.zones or {}
+                    out.zones[#out + 1] = z
+                end
+                out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
             end
         end
     end
@@ -157,6 +165,10 @@ function T.Points(state, qid, map)
             local objective = ObjectivePoints(state, qid, q, map)
             for _, v in ipairs(objective) do
                 out[#out + 1] = v
+            end
+            for i, z in pairs(objective.zones or {}) do
+                out.zones = out.zones or {}
+                out.zones[i] = z
             end
             out.areaOnly = objective.areaOnly
             -- Objectives placed nowhere at all go by where the quest is turned in; ones on another continent

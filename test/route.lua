@@ -406,3 +406,13 @@ NS.RouteView.Tick(nil, 1)
 check("warp button gone unfocused", not warpButton:IsShown())
 table.remove(NS.Travel.shortcutHooks)
 st.log[12] = nil
+
+-- A quest's zone follows the terrain under its next point, not just a map's rectangle: Bungle in the Jungle is a
+-- Tanaris quest whose nearest Gorishi from Waterspring Field sit where Tanaris's map overlaps Un'Goro Crater's,
+-- and they lead to Un'Goro
+local TANARIS_KEY, UNGORO_KEY = 162, 202
+local wx2, wy2 = NS.Position.ToWorld(NS.Spawns.MapArea(TANARIS_KEY), 0.604, 0.322)
+st.log[4496], st.readAt = S.INCOMPLETE, (st.readAt or 0) + 1
+local bungleZone = RT.QuestZone(st, 4496, 1, wx2, wy2)
+check("terrain zone wins", bungleZone == UNGORO_KEY, bungleZone)
+st.log[4496] = nil

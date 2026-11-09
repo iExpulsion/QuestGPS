@@ -580,36 +580,39 @@ end
 
 -- Where the quest goes next, as a world point and its continent: the nearest next point on the player's
 -- continent, or the first one found on another
+-- The quest's next point (nearest on the player's continent, else on another), its continent, and the terrain
+-- zone of the spawn it is when that's known
 local function NextPoint(state, qid, pmap, px, py)
-    local bx, by, best
+    local bx, by, best, bi
     local pts = (pmap and px) and NS.Tracker.Points(state, qid, pmap) or {}
     for i = 1, #pts, 2 do
         local dx, dy = pts[i] - px, pts[i + 1] - py
         local d = dx * dx + dy * dy
         if not best or d < best then
-            bx, by, best = pts[i], pts[i + 1], d
+            bx, by, best, bi = pts[i], pts[i + 1], d, i
         end
     end
     if bx then
-        return bx, by, pmap
+        return bx, by, pmap, pts.zones and pts.zones[bi]
     end
     for _, c in ipairs(Continents()) do
         pts = c ~= pmap and NS.Tracker.Points(state, qid, c) or {}
         if pts[1] then
-            return pts[1], pts[2], c
+            return pts[1], pts[2], c, pts.zones and pts.zones[1]
         end
     end
     return nil
 end
 
--- The zone a route for this quest covers, as a map key: the zone map holding where the quest goes next (the
--- quest's own zone first when several maps hold it, then the smallest, so a city wins over the zone around
--- it), or the quest's own zone when it has no point at all. Also says whether that zone is on the player's
--- continent, and gives the point (x, y, continent) when there is one.
+-- The zone a route for this quest covers, as a map key: the zone map holding where the quest goes next, the one
+-- for the terrain zone the point's spawn is in first (map rectangles overlap: Tanaris's takes in the edge of
+-- Un'Goro Crater), then the quest's own zone, then the smallest, so a city wins over the zone around it; or the
+-- quest's own zone when it has no point at all. Also says whether that zone is on the player's continent, and
+-- gives the point (x, y, continent) when there is one.
 function RT.QuestZone(state, qid, pmap, px, py)
     local q = NS.Data.quests[qid]
     local questZone = q and (q[Q.SORT] or 0) > 0 and q[Q.SORT] or nil
-    local bx, by, bmap = NextPoint(state, qid, pmap, px, py)
+    local bx, by, bmap, terrain = NextPoint(state, qid, pmap, px, py)
     local key, keyArea, size
     for id, area in pairs(NS.Data.maps) do
         local fits
@@ -619,7 +622,8 @@ function RT.QuestZone(state, qid, pmap, px, py)
             fits = questZone ~= nil and area[2] == questZone
         end
         if fits then
-            local s = area[2] == questZone and 0 or math.abs((area[4] - area[5]) * (area[6] - area[7]))
+            local s = (terrain and area[2] == terrain and -1) or (area[2] == questZone and 0)
+                or math.abs((area[4] - area[5]) * (area[6] - area[7]))
             if not size or s < size then
                 key, keyArea, size = id + 1, area, s
             end
