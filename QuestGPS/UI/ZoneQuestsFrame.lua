@@ -1,8 +1,8 @@
 local _, NS = ...
 
 -- The Zone Quests window: every quest of a zone (NS.ZoneQuests), in a sidebar of groups (In Progress, Available,
--- Repeatable, Upcoming, Unavailable, Completed) with a list of the chosen group. Pick another zone with the
--- continent and zone menus on its title bar.
+-- Repeatable, Upcoming, Unavailable, Completed) beside a sortable table of the chosen group's quests. Pick another
+-- zone with the continent and zone menus on its title bar.
 
 local S = NS.Style
 local C = S.colors
@@ -12,8 +12,7 @@ local ZQ = NS.ZoneQuests
 local ZF = {}
 NS.ZoneQuestsFrame = ZF
 
-local W, H, TITLE_H, NAV_W, NAV_H, ROW_H = 600, 440, 30, 150, 26, 20
-local LEVEL_W = 28
+local W, H, TITLE_H, NAV_W, NAV_H = 600, 440, 30, 150, 26
 local CONTINENTS = {
     { value = 1, text = "Kalimdor" }, { value = 0, text = "Eastern Kingdoms" },
     { value = 530, text = "Outland" }, { value = 571, text = "Northrend" },
@@ -21,8 +20,6 @@ local CONTINENTS = {
 
 local frame
 local shownMap, shownZone, shownGroup
-local rows = {}
-ZF.rows = rows
 
 local function ContinentName(map)
     for _, c in ipairs(CONTINENTS) do
@@ -57,56 +54,56 @@ local function ShowZoneMap(zone)
     end
 end
 
-local function RowOnEnter(self)
-    local q = NS.Data.quests[self.qid]
-    local tip = GameTooltip
-    tip:SetOwner(self, "ANCHOR_RIGHT")
-    local d = GetQuestDifficultyColor(q[Q.LEVEL] or 1)
-    tip:AddLine(q[Q.NAME], d.r, d.g, d.b)
-    tip:AddLine(("Level %d, from level %d"):format(q[Q.LEVEL] or 0, q[Q.MIN_LEVEL] or 0), 1, 1, 1)
+local function Tooltip(tip, item)
+    local q = NS.Data.quests[item.id]
+    tip:AddLine(item.name, item.color[1], item.color[2], item.color[3])
+    tip:AddLine(q[Q.LEVEL] == -1 and ("Your level, from level %d"):format(q[Q.MIN_LEVEL] or 0)
+        or ("Level %d, from level %d"):format(q[Q.LEVEL] or 0, q[Q.MIN_LEVEL] or 0), 1, 1, 1)
     for _, npc in ipairs(q[Q.START_NPCS] or {}) do
         local rec = NS.Data.npcs[npc]
         if rec then
             tip:AddLine("Given by " .. rec[1], 0.8, 0.8, 0.8)
         end
     end
-    local _, reason = NS.Availability.CanTake(NS.Player.state, self.qid)
-    if self.group == "unavailable" and reason then
+    local _, reason = NS.Availability.CanTake(NS.Player.state, item.id)
+    if item.group == "unavailable" and reason then
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", 1, 0.5, 0.4, true)
     end
     tip:AddLine("Click to show the zone's map.", 0.6, 0.6, 0.6)
-    tip:Show()
 end
 
-local function Row(i)
-    local r = rows[i]
-    if not r then
-        r = CreateFrame("Button", nil, frame.content)
-        r:SetHeight(ROW_H)
-        r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-        r:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_H)
-        S.Highlight(r)
-        r.level = S.Text(r, "small", C.muted)
-        r.level:SetPoint("LEFT", 6, 0)
-        r.level:SetWidth(LEVEL_W)
-        r.level:SetJustifyH("LEFT")
-        r.note = S.Text(r, "small", C.muted)
-        r.note:SetPoint("RIGHT", -6, 0)
-        r.note:SetJustifyH("RIGHT")
-        r.title = S.Text(r, "normal")
-        r.title:SetPoint("LEFT", r.level, "RIGHT", 4, 0)
-        r.title:SetPoint("RIGHT", r.note, "LEFT", -8, 0)
-        r.title:SetJustifyH("LEFT")
-        r.title:SetWordWrap(false)
-        r:SetScript("OnEnter", RowOnEnter)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        r:SetScript("OnClick", function() ShowZoneMap(shownZone) end)
-        rows[i] = r
+local function Cell(item, key)
+    local text, color
+    if key == "level" then
+        text, color = item.level, C.muted
+    elseif key == "name" then
+        text, color = item.name, item.color
+    else
+        text, color = item.note, C.muted
     end
-    return r
+    return text, color
 end
 
--- Draws the shown zone: the groups' counts in the sidebar and the chosen group's quests in the list
+-- Sorted by the table's column, then by level and name
+local sortKey, sortDesc = "level", false
+local function Sort(items)
+    table.sort(items, function(a, b)
+        local x, y = a[sortKey], b[sortKey]
+        local lt
+        if x ~= y then
+            lt = x < y
+            if sortDesc then lt = not lt end
+        else
+            lt = a.level ~= b.level and a.level < b.level or (a.level == b.level and a.name < b.name)
+        end
+        return lt
+    end)
+end
+
+-- The status column names what it shows for the group, and goes when there's nothing to show
+local NOTE_LABEL = { upcoming = "Opens At", unavailable = "Why" }
+
+-- Draws the shown zone: the groups' counts in the sidebar and the chosen group's quests in the table
 function ZF.Refresh()
     if frame and frame:IsShown() and shownZone then
         local state = NS.Player.state
@@ -115,27 +112,19 @@ function ZF.Refresh()
             b.label:SetText(("%s  %s"):format(b.title, S.Hex(C.muted, #groups[b.key])))
             b:SetSelected(b.key == shownGroup)
         end
-        local list = groups[shownGroup] or {}
-        for i, id in ipairs(list) do
+        local items = {}
+        for _, id in ipairs(groups[shownGroup] or {}) do
             local q = NS.Data.quests[id]
-            local r = Row(i)
-            r.qid, r.group = id, shownGroup
-            r.level:SetText(q[Q.LEVEL] or "")
-            local d = GetQuestDifficultyColor(q[Q.LEVEL] or 1)
-            r.title:SetText(q[Q.NAME])
-            r.title:SetTextColor(d.r, d.g, d.b)
-            r.note:SetText(ZQ.Note(state, id, shownGroup))
-            r:Show()
+            -- a level of -1 scales to the player's
+            local level = (q[Q.LEVEL] or 0) < 0 and state.level or (q[Q.LEVEL] or 0)
+            local d = GetQuestDifficultyColor(level)
+            items[#items + 1] = { id = id, group = shownGroup, level = level, name = q[Q.NAME],
+                note = ZQ.Note(state, id, shownGroup), color = { d.r, d.g, d.b } }
         end
-        for i = #list + 1, #rows do
-            rows[i]:Hide()
-        end
-        if #list == 0 then
-            frame.empty:Show()
-        else
-            frame.empty:Hide()
-        end
-        frame.content:SetHeight(math.max(#list * ROW_H, 1))
+        Sort(items)
+        frame.table:SetColumnShown("note", NOTE_LABEL[shownGroup] ~= nil)
+        frame.table:SetColumnLabel("note", NOTE_LABEL[shownGroup] or "")
+        frame.table:SetItems(items, "No quests here.", true)
         frame.zoneMenu:SetText(ZoneName(shownMap, shownZone))
         frame.continentMenu:SetText(ContinentName(shownMap))
     end
@@ -238,16 +227,23 @@ local function Create()
     local main = CreateFrame("Frame", nil, f)
     main:SetPoint("TOPLEFT", edge + NAV_W, -edge - TITLE_H)
     main:SetPoint("BOTTOMRIGHT", -edge, edge)
-    f.scroll = CreateFrame("ScrollFrame", "QuestGPSZoneQuestsScroll", main, "UIPanelScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", S.PAD, -S.PAD)
-    f.scroll:SetPoint("BOTTOMRIGHT", -S.PAD - 10, S.PAD)
-    f.content = CreateFrame("Frame", nil, f.scroll)
-    f.content:SetWidth(W - NAV_W - 2 * S.PAD - 10)
-    f.scroll:SetScrollChild(f.content)
-    S.ScrollBar(f.scroll, "QuestGPSZoneQuestsScroll")
-    f.empty = S.Text(main, "normal", C.muted)
-    f.empty:SetPoint("TOP", 0, -S.PAD - 20)
-    f.empty:SetText("No quests here.")
+    f.table = S.Table.New(main, "QuestGPSZoneQuestsTable", W - NAV_W - 2 * S.PAD, H - TITLE_H - 2 * S.PAD, {
+        columns = {
+            { key = "level", label = "Level", width = 44, justify = "RIGHT" },
+            { key = "name", label = "Quest", width = 200, stretch = true },
+            { key = "note", label = "", width = 190, justify = "RIGHT" },
+        },
+        cell = Cell,
+        tooltip = Tooltip,
+        onClick = function() ShowZoneMap(shownZone) end,
+        onSort = function(key, desc)
+            sortKey, sortDesc = key, desc
+            ZF.Refresh()
+        end,
+    })
+    f.table.frame:SetPoint("TOPLEFT", S.PAD, -S.PAD)
+    f.table:SetSort(sortKey, sortDesc)
+    ZF.table = f.table
 
     f:SetScript("OnShow", function() PlaySound("igCharacterInfoOpen") end)
     f:SetScript("OnHide", function()

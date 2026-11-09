@@ -6,6 +6,8 @@ local ZQ, ZF, S = NS.ZoneQuests, NS.ZoneQuestsFrame, NS.STATUS
 function GetQuestGreenRange() return 5 end
 function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
 WorldMapFrame = CreateFrame()
+GameTooltip = CreateFrame()
+GameTooltip.IsOwned = function() return false end
 local ELWYNN, THUNDER_BLUFF, TIRISFAL, WESTFALL = 12, 1638, 85, 40
 
 -- The data files quests by zone: Elwynn's own, A Future Task in Thunder Bluff, and Compendium of the Fallen, a
@@ -73,18 +75,44 @@ function GetCurrentMapDungeonLevel() return 0 end
 ZF.Open()
 local f = ZF.frame
 check("opens on your zone", f:IsShown() and f.zoneMenu.label:GetText() == "Elwynn Forest", f.zoneMenu.label:GetText())
-local function Shown()
-    local n = 0
-    for _, r in ipairs(ZF.rows) do
-        if r:IsShown() then n = n + 1 end
-    end
-    return n
-end
-check("rows", Shown() == #g.available and ZF.rows[1].title:GetText() == NS.Data.quests[g.available[1]][1],
-    Shown() .. " of " .. #g.available)
+local t = ZF.table
+check("rows", #t.items == #g.available and t.items[1].name == NS.Data.quests[g.available[1]][1],
+    #t.items .. " of " .. #g.available)
 check("counts in sidebar", f.nav[2].label:GetText():find("Available", 1, true) ~= nil)
+-- Available quests have no status column; Unavailable shows why
+local function NoteShown()
+    for _, col in ipairs(t.columns) do
+        if col.key == "note" then return not col.hidden end
+    end
+end
+check("no status column", not NoteShown())
+f.nav[5]:GetScript("OnClick")(f.nav[5])
+check("why column", NoteShown() and t.items[1].note ~= "")
+-- Sorting by quest name, then back by level
+t.onSort("name", false)
+local byName = true
+for i = 2, #t.items do byName = byName and t.items[i - 1].name <= t.items[i].name end
+check("sort by name", byName)
+t.onSort("level", false)
 f.nav[6]:GetScript("OnClick")(f.nav[6])
-check("completed group", Shown() == #g.completed and ZF.rows[1].qid == 783, ZF.rows[1].qid)
+check("completed group", #t.items == #g.completed and t.items[1].id == 783, t.items[1] and t.items[1].id)
+-- A holiday quest's level of -1 shows as the player's
+st.level = 30
+local scaled
+for id, q in pairs(NS.Data.quests) do
+    if q[2] == -1 and not scaled then scaled = id end
+end
+local zone = NS.Data.quests[scaled][NS.Q.ZONES][1]
+ZF.SetZone(0, zone)
+local allScaled = true
+for i in ipairs(NS.ZoneQuests.GROUPS) do
+    f.nav[i]:GetScript("OnClick")(f.nav[i])
+    for _, item in ipairs(t.items) do
+        allScaled = allScaled and item.level >= 0
+    end
+end
+check("scaled level", allScaled)
+st.level = 1
 -- Another zone from the menu
 ZF.SetZone(0, WESTFALL)
 check("other zone", f.zoneMenu.label:GetText() == "Westfall")
