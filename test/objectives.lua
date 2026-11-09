@@ -119,6 +119,29 @@ local turnin = O.InInstance(Char({ [900200] = S.COMPLETE }), 189)
 check("instance turn-in", #turnin == 1 and turnin[1].kind == "turnin" and turnin[1].points[1] == 50
     and turnin[1].text == "Turn In Vault Test" and turnin[1].id == "900200:0" and turnin[1].heights[1] == 0)
 
+-- The Northern Pylon is done by a script when you choose the pylon's gossip: a marker on the pylon, and its
+-- objective area 16 stays off since the pylon is placed
+local ungoro = NS.Spawns.MapArea(202)
+local pylon = Char({ [4285] = S.INCOMPLETE })
+local uses, rings, at = 0, 0, nil
+for _, mark in ipairs(O.Collect(pylon, ungoro, 202, {})) do
+    if mark.qid == 4285 then
+        uses = uses + (mark.kind == K.OBJECT and 1 or 0)
+        rings = rings + (mark.kind == K.AREA and 1 or 0)
+        at = mark.kind == K.OBJECT and mark or at
+    end
+end
+check("pylon marker", uses == 1 and rings == 0 and at.entries[1].text == "Use Northern Crystal Pylon",
+    uses .. " " .. rings .. " " .. tostring(at and at.entries[1].text))
+-- ...and the tracker has a point for it
+check("pylon point", #NS.Tracker.Points(pylon, 4285, 1) == 2 and not NS.Tracker.AreaOnly(pylon, 4285, 1))
+-- ...and a route through Un'Goro makes the pylon a stop
+local pylonStop = false
+for _, s in ipairs(NS.Router.Build(pylon, ungoro, 202, -7100, -1100, {})) do
+    pylonStop = pylonStop or (s.qid == 4285 and s.kind == "objective")
+end
+check("pylon route stop", pylonStop)
+
 -- Frostmaw has no spawn: one objective area, in Growless Cave; its area 11 belongs to no objective and stays off
 local alterac = NS.Spawns.MapArea(16)
 local frost = Char({ [1136] = S.INCOMPLETE }, { [1136] = { { text = "Frostmaw's Mane: 0/1", type = "item", done = false } } })

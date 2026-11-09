@@ -11,6 +11,13 @@ NS.Objectives = O
 O.KIND = { KILL = 1, OBJECT = 2, LOOT = 3, EXPLORE = 4, AREA = 5 }
 local K = O.KIND
 local LINE_TYPE = { [K.KILL] = "monster", [K.OBJECT] = "object", [K.LOOT] = "item" }
+-- Blizzard's objective area for an objective a script completes
+local SCRIPTED_SLOT = 16
+
+-- The quest log line type a target's line has: a scripted objective's is an event
+local function LineType(t)
+    return t.scripted and "event" or LINE_TYPE[t.kind]
+end
 
 -- Objectives within this share of the map's width or height make one marker
 O.CELL = 0.025
@@ -85,6 +92,12 @@ function O.Targets(qid)
             if trigger then
                 targets[#targets + 1] = { kind = K.EXPLORE, name = q[Q.NAME], point = trigger }
             end
+        end
+        -- the creature or object whose script completes the quest: one to use or talk to, or to kill
+        for _, s in ipairs(q[Q.SCRIPTED] or {}) do
+            local gkind, id = s[1] > 0 and "n" or "o", math.abs(s[1])
+            targets[#targets + 1] = { kind = s[2] == 1 and K.KILL or K.OBJECT, slot = SCRIPTED_SLOT,
+                name = Name(gkind, id), sources = { { gkind, id } }, scripted = true }
         end
         targetCache[qid] = targets
     end
@@ -197,7 +210,7 @@ NS.On("BAG_UPDATE", function() O.CheckMakers(NS.Player.state) end)
 function O.Line(state, qid, targets, index)
     local lines = state.objectives and state.objectives[qid]
     local target = targets[index]
-    local wanted = LINE_TYPE[target.kind]
+    local wanted = LineType(target)
     local found
     if lines and wanted then
         local name = target.name:lower()
@@ -209,7 +222,7 @@ function O.Line(state, qid, targets, index)
         if not found then
             local nth = 0
             for i = 1, index do
-                if LINE_TYPE[targets[i].kind] == wanted then
+                if LineType(targets[i]) == wanted then
                     nth = nth + 1
                 end
             end

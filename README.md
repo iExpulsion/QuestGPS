@@ -14,6 +14,7 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - each quest in a color of its own, the same every session, so you can tell one quest's markers from another's; its card in the tracker carries the same color;
   - the shape says what to do: a dot on creatures to kill, a diamond where quest items drop (with the drop chance) or are sold, a square on objects to use, a ring on places to explore;
   - for an item you make by using another (the Etched Phial filled at a moonwell), markers on where that item comes from until it's in your bags, then on where it's used; routes make these two stops, "Get Etched Phial" and "Use Etched Phial";
+  - for quests a server script completes when you use or talk to something (Un'Goro's Crystal Pylons) or kill a creature, a marker on it;
   - for targets found only inside a dungeon or raid, a marker on the door of the wing they're in ("Inside Scarlet Monastery - Library"); routes make it an "Enter Scarlet Monastery - Library" stop, and the arrow and tracker lead there. Clicking the arrow there, or "Queue for …" in the quest's menu, queues for that wing in the Dungeon Finder;
   - a large ring on Blizzard's objective area when the target can't be placed, such as creatures a script summons or ones the server's data has no spawn for (Frostmaw). Its tooltip and the arrow say "Quest Area, Exact Spot Unknown", since the target is somewhere around it, not on it.
 

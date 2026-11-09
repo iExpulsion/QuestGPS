@@ -156,6 +156,27 @@ def main():
                 poi_for[qid].append([r[poic["ObjectiveIndex"]], r[poic["MapID"]], r[poic["WorldMapAreaId"]],
                                      r[poic["Floor"]], luawrite.pack_points(pts)])
 
+    # Objectives a script completes (smart_scripts actions 15 and 26, "area explored or event happened" for the
+    # quest in action_param1), from the creature or object whose script it is: the Crystal Pylons of Un'Goro, done by
+    # choosing their gossip. A row linked from another (event 61) takes the event of the row it follows; a creature
+    # whose script runs on its death (event 6) is killed, anything else is used or talked to.
+    SMART_COMPLETE, SMART_LINK, SMART_DEATH = {15, 26}, 61, 6
+    ss_rows, ssc_ = T("smart_scripts")
+    ss_event = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]): r[ssc_["event_type"]] for r in ss_rows}
+    ss_from = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["link"]]): r[ssc_["id"]]
+               for r in ss_rows if r[ssc_["link"]]}
+    scripted_for = collections.defaultdict(list)
+    for r in ss_rows:
+        src, entry, rid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]
+        if r[ssc_["action_type"]] in SMART_COMPLETE and src in (0, 1) and entry > 0:
+            event, seen = r[ssc_["event_type"]], 0
+            while event == SMART_LINK and (src, entry, rid) in ss_from and seen < 10:
+                rid, seen = ss_from[(src, entry, rid)], seen + 1
+                event = ss_event[(src, entry, rid)]
+            target = [entry if src == 0 else -entry, 1 if src == 0 and event == SMART_DEATH else 0]
+            if target not in scripted_for[r[ssc_["action_param1"]]]:
+                scripted_for[r[ssc_["action_param1"]]].append(target)
+
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
     out_quests = {}
@@ -199,6 +220,11 @@ def main():
             iid = g("ItemDrop%d" % i)
             if iid:
                 need_items.add(iid)
+        for sid, _ in scripted_for.get(qid, []):
+            if sid > 0:
+                need_npcs.add(sid)
+            else:
+                need_objects.add(-sid)
         st, en = starters.get(qid, ([], [])), enders.get(qid, ([], []))
         need_npcs.update(st[0], en[0])
         need_objects.update(st[1], en[1])
@@ -486,6 +512,10 @@ def main():
         zoned["sort" if zone else ("spawns" if zones else "none")] += 1
     report.append("quest zones: %d from their sort, %d from givers or turn-ins, %d with none" % (
         zoned["sort"], zoned["spawns"], zoned["none"]))
+    for qid, rec in out_quests.items():
+        rec.append(scripted_for.get(qid) or None)
+    report.append("quests a script completes, with its creature or object: %d"
+                  % sum(1 for q in out_quests if scripted_for.get(q)))
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")

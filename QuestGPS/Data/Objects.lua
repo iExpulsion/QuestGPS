@@ -3815,6 +3815,7 @@ t[185302]={"Fei Fei's Cache",3,{[530]="EtlFje"},nil,{[530]="Fu7"}}
 t[185325]={"Campfire",8,{[530]="EdbGPf"},nil,{[530]="FyX"}}
 t[185497]={"Bogblossom",3,{[530]="EoGGOSEo5GPgE5XGXNE5bGZ9E71GVNE+RGWNE+xGU6E+WGYyE7FGXvE63GXNE4LGU6E0DGV6EspGV8EowGVlEp+GWCE1DGOxE3iGTSE74GZ5EooGYUEoYGW2E9NGZBE+HGeOE7lGdOE6kGU6EogGSvE9WGTQE/CGcZE2MGWaEvsGY0EufGLkExzGMiExwGNpE/vGYbE3tGj3E3sGapEuNGM+E3SGZeE5vGljE2/GlwEzXGheE9OGZ0EoIGO4E7FGgqE1zGn/E1cGmeE1TGjeE8RGe8E0fGgOE0MGliE0KGnSEsdGMOEs3GOzE3AGRhEz0GpcE0HGqdE3gGv2E4mGbnExmG7mE5oGesE5qGoNEsRGPVE5wGbaE3MGpyE59GpxE4cGpxEyUG8RE2LGw5E6qGfIE2YGtLE2fGyiE2zGusE64Ga6E2AGxhEy2G6tEznG1QE4jGt9E9FGlWE8vGkeE4GGrzE4rGrV"},nil,{[530]="FvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvh"}}
 t[185498]={"Campfire",8,{[0]="FHjEiL"},nil,{[0]="E48"}}
+t[185519]={"Mana-Tombs Stasis Chamber",0,{[557]="E4pE1A"},nil,nil,{[557]="E4f"}}
 t[185528]={"Cookpot",8,{[530]="E8VF67"},nil,{[530]="Fu7"}}
 t[185529]={"Brazier",8,{[530]="FwzGPx"},nil,{[530]="Fvi"}}
 t[185530]={"Brazier",8,{[530]="FwpGOu"},nil,{[530]="Fvi"}}
@@ -4021,9 +4022,9 @@ t[186141]={"Forge",8,{[530]="FoaFx+"},nil,{[530]="Fvj"}}
 t[186143]={"Clay Oven",8,{[530]="EYQGLp"},nil,{[530]="FyX"}}
 t[186144]={"Brazier",8,{[530]="Ea4GQd"},nil,{[530]="FyX"}}
 t[186145]={"Brazier",8,{[530]="EbVGQZ"},nil,{[530]="FyX"}}
-t[186146]={"Brazier",8,{[530]="EfkGKy"},nil,{[530]="FyX"}}
 end f() end
 do local function f()
+t[186146]={"Brazier",8,{[530]="EfkGKy"},nil,{[530]="FyX"}}
 t[186147]={"Brazier",8,{[530]="EfdGLE"},nil,{[530]="FyX"}}
 t[186148]={"Brazier",8,nil,{[73]={[530]="EfgGLc"}}}
 t[186174]={"Cauldron",8,{[530]="EjBHQL"},nil,{[530]="Fve"}}
@@ -4423,9 +4424,9 @@ t[189306]={"Forgotten Treasure",3,{[571]="FkIElcFkuEnhFkJEqAFlrEktFmhElbFkWEpuFn
 t[189307]={"Bonfire",8,{[571]="Fp7FPS"},nil,{[571]="E5h"}}
 t[189311]={"Flesh-bound Tome",2,{[571]="FxEEsS"},nil,{[571]="E5h"}}
 t[189313]={"Wolfsbane Root",10,{[571]="F6UEQkF7MEPfF7fEPtF8zEPZF7gEPLF71EOeF8EEPZF7QEOlF8iEPCF7hEOuF7NETIF6dEPJF5uEPHF6IEPGF6TETlF6nES7F56ETBF5uEP3F5+EQFF5lERjF5SEQuF6GEQ+F5gESa"},nil,{[571]="E+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+q"}}
-t[189316]={"Bonfire",8,{[571]="F/BGRt"},nil,{[571]="Fvx"}}
 end f() end
 do local function f()
+t[189316]={"Bonfire",8,{[571]="F/BGRt"},nil,{[571]="Fvx"}}
 t[189317]={"Campfire",8,{[571]="F/ZGH+"},nil,{[571]="Fvx"}}
 t[189320]={"Campfire",8,{[571]="FpiEKF"},nil,{[571]="E+q"}}
 t[189323]={"Bonfire",8,{[571]="FXRDlf"},nil,{[571]="FAP"}}
@@ -4825,9 +4826,9 @@ t[191460]={"Bonfire",8,{[530]="GeODEIGgnDE6GhmDC5GiCC/qGlEDA/GlyDC1GqKC/IGsSC8BG
 t[191486]={"Smoldering Brazier",8,{[571]="Fq5EtKFXMDYQE/eDvs"},nil,{[571]="E5hFAPFAP"}}
 t[191487]={"Smoldering Brazier",8,{[571]="Fq+Es4FXbDYaE/wDvo"},nil,{[571]="E5hFAPFAP"}}
 t[191488]={"Smoldering Brazier",8,{[571]="Fq6Es7FXaDYWE/sDvm"},nil,{[571]="E5hFAPFAP"}}
-t[191489]={"Smoldering Brazier",8,{[571]="FrMEs/FXQDYkE/vDv3"},nil,{[571]="E5hFAPFAP"}}
 end f() end
 do local function f()
+t[191489]={"Smoldering Brazier",8,{[571]="FrMEs/FXQDYkE/vDv3"},nil,{[571]="E5hFAPFAP"}}
 t[191490]={"Smoldering Brazier",8,{[571]="FrJEs7FXUDYkE/yDvz"},nil,{[571]="E5hFAPFAP"}}
 t[191491]={"Smoldering Brazier",8,{[571]="Fq3EtGFXRDYPE/hDvo"},nil,{[571]="E5hFAPFAP"}}
 t[191492]={"Smoldering Brazier",8,{[571]="Fq7EtMFXJDYQE/cDvu"},nil,{[571]="E5hFAPFAP"}}
@@ -5115,6 +5116,7 @@ t[192945]={"Jade Statue",3,{[575]="E8VEyLE8YEyqE8rEz+E9KExIE8uEy8E9QE0L"},nil,ni
 t[193004]={"Malykriss Furnace",8,{[571]="GcGFScGbNFU4Gc6FTaGdqFUp"},nil,{[571]="E7yE7yE7yE7y"}}
 t[193025]={"Metal Stake",10,{[571]="GgCFqf"},nil,{[571]="E7y"}}
 t[193051]={"Nerubian Scourge Egg",10,{[601]="FAJFBUFBMFDWFBlFBYFBCFDCFA4FBPFAfFAxFABFBEFBkFBwFAvFBPFBbFBzFBwFAdFAaFAoFAcFAwFA0FAlFAwFCJFBKFAwFBdFBvFBNFDYFAZFCeFABFBBFBZFBwFBPFChFBQFCoFA3FBWFBjFBbFAyFDhE/8FBBFBfFBWFAXFAtFAnFDhFAfFDCFBTFBrFA1FApFAeFDCFADFBDFBIFAwFACFBbFBoFBaFA3FAlFBHFAuFAWFAoFA1FCPFBGFAsFAWFClFAzFBPFBwFAkFBOFCpFAhFDAFAAFBTE/8FBFFA2FCDFBCFDHFAYFCiFBPFCtFAaFArFAnFDeFAbFCfFBiFByFA8FA8FBPFBnFBgFBYFAeFAtFAwFDiFBoFBuFA2FBTFAkFDe"},nil,nil,{[601]="FEEFEnFD1FEnFCmFCtFEFFD4FCmFD5FDXFCvFCtFCwFEqFCrFD5FEoFEpFEEFD5FEpFEpFCoFD2FEpFEFFD1FCuFEpFEoFD5FCvFEoFEFFCqFEIFD1FCxFCrFCwFEqFCsFEpFCmFDYFEpFEoFEHFEGFEqFEnFEpFEpFCuFEpFEpFD4FCmFD5FD1FCuFEpFD4FCnFEp"}}
+t[193058]={"Eye of Dominion",2,{[571]="G7nFiXG7pFiUG7tFiS"},nil,{[571]="E7yE7yE7y"}}
 t[193059]={"Vrykul Weapons",3,{[574]="E8cE43E9JE4rE+EE5VE7BE4lE6ZE6hE65E8ME+4E6ME7DE4jE+uE3SE8hE4PE6hE6ME93E8SE/DE43E9kE3dE7SE8qE8aE2ME5rE6JE8OE4/E7XE4sE8jE4dE89E4AE5rE6NE8sE72E7XE33E8sE15E88E2uE9EE3tE8QE5A"},nil,nil,{[574]="E7TE45E45E6nE5iE5LE4/E69E45E6nE5iE4/E45E45E5LE7eE5iE7TE6nE7TE45E53E5LE6nE7eE7eE45E6n"}}
 t[193091]={"Spool of Thread",3,{[571]="GgMFqr"},nil,{[571]="E7y"}}
 t[193092]={"The Doctor's Cleaver",3,{[571]="GfnFpq"},nil,{[571]="E7y"}}
@@ -5226,10 +5228,10 @@ t[194490]={"Grill",8,{[571]="G85FDf"},nil,{[571]="E7y"}}
 t[194523]={"Brazier",8,{[571]="G9GFDY"},nil,{[571]="E7y"}}
 t[194524]={"Brazier",8,{[571]="G8xFDs"},nil,{[571]="E7y"}}
 t[194525]={"Brazier",8,{[571]="G9BFDJ"},nil,{[571]="E7y"}}
-t[194526]={"Brazier",8,{[571]="G/lFDM"},nil,{[571]="E7y"}}
-t[194527]={"Brazier",8,{[571]="G+PFF/"},nil,{[571]="E7y"}}
 end f() end
 do local function f()
+t[194526]={"Brazier",8,{[571]="G/lFDM"},nil,{[571]="E7y"}}
+t[194527]={"Brazier",8,{[571]="G+PFF/"},nil,{[571]="E7y"}}
 t[194528]={"Brazier",8,{[571]="G+LFGt"},nil,{[571]="E7y"}}
 t[194529]={"Brazier",8,{[571]="G+LFHd"},nil,{[571]="E7y"}}
 t[194530]={"Brazier",8,{[571]="G/GFHh"},nil,{[571]="E7y"}}
