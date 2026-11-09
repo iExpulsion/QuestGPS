@@ -69,6 +69,26 @@ AU.OnGossip()
 check("gossip accept skips repeatable", did[1] == "available 2", table.concat(did, ","))
 Reset()
 
+-- A quest greeting (no gossip) at Sage Truthseeker lists an unfinished quest first and a finished one second:
+-- the finished one is picked by the log, though another faction's quest shares its title and neither starts here
+function SelectActiveQuest(i) did[#did + 1] = "greeting active " .. i end
+function SelectAvailableQuest(i) did[#did + 1] = "greeting available " .. i end
+local greeting = { "Compendium of the Fallen", "A Future Task" }
+function GetNumActiveQuests() return #greeting end
+function GetActiveTitle(i) return greeting[i] end
+function GetNumAvailableQuests() return 0 end
+function UnitGUID() return "0xF130000F8A000001" end -- Sage Truthseeker, 3978
+st.log = { [1049] = S.INCOMPLETE, [2968] = S.COMPLETE }
+st.entries = { [1049] = { title = "Compendium of the Fallen" }, [2968] = { title = "A Future Task" } }
+AU.OnGreeting()
+check("greeting turn-in by log", did[1] == "greeting active 2", table.concat(did, ","))
+Reset()
+-- With nothing finished, nothing is picked
+st.log[2968] = S.INCOMPLETE
+AU.OnGreeting()
+check("greeting nothing finished", #did == 0, table.concat(did, ","))
+Reset()
+
 -- Turning in: a completable quest is completed, a single reward taken, a choice of rewards left alone
 AU.OnProgress()
 check("complete", did[1] == "complete")

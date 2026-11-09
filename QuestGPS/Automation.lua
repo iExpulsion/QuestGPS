@@ -23,22 +23,34 @@ function AU.Skipping()
     return down ~= nil and down() == 1
 end
 
--- The quest the NPC talking to the player offers by this title, from QuestGPS's data: its giver's ID narrows
--- quests sharing a title
+-- The quest the NPC talking to the player offers by this title, from QuestGPS's data. Among quests sharing a
+-- title (one per faction), one this NPC gives wins, then one the character can take.
 function AU.QuestByTitle(title, npcId)
-    local found
+    local found, foundRank = nil, 0
     for id, q in pairs(NS.Data.quests) do
         if q[Q.NAME] == title then
             local fromNpc = false
             for _, n in ipairs(q[Q.START_NPCS] or {}) do
                 fromNpc = fromNpc or n == npcId
             end
-            if fromNpc or not found then
-                found = id
+            local rank = fromNpc and 3 or (NS.Availability.CanTake(NS.Player.state, id) and 2 or 1)
+            if rank > foundRank then
+                found, foundRank = id, rank
             end
         end
     end
     return found
+end
+
+-- The quest in the player's log with this title: turn-ins go by the log, since several quests can share a title
+-- (one per faction) and the NPC taking it in may not be the one who gave it
+function AU.LogQuestByTitle(title)
+    for qid, entry in pairs(NS.Player.state.entries or {}) do
+        if entry.title == title then
+            return qid
+        end
+    end
+    return nil
 end
 
 -- Whether the accept rules take a quest: repeatable and low-level ones only when their switches are on.
@@ -109,7 +121,7 @@ function AU.OnGreeting()
     local picked = false
     local state = NS.Player.state
     for i = 1, CanTurnIn() and GetNumActiveQuests() or 0 do
-        local qid = AU.QuestByTitle(GetActiveTitle(i), NpcId())
+        local qid = AU.LogQuestByTitle(GetActiveTitle(i))
         if not picked and qid and state.log[qid] == NS.STATUS.COMPLETE then
             SelectActiveQuest(i)
             picked = true
