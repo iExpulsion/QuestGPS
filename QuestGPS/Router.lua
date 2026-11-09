@@ -538,7 +538,7 @@ function RT.Update(force)
                     end
                 end
                 local route = RT.Order(todo, ox, oy)
-                -- a zone route travels to its first stop when that's quicker (an attuned warp across the zone)
+                -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
                 travel = travel or (not RT.quest and route[1]
                     and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y))
                 if travel then
