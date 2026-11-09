@@ -11,6 +11,7 @@ free of any one server's details.
 |---|---|
 | `QuestGPS.Availability.AddVerdict(fn)` | `fn(state, questID, reason)` runs after QuestGPS's own checks and returns the reason to use, or `nil` for "can take". Return `reason` to leave it alone. `REASON.SERVER` ("turned off on this server") and `REASON.DONE` ("already done, by the server's count") are there for modules. |
 | `QuestGPS.AddQuestBadge(fn)` | `fn(questID)` returns a short text shown after the quest's name in tooltips and the tracker (or `nil`), and optionally a color `{ r, g, b }` to ring its giver's marker with. |
+| `QuestGPS.AddDebugLine(fn)` | `fn()` returns a line of text added to `/qgps debug map` (such as whether the server's data has come in), or `nil`. |
 | `QuestGPS.TrackerFrame.AddMenuOption(fn)` | `fn(questID)` returns a menu item `{ text, action, disabled }` for the quest's tracker menu, or `nil`. |
 | `QuestGPS.Router.AddPickupFilter(fn)` | `fn(questID)` returns `false` to keep a quest out of Completionist Assist's pickups. |
 | `QuestGPS.Spawns.Add(kind, id, name, map, points, questGiver)` | Adds spawns the data lacks: kind `"n"` or `"o"`, continent `map`, `points` as `{ x1, y1, ... }` world yards. A missing NPC or object gets a record named `name`; `questGiver` marks a new NPC as one. Each point's zone is guessed (the zone map it sits deepest inside), so zone maps and routes leave out points across their borders. |

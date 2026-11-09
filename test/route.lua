@@ -133,6 +133,7 @@ function GetTime() return 100 end
 function GetNumSkillLines() return 0 end
 function GetFactionInfoByID() end
 function QueryQuestsCompleted() end
+function GetQuestsCompleted() end
 function GetQuestResetTime() return 3600 end
 function time() return os.time() end
 function OpenCalendar() end

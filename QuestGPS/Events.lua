@@ -1,7 +1,7 @@
 local _, NS = ...
 
 -- Which game events are running, read from the in-game calendar. The calendar shows what the server
--- sends, so servers that run holidays on their own schedule (a server's take three months) still match.
+-- sends, so servers that run holidays on their own schedule still match.
 
 local E = {}
 NS.Events = E

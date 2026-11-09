@@ -40,6 +40,12 @@ function NS.AddQuestBadge(fn)
     NS.badges[#NS.badges + 1] = fn
 end
 
+-- Server modules' lines for /qgps debug map: fn() returns one line of text, or nil
+NS.debugLines = {}
+function NS.AddDebugLine(fn)
+    NS.debugLines[#NS.debugLines + 1] = fn
+end
+
 -- Every module's text for a quest, each after a space ("" for none), and the first ring color given
 function NS.QuestBadge(qid)
     local text, ring = "", nil

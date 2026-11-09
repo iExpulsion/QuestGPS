@@ -154,6 +154,8 @@ function P.Init()
     P.ReadSkills()
     P.ReadReputation()
     P.ReadDailies()
+    -- QUEST_QUERY_COMPLETE may not come when another addon already queried this session
+    P.ReadCompleted()
     QueryQuestsCompleted()
     hooksecurefunc("GetQuestReward", function()
         P.OnTurnIn(P.FindLogQuest(GetTitleText()))

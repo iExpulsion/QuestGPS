@@ -279,9 +279,11 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print(("  for level %s, %s completed quests known; available %d, repeatable %d, low level %d, upcoming %d, ready %d, in progress %d.")
             :format(tostring(d.level), tostring(d.rewarded), kinds[K.AVAILABLE] or 0, kinds[K.REPEATABLE] or 0,
                 kinds[K.LOW] or 0, kinds[K.UPCOMING] or 0, kinds[K.COMPLETE] or 0, kinds[K.UNFINISHED] or 0))
-        local syn = QuestGPSa server
-        if syn and syn.Ready then
-            NS.Print("  a server's quest data " .. (syn.Ready() and "is in." or "hasn't come in yet."))
+        for _, fn in ipairs(NS.debugLines) do
+            local line = fn()
+            if line then
+                NS.Print("  " .. line)
+            end
         end
     elseif cmd == "tooltips" then
         NS.db.tooltips = not NS.db.tooltips

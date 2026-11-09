@@ -61,3 +61,9 @@ check("dailies", st.dailyDone[9000] == true and st.dailyDone[9001] == nil and NS
 check("turn-in", P.FindLogQuest("Kobold Camp Cleanup") == 7)
 P.OnTurnIn(7)
 check("turned in", st.rewarded[7] == true)
+-- Init reads the completed quests the client already has, since QUEST_QUERY_COMPLETE may never come
+local queried = false
+function QueryQuestsCompleted() queried = true end
+st.rewarded = {}
+P.Init()
+check("completed read at init", queried and P.state.rewarded[783] == true)
