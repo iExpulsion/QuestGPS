@@ -20,7 +20,42 @@ local function Name(gkind, id)
     return rec and rec[1] or "?"
 end
 
--- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y} }
+-- Where an item comes from: { {gkind, id, note} } of the creatures that drop it, the objects that hold it and the
+-- vendors that sell it
+local function ItemSources(item)
+    local sources = {}
+    local drops, objects = item and item[ITEM.DROPS] or {}, item and item[ITEM.OBJECTS] or {}
+    for i = 1, #drops, 2 do
+        sources[#sources + 1] = { "n", drops[i], drops[i + 1] > 0 and (drops[i + 1] .. "%") or nil }
+    end
+    for i = 1, #objects, 2 do
+        sources[#sources + 1] = { "o", objects[i], objects[i + 1] > 0 and (objects[i + 1] .. "%") or nil }
+    end
+    for _, vendor in ipairs(item and item[ITEM.VENDORS] or {}) do
+        sources[#sources + 1] = { "n", vendor, "vendor" }
+    end
+    return sources
+end
+
+-- An objective item nothing drops or sells, made by using another item: made = { item, name, get = where that
+-- item comes from, use = the objects it's used at, or nil }
+local function MadeFrom(item)
+    local made = item and item[ITEM.MADE_FROM]
+    local out
+    if made then
+        local maker = NS.Data.items[made[1]]
+        local use = {}
+        for i = 2, #made do
+            use[#use + 1] = { "o", made[i] }
+        end
+        out = { item = made[1], name = maker and maker[ITEM.NAME] or "?", get = ItemSources(maker),
+            use = #use > 0 and use or nil }
+    end
+    return out
+end
+
+-- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y}, made }.
+-- O.Sources gives where to go for one now.
 local targetCache = {}
 function O.Targets(qid)
     local targets = targetCache[qid]
@@ -41,20 +76,9 @@ function O.Targets(qid)
         end
         for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do
             local item = NS.Data.items[o[1]]
-            local sources = {}
-            if item then
-                local drops, objects = item[ITEM.DROPS] or {}, item[ITEM.OBJECTS] or {}
-                for i = 1, #drops, 2 do
-                    sources[#sources + 1] = { "n", drops[i], drops[i + 1] > 0 and (drops[i + 1] .. "%") or nil }
-                end
-                for i = 1, #objects, 2 do
-                    sources[#sources + 1] = { "o", objects[i], objects[i + 1] > 0 and (objects[i + 1] .. "%") or nil }
-                end
-                for _, vendor in ipairs(item[ITEM.VENDORS] or {}) do
-                    sources[#sources + 1] = { "n", vendor, "vendor" }
-                end
-            end
-            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], name = item and item[ITEM.NAME] or "?", sources = sources }
+            local sources = ItemSources(item)
+            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], name = item and item[ITEM.NAME] or "?",
+                sources = sources, made = #sources == 0 and MadeFrom(item) or nil }
         end
         for _, t in ipairs(q[Q.TRIGGERS] or {}) do
             local trigger = NS.Data.triggers[t]
@@ -66,6 +90,44 @@ function O.Targets(qid)
     end
     return targets
 end
+
+-- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
+-- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides)
+local NONE = {}
+function O.Sources(t)
+    local made = t.made
+    local sources = t.sources or NONE
+    if made then
+        sources = GetItemCount(made.item) > 0 and (made.use or NONE) or made.get
+    end
+    return sources
+end
+
+-- Looting or using an item another objective item is made from changes where to go: the markers, the tracker's
+-- distances and the route are worked out again. Bag updates come often, so only the counts of those items in the
+-- log's quests are compared.
+local makerCounts = {}
+function O.CheckMakers(state)
+    local changed = false
+    for qid in pairs(state.log) do
+        for _, t in ipairs(NS.Data.quests[qid] and O.Targets(qid) or NONE) do
+            local made = t.made
+            local count = made and GetItemCount(made.item) or nil
+            if count and (count > 0) ~= (makerCounts[made.item] or false) then
+                makerCounts[made.item] = count > 0
+                changed = true
+            end
+        end
+    end
+    if changed then
+        NS.Tracker.InvalidatePoints()
+        NS.Fire("QGPS_STATE_CHANGED")
+        NS.Router.Soon()
+    end
+    return changed
+end
+
+NS.On("BAG_UPDATE", function() O.CheckMakers(NS.Player.state) end)
 
 -- The quest log line for a target: by name first, then by its place among targets of the same type
 function O.Line(state, qid, targets, index)
@@ -217,7 +279,7 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
                             end
                         end
                     end
-                    for _, s in ipairs(t.sources or {}) do
+                    for _, s in ipairs(O.Sources(t)) do
                         if HasSpawns(s[1], s[2]) then
                             spawned = true
                             local pos = NS.Markers.Positions(s[1], s[2], area, mapKey, events)

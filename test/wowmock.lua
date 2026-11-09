@@ -93,6 +93,9 @@ function PlaySound() end
 function UnitOnTaxi() return nil end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 function NumTaxiNodes() return 0 end
+-- the bags hold what ITEM_COUNTS says
+ITEM_COUNTS = {}
+function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
 -- given a file path, the thumb is a texture of its own, as in the client
 FrameMethods.SetThumbTexture = function(self, tex)
     self.thumb_ = type(tex) == "table" and tex or self:CreateTexture()

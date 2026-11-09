@@ -1,0 +1,57 @@
+-- Objective items made by using another item: The Sacred Flame's Filled Etched Phial is the Etched Phial filled at
+-- the Ashenvale Moonwell. Markers and routes go to the Laughing Sisters for the phial first, then to the moonwell
+-- once it's in the bags, and looting it plans the route again.
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local O, RT, S = NS.Objectives, NS.Router, NS.STATUS
+local SACRED_FLAME, ETCHED_PHIAL, LAUGHING_SISTER, MOONWELL = 1195, 5867, 4054, 20806
+local ASHENVALE = 44
+local ashenvale = NS.Spawns.MapArea(ASHENVALE)
+local st = NS.Player.state
+st.level, st.race, st.class = 25, NS.RACE_BIT.Troll, NS.CLASS_BIT.WARRIOR
+st.rewarded, st.events, st.readAt = {}, {}, 500
+st.log = { [SACRED_FLAME] = S.INCOMPLETE }
+st.objectives = { [SACRED_FLAME] = { { text = "Filled Etched Phial: 0/1", type = "item", done = false } } }
+
+-- The data links the filled phial to the Etched Phial and the moonwell it's filled at
+local t = O.Targets(SACRED_FLAME)[1]
+local usesMoonwell = false
+for _, s in ipairs(t.made and t.made.use or {}) do
+    usesMoonwell = usesMoonwell or (s[1] == "o" and s[2] == MOONWELL)
+end
+check("made from", t.made and t.made.item == ETCHED_PHIAL and t.made.name == "Etched Phial" and usesMoonwell)
+
+-- Without the phial, its sources are the Laughing Sisters that drop it
+local function Has(sources, kind, id)
+    for _, s in ipairs(sources) do
+        if s[1] == kind and s[2] == id then return true end
+    end
+    return false
+end
+check("get it first", Has(O.Sources(t), "n", LAUGHING_SISTER) and not Has(O.Sources(t), "o", MOONWELL))
+
+-- The route through Ashenvale gets the phial from the Laughing Sisters
+local cx, cy = (ashenvale[6] + ashenvale[7]) / 2, (ashenvale[4] + ashenvale[5]) / 2
+local function Stop(stops)
+    for _, s in ipairs(stops) do
+        if s.qid == SACRED_FLAME and s.kind == "objective" then return s end
+    end
+end
+local get = Stop(RT.Build(st, ashenvale, ASHENVALE, cx, cy, {}))
+check("route gets it", get and get.label == "Get Etched Phial" and get.phase == "get", get and get.label)
+
+-- Looting it is noticed once, and the route then uses it at the moonwell
+ITEM_COUNTS[ETCHED_PHIAL] = 1
+check("loot noticed", O.CheckMakers(st) == true and O.CheckMakers(st) == false)
+check("then use it", Has(O.Sources(t), "o", MOONWELL) and not Has(O.Sources(t), "n", LAUGHING_SISTER))
+local use = Stop(RT.Build(st, ashenvale, ASHENVALE, cx, cy, {}))
+local well = NS.Data.objects[MOONWELL]
+local wx, wy = NS.Spawns.Unpack(well[NS.OBJ.SPAWNS][1])[1], NS.Spawns.Unpack(well[NS.OBJ.SPAWNS][1])[2]
+check("route uses it", use and use.label == "Use Etched Phial" and use.key ~= get.key
+    and NS.Route.Distance(use.x, use.y, wx, wy) < 60, use and use.label)
+
+-- The tracker's distance goes to the moonwell now
+NS.Tracker.InvalidatePoints()
+local pts = NS.Tracker.Points(st, SACRED_FLAME, 1)
+check("tracker points at the well", #pts == 2 and NS.Route.Distance(pts[1], pts[2], wx, wy) < 60, #pts)
+ITEM_COUNTS[ETCHED_PHIAL] = nil

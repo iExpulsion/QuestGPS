@@ -124,17 +124,24 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
                 pts[1], pts[2] = t.point[2], t.point[3]
             end
-            for _, s in ipairs(t.sources or {}) do
+            local sources = NS.Objectives.Sources(t)
+            for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
             end
             if #pts > 0 then
                 local x, y = RT.Camp(pts, px, py)
-                local key = "o" .. qid .. ":" .. i
+                -- an item made from another is two steps: getting that item, then using it; each its own stop
+                local phase = t.made and (sources == t.made.get and "get" or "use") or nil
+                local key = "o" .. qid .. ":" .. i .. (phase or "")
                 local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
+                local label = line and line.text or t.name
+                if phase then
+                    label = (phase == "get" and "Get " or "Use ") .. t.made.name
+                end
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
-                    stay = stay, after = after, label = line and line.text or t.name, place = t.name, points = pts,
+                    stay = stay, after = after, label = label, place = t.name, points = pts, phase = phase,
                 }
                 keys[#keys + 1] = key
                 if t.slot then
@@ -600,7 +607,7 @@ end
 -- the route itself is only planned again once a stop is done
 function RT.RefreshLabels(state)
     for _, stop in ipairs(RT.active and RT.route or {}) do
-        local targets = stop.kind == "objective" and stop.target and state.log[stop.qid]
+        local targets = stop.kind == "objective" and stop.target and not stop.phase and state.log[stop.qid]
             and NS.Objectives.Targets(stop.qid)
         local line = targets and targets[stop.target] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
         stop.label = line and line.text or stop.label

@@ -5,6 +5,7 @@ local _, NS = ...
 -- they're unnamed children of WorldFrame with a health bar, known by the name on them.
 
 local OK = NS.Objectives.KIND
+local NONE = {}
 
 local NP = {}
 NS.Nameplates = NP
@@ -35,7 +36,7 @@ function NP.Build(state)
         for i, t in ipairs(targets) do
             local line = NS.Objectives.Line(state, qid, targets, i)
             local wanted = NP.ICON[t.kind] and not (line and line.done)
-            for _, s in ipairs(wanted and t.sources or {}) do
+            for _, s in ipairs(wanted and NS.Objectives.Sources(t) or NONE) do
                 local rec = s[1] == "n" and NS.Data.npcs[s[2]]
                 if rec and not needs[rec[1]] then
                     needs[rec[1]] = { kind = t.kind, count = line and line.text:match("(%d+%s*/%s*%d+)%s*$") or "" }

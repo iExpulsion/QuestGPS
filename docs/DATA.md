@@ -46,7 +46,7 @@ Only what a quest refers to is kept.
 - `objects[id]`: name, gameobject type, spawns, event spawns, spawn zones.
 
 Spawn zones are `{ [map] = "zzz..." }`, one packed AreaTable zone per usual spawn point, in the same order, from the client's terrain (`tools/areas.py`): the nearest area up the chunk's parents that has a zone map of its own. 0 means no terrain there. The maps leave out points whose zone isn't theirs.
-- `items[id]`: name, creature drops, object loot, containers, vendors, quest the item starts. Drops are flat `{id, chance%, ...}` lists, highest chance first, without sources under 1% (grouped drops, chance 0, are kept) and at most 300 per item.
+- `items[id]`: name, creature drops, object loot, containers, vendors, quest the item starts, and what it's made from: `{maker item, object, ...}` for a quest objective item another item's on-use spell creates (`item_template.spellid_N` with trigger 0, `Spell.dbc` effect 24 or 157 naming it), with the objects that spell has to be cast at (its `RequiresSpellFocus`, matched to `gameobject_template` type 8 by `Data0`). Drops are flat `{id, chance%, ...}` lists, highest chance first, without sources under 1% (grouped drops, chance 0, are kept) and at most 300 per item.
 - `triggers[id]`: map, x, y, radius (yards).
 
 Spawns are `{[map] = points}`. Event spawns are `{[event] = {[map] = points}}`: spawns that only exist while that game event runs (`game_event_creature` / `game_event_gameobject` with a positive event). Points pack world coordinates in yards three characters each (`tools/luawrite.py`, decoded by `NS.Spawns.Unpack`).

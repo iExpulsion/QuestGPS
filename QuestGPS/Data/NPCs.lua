@@ -2044,13 +2044,18 @@ t[3773]={"Akkrilus","",26,26,{[1]="FbXE7/FcOE5N"},0,nil,{[1]="E9rE9r"}}
 t[3774]={"Felslayer","",22,23,{[1]="FbkE+AFa8E6JFcQE/eFbME82FePE/+FdME/jFcuE/iFcME/GFc9E8VFdJE8HFeME5HFa/E5rFbtE5ZFcyE5dFckE5VFbDE7GFbHE7V"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3779]={"Syurana","Trade Supplies",55,55,{[1]="GnzD6W"},1,nil,{[1]="FCK"}}
 t[3780]={"Shadethicket Moss Eater","",21,23,{[1]="FkYEotFloEoeFlAEoNFnBEpNFm8EoqFkyEo6FmtEoIFmnEowFkqEpuFmlEpkFnFEp/FniEpyFmdEqjFmBEpXFl/EqJFlVEpvFkfEph"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
+t[3781]={"Shadethicket Wood Shaper","",23,24,{[1]="FXWE1nFX7E0fFXoE1GFZCEzNFZBE2NFYYE3LFaCE0XFZyE14FY9Ez5FaFE2c"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3782]={"Shadethicket Stone Mover","",25,26,{[1]="FRaEYSFQPEXZFewEL7FYDEGVFZAEY7FaKEX/FTbEcNFPDEXFFYpEFxFSHEd4FgKETAFStEdMFa1EXBFSUEdQFbSEJwFf3ETUFdREUQFdsEMYFcxEMeFbtEMaFQ9EWTFbBEI2FXbELkFZpELoFQzEW0FRqEYAFhXEMJFRKEW8FbwEVO"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3783]={"Shadethicket Raincaller","",22,23,{[1]="FWhE2zFXcE0bFYEE2JFWCE1mFY9E2lFXGE1mFYeEz/FZGEznFZnE0HFZBE0JFaEE0tFYdE2qFX8E3WFYYE1kFWQE1cFZFE1JFYkE1EFZvE0wFZHE0sFY/E11FazE1OFaqE0Q"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
+t[3784]={"Shadethicket Bark Ripper","",26,27,{[1]="FQbEXxFR9EeAFY9EGOFakEHUFUhEbMFRTEXtFPGEWwFYOEFkFRsEdJFQPEWtFQlEWpFWgEaTFb/EKeFewEUHFajEL1FlmEPzFV9EL6Fg7ESSFVcEKeFRpEXAFVVELi"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3789]={"Terrowulf Fleshripper","",28,29,{[1]="FpvEmLFp9EmSFptEl+FtYEjlFt1EjBFq3Ei9Fq9EjKFrFEjIFsMEjdFqsElJFqhEl3FqXEmHFp0Elv"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3791]={"Terrowulf Shadow Weaver","",29,30,{[1]="Fq1EkLFqEEmAFqEEl+Fp8EmGFp+Elt"},0,nil,{[1]="E9rE9rE9rE9rE9r"}}
 t[3792]={"Terrowulf Packlord","",31,32,{[1]="FpuEmO"},0,nil,{[1]="E9r"}}
 t[3797]={"Cenarion Protector","",25,26,{[1]="Fi/Ea/Fi7EbQFidEbQFizEbDFjCEbGFiwEbFFi+EbPFi9Ea2"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3799]={"Severed Druid","",28,29,nil,0}
+t[3801]={"Severed Sleeper","",28,29,{[1]="FVmEPQFU+EPvFTvEO0"},0,nil,{[1]="E9rE9rE9r"}}
+t[3802]={"Severed Dreamer","",29,30,{[1]="FU6EM+"},0,nil,{[1]="E9r"}}
+t[3803]={"Severed Keeper","",29,30,{[1]="FUUENYFUPEOZFUZEPG"},0,nil,{[1]="E9rE9rE9r"}}
 t[3809]={"Ashenvale Bear","",21,22,{[1]="FOKEV6FZKEvNFcrEqZFetEqkFgwEgYFduEpsFnGEkkFcJEvcFcUEt4FcXEo7FYgEyBFWkExVFgbEhSFisEhuFeVEsHFacEnlFdQEpsFcKEw8Fa/EwEFcuEszFhhEoaFbfEvVFPJEW6Fb0EwkFhbEqhFbvEsPFdCEptFcqEtUFZfEuhFZ9ErKFdlEsdFp4ExBFb+Eq0FXdEtMFbLErTFWzEuEFZyEucFgVEkuFi3EmmFhUEoFFh1EohFSjEWiFXdEyLFZcEq3FXTEwXFbgEpyFhaEnfFmcEl5FoBE1xFgbEloFjVEkrFZUEtuFpAEvqFq+EwbFn7EusFdWExLFhgEhFFn7EprFaWEvXFTJEZpFnDEsZFpFE2pFnnEtPFl6Er6Fm7Es2FpMEvcFnLEt1FZhEuHFagEpyFXOEvpFX4EvkFhcElUFbfEnLFitErEFg2Ej+FXpEtyFf/EfvFk9ElcFmhElnFfwEk3FhMEhfFiZEl9FhJEjnFsAE0tFgvEqDFSQEXLFfzElsFayEtHFM4EW2FOKEV3FNkEXeFTaEWu"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE4xE9rE9rE9r"}}
 t[3810]={"Elder Ashenvale Bear","",25,26,{[1]="FbgEbtFawEbGFlEERQFlhERFFbCEasFcTEalFbYEbIFjoES5FjZEWVFjWEVLFi9EUQFi/EVCFgMEY9FfaEZGFeYEZQFeSEYxFcOEbfFjdETjFjqETIFkBEScFkjESAFizEUCFkzEQuFccEa7FiZERwFi9ERJFZVEbAFdUEYYFclEVYFb4EXfFd/EYxFiMESRFdIEXvFbnEX7FgYEZkFhTEZgFgwETUFbXEXkFcSEWVFYfEaGFdyEU2FfgEUY"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3811]={"Giant Ashenvale Bear","",29,30,{[1]="FliEC7FkbEIWFlQEIp"},0,nil,{[1]="E9rE9rE9r"}}
@@ -2061,6 +2066,7 @@ t[3821]={"Wildthorn Lurker","",28,29,{[1]="FgID/YFjBEA3FilEAHFhYD++Fk2EBSFbLEBJF
 t[3823]={"Ghostpaw Runner","",19,20,{[1]="FlEFCgFghE39FgzE6QFfnFB6FhCFBqFhvE6vFiuFDAFh/E8GFdNE0wFltFDIFf6E+KFdQE/ZFmQFD6FhFE81FhOE8MFh5E7WFOCEZwFk8E+UFehFBrFfdE3+FcQE+tFk9E+aF01FBeFliE/WFx1E60FkEFA9FmDFE8FgaE5kF5PE4bF0PE7pF2WE6qF3/E7xFkBE8/F4rE7MFsFFC7FrrFEMFjoE21FwaE96FvZE/VFROEcNFjDE3FFtXFCIFiWE3jFjKE19FegEzVFjSFDEFkrE36Fv6E+IF02E75FOUEZiF0tFEMFZZEOkF1qE4NFtuE+eFvoFBDFxAE5wFxEFBxFr5E9nFS6EaiFupE6XFifE3bFdtE1HFOpEXXFN6EWeFNHEX+FOIEW3FQeER+FN2EXfFSXERB"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3824]={"Ghostpaw Howler","",23,24,{[1]="FWTEh+FXDEi2FYKEfCFXdEgwFXAEf5FVWEfFFUYEfIFSWEfSFS0EfdFVBEf9FUFEgDFZmEeIFTDEfYFWXEgNFWkEcmFYIEdyFaPEfJFWrEcLFWPEeyFTVEhXFWuEdDFY7EeLFU0EghFY8EeeFUaEhfFVSEdfFYZEfDFXaEf4FW4EiAFXREiwFYjEd7FXxEhzFXqEhuFXbEbC"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
 t[3825]={"Ghostpaw Alpha","",27,28,{[1]="FX/EVnFj4EZEFnlEcJFmVEaOFX/EX4FXbEXFFbGEVRFY3EUtFa7ETqFaREVXFacEUCFYfEX3FerESRFX7EYRFohEd/Fl8EcgFtAEfeFgOEM7FXuEWJFfKEOpFgQEQqFgmEQ9FgHESNFf8EP3FgMEOV"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9rE9r"}}
+t[3833]={"Cenarion Vindicator","",26,27,{[1]="FiwEbAFi1EbP"},0,nil,{[1]="E9rE9r"}}
 t[3834]={"Crazed Ancient","",27,28,{[1]="FnhEboFupEfeFr2EeIFqOEc8FmxEbOFqDEfAForEeq"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9r"}}
 t[3836]={"Mountaineer Pebblebitty","",44,44,{[0]="DaPERh"},1,nil,{[0]="E5G"}}
 t[3838]={"Vesprystus","Hippogryph Master",65,65,{[1]="G/hFFp"},1,nil,{[1]="E6t"}}
@@ -2408,14 +2414,14 @@ t[4463]={"Blackrock Summoner","",22,22,{[0]="CglEG2CopELSCvKEXLCu9EWpCwEEWpCvpEQ
 t[4464]={"Blackrock Gladiator","",24,25,{[0]="ClyEIbClnEINCmFEI2Cl8EIc"},0,nil,{[0]="E5ME5ME5ME5M"}}
 t[4465]={"Vilebranch Warrior","",45,46,{[0]="E10D4KE2LD5PE3CD5+E2oD4vE1sD3qE0oD3QE0wD3HEz+D3CE1LD37E0LD2sE1mD2oE1LD3tE1sD3tEzzD3CE1tD3LE0PD4GEzqD35EzyD2oE0aD3y"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
 t[4466]={"Vilebranch Scalper","",46,47,{[0]="E1AEBeE1KECJE2EEBpE1mEEJE2QEEpE0DEEiE0iEFREzbEDpE/9D/dE/fEAgE/UD/8E/fD/hE8gD0pE78D0fE9wD3sE+LD4LE9kD3nE7oD12E7sD17E8YD1hE9dD4nE7/D0oE8pD01"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
+end f() end
+do local function f()
 t[4467]={"Vilebranch Soothsayer","",46,47,{[0]="E0sEEnE1KEFFE0TEDmE0GEERE2IEDrE1GEC/E0wEDSE1LEDmE2MECFE1mEChE0iEDHE0ZEC7E0BECSE0KECsEzwECjE/sD/+E/3D/yE78D1LE8DD1AE9qD4GE9eD4DE79D1b"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
 t[4468]={"Jade Sludge","",47,48,{[0]="EwnD6cExSD7JExqD69Ex2D6pEw3D60Ex6D7NExjD6SExND57ExFD6UEwtD58ExaD6q"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
 t[4469]={"Emerald Ooze","",46,47,{[0]="E0+D4yE08D4vE0sD4mE1WD4yE1KD4n"},0,nil,{[0]="E5PE5PE5PE5PE5P"}}
 t[4472]={"Haunting Vision","",57,58,{[0]="FTJETtFS4EUQFRtEUpFT5EUjFT1EUGFTpET7FSCEU2FR+EVRFSsEUdFSdETpFS2ETTFSsETXFS/EUwFT1ET5FUNEUiFTgEUKFRrEU2FS+EVRFSuEU6FSYETd"},0,nil,{[0]="E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48"}}
 t[4474]={"Rotting Cadaver","",53,54,{[0]="FU9EgTFVoEgEFVzEfuFWnEfFFWTEe5FWuEf6FWDEe4FWiEgUFW0EfZFVMEfpFUpEg0FVVEgzFWREfQFVBEfTFW2EfHFU6EgwFV7Eg7FUjEg7FWHEgCFUbEgUFWWEenFW1EfEFWWEfsFVNEhS"},0,nil,{[0]="E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48"}}
 t[4475]={"Blighted Zombie","",52,53,{[0]="FVxEgPFVoEfyFUlEfwFWLEgcFVKEejFVeEfDFWEEf5FW8Ee+FWQEfGFWCEewFVWEgXFWZEe8FWpEgEFW1EfLFWwEgRFT5EgEFUfEgoFWwEflFVmEfXFWjEerFWDEgyFWnEfRFWjEfg"},0,nil,{[0]="E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48E48"}}
-end f() end
-do local function f()
 t[4476]={"Screaming Haunt","",54,55,nil,0}
 t[4479]={"Fardel Dabyrie","",33,33,{[0]="En6ELK"},0,nil,{[0]="E5N"}}
 t[4480]={"Kenata Dabyrie","",35,35,{[0]="Eo5ELQ"},0,nil,{[0]="E5N"}}
@@ -2810,14 +2816,14 @@ t[5394]={"Neeka Bloodscar","",45,45,{[0]="DQQEVg"},1,nil,{[0]="E4j"}}
 t[5395]={"Felgur Twocuts","",44,44,{[1]="EjqFTL"},1,nil,{[1]="E+1"}}
 t[5396]={"Captain Pentigast","",42,42,{[1]="E6cFL0"},1,nil,{[1]="E+1"}}
 t[5397]={"Uthek the Wise","",44,44,{[1]="EacFhN"},1,nil,{[1]="E+1"}}
+end f() end
+do local function f()
 t[5398]={"Warug","",44,44,{[1]="EfpFF/"},1,nil,{[1]="E+1"}}
 t[5399]={"Veyzhak the Cannibal","",48,48,{[0]="CXjD5k"},0,nil,{[0]="E4o"}}
 t[5400]={"Zekkis","",48,48,{[0]="CYVD56"},0,nil,{[0]="E4o"}}
 t[5401]={"Kazkaz the Unholy","",48,48,{[0]="CWmD6h"},0,nil,{[0]="E4o"}}
 t[5402]={"Khan Hratha","",42,42,nil,0}
 t[5411]={"Krinkle Goodsteel","Blacksmithing Supplies",40,40,{[1]="DIAD9m"},1,nil,{[1]="E/Y"}}
-end f() end
-do local function f()
 t[5412]={"Gurda Wildmane","",35,35,{[1]="EjnFTH"},1,nil,{[1]="E+1"}}
 t[5413]={"Furen Longbeard","",40,40,{[0]="C01FB4"},1,nil,{[0]="FQP"}}
 t[5414]={"Apothecary Faustin","Royal Apothecary Society",40,40,{[0]="CWxEgo"},1,nil,{[0]="E4q"}}
@@ -3212,14 +3218,14 @@ t[6369]={"Coralshell Tortoise","",50,52,{[1]="GENC/4GFQDCEGHzDPAGE2DBnGGaDC/GDPC
 t[6375]={"Thunderhead Hippogryph","",46,48,{[1]="FwcD37FtRD1hFpSD2DFu8D2VFwlD2mFwDD2DFx6D2KFvBD3CFuSD4VFt2D3KFyAD4nFwJD3wFwfD5ZFvnD2/FqjD26FrSD3DFs2D3FFtxD0iFufD2JFxPD4JFvWD0k"},0,nil,{[1]="E4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4w"}}
 t[6377]={"Thunderhead Stagwing","",48,50,{[1]="FiYD05FhNDs7FgkDpEFhbDrTFh6DqeFiNDw1FhyDruF9XDkTF4nDiEF1UDolF13DmMF4pDjJFfcDpuFh4DxVFh1D3TFiXD3iFiADv3FiAD2KFfQDoIF/sDjwF3cDmiF5XDhyF0mDo6F2XDlJFh0D4HFgSDqMFh0DwUFgtDqfF5iDhsF2TDnkF2wDmFF0rDpiF5lDfhF63DlAF4QDlQF65Dh7F6LDg2F5oDijF50Dk5F10Dk7F7gDko"},0,nil,{[1]="E4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4w"}}
 t[6378]={"Thunderhead Skystormer","",50,52,{[1]="GBwDYCGCDDfCF+dDfHGEaDZgGBTDXVF9HDeIF8vDcHF4TDcIGAADYBGCvDVpGBmDSgGAyDTtGBQDVLF+qDcFF6ADbiGBkDfuGAODZhF8YDcrGCqDZjGBrDT3GDHDaEGBvDfMF9iDa5GArDUoF/WDdMGCCDVTF6rDbLGC1DX/GBSDYZF/FDdoGBsDVqGAoDWsF9ODcTGASDYyF/yDW5GEWDapGB6DU1GBFDWVGAEDfLF5xDduGB3DfuGAoDZeGCNDWMGELDURF35DcSF8zDdPF/aDaSF/MDgAF/5DfxGDhDe7F+CDctGEbDVWGDLDVYF/BDXIGDWDWXF67DcHGCLDXXF+gDeaGDvDZ5GAfDfHGCxDY1GARDXVGD0DZCF+aDbQF/QDam"},0,nil,{[1]="E4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4w"}}
+end f() end
+do local function f()
 t[6379]={"Thunderhead Patriarch","",52,54,{[1]="F/tDC7FdZDW8F9jDPdF85DLwFg2DejFi5Dg1F9EDQMFm/DeHF8ZDJVGDRDINF74DMAFh5DZeF+EDQQF+FDFgGCRDDPFgVDVCFkcDakF/mDRnFhsDdnF+BDN3F+6DHYF+kDOYFgsDcpFh7DbcFdpDTZFfuDXm"},0,nil,{[1]="E4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4w"}}
 t[6380]={"Thunderhead Consort","",52,54,{[1]="F+fDRqF9BDGzF76DLBF+FDIzGBLDMjFduDSCFh6DXgF8/DN2F99DGrF7DDL/F9jDIYFh1DVNGC+DMtF7gDMWF6ADK1FfzDbZFj4DXhF57DJqF/CDGwGFKDPyFfCDWhF/IDKwF9vDIRF/gDSuGBTDB3F8xDLYFexDerFk8DgbFg8DgpF79DN1F/fDQDF/NDEiF9qDLfF96DEwGBGDRmGAuDEGFhGDRxFflDfwFk2DesFfpDhwFexDYMFinDhO"},0,nil,{[1]="E4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4wE4w"}}
 t[6382]={"Jubahl Corpseseeker","",60,60,{[0]="DwnEm2"},1,nil,{[0]="FQh"}}
 t[6388]={"Zanzil Skeleton","",46,46,nil,0}
 t[6389]={"Deathguard Podrig","",25,25,{[0]="FAUFR6"},1,nil,{[0]="E6i"}}
 t[6390]={"Ulag the Cleaver","",11,11,nil,0}
-end f() end
-do local function f()
 t[6391]={"Holdout Warrior","",26,27,{[0]="DobEeB",[90]="Ev6E7KEwME7wEwRE7qEwAE7HEwsE7/EwoE79EwfE7R"},0,nil,{[0]="E4h"}}
 t[6392]={"Holdout Medic","",26,27,{[90]="EvsE7YEwbE7SEvqE7WEwqE7+"},0}
 t[6394]={"Ruga Ragetotem","",30,30,{[1]="ES+Eaw"},1,nil,{[1]="E4x"}}
@@ -3614,14 +3620,14 @@ t[7826]={"Ambassador Ardalan","",55,55,{[0]="CMqEBv"},1,nil,{[0]="E4k"}}
 t[7846]={"Teremus the Devourer","",60,60,{[0]="CB6EKV"},0,nil,{[0]="E4k"}}
 t[7847]={"Caliph Scorpidsting","",46,46,{[1]="DBRDyf"},0,nil,{[1]="E/Y"}}
 t[7848]={"Lurking Feral Scar","",46,46,nil,0}
+end f() end
+do local function f()
 t[7849]={"Mobile Alert System","",25,25,{[90]="ExiE8AEspE+wEx0E8AEs+FCwEr8FA0"},0}
 t[7850]={"Kernobee","",28,28,{[90]="EugE5o"},1}
 t[7851]={"Nethergarde Elite","",55,55,{[0]="CNpED3CMvEB7CNiEDFCLwECuCLjEDhCLgEDfCL7EC2CNeEDGCNtED2CL+EC4CNuEDCCLVEDYCM+EB8CN6EDz"},0,nil,{[0]="E4kE4kE4kE4kE4kE4kE4kE4kE4kE4kE4kE4kE4kE4k"}}
 t[7852]={"Pratt McGrubben","Leatherworking Supplies",55,55,{[1]="D0nFsR"},1,nil,{[1]="E+F"}}
 t[7853]={"Scooty","Chief Engineer",30,30,{[0]="BWfE/s"},1,nil,{[0]="E5B"}}
 t[7854]={"Jangdor Swiftstrider","Leatherworking Supplies",49,49,{[1]="D0dE8t"},1,nil,{[1]="E+F"}}
-end f() end
-do local function f()
 t[7855]={"Southsea Pirate","",44,45,{[1]="C6PDmrC9QDn6C7uDoqC9yDpBC6ADlqC+LDopC6CDnWC7SDk+C7hDmcC84DnHC7yDl4C58DmKC9wDorC7SDmbC57DlsC9TDndC6RDmlC7PDlWC7tDlcC91DoGC6KDn9C7yDngC8QDm/C6ADmLC7xDoSC6zDna"},0,nil,{[1]="E/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/Y"}}
 t[7856]={"Southsea Freebooter","",44,45,{[1]="C6GDm+C6wDmXC7NDoAC7RDl9C6xDnBC7/DjVC79DoEC5yDnCC8JDi2C78DjSC8ODnhC8ODmaC8UDjGC6sDopC89DnLC79Di1C9tDomC7+DivC7sDoQC8SDjkC9aDoTC8HDmnC8ZDmEC8EDjBC6xDlqC8zDnlC6tDoD"},0,nil,{[1]="E/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/Y"}}
 t[7857]={"Southsea Dock Worker","",44,45,{[1]="C62Dk4C6rDk8C6qDmBC6ADktC6xDlLC6RDmZC6XDkZC6FDljC6VDmcC6ADkaC6sDl+C60DlIC6JDkoC5/DliC6oDkvC6UDkoC6eDk2C6JDkgC6wDk+C6mDlEC6RDl4C6LDlDC67DkvC6vDlHC6vDkqC6JDkfC6vDmCC6RDlzC6RDlGC6aDk2"},0,nil,{[1]="E/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/YE/Y"}}
@@ -4016,14 +4022,14 @@ t[9316]={"Wenikee Boltbucket","",19,19,{[1]="FF6ET0"},1,nil,{[1]="E4x"}}
 t[9317]={"Rilli Greasygob","",22,22,{[1]="FYeDuO"},1,nil,{[1]="FSF"}}
 t[9318]={"Incendosaur","",47,49,{[0]="DTvEiKDUOEizDUhEjUDUMEjuDTZEj5DSxEikDSqEkUDTCEikDTLEh6DSZEhnDQKEiCDRZEhpDQhEha"},0,nil,{[0]="E5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5T"}}
 t[9319]={"Houndmaster Grebmar","",52,52,{[230]="FCAE1x"},0}
+end f() end
+do local function f()
 t[9336]={"Boss Copperplug","",19,19,{[1]="FNWECg"},0,nil,{[1]="E4x"}}
 t[9356]={"Innkeeper Shul'kar","Innkeeper",30,30,{[0]="DQmEW7"},1,nil,{[0]="E4j"}}
 t[9376]={"Blazerunner","",56,56,{[1]="DIREkR"},0,nil,{[1]="FAK"}}
 t[9377]={"Swirling Vortex","",33,34,{[1]="DdyD5ODREEAhDiUD98DgREAyDcPEARDZ0D8k"},0,nil,{[1]="E+wE+wE+wE+wE+wE+w"}}
 t[9396]={"Ground Pounder","",41,43,{[1]="DIxEGSDKhD5i"},0,nil,{[1]="E/YE/Y"}}
 t[9397]={"Living Storm","",47,49,{[1]="Ck5EUVCq+D/c"},0,nil,{[1]="E/YE/Y"}}
-end f() end
-do local function f()
 t[9398]={"Twilight's Hammer Executioner","",52,52,nil,0}
 t[9437]={"Dark Keeper Vorfalk","",53,53,nil,0}
 t[9438]={"Dark Keeper Bethek","",53,53,nil,0}
@@ -4289,6 +4295,7 @@ t[10540]={"Vol'jin","",83,83,{[1]="FWuD3e"},1,nil,{[1]="FSF"}}
 t[10541]={"Krakle's Thermometer","",1,1,{[1]="DF/EhpDIkEmjDI8EhmDGuElCDJsEkG"},0,nil,{[1]="FAKFAKFAKFAKFAK"}}
 t[10556]={"Lazy Peon","",4,4,{[1]="E08D1kEzWDzOE04Dy7EwlD0IEzfD4BEukDyjEslD0+EyuD5xEsuD3vE1OD2dEsaD23EusD0rE0TD3wEw0Dy7"},0,nil,{[1]="E4uE4uE4uE4uE4uE4uE4uE4uE4uE4uE4uE4uE4uE4u"}}
 t[10558]={"Hearthsinger Forresten","",57,57,{[329]="FwsEBq"},0}
+t[10559]={"Lady Vespia","",22,22,{[1]="FyqFGy"},0,nil,{[1]="E9r"}}
 t[10580]={"Fetid Zombie","",54,56,{[0]="FOjEbAFP6EbkFO0Ebw"},0,nil,{[0]="E48E48E48"}}
 t[10584]={"Urok Doomhowl","",60,60,nil,0}
 t[10596]={"Mother Smolderweb","",59,59,{[229]="E2YEvq"},0}
@@ -4301,6 +4308,8 @@ t[10617]={"Galak Messenger","",26,26,{[1]="DoYEX/"},0,nil,{[1]="E+w"}}
 t[10618]={"Rivern Frostwind","Wintersaber Trainer",62,62,{[1]="G2jD8K"},1,nil,{[1]="FCK"}}
 t[10637]={"Malyfous Darkhammer","The Thorium Brotherhood",59,59,{[1]="GhKDv5"},1,nil,{[1]="FCK"}}
 t[10638]={"Kanati Greycloud","",30,30,{[1]="Dr2EjJ"},1,nil,{[1]="E+w"}}
+t[10639]={"Rorgish Jowl","",25,25,{[1]="FriEyy"},0,nil,{[1]="E9r"}}
+t[10640]={"Oakpaw","",27,27,{[1]="Fb1Egm"},0,nil,{[1]="E9r"}}
 t[10641]={"Branch Snapper","",25,25,{[1]="Fm7EpK"},0,nil,{[1]="E9r"}}
 t[10642]={"Eck'alom","",27,27,{[1]="FXcEjh"},0,nil,{[1]="E9r"}}
 t[10643]={"Mugglefin","",23,23,{[1]="Fn2FBnFobFAU"},0,nil,{[1]="E9rE9r"}}
@@ -4415,6 +4424,8 @@ t[11055]={"Shadow Priestess Vandis","",60,60,{[0]="FSnEtR"},1,nil,{[0]="E51"}}
 t[11056]={"Alchemist Arbington","",58,58,{[0]="FHlEiW"},1,nil,{[0]="E48"}}
 t[11057]={"Apothecary Dithers","",58,58,{[0]="FT4EtG"},1,nil,{[0]="E51"}}
 t[11058]={"Fras Siabi","",61,61,nil,0}
+end f() end
+do local function f()
 t[11063]={"Carlin Redpath","The Argent Dawn",58,58,{[0]="FbxDlD"},1,nil,{[0]="E6r"}}
 t[11064]={"Darrowshire Spirit","",56,57,nil,0}
 t[11075]={"Cauldron Lord Bilemaw","",53,53,nil,0}
@@ -4424,8 +4435,6 @@ t[11078]={"Cauldron Lord Soulwrath","",58,58,nil,0}
 t[11079]={"Wynd Nightchaser","",62,62,{[1]="GnXD55"},1,nil,{[1]="FCK"}}
 t[11082]={"Stratholme Courier","",57,57,{[329]="Fu0EFD"},0}
 t[11103]={"Innkeeper Lyshaerya","Innkeeper",30,30,{[1]="E8gFMG"},0,nil,{[1]="E+1"}}
-end f() end
-do local function f()
 t[11106]={"Innkeeper Sikewa","Innkeeper",30,30,{[1]="EfnFpu"},1,nil,{[1]="E+1"}}
 t[11116]={"Innkeeper Abeqwa","Innkeeper",30,30,{[1]="Di6ESE"},1,nil,{[1]="E+w"}}
 t[11118]={"Innkeeper Vizzie","Innkeeper",30,30,{[1]="GhHDvf"},1,nil,{[1]="FCK"}}
@@ -4817,6 +4826,8 @@ t[12431]={"Gorefang","",13,13,{[0]="FPNFHW"},0,nil,{[0]="E6i"}}
 t[12432]={"Old Vicejaw","",14,14,{[0]="E71FLE"},0,nil,{[0]="E6i"}}
 t[12433]={"Krethis Shadowspinner","",15,15,{[0]="FO8FW/"},0,nil,{[0]="E6i"}}
 t[12460]={"Death Talon Wyrmguard","",63,63,{[469]="DD4Eo/DFCEpoDE9EpkDE4EpfDETEoCDEMEoLDEFEoU"},0}
+end f() end
+do local function f()
 t[12463]={"Death Talon Flamescale","",62,62,{[469]="DCPEp5DCsEqO"},0}
 t[12464]={"Death Talon Seether","",62,62,{[469]="DCDEpvDCAEqEDC5EqRDCyEqB"},0}
 t[12465]={"Death Talon Wyrmkin","",61,61,{[469]="DCsEqGDC8EqKDCKEqBDB6Ep0"},0}
@@ -4826,8 +4837,6 @@ t[12474]={"Emeraldon Boughguard","",62,62,{[1]="FqIEAiFqGEAmFprECaFrKD/jFrLD9OFr
 t[12475]={"Emeraldon Tree Warder","",60,60,{[1]="FptECcFrND/mFqREBoFqNEBoFpzD/bFp0D/X"},0,nil,{[1]="E9rE9rE9rE9rE9rE9r"}}
 t[12476]={"Emeraldon Oracle","",61,61,{[1]="FqJEAmFppECcFrKD/mFqPEBrFrID9OFp2D/ZFplD9f"},0,nil,{[1]="E9rE9rE9rE9rE9rE9rE9r"}}
 t[12477]={"Verdantine Boughguard","",62,62,{[0]="FFZD4kFJCD62FJGD63FIDD8oFDKD8bFDGD8bFJoD19FEQD61FEUD62FB7D41FB/D40FEGD38FEPD2sFELD2tFISD3zFIOD3zFC9D7ZFDGD3OFDJD3RFGND4TFGND4XFDDD6I"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
-end f() end
-do local function f()
 t[12478]={"Verdantine Oracle","",61,61,{[0]="FFcD4nFJDD65FIDD8nFDID8dFJkD18FESD63FB9D43FEJD4AFEOD2vFIQD3xFC5D7YFDGD3RFFND77FGLD4WFDHD6G"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
 t[12479]={"Verdantine Tree Warder","",60,60,{[0]="FFcD4kFJmD1+FEID39FC7D7aFFND7+FFKD78FDED6G"},0,nil,{[0]="E5PE5PE5PE5PE5PE5PE5P"}}
 t[12496]={"Dreamtracker","",62,62,{[0]="FFDD6D"},0,nil,{[0]="E5P"}}
@@ -5219,6 +5228,8 @@ t[14515]={"High Priestess Arlokk","",63,63,nil,0}
 t[14516]={"Death Knight Darkreaver","",62,62,nil,0}
 t[14517]={"High Priestess Jeklik","",63,63,{[309]="B4cEi8"},0}
 t[14518]={"Aspect of Banality","",60,60,nil,0}
+end f() end
+do local function f()
 t[14519]={"Aspect of Corruption","",60,60,nil,0}
 t[14520]={"Aspect of Malice","",60,60,nil,0}
 t[14521]={"Aspect of Shadow","",60,60,nil,0}
@@ -5228,8 +5239,6 @@ t[14524]={"Vartrus the Ancient","",63,63,{[1]="GZzEn0"},1,nil,{[1]="E+J"}}
 t[14525]={"Stoma the Ancient","",63,63,{[1]="GaZEnJ"},1,nil,{[1]="E+J"}}
 t[14526]={"Hastat the Ancient","",63,63,{[1]="GZDEn3"},1,nil,{[1]="E+J"}}
 t[14530]={"Solenor the Slayer","",60,60,nil,0}
-end f() end
-do local function f()
 t[14532]={"Razzashi Venombrood","",60,60,{[309]="B3gEfZB3VEfFB2+EfNB3IEfUB3TEfiB3lEfdB3eEfOB3uEfmB3dEecB3TEeXB3iEeKB3MEenB3OEeNB3SEeiB3EEeiB3JEeYB4lEfFB4YEfEB4sEe6B4dEfOB4aEe2B4uEevB4hEe8B42EeyB4fEeIB4TEeEB4JEeLB4lEeHB4VEeQCCaEhsCCaEh2"},0}
 t[14533]={"Simone the Seductress","",60,60,nil,0}
 t[14534]={"Klinfran the Crazed","",60,60,nil,0}
@@ -5621,6 +5630,8 @@ t[15658]={"Rotlimb Marauder","",8,9,{[530]="HBIDI2HAVDKNG/VDKaHBsDLIHBeDLeHCzDKa
 t[15664]={"Metzen the Reindeer","",5,5,nil,0,{[2]={[0]="DRPEbf",[1]="C6KDmA"}}}
 t[15668]={"Grimscale Murloc","",7,8,{[530]="HDhDeOHDTDeEHDMDe0HBzDeJHBpDekHCLDetHCLDfWHCbDfCHDJDfBHDDDfAHDBDfiHA3DfYHBJDffHA1DfoHAMDfSHACDfdHCKDgIG/yDfsG/6DftG/YDf7G/gDfyG+4DgSG/3DgkHCWDfIHDODe4HDRDfIHDMDfMHBvDelHBxDeTHCJDevG/5DfsHAmDf7HBrDfDHBhDfrHAqDfKHAIDfZHAODfOHBHDffHCFDfaG/TDfnG/zDgFG/mDgGG/KDfvG/4DgtHBdDgZHCnDfNHCJDgTHDcDeEHDXDeMHDADfoHBuDexHCMDfMHAGDfkHAXDgLG+pDf+G+8DfqHAbDgSHBsDfoHAFDflHBNDfdG/ADfmG+wDgMHBjDfeHCxDfTHDQDfJHDVDfPG+tDgL"},0,nil,{[530]="FuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuG"}}
 t[15669]={"Grimscale Oracle","",7,8,{[530]="HDhDeOHDTDeEHDMDe0HBzDeJHBpDekHCLDetHCLDfWHCbDfCHDJDfBHDDDfAHDBDfiHA3DfYHBJDffHA1DfoHAMDfSHACDfdHCKDgIG/yDfsG/6DftG/YDf7G/gDfyG+4DgSG/3DgkHCWDfIHDODe4HDRDfIHDMDfMHBvDelHBxDeTHCJDevG/5DfsHAmDf7HBrDfDHBhDfrHAqDfKHAIDfZHAODfOHBHDffHCFDfaG/TDfnG/zDgFG/mDgGG/KDfvG/4DgtHBdDgZHCnDfNHCJDgTHDcDeEHDXDeMHDADfoHBuDexHCMDfMHAGDfkHAXDgLG+pDf+G+8DfqHAbDgSHBsDfoHAFDflHBNDfdG/ADfmG+wDgMHBjDfeHCxDfTHDQDfJHDVDfPG+tDgL"},0,nil,{[530]="FuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuG"}}
+end f() end
+do local function f()
 t[15670]={"Grimscale Forager","",6,7,{[530]="HH6DcwHGlDcoHGyDc/HH7DdaHIqDdqHGdDcxHGjDdfHGjDdzHHLDdvHHZDd7HHnDd6HHDDdwHF3DcyHFlDcyHF+DeLHF0DeAHGUDeKHFgDddHGADerHFpDeoHFeDdBHHFDe2HGZDeuHENDeAHEVDejHESDevHE+De6HEqDe7HEvDewHE4DfKHFjDfJHD3DfCHDxDfTHE7DfuHFODfTHDpDfjHD+DetHD1DeRHD8DfNHEKDfOHETDetHEyDehHFADe0HEoDe5HFRDezHFYDezHF8DetHFmDerHFzDd8HFXDfLHEeDgBHF2DfSHGEDeJHGADd6HFjDdgHFFDgHHGRDeRHGPDdzHGXDd8HGpDesHFhDdIHG7DerHF3DcuHFkDcxHGEDc7HHPDeFHGkDdGHGiDcnHGnDcmHH0DeDHHeDeHHIADdAHHjDdxHInDdZHHsDdlHGmDdFHG2Dd8HHADdnHGNDdRHFnDctHF1DdxHFWDeDHFKDejHFhDe0HEGDenHE5De7HFaDfOHEJDelHE1De5HFeDezHFNDdmHFwDeVHF1DdzHGmDdmHFrDcuHHEDdkHGkDc+HHrDdk"},0,nil,{[530]="FuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFufFuGFuGFuGFuGFufFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuGFuG"}}
 t[15685]={"Southsea Kidnapper","",45,45,nil,0,{[2]={[1]="C6fDlaC6hDlfC6oDlYC6TDl7C6nDmW"}}}
 t[15690]={"Prince Malchezaar","",73,73,{[532]="CNOEY9"},0}
@@ -5630,8 +5641,6 @@ t[15700]={"Warlord Gorchuk","War Effort Commander",60,60,nil,1,{[22]={[1]="FROD3
 t[15701]={"Field Marshal Snowfall","War Effort Commander",60,60,nil,1,{[22]={[0]="DquEmM"}}}
 t[15702]={"Senior Sergeant Taiga","War Effort Recruiter",60,60,nil,1,{[22]={[1]="ElmE6E"}}}
 t[15703]={"Senior Sergeant Grimsford","War Effort Recruiter",60,60,nil,1,{[22]={[0]="FRFE8x"}}}
-end f() end
-do local function f()
 t[15704]={"Senior Sergeant Kai'jin","War Effort Recruiter",60,60,nil,1,{[22]={[1]="FSVDzs"}}}
 t[15707]={"Master Sergeant Fizzlebolt","War Effort Recruiter",60,60,nil,1,{[22]={[0]="DrEEp9"}}}
 t[15709]={"Master Sergeant Moonshadow","War Effort Recruiter",60,60,nil,1,{[22]={[1]="HT5Ffe"}}}
@@ -6023,6 +6032,8 @@ t[16819]={"Force Commander Danath Trollbane","Sons of Lothar",65,65,{[530]="ErwF
 t[16820]={"Lieutenant Amadi","",60,60,{[530]="EvQFl+"},1,nil,{[530]="Fu7"}}
 t[16823]={"Humphry","Master Blacksmithing Trainer",60,60,{[530]="EtTFhQ"},0,nil,{[530]="Fu7"}}
 t[16825]={"Father Malgor Devidicus","",60,60,{[530]="EtcFjQ"},1,nil,{[530]="Fu7"}}
+end f() end
+do local function f()
 t[16826]={"Sid Limbardi","Innkeeper",55,55,{[530]="EtbFjT"},1,nil,{[530]="Fu7"}}
 t[16827]={"Honor Guard Wesilow","",60,60,{[530]="EvLFmA"},1,nil,{[530]="Fu7"}}
 t[16829]={"Magus Zabraxis","Reagents",60,60,{[530]="EsRFjm"},1,nil,{[530]="Fu7"}}
@@ -6032,8 +6043,6 @@ t[16834]={"Anchorite Obadei","",65,65,{[530]="E57F8g"},1,nil,{[530]="Fu7"}}
 t[16837]={"Foreman Biggums","",61,61,{[530]="Et/FlF"},1,nil,{[530]="Fu7"}}
 t[16839]={"Warp-Scryer Kryv","",62,62,{[530]="Er3FhU"},1,nil,{[530]="Fu7"}}
 t[16841]={"Watch Commander Relthorn Netherwane","",62,62,{[0]="B/5EGk"},1,nil,{[0]="E4k"}}
-end f() end
-do local function f()
 t[16845]={"Gorkan Bloodfist","Mag'har Captain",68,68,{[530]="FAsF1P"},1,nil,{[530]="Fu7"}}
 t[16846]={"Mag'har Grunt","",61,61,{[530]="E+PF08E+IF07E+NFzhE+IFzkE8nFx9E86FxyE85FxqE9RFx0E9rFxwE/MFyIE/YFx1E/RFyLE/eFyCFAMFyQE/1FzzE/vF0MFAAF0PFAqFyO"},0,nil,{[530]="Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7"}}
 t[16847]={"Debilitated Mag'har Grunt","",58,58,{[530]="E+AF0zE+TF0zE92FznE+bFzgE99FzqE9CFxsE9cFxrE9WFxnE9aFxfE/LFx1E+eFzYE/xFzuFAzFx8FAvFx7FAsFyEFA3Fx0E/RFyD"},0,nil,{[530]="Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7"}}
@@ -6425,6 +6434,8 @@ t[17724]={"Underbat","",62,62,{[546]="E5lE3PE5TE30E5YE2EE4LE2wE4NE2rE4gE1zE4jE1n
 t[17725]={"Underbog Lurker","",62,63,{[546]="E5VE2sE5RE18E5ME21E4OE1SE4kE23E4ZE25E4bE1oE4mE1vE5qE0rE4QE0zE3sE0pE3oE0e"},0}
 t[17767]={"Rage Winterchill","",73,73,nil,0}
 t[17768]={"Blood Knight Stillblade","",12,12,{[530]="HPjDFV"},0,nil,{[530]="Fu/"}}
+end f() end
+do local function f()
 t[17770]={"Hungarfen","",65,65,{[546]="E2nEyb"},0}
 t[17797]={"Hydromancer Thespia","",72,72,{[545]="E54Ezk"},0}
 t[17798]={"Warlord Kalithresh","",72,72,{[545]="E3BEv4"},0}
@@ -6434,8 +6445,6 @@ t[17802]={"Coilfang Warrior","",70,70,{[545]="E4tE2EE4VE1rE4KE25E40E0YE5dE2nE4zE
 t[17803]={"Coilfang Oracle","",70,70,{[545]="E5BE1/E4tE1QE4PE1mE45E0YE4rE2FE4jE0gE2+ExiE25ExIE3VEwvE2uEwo"},0}
 t[17805]={"Coilfang Slavemaster","",70,70,{[545]="E0yE1fE04E0tE03E1gE1WE0a"},0}
 t[17807]={"Master Kelerun Bloodmourn","Blood Knight",30,30,{[530]="HWUDRZ"},1,nil,{[530]="FuG"}}
-end f() end
-do local function f()
 t[17825]={"Interrogator Elysia","",19,19,{[530]="EaJB/V"},1,nil,{[530]="Fvl"}}
 t[17830]={"Zelemar the Wrathful","",20,20,nil,0}
 t[17831]={"Watcher Leesa'oh","",65,65,{[530]="E0EG6P"},1,nil,{[530]="Fvh"}}
@@ -6454,6 +6463,7 @@ t[17871]={"Underbog Shambler","",62,63,{[546]="E5cE2+E5eE14E4bE2sE3jE0wE2aE1CE2V
 t[17876]={"Thrall","",67,67,{[560]="FbYE6Y"},1}
 t[17877]={"Fhwoor","",65,65,{[530]="E8HG9A"},1,nil,{[530]="Fvh"}}
 t[17878]={"Scourge Siege Engineer","",60,60,{[0]="Fq5DxNFq0DxEFqyDxKFq7DxHFq/DyNFriDx8FrQDxjFrTDxvFrWDxoFrpDx7FrMDxvFrLDxoFrLDxWFrDDxXFrEDxNFqXDx2FqhDxVFqfDxuFqpDxP"},0,nil,{[0]="E6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6r"}}
+t[17881]={"Aeonus","",72,72,nil,0}
 t[17882]={"The Black Stalker","",65,65,{[546]="E6vE4p"},0}
 t[17884]={"Watcher Jhang","",63,63,{[530]="FD5Gje"},1,nil,{[530]="Fvh"}}
 t[17885]={"Earthbinder Rayge","",64,64,{[546]="E9JEy2"},0}
@@ -6826,6 +6836,8 @@ t[18720]={"Shadowmaster Grieve","",65,65,{[530]="ES3GFH"},0,nil,{[530]="Fvf"}}
 t[18723]={"Erozion","",70,70,{[560]="FdnFK3"},1}
 t[18731]={"Ambassador Hellmaw","",72,72,{[555]="E2DE4l"},0}
 t[18732]={"Grandmaster Vorpil","",72,72,{[555]="E0iE0Y"},0}
+end f() end
+do local function f()
 t[18745]={"Captain Auric Sunchaser","",70,70,{[530]="EJhF28"},1,nil,{[530]="Fvf"}}
 t[18749]={"Dalinna","Master Tailoring Trainer",60,60,{[530]="E7sFha"},0,nil,{[530]="Fu7"}}
 t[18750]={"Shimmerscale Eel","",62,63,{[530]="Eh1GDGEhxGDMEjRGEyEj8GFiEjqGF9EjeGF7EjcGF+EkUGFxEjuGGBEigGFXEkdGG3ElDGGfElmGG0EjgGG+EiZGGi"},0,nil,{[530]="FvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvf"}}
@@ -6836,8 +6848,6 @@ t[18771]={"Brumman","Master Leatherworking Trainer",60,60,{[530]="EtOFjZ"},0,nil
 t[18772]={"Hama","Master Tailoring Trainer",60,60,{[530]="EtXFi+"},0,nil,{[530]="Fu7"}}
 t[18775]={"Lebowski","Master Engineering Trainer",60,60,{[530]="EsWFiG"},0,nil,{[530]="Fu7"}}
 t[18794]={"Cabal Ritualist","",69,69,{[555]="E2VE3ME1xE3ME2PE3SE1rE3SE14E3SE2cE3SE2DE3gE2JE3mE19E3mE2DE4HE2JE4NE18E4NE2WE4aE1xE4aE2PE4gE2cE4gE1rE4gE14E4gE2WE3ZE1yE3ZE1yE4nE2DE3sE2DE4TE2WE4m"},0}
-end f() end
-do local function f()
 t[18796]={"Fel Overseer","",70,70,{[555]="E2DE3XE1oE35E2bE4F"},0}
 t[18802]={"Alchemist Gribble","Master Alchemy Trainer",60,60,{[530]="EsPFjp"},1,nil,{[530]="Fu7"}}
 t[18803]={"Stillpine Ambassador Frasaboo","Envoy of the Stillpine",17,17,{[530]="EZpB++"},1,nil,{[530]="Fvl"}}
@@ -7228,6 +7238,8 @@ t[20158]={"Slime-Covered Corpse","",65,65,{[530]="E7nFuu"},0,nil,{[530]="Fu7"}}
 t[20159]={"Magister Aledis","",62,62,{[530]="EtuF5o"},0,nil,{[530]="Fu7"}}
 t[20161]={"Vekh'nir Matriarch","",66,66,{[530]="FT4GAsFSQGAQ"},0,nil,{[530]="FviFvi"}}
 t[20162]={"Veronia","",69,69,{[530]="FodFwu"},1,nil,{[530]="Fvj"}}
+end f() end
+do local function f()
 t[20164]={"Bog Giant (1)","",70,70,nil,0}
 t[20168]={"Ghaz'an (1)","",72,72,nil,0}
 t[20169]={"Hungarfen (1)","",72,72,nil,0}
@@ -7238,8 +7250,6 @@ t[20188]={"Underbog Lurker (1)","",70,70,nil,0}
 t[20190]={"Underbog Shambler (1)","",70,70,nil,0}
 t[20194]={"Dealer Dunar","General Provisioner",67,67,{[530]="Fs3Fle"},0,nil,{[530]="Fvj"}}
 t[20196]={"Bloodthirsty Marshfang","",61,62,{[530]="E+zGbIE6WGZgE5QGZrE3sGbQE5OGcqE6ZGbcE7TGbjE8/GdXE69GePEyFGe8EyKGhHE6nGfXE6zGgfE8YGgwE6SGhHE4PGiBE4pGhTE3QGi/E2SGjHE3vGjiE1wGjmE0IGi5E0gGjfEzdGihE4+GmkE4QGprE1aGs3E2oGs3E2SGtZE3rGr5E3aGvvE9DGfnE9fGe4E81GhZE6DGljE74Gt4E8+Grl"},0,nil,{[530]="FvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvh"}}
-end f() end
-do local function f()
 t[20197]={"Bogflare Needler","",62,62,{[530]="E+hGd1E+ZGc0FDqGehFEJGe7FFKGipFGKGlgFFsGk/FFtGnNFGwGoTFEQGoNFEUGpGFEIGqXFE3GrfFExGsXFEGGr+FDyGsbFE6GtgFDuGtxFEPGtxFDDGuBFCOGuF"},0,nil,{[530]="FvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvh"}}
 t[20198]={"Fenglow Stinger","",62,63,{[530]="E/aHCUE/AHCwE+yHBvE+THDIE/MHA0E6fG9qE5JG87E8dHESE89HEtE6wHD4E5RHELE5THDU"},0,nil,{[530]="FvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvhFvh"}}
 t[20201]={"Sa'at","Keepers of Time",73,73,{[269]="EgVGnq"},1}
@@ -7630,6 +7640,8 @@ t[21389]={"Maxnar the Ashmaw","Wyrmcult Patriarch",68,68,{[530]="FpbGl/"},0,nil,
 t[21402]={"Anchorite Ceyla","",69,69,{[530]="EJ0FEv"},1,nil,{[530]="Fvg"}}
 t[21408]={"Felfire Diemetradon","",67,68,{[530]="EDZFbXEDlFbsEC4Fe2EDJFfVEDsFgWED/FewEDtFe3EDZFfQED/FgUEEMFg7EEsFe3EEwFfOEEBFfwEEeFgXEErFg2EEuFf7EFHFf0EJ6FdWEJ2FdsEKfFdkEJ5FdpEJQFdGEKTFcoEKAFciEKEFdJD4iFRRD4GFRwD3hFTvD2NFTuD2wFTzD3MFTwD3uFSuD3IFR4D3PFSMD3iFTQD3LFSwD3HFTOD3hFSUD2pFTWD2GFTKD2UFSID2oFSOD2JFSsD2qFS9D1cFVyD2BFWnD2fFWCD2LFW2ECxFguEDPFgbEEUFg3EEDFg1EDPFg6EEQFa+"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[21409]={"Envoy Icarius","The Voice of Illidan",70,70,nil,0}
+end f() end
+do local function f()
 t[21411]={"Tobias the Filth Gorger","",62,62,{[530]="EX8GLU"},1,nil,{[530]="FyX"}}
 t[21416]={"Lakaan","Corruptor of Water",70,70,{[530]="EM4FPp"},0,nil,{[530]="Fvg"}}
 t[21419]={"Infernal Attacker","",67,68,nil,0}
@@ -7640,8 +7652,6 @@ t[21453]={"Ashtongue Shaman","Servant of Illidan",69,70,{[530]="EEvFLzED5FLlEFsF
 t[21454]={"Ashtongue Warrior","Servant of Illidan",69,70,{[530]="EGzFLgEFhFL9EHCFLHEGDFLNEHHFJvEGAFK1EGWFKtEG8FJEEG5FJZEGXFJwEGTFJaEFvFJoEE6FIDEHQFH/EHVFGPEHVFFn"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[21455]={"Ashtongue Worker","Servant of Illidan",69,69,{[530]="EDQFLTEDXFLHEEfFLwEDrFLrEDoFLVEERFLTEEHFLgEESFLoEDmFLYED6FLtEEOFLGED1FLGEEuFLQEEyFLzEG5FKUEG+FJ8EEvFKmEEhFJ8EEiFKjEGRFKTEEmFKYEE3FKnEE+FJsEEzFJyEFAFJeEEmFJyEEsFJQEGiFI1EGIFIdEEaFJGED+FIzEFvFGiEFZFGZEEsFIKEFKFHJEFeFHLEEbFIDEEOFIPED+FIQEEsFGZEFaFG5EE8FGaEFTFG8EE4FG2EFOFGeEEEFHuEENFHoEEOFHGEEOFHPED8FHPEDbFHUEDvFHYEDuFHHEEVFHNEDsFH6EEPFHcEDuFHqEDaFHqEEbFHCED4FHvEERFG8EECFG7EELFGaEEaFGVED6FGaEDGFGfEDXFGbEDqFGb"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[21460]={"Tally Zapnabber","",67,68,{[530]="FWvGPo"},1,nil,{[530]="Fvi"}}
-end f() end
-do local function f()
 t[21462]={"Greater Felfire Diemetradon","",68,69,{[530]="ECnFGUEChFFsECfFGzECKFG2EBnFG6EB7FGOD8SFH7D8YFIXD82FIVD8BFJaD7XFJ1D7NFKeD7TFJZD7xFJ7D8WFJgD8RFI6D8XFKID5hFNiEN1FSsEMyFRUEN/FRuEOFFSLENXFRTEOEFRKEMXFQuEL0FQeEJvFMNEJfFL0ELZFKaEJhFLiELDFJ7EKbFJ7EKQFKdEJ9FKmDzKFJHDzkFIjDydFHtDu4FKBDuhFJVDwqFJUDzKFLRDy+FKWDyEFKTDxTFKH"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[21465]={"David Wayne","",70,70,{[530]="ETLFlw"},1,nil,{[530]="Fvf"}}
 t[21469]={"Daranelle","",60,60,{[530]="FYTGjT"},1,nil,{[530]="Fvi"}}
@@ -8032,6 +8042,8 @@ t[22663]={"Seasoned Sentinel (1)","",59,59,nil,0}
 t[22664]={"Seasoned Warrior (1)","",56,56,nil,0}
 t[22665]={"Frostwolf Legionnaire (1)","",67,67,nil,0}
 t[22666]={"Stormpike Guardsman (1)","",67,67,nil,0}
+end f() end
+do local function f()
 t[22667]={"Veteran Mountaineer (1)","",57,57,nil,0}
 t[22668]={"Veteran Sentinel (1)","",57,57,nil,0}
 t[22669]={"Veteran Warrior (1)","",57,57,nil,0}
@@ -8042,8 +8054,6 @@ t[22673]={"Champion Warrior (1)","",58,58,nil,0}
 t[22674]={"Frostwolf Guardian (1)","",68,68,nil,0}
 t[22676]={"Frostwolf Reaver (1)","",59,59,nil,0}
 t[22678]={"Frostwolf Shaman (1)","",68,68,nil,0}
-end f() end
-do local function f()
 t[22679]={"Frostwolf Wolf Rider (1)","",68,68,nil,0}
 t[22681]={"Grunnda Wolfheart (1)","Frostwolf Supply Officer",68,68,nil,0}
 t[22683]={"Keetar (1)","",68,68,nil,1}
@@ -8434,6 +8444,8 @@ t[23908]={"Jhet Ironbeard","Blacksmithing Supplies",70,70,{[571]="FOXEGf"},0,nil
 t[23919]={"Ice Elemental","",69,69,{[571]="FZKDm5FalDnoFbMDmVFZmDo+Fb+DnKFZmDoBFa/DnXFZODnKFZPDngFbkDnsFZjDnDFb8DncFaMDm1FZfDngFauDmkFaJDmjFZVDomFagDm6FbQDm7"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}
 t[23921]={"Halgrind Torch Bunny 01","",1,1,{[571]="FGBD03"},0,nil,{[571]="FAP"}}
 t[23922]={"Halgrind Torch Bunny 02","",1,1,{[571]="FH9D1N"},0,nil,{[571]="FAP"}}
+end f() end
+do local function f()
 t[23923]={"Halgrind Torch Bunny 03","",1,1,{[571]="FJjDyU"},0,nil,{[571]="FAP"}}
 t[23924]={"Halgrind Torch Bunny 04","",1,1,{[571]="FE6DyF"},0,nil,{[571]="FAP"}}
 t[23928]={"Lurking Shark","",37,37,nil,0}
@@ -8444,8 +8456,6 @@ t[23934]={"North Fleet Salvager","",68,69,{[571]="FSUDWnFStDWnFTBDWSFTBDWXFTJDWV
 t[23938]={"Pontius","",72,73,{[571]="FViDX5"},1,nil,{[571]="FAP"}}
 t[23940]={"Skeld Drakeson","",70,70,{[571]="FIPD7f"},0,nil,{[571]="FAP"}}
 t[23941]={"Gavis Greyshield","",38,38,{[1]="D5lDqw"},0,nil,{[1]="E4v"}}
-end f() end
-do local function f()
 t[23942]={"Andello Porter","SI:7",38,38,{[1]="D5JED+"},1,nil,{[1]="E4v"}}
 t[23945]={"Fjord Crow","",68,68,{[571]="FTMDd3FU9DdIFUhDavFUKDcdFUFDbKFUyDbVFStDbgFT8DcZFUdDdWFUxDc/FUrDdsFUaDbnFVXDbOFUVDci"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}
 t[23946]={"North Fleet Marksman","",68,69,{[571]="FN7DVXFP6DXtFRKDW1FPhDWnFPRDV+FQ5DXwFQ1DX3"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAP"}}
@@ -8836,6 +8846,8 @@ t[25069]={"Magister Ilastar","",70,70,nil,1,{[107]={[530]="H+hDMB"}}}
 t[25073]={"Darkspine Siren","",70,71,{[530]="H92DGUH+UDF0H+PDEdH9DDEfH85DGMH75DGaH7zDFLH7KDG/H6qDGWH7LDEYH8DDEFH5XDGKH48DFXH5zDFPH3hDFqH10DGMH1tDFbHzCDGJHxqDG2HxYDH7HwEDHn"},0,nil,{[530]="F4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4Q"}}
 t[25082]={"Engineer Torquespindle","The Maiden's Fancy",29,29,{[593]="E4wE4h"},0}
 t[25086]={"Freed Greengill Slave Kill Credit","",70,70,nil,0}
+end f() end
+do local function f()
 t[25087]={"Dawnblade Reservist","",70,70,{[530]="IHdDKRIHRDKcIHPDKLIHCDKdIHADKOIGtDKSIGvDKeIG6DKWIIYDLRIIYDLYIIuDLTIImDLNIInDLaII/DLbII+DLJIJTDLRIJVDLIIJWDLYIImDIzIIoDIrIIpDI7IISDI+IIQDIsIIBDI2IH5DIwIH6DI9IHqDI7IHpDI0"},0,nil,{[530]="F4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4QF4Q"}}
 t[25088]={"Captain Valindria","",70,70,nil,1,{[110]={[530]="IApDJt"}}}
 t[25089]={"Galley Chief Steelbelly","The Maiden's Fancy",65,65,{[593]="E4yE4Y"},0}
@@ -8846,8 +8858,6 @@ t[25108]={"Vindicator Kaalan","",70,70,nil,1,{[107]={[530]="H/ADLX"}}}
 t[25112]={"Anchorite Ayuri","",70,70,nil,1,{[110]={[530]="H/cDMi"}}}
 t[25133]={"Astromancer Darnarian","",70,70,nil,1,{[103]={[530]="IAQDM+"}}}
 t[25140]={"Lord Torvos","",70,70,{[530]="EclGLj"},1,nil,{[530]="FyX"}}
-end f() end
-do local function f()
 t[25154]={"Sunwell - Quest Bunny - Shrine","",60,60,{[530]="H22DF2"},0,nil,{[530]="F4Q"}}
 t[25156]={"Sunwell - Quest Bunny - Portal","",60,60,{[530]="H9HDMc"},0,nil,{[530]="F4Q"}}
 t[25157]={"Sunwell - Quest Bunny - Sunwell","",60,60,{[530]="IAJDPy"},0,nil,{[530]="F4Q"}}
@@ -9238,6 +9248,8 @@ t[26105]={"Quest Invisman - Buying Time","",60,60,nil,0}
 t[26110]={"Librarian Serrah","Food & Drink",72,72,{[571]="FwYGgQ"},1,nil,{[571]="Fvx"}}
 t[26113]={"Master Flame Eater","",62,62,nil,1,{[1]={[0]="FVAE70",[1]="FWdD0qEoWE9J",[530]="HRzDHW"}}}
 t[26115]={"Darkfallen Bloodbearer","The San'layn",72,72,{[571]="F14Fwa"},0,nil,{[571]="Fvx"}}
+end f() end
+do local function f()
 t[26116]={"Frostwave Lieutenant","",22,22,nil,0}
 t[26117]={"Raelorasz","",80,80,{[571]="FwSGga"},1,nil,{[571]="Fvx"}}
 t[26126]={"Bone Warrior","",70,71,{[571]="F6YGBiF5PF/mF53GBIF5OGBsF4YF/oF4uGBJF6iGCsF4YGAjF7AGANF4fGBsF7VGC6F57GBAF7ZF+gF4bF/sF9jGBsF6aGBpF5RF/jF9rGCsF8cGCxF8aGBwF+HGBPF8CGBHF6eGCtF8dF+IF9UF/5F9EGAa"},0,nil,{[571]="FvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvxFvx"}}
@@ -9248,8 +9260,6 @@ t[26161]={"Farshire Grain Credit","",60,60,{[571]="Fg+GLfFhAGLPFgmGNSFgRGMfFhGGM
 t[26165]={"Damned Taunka Spirit","",70,70,nil,0}
 t[26169]={"Ataika","",73,73,{[571]="FpVGE9"},1,nil,{[571]="Fvx"}}
 t[26170]={"Thassarian","",72,72,{[571]="FsAFyDFyMFwY"},1,nil,{[571]="FvxFvx"}}
-end f() end
-do local function f()
 t[26175]={"Coldarra - Drake Hunt Invisman","",60,60,{[571]="FwUGgcF0XGlC"},0,nil,{[571]="FvxFvx"}}
 t[26178]={"Hailstone Lieutenant","",32,32,nil,0}
 t[26179]={"Taunka'le Refugee","",66,71,{[571]="F0pFlyFzyFk3FzaFmXF0vFlVFzhFk5F1AFlyFygFlvFzEFlhFztFlNFysFkvFzOFlYFzQFlaFyoFlqFzUFmUFzPFmEFzKFmDFzGFljFylFlKFyjFlGFylFlr"},0,nil,{[571]="E5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5h"}}
@@ -9640,6 +9650,8 @@ t[27208]={"[PH] New Hearthglen Scarlet Commander","",72,72,nil,0}
 t[27209]={"Torturer LeCraft","",72,72,{[571]="FljE0A"},0,nil,{[571]="E5h"}}
 t[27210]={"High General Abbendis","",72,72,{[571]="FiHEy4"},0,nil,{[571]="E5h"}}
 t[27211]={"Onslaught Executioner","",72,72,{[571]="FlgEyd"},0,nil,{[571]="E5h"}}
+end f() end
+do local function f()
 t[27212]={"Image of Loken","",83,83,nil,0}
 t[27215]={"Boxey Boltspinner","",65,65,nil,1,{[24]={[0]="DnfEwF"}}}
 t[27216]={"Bizzle Quicklift","",65,65,nil,1,{[24]={[1]="FLND0d"}}}
@@ -9650,8 +9662,6 @@ t[27224]={"Forgotten Knight","",71,72,{[571]="FkSEjYFn4El2FokEr0FnSEqLFnjEsbFmVE
 t[27225]={"Forgotten Rifleman","",71,72,{[571]="FksEonFmAEkXFmYEkjFm1EkhFoAElPFoNElpFpCElhFnHEotFm+EpNFoeEmJFoREmtFpHEmVFpEEl9FouEqqFl7ErbFm5EsZFlOErBFlZEspFmaErUFluEsQFjuEsdFkDEsTFk2ErYFm/EpkFptElNFnsErwFnTEsaFm3EtBFnMEtOFnVEtkFmAEsIFmuErcFpWEqFFo4EqHFnKEqUFnDEp8FpUElHFo3EoLFpKEoW"},0,nil,{[571]="E5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5h"}}
 t[27226]={"Forgotten Peasant","",71,71,{[571]="Fk9EnEFkoEnKFkjEm1FoaEkxFoOEk3FpKEkjFnJEnwFkaEl7FoYElWFkfEqNFkwEpaFkrEqEFkYEpvFojEluFlNEm1FkgEq1Fm5EnYFm2EobFpTEk4Fo8EkuFpfEkyFoiEmXFk5EmQFoZEmkFoiEmxFk5EnnFooEm+FnBEnNFnOEnOFmXEl9FlpEm1FmBEm5FmwEnsFkPEmOFlDEofFkgEoTFlGEouFmqEpgFmqEpqFlGEqUFleEq1FkyEqcFk+EqIFmgEpQFmpEoFFmsEn5FnCEoEFpSEloFpcElk"},0,nil,{[571]="E5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5h"}}
 t[27227]={"Prospector Rokar","Explorers' League",75,75,{[571]="F03Dxw"},1,nil,{[571]="E+q"}}
-end f() end
-do local function f()
 t[27229]={"Forgotten Footman","",71,72,{[571]="FkYEjoFkVEk9Fk1EjGFlZEmMFkrEl8FoxEmcFnxElRFmyElpFlLEnJFnNEm4FmBEnjFmyEqYFlwEmyFk2EohFogEksFpdEqsFkWEnnFlfEqKFl6EpoFlCEpjFkmEq1FlPErPFjIEtaFi4Es+FnVEuJFpGEqeFmgEoHFlSEoNFpKEkxFpiEofFpkEnSFi+ErM"},0,nil,{[571]="E5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5h"}}
 t[27230]={"Silvercoat Stag","",74,75,{[571]="GIVDrMGE8DsuGGbDroFx9DmOGK9DquGHLDqeGFfDtkGF6DrGGKHDrNFvKDirFy7DmjGLTDsSFvxDiTGI9DrhFyHDlqGEdDtUFxnDloGFMDviGFXDsgGK2Dr+GItDq9FxbDlAFvYDjiFz9D56FyNDmpGFGDsFGFHDugGJLDq8F1OD3yF1xD4PF0nD4NF1ID4sF0TD3pF0gD5NGEsDuJFy2DnfFzqDm3FztDngF7PDyyFzDDoBGHDDrzFwgDz3FwBD0mFw/DznFwyD0qFwaD06FvwDzcFvjDz6FweDyvFzdD3zFzCD4yFyvD4qFwmD3oFx0D4qFz/D4lFzwD4TFxOD3AFygD4XFyGD3vFxlD4PFwkD2oFwAD2OF7ODz5FzbDwLFzgDwtF0ODvxFzyDvvF8CDxRFuMDvfF3GDtwF3aDucF1ODuJF2eDuYFwGDkDFw7DlPFwtDlyFvpDlCFytDv4FzFDuLFyODvTFyrDvDF6GDymF6UDz9F7uD05F26DuWF3LDvkF3oDvYF6aDv+F5PDzPF64DwyF6nDzBF1vDw4F1RDweF3DDwKF0xDwZF8+DwyF1QDwDF2VDxIF23DuMF0YDt4F6eDwCF7YDxe"},0,nil,{[571]="E+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+qE+q"}}
 t[27232]={"Captain Shely","",72,72,{[571]="FeiEyN"},0,nil,{[571]="E5h"}}
@@ -10042,6 +10052,8 @@ t[28256]={"Voice of Nozronn","",70,70,nil,0}
 t[28257]={"Hath'ar Necromagus","",75,76,{[571]="GH1D9NGH5D9qGJHD+rGHBEAMGF8ECIGChEDnGESEDLGEaEEFGHwD/PGETEFFGFEEBRGG7D+3GHzD/B"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"}}
 t[28258]={"Hath'ar Skimmer","",75,76,{[571]="GCwEDTGFUECWGF5EBKGFSEBhGFyEB4GD+EE3GHgEDPGHNEDLGEeEEHGGvEDZGEAEDJGDqED+GFKEDfGD/EB+GH0ECsGFxEDcGFKEBvGFYEAiGE2EBBGHTECk"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"}}
 t[28266]={"Professor Calvert","",77,77,{[571]="GP2GTe"},1,nil,{[571]="Fyf"}}
+end f() end
+do local function f()
 t[28268]={"Scourged Argent Footman","",75,76,{[571]="GGQECMGEcEEFGEoEFtGF6ECH"},0,nil,{[571]="E5iE5iE5iE5i"}}
 t[28270]={"Jintha'kalar Scourge (PROXY DO NOT SPAWN)","",74,74,nil,0}
 t[28271]={"Glacial Breach Scourge Credit","",75,76,nil,0}
@@ -10052,8 +10064,6 @@ t[28289]={"Plague Sprayer Kill Credit Bunny","",1,1,nil,0}
 t[28293]={"Muddy Mire Maggot KC Bunny","",60,60,nil,0}
 t[28294]={"Withered Batwing KC Bunny","",60,60,nil,0}
 t[28295]={"Amberseed KC Bunny","",60,60,nil,0}
-end f() end
-do local function f()
 t[28296]={"Chilled Serpent Mucus KC Bunny","",60,60,nil,0}
 t[28297]={"Shango","",76,76,{[571]="GZcGO5"},0,nil,{[571]="Fyf"}}
 t[28303]={"Drakkari Water Binder","",75,76,{[571]="GI+EQ+GHzEP6GKVEOUGJNEPrGIVEOMGKEEPyGGzEPCGHVENhGGPEOgGFlENaGGhEMnGHjEOPGJREPFGH6EN2GG9EM9GH0EOWGGMEM+GH+EOlGGmENVGJYENc"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"}}
@@ -10444,6 +10454,8 @@ t[29453]={"Vargul Plaguetalon","",74,75,{[571]="GS1EfSGSIEhyGQVEh+"},0,nil,{[571
 t[29454]={"Burr","",73,73,{[571]="GRbEi6"},0,nil,{[571]="E5i"}}
 t[29455]={"Gerk","",72,72,{[571]="GSZEhX"},1,nil,{[571]="E5i"}}
 t[29456]={"Aurochs Grimbane","",78,78,{[571]="GssF6I"},1,nil,{[571]="E7y"}}
+end f() end
+do local function f()
 t[29461]={"Icetip Crawler","",78,78,{[571]="GjpEf3GivEf5GiqEgs"},0,nil,{[571]="E5jE5jE5j"}}
 t[29466]={"Goblin Prisoner","",78,79,{[571]="GgxEm3GjzEnAGh9EppGkiEoAGjfEnRGhdEm9Gi8EnsGi8EoGGiSEnIGhpEpD"},0,nil,{[571]="E5jE5jE5jE5jE5jE5jE5jE5jE5jE5j"}}
 t[29468]={"Crusader Dargath","",80,80,{[571]="GVfEbl"},0,nil,{[571]="E5i"}}
@@ -10454,8 +10466,6 @@ t[29481]={"Lok'lira the Crone","",79,79,{[571]="GkzElt"},1,nil,{[571]="E5j"}}
 t[29486]={"Tamed Shoveltusk","",69,69,{[571]="FQaDq3FS8DrHFR3DtuFTNDt2FUhDsGFREDrsFRIDrnFR8DrHFQ8DriFQ6DrlFVeDsGFRzDrl"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}
 t[29487]={"Wild Shoveltusk","",68,68,{[571]="FQEDp1FQPDp9FPdDq2FP9DqAFQMDp1FQKDraFQIDqIFQCDqGFQcDp9FP6DpgFQEDrGFQEDrTFQIDphFShDuJFSUDuUFSfDuRFSVDuGFSMDuOFScDuBFRUDp2"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}
 t[29489]={"Captain Welsington","",80,80,{[571]="GwaGIA"},0,nil,{[571]="E7y"}}
-end f() end
-do local function f()
 t[29490]={"Captain Hartford","",80,80,{[571]="GwaGGr"},0,nil,{[571]="E7y"}}
 t[29498]={"Brunnhildar Warmaiden","",80,80,nil,0}
 t[29503]={"Fjorn","",79,80,{[571]="GonD/g"},0,nil,{[571]="E5j"}}
@@ -10846,6 +10856,8 @@ t[30824]={"Sky-Reaver Korm Blackscar","",80,80,{[622]="E5YE4g",[713]="E4vE4x"},1
 t[30825]={"Chief Engineer Copperclaw","",80,80,{[622]="E5GE4g"},1}
 t[30829]={"Salranax the Flesh Render","",79,79,{[571]="GjXFBy"},0,nil,{[571]="E7y"}}
 t[30830]={"Underking Talonox","",79,79,{[571]="GoiFC4"},0,nil,{[571]="E7y"}}
+end f() end
+do local function f()
 t[30831]={"High Priest Yath'amon","",79,79,{[571]="Gj1E/H"},0,nil,{[571]="E7y"}}
 t[30842]={"Wandering Shadow","",80,80,{[571]="GA+FzZGCKFz+GBeFy+GDkFzYGBNF3ZF/pFzGGBlFyWGABF0MGEzF0UGBeF2WF+2Fy+GF5FzuGBBF0eGATFzeF/yF1NGBgF2EGCsFzXGDQF1LF+NFzBGCrF1rGAvF0BGASF1yGC3FybGApFylGEtFy+GEMF08F/dFzlGAiF02GBBF2sGDxFyEF++F0BGBpF0EGA+F1kGF1FywF/KF0UGDuF0FGBnF06GDBFy9GBtF0lGBxF3qGCAF2nGCMF1OGB1F1wGCNFyg"},0,nil,{[571]="F6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6FF6F"}}
 t[30843]={"Severed Soul","",80,80,nil,0}
@@ -10856,8 +10868,6 @@ t[30856]={"Unbound Trickster","",78,79,{[571]="GPMEpfGOQEuPGOcEvVGO0Er3GNjEtzGOJ
 t[30860]={"Unbound Dryad","",78,79,{[571]="GJiEwIGLlExSGJrEv5GOuEyhGPKE1OGMfErnGMgEq4GMhE2BGK4Ey5GMvEtDGLqExhGLHEwIGNtE19GOjE0dGLQE07"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
 t[30861]={"Unbound Ancient","",80,80,{[571]="GPQEwTGKsEypGPBExZ"},0,nil,{[571]="FkhFkhFkh"}}
 t[30862]={"Unbound Ent","",77,78,{[571]="GOXEoZGPDEpHGNzEpdGLiE0xGJzEwjGOEEt+GKaExFGOTEuwGPAEzKGKrEr2GJlEs2GJ5EuwGKgEzZGMAE19GLEEymGK0E0gGKOEyAGLpEx7GK/Ew5GOxEzKGOgE0RGNPE18GOWEoeGPDEpBGOSEtkGOGEurGN0Epu"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
-end f() end
-do local function f()
 t[30863]={"Shandaral Druid Spirit","",78,79,{[571]="GNREqJGOdEvyGMoEsQGLcEt4GNAEsNGLxEsKGMVEsXGNiEsBGMuEsuGMPEr2GLlEvSGLYEvoGOXEwCGN7Ev2"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
 t[30864]={"Shandaral Hunter Spirit","",78,79,{[571]="GOKEoMGNDEqgGNHEqtGOjEvgGKHEuYGOXEwCGOcEwfGOJEwbGLgEsrGOAEv0GMtEqXGL8Er6GL8ErrGKnEu1GOJEodGOrEwFGN7Ev4"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
 t[30865]={"Shandaral Warrior Spirit","",78,79,{[571]="GNhEqQGNDEqNGNJEp9GOrEwFGK4EtgGLiEtdGNeEv5GK/EtCGLvEsJGL9Er8GLmEryGLHEsiGLpEv3GK8EvSGLAEvXGOJEwb"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
@@ -11248,6 +11258,8 @@ t[32262]={"Shadow Channeler","Cult of the Damned",79,80,{[571]="G3vFbeG4SFbbG4aF
 t[32263]={"Overseer Veraj","Cult of the Damned",80,80,{[571]="G4uFY+"},0,nil,{[571]="E7y"}}
 t[32266]={"Writhing Mass KC Bunny","",60,60,nil,0}
 t[32268]={"Cult Taskmaster","Cult of the Damned",79,80,{[571]="G4fFU+G4FFVYG4RFWAG40FVx"},0,nil,{[571]="E7yE7yE7yE7y"}}
+end f() end
+do local function f()
 t[32276]={"Cult Blackguard","Cult of the Damned",79,80,{[571]="G0TFYfG0TFY0G1kFYFG2wFXMG1fFXEG1+Fa+G1ZFatG1AFa8G16FbpG16FZpG1pFYoG1lFZEG2+FXc"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32278]={"Harbinger of Horror","",80,80,{[571]="Gd2FjQGeoFk/GeUFg0GgUFciGfyFamGf8FYt"},0,nil,{[571]="E7yE7yE7yE7yE7yE7y"}}
 t[32279]={"Vile Torturer","Cult of the Damned",79,80,{[571]="G2WFZFG2UFZKG1+FYVG0+FZjG1bFZoG1aFaSG2fFYhG2iFYFG2SFX6"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
@@ -11258,8 +11270,6 @@ t[32288]={"Freed Remnant","",80,80,nil,0}
 t[32289]={"Damned Apothecary","Cult of the Damned",79,80,{[571]="G3EFdiG3LFdmG2ZFctG2nFcoG2MFdOG1xFdTG1tFduG1KFdPG1MFcs"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32290]={"Cult Alchemist","Cult of the Damned",79,80,{[571]="G2zFc5G2xFdSG1hFcmG1pFdnG1ZFdgG1CFdBG1dFdQG2UFdUG18Fd0"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32291]={"Overseer Savryn","Cult of the Damned",80,80,{[571]="G3bFdK"},0,nil,{[571]="E7y"}}
-end f() end
-do local function f()
 t[32292]={"Aldur'thar Sentry","",79,79,nil,0}
 t[32297]={"Cult Researcher","Cult of the Damned",79,80,{[571]="G38FbsG3sFcDG4DFbtG4BFblG4mFcCG44FbpG34FZvG4DFZvG4PFZwG4mFZVG4cFZVG4JFZVG3+FZXG3xFZVG3lFZVG3iFZVG4nFaLG4fFaLG4jFaFG3nFaGG3rFaNG3vFaHG4DFZ2"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32299]={"Bone Sentinel","",80,80,{[571]="GxzFYrGvvFYsGzXFYqGlzFLbGySFieG4uFdxGvmFhr"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7y"}}
@@ -11342,6 +11352,7 @@ t[33026]={"Sarah Brady","Alcohol",75,75,{[571]="GTEFC7"},0,nil,{[571]="Fkh"}}
 t[33113]={"Flame Leviathan","",83,83,{[603]="E/FE4R"},0}
 t[33118]={"Ignis the Furnace Master","",83,83,{[603]="FBrE+b"},0}
 t[33186]={"Razorscale","",83,83,{[603]="FBsE1u"},0}
+t[33190]={"Ignis the Furnace Master (1)","",83,83,nil,0}
 t[33192]={"Icecrown Scourge Proxy","",80,80,nil,0}
 t[33222]={"Sir Marcus Barlowe","Master of Arms",80,80,{[571]="G/WFCl"},1,nil,{[571]="E7y"}}
 t[33223]={"Captain Joseph Holley","Master of Horses",80,80,{[571]="G/QFCf"},1,nil,{[571]="E7y"}}
@@ -11365,6 +11376,7 @@ t[33417]={"Crusader Rhydalla","",80,80,{[571]="G8xFJi"},1,nil,{[571]="E7y"}}
 t[33422]={"Unbound Seer","",78,79,{[571]="GTVE7CGSdE7kGTRE71GS7E8IGSJE7QGSiE8ZGSAE6zGTCE6cGSjE6k"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkhFkh"}}
 t[33429]={"Boneguard Lieutenant","",80,80,{[571]="GaNFb3GZpFbtGZ6FceGYzFbYGY8FbxGaCFbmGZaFcMGYiFbA"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[33438]={"Boneguard Footman","",80,80,{[571]="GZVFZPGZZFZGGZdFZSGZhFZKGZ/FatGaEFakGaHFawGaMFaoGaqFYeGauFYUGayFYhGa2FYYGbWFZLGbbFZEGbdFZQGXtFbmGXxFbfGXyFbjGXzFbYGX1FbpGX3FbOGX5FbVGX7FbbGX7FbIGX/FbSGX/Fa/GYBFbGGYCFb0GYDFbLGYFFa3GYGFbrGYHFbDGYJFawGYKFb3GYKFa1GYLFbkGYNFa6GYOFbvGYPFbaGYRFbhGYTFbnGYTFbUGYWFcWGYXFbeGYXFbKGYZFbRGYaFcPGYbFbXGYbFb+GYbFbDGYcFcTGYfFcZGYfFbOGYfFb0GYgFa6GYjFcBGYjFbGGYkFbsGYnFb4GYnFa+GYpFbiGYpFdJGYrFbpGYsFbvGYtFbaGYtFdAGYuFcEGYwFbmGYxFbRGYxFdMGYyFb9GYzFcCGY1FbeGY1FdEGY2Fb0GY2FcHGY5FbVGY5FbDGY6FbrGY9Fa8GY+Fb3GY+FbAGY/FbjGZBFcnGZBFbGGZCFbvGZDFbcGZEFbhGZFFcgGZGFckGZHFbmGZJFb5GZJFcqGZNFbwGZPFb3GZRFb8GZUFcPGZVFb0GZYFcFGZcFcSGZcFb/GZeFbTGZgFcKGZgFb2GZiFbMGZjFb9GZjFbvGZkFbRGZkFcCGZmFcVGZmFdjGZnFbWGZnFbmGZoFb6GZqFcNGZrFbyGZrFcSGZuFdnGZuFcYGZvFbqGZ0FcgGZ1Fb0GZ4FcXGZ5FbtGZ6FbyGZ8FcjGZ9FcNGZ9Fb3GaAFcbGaBFcEGaEFcKGaFFcQGaHFb6GaJFcIGaLFbxGaPFb9GaQFcVGaTFb1GaVFcMGaZFcCGabFcJGbpFbWGcKFY8GcOFYzGcSFZAGcWFY3"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
+t[33449]={"General Vezax (1)","",83,83,nil,0}
 t[33499]={"Skeletal Woodcutter","",79,79,{[571]="GM1E+YGNCE+RGNEE+CGNIE/XGNTE/ZGNUE+JGNzE/JGN+E+W"},0,nil,{[571]="FkhFkhFkhFkhFkhFkhFkhFkh"}}
 t[33519]={"Black Knight's Gryphon","",80,80,nil,0}
 t[33532]={"Wolvar Orphan","",1,1,nil,1}
@@ -11418,8 +11430,10 @@ t[33684]={"Weaver Aoa","Master Tailoring Trainer",62,62,{[530]="EdzGQr"},0,nil,{
 t[33687]={"Chillmaw","",82,82,{[571]="G16Fif"},0,nil,{[571]="E7y"}}
 t[33692]={"Runemaster Molgeim (1)","",83,83,nil,0}
 t[33693]={"Steelbreaker (1)","",83,83,nil,0}
+t[33694]={"Stormcaller Brundir (1)","",83,83,nil,0}
 t[33695]={"Cultist Bombardier","",80,80,nil,0}
 t[33708]={"Argent Champion Credit (Valiant Test)","S.T.O.U.T.",50,50,nil,0}
+t[33724]={"Razorscale (1)","",83,83,nil,0}
 t[33759]={"Eadric the Pure","Grand Champion of the Argent Crusade",80,80,{[571]="G8fFJB"},1,nil,{[571]="E7y"}}
 t[33762]={"Crok Scourgebane","Grand Champion of the Ebon Blade",80,80,{[571]="G+sFFQ"},1,nil,{[571]="E7y"}}
 t[33763]={"Cellian Daybreak","Master of Arms",80,80,{[571]="G8bFJD"},1,nil,{[571]="E7y"}}
@@ -11429,6 +11443,7 @@ t[33770]={"Illyrie Nightfall","Mistress of Horses",80,80,{[571]="G+rFFd"},1,nil,
 t[33771]={"Luuri","Mistress of Horses",80,80,{[571]="G8kFJD"},1,nil,{[571]="E7y"}}
 t[33785]={"The Black Knight","",80,80,nil,0}
 t[33817]={"Justicar Mariel Trueheart","Seneschal of the Argent Tournament",80,80,{[571]="G83FJU"},1,nil,{[571]="E7y"}}
+t[33885]={"XT-002 Deconstructor (1)","",83,83,nil,0}
 t[33955]={"Yogg-Saron (1)","",83,83,nil,0}
 t[33956]={"Prospector Doren","",80,80,{[603]="FQ1E6w"},1}
 t[33957]={"Prospector Loren","",80,80,{[603]="FQ1E6w"},1}
@@ -11436,8 +11451,10 @@ t[33972]={"Rugan Steelbelly","Master of the Charge",80,80,{[571]="G/eFGX"},0,nil
 t[33973]={"Jeran Lockwood","Master of the Melee",80,80,{[571]="G/MFGk"},0,nil,{[571]="E7y"}}
 t[33974]={"Valis Windchaser","Master of the Shield-Breaker",80,80,{[571]="G/PFF1"},0,nil,{[571]="E7y"}}
 t[33996]={"William Saldean","Grain & Feed Vendor",5,5,{[0]="FbdE9K"},0,nil,{[0]="E51"}}
+t[34003]={"Flame Leviathan (1)","",83,83,nil,0}
 t[34127]={"Boneguard Commander","",80,80,{[571]="GcQFdtGZbFZMGaGFarGawFYbGbcFZKGYAFbiGYPFbFGYgFbgGYwFdGGZHFcFGZWFbnGZoFdqGZyFcDGaEFdNGcRFY6GcZFck"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[34157]={"Toxic Tolerance Kill Credit Bunny","",1,1,nil,0}
+t[34175]={"Auriaya (1)","",83,83,nil,0}
 t[34210]={"Squire Artie","",80,80,{[571]="G9LFJb"},1,nil,{[571]="E7y"}}
 t[34300]={"Mature Lasher","",80,80,{[571]="F93F4lF/aF4jF+QF5kF+wF5BF+7F3BF/lF3lF+5F2PF+8F4EF/mF5gF90F3X"},0,nil,{[571]="F6FF6FF6FF6FF6FF6FF6FF6FF6FF6F"}}
 t[34320]={"Venomhide Hatchling","",5,5,nil,1}
@@ -11643,6 +11660,8 @@ t[37471]={"Whitewhisker Overseer (3)","",80,80,nil,0}
 t[37473]={"Whitewhisker Vermin (3)","",80,80,nil,0}
 t[37475]={"Wildpaw Brute (3)","",80,80,nil,0}
 t[37479]={"Wing Commander Guse (3)","",81,81,nil,1}
+end f() end
+do local function f()
 t[37483]={"Wing Commander Slidore (3)","",81,81,nil,1}
 t[37504]={"Festergut (1)","",83,83,nil,0}
 t[37505]={"Festergut (2)","",83,83,nil,0}
@@ -11660,8 +11679,6 @@ t[37613]={"Forgemaster Garfrost (1)","",82,82,nil,0}
 t[37675]={"Public Relations Agent","Crown Chemical Co.",40,50,nil,1,{[8]={[0]="Ct6FCeFR9E8RDroEpI",[1]="ElXE5kFSUDzMHStFfe",[530]="HOrDIPD58B/b"}}}
 t[37776]={"Apprentice Nelphi","Kirin Tor",80,80,{[571]="GRaFC/"},1,nil,{[571]="Fkh"}}
 t[37779]={"Dark Ranger Loralen","",80,80,{[632]="GFEFa+",[668]="GKRFWs"},1}
-end f() end
-do local function f()
 t[37780]={"Dark Ranger Vorel","",80,80,{[571]="GU8FCT"},1,nil,{[571]="Fkh"}}
 t[37887]={"Kwee Q. Peddlefeet","Crown Chemical Co.",1,1,nil,1,{[8]={[0]="CuAFCc"}}}
 t[37893]={"Vegard the Unforgiven","",80,80,nil,0}

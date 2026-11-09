@@ -21,6 +21,11 @@ T.defaults = {
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
 local pointCache, pointsReadAt = {}, nil
 
+-- Forgets the points worked out, for when where to go changes without the log being read (an item looted)
+function T.InvalidatePoints()
+    pointCache = {}
+end
+
 local function AddSpawns(out, gkind, id, map, events)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     if rec then
@@ -80,7 +85,7 @@ local function ObjectivePoints(state, qid, q, map)
                     out[#out + 1] = t.point[2]
                     out[#out + 1] = t.point[3]
                 end
-                for _, s in ipairs(t.sources or {}) do
+                for _, s in ipairs(NS.Objectives.Sources(t)) do
                     AddSpawns(out, s[1], s[2], map, state.events)
                 end
             end

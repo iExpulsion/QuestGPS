@@ -28,6 +28,11 @@ MAX_ITEM_SOURCES = 300
 
 # Condition types QuestGPS evaluates (ConditionMgr.h). Others are kept out of the data and pass.
 UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
+# Spell effects that create an item (SPELL_EFFECT_CREATE_ITEM, _CREATE_ITEM_2), the item spell trigger for "on use",
+# and the gameobject type a spell focus is
+SPELL_CREATE_ITEM = {24, 157}
+ITEM_SPELL_ON_USE = 0
+GO_SPELL_FOCUS = 8
 # Continents with flight paths, how far a node's flight master may stand from it (yards), and taxi speed
 # (yards per second) for turning a path's length into flight time
 TAXI_MAPS = {0, 1, 530, 571}
@@ -237,6 +242,28 @@ def main():
                 out[entry][item] = max(out[entry].get(item, 0), abs(chance))
         return out
 
+    # Objective items made by using another item (an Etched Phial filled at a moonwell): the item's on-use spell
+    # creates the objective item (Spell.dbc's create-item effects), and its spell focus says which objects it has
+    # to be used at. The item it's made from comes into the data with its own sources.
+    spell_fmt = ["x"] * 234
+    for i in (0, 18, 71, 72, 73, 107, 108, 109):
+        spell_fmt[i] = "i"
+    creates, spell_focus = {}, {}
+    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(spell_fmt)):
+        made = {r[5 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[5 + k]}
+        if made:
+            creates[r[0]], spell_focus[r[0]] = made, r[1]
+    objective_items = {o[0] for rec in out_quests.values() for o in rec[24]}
+    made_from = {}
+    for maker, r in items_all.items():
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                for made in creates.get(spell, set()) & objective_items:
+                    if made != maker and made not in made_from:
+                        made_from[made] = (maker, spell_focus[spell])
+    need_items.update(maker for maker, _ in made_from.values())
+
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
@@ -244,6 +271,17 @@ def main():
             loot_creatures[r[cc["lootid"]]].append(cid)
     got, goc = T("gameobject_template")
     object_tpl = {r[goc["entry"]]: r for r in got}
+    focus_objects = collections.defaultdict(list)
+    for oid, r in object_tpl.items():
+        if r[goc["type"]] == GO_SPELL_FOCUS and r[goc["Data0"]]:
+            focus_objects[r[goc["Data0"]]].append(oid)
+    made_with = {}
+    for made, (maker, focus) in made_from.items():
+        objs = focus_objects.get(focus, []) if focus else []
+        need_objects.update(objs)
+        made_with[made] = [maker] + objs
+    report.append("objective items made from another item: %d (%d used at an object)" % (
+        len(made_with), sum(1 for v in made_with.values() if len(v) > 1)))
     loot_objects = collections.defaultdict(list)
     for oid, r in object_tpl.items():
         if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
@@ -291,7 +329,7 @@ def main():
             capped += c1 or c2
             v = vendors.get(iid, [])
             need_npcs.update(v)
-            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0]
+            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made_with.get(iid, [])]
     report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
 
     # Spawns
