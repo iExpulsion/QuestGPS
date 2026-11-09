@@ -221,13 +221,36 @@ local function Rings(groups)
     end
 end
 
+-- The dotted line and the rings, made the first time the map is drawn
+local function MapParts()
+    if not mapStops then
+        mapPath = R.NewMapPath(WorldMapButton)
+        mapStops = R.NewMapStops(WorldMapButton, {
+            onEnter = RingOnEnter,
+            onLeave = function() NS.MapPins.Tooltip():Hide() end,
+            onClick = RingOnClick,
+        })
+        RV.mapStops = mapStops
+    end
+end
+
 function RV.DrawMap()
+    MapParts()
     local key = GetCurrentMapAreaID()
     mapStops:Begin()
     if RT.active and RT.area and key == RT.mapKey and GetCurrentMapDungeonLevel() == 0 then
         local area, state = RT.area, NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+        -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
         local nextStop = RT.Next()
+        if nextStop and nextStop.cast then
+            nextStop = nil
+            for _, s in ipairs(RT.route) do
+                if not nextStop and not s.cast and not RT.skipped[s.key] and not RT.IsDone(s, state) then
+                    nextStop = s
+                end
+            end
+        end
         -- the line runs from the player to the next stop, then on through the others in route order
         local pts, n = {}, 0
         local x, y
@@ -247,7 +270,7 @@ function RV.DrawMap()
         local order = 0
         local groups = {}
         for _, s in ipairs(RT.route) do
-            if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+            if not s.cast and not RT.skipped[s.key] and not RT.IsDone(s, state) then
                 order = order + 1
                 local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
                 if zx then
@@ -312,13 +335,7 @@ NS.On("PLAYER_LOGIN", function()
         end,
     })
     minimapPath = R.NewMinimapPath()
-    mapPath = R.NewMapPath(WorldMapButton)
-    mapStops = R.NewMapStops(WorldMapButton, {
-        onEnter = RingOnEnter,
-        onLeave = function() NS.MapPins.Tooltip():Hide() end,
-        onClick = RingOnClick,
-    })
-    RV.mapStops = mapStops
+    MapParts()
     RV.arrow = arrow
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", Tick)

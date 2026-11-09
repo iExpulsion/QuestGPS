@@ -160,6 +160,21 @@ local warpStop, firstStop = RT.route[1], RT.route[2]
 check("zone route warps", warpStop and warpStop.key == "warpHere" and warpStop.cast ~= nil and firstStop
     and warpStop.landX == firstStop.x and NS.Route.Distance(px, py, firstStop.x, firstStop.y) > 400,
     warpStop and warpStop.key)
+-- The warp is cast where the player stands, so the world map leaves it out: the stop it lands on is ring 1, the
+-- large gold next one
+WorldMapFrame = WorldMapFrame or CreateFrame()
+WorldMapButton = WorldMapButton or CreateFrame()
+WorldMapButton.GetWidth = function() return 1002 end
+WorldMapButton.GetHeight = function() return 668 end
+function GetCurrentMapDungeonLevel() return 0 end
+WorldMapFrame:Show()
+NS.RouteView.DrawMap()
+local firstRing
+for _, p in ipairs(NS.RouteView.mapStops.rings) do
+    if p.shown and not firstRing then firstRing = p end
+end
+check("warp not on map", firstRing and firstRing.stops[1] == firstStop and firstRing.state == "next"
+    and firstRing.num:GetText():find("^1%+?$") ~= nil, firstRing and firstRing.num:GetText())
 -- Having landed, nothing changed in the stops, so only a forced plan drops the warp
 table.remove(TR.teleportHooks)
 RT.Update(false)
