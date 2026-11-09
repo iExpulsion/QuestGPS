@@ -237,7 +237,7 @@ check("ctrl-click pins", NS.charDB.pinned[18] == true and T.focus == 18)
 NS.charDB.pinned[18] = nil
 function IsControlKeyDown() return nil end
 
--- The quest's usable item gets a secure button beside the tracker
+-- The quest's usable item gets a secure button in its card
 local function ItemButtons()
     local list = {}
     for _, f in ipairs(CREATED_FRAMES) do
@@ -273,6 +273,15 @@ check("phial button", phial and phial:GetAttribute("item") == "item:5867" and ph
     phial and phial:GetAttribute("item"))
 -- It sits in the card under the level badge, as wide as the badge, and the card is tall enough to hold it
 check("in the card", rawget(phial, "w_") == 20, rawget(phial, "w_"))
+-- With level badges off it stays in the card, in the badge's column (the tracker's left edge is at 1500)
+phial.SetPoint = function(self, point, _, _, x) self.point_, self.x_ = point, x end
+NS.db.tracker.levels = false
+NS.TrackerFrame.Refresh()
+check("in the card without badges", phial.point_ == "CENTER" and phial.x_ > 1500 and phial.x_ < 1540,
+    tostring(phial.point_) .. " " .. tostring(phial.x_))
+NS.db.tracker.levels = true
+phial.SetPoint = nil
+NS.TrackerFrame.Refresh()
 -- With the route's next stop an objective of that quest, the route card carries the item too, and its lines make
 -- room for it; a stop of another kind doesn't
 local savedNext, savedDone = RT.Next, RT.IsDone

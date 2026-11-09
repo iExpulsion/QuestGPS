@@ -14,13 +14,13 @@ local TITLE_H, PAD, SCROLL_STEP = 24, 6, 16
 -- The route card's height and an objective's progress bar
 local CARD_H, BAR_H = 52, 3
 -- A quest card: the gap above it, the padding under its last line, its difficulty edge, and its level badge and
--- title, where its objectives line up too
+-- title, where its objectives line up too (with badges off as well, leaving the badge's column for its item button)
 local CARD_GAP, CARD_PAD, EDGE_W = 4, 4, 3
 local BADGE_X, BADGE_W = PAD + EDGE_W + 5, 20
 local TITLE_X = BADGE_X + BADGE_W + 5
 local HEADER_X = PAD + 14
--- Set by each refresh from the settings: where titles and objective lines start (after the level badge, or in
--- its place when badges are off) and an objective line's height
+-- Set by each refresh from the settings: where titles start (after the level badge, or in its place when badges are
+-- off) and an objective line's height
 local titleX, objectiveH = TITLE_X, 14
 
 -- A font string at a size of its own, in the style kit's face
@@ -34,8 +34,9 @@ local SWATCH = 8
 local ROUTE_ROWS = 3
 -- a quest's item button sits in its card under the level badge, as wide as the badge
 local ITEM_SIZE, ITEM_GAP = BADGE_W, 3
--- the route card's item button sits at its right, under the distance, this far below the card row's top
-local ROUTE_ITEM_Y = 3 + 20
+-- the middle of the route card's item button, below the card's top: where a quest card's sits at the default title
+-- size, since the route card's text doesn't follow that setting
+local ROUTE_ITEM_Y = CARD_GAP + 3 + 16 + ITEM_GAP + ITEM_SIZE / 2
 -- the scroll bar's width and its gap from the rows
 local SCROLL_W = 10
 
@@ -360,7 +361,9 @@ local function OnRowClick(self, button)
 end
 
 -- The route card: a panel with the next stop (arrow, label, distance), where it is and how many stops are left,
--- and the two stops after it. It's a child frame, so its text lives on it to draw above its own panel.
+-- and the two stops after it. It's a child frame, so its text lives on it to draw above its own panel. It's laid
+-- out as a quest card: the arrow in the level badge's place, the lines where titles start, the next stop's item
+-- button under the arrow.
 local function NewCard(b)
     local card = CreateFrame("Frame", nil, b)
     card:SetPoint("TOPLEFT", PAD, -3)
@@ -369,21 +372,21 @@ local function NewCard(b)
     card.arrow = card:CreateTexture(nil, "ARTWORK")
     card.arrow:SetTexture(NS.Route.MEDIA .. "Arrow")
     card.arrow:SetSize(12, 12)
-    card.arrow:SetPoint("TOPLEFT", 6, -5)
+    card.arrow:SetPoint("TOP", card, "TOPLEFT", BADGE_X + BADGE_W / 2 - PAD, -5)
     card.arrow:SetVertexColor(unpack(C.accent))
     card.distance = S.Text(card, "small", C.muted)
     card.distance:SetJustifyH("RIGHT")
     card.distance:SetPoint("TOPRIGHT", -6, -5)
     card.title = S.Text(card, "normal", C.accent)
-    card.title:SetPoint("TOPLEFT", card.arrow, "TOPRIGHT", 4, 1)
+    card.title:SetPoint("TOPLEFT", TITLE_X - PAD, -4)
     card.title:SetPoint("RIGHT", card.distance, "LEFT", -4, 0)
     card.title:SetHeight(14)
     card.where = S.Text(card, "small", C.muted)
-    card.where:SetPoint("TOPLEFT", 22, -20)
+    card.where:SetPoint("TOPLEFT", TITLE_X - PAD, -20)
     card.where:SetPoint("RIGHT", -6, 0)
     card.where:SetHeight(12)
     card.later = S.Text(card, "small", C.muted)
-    card.later:SetPoint("TOPLEFT", 22, -33)
+    card.later:SetPoint("TOPLEFT", TITLE_X - PAD, -33)
     card.later:SetPoint("RIGHT", -6, 0)
     card.later:SetHeight(12)
     return card
@@ -507,9 +510,6 @@ local function DrawCard(card, r)
         card.where:SetText(r.place and (r.place .. "  ·  " .. StopsLeft(r.left)) or StopsLeft(r.left))
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end
-    local room = r.kind == "route" and r.qid and QuestItem(r.qid) and ITEM_SIZE + 4 or 0
-    card.where:SetPoint("RIGHT", -6 - room, 0)
-    card.later:SetPoint("RIGHT", -6 - room, 0)
 end
 
 -- A quest and its objectives draw as one card: each of its rows paints its slice of the card's background and
@@ -595,7 +595,7 @@ local function DrawRow(b, r, s, width, rowH)
         b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
     else
         DrawCardSlice(b, r)
-        local x = titleX
+        local x = TITLE_X
         if r.turnIn then
             b.icon:ClearAllPoints()
             b.icon:SetPoint("TOPLEFT", x, -2)
@@ -614,12 +614,12 @@ local function DrawRow(b, r, s, width, rowH)
             b.right:SetText(r.have .. "/" .. r.need)
             b.right:SetTextColor(unpack(r.done and C.good or C.muted))
             b.track:ClearAllPoints()
-            b.track:SetPoint("TOPLEFT", titleX, -(objectiveH + 3))
+            b.track:SetPoint("TOPLEFT", TITLE_X, -(objectiveH + 3))
             b.track:SetPoint("TOPRIGHT", -PAD - 4, -(objectiveH + 3))
             b.track:Show()
             local share = math.min(1, r.have / r.need)
             if share > 0 then
-                b.fill:SetWidth((width - titleX - PAD - 4) * share)
+                b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
                 b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
                 b.fill:Show()
             end
@@ -657,8 +657,8 @@ local function ItemButton(i)
 end
 
 -- Secure buttons can't move or change in combat: they're laid out again once it ends. They sit on the screen over
--- their quest's card, under its level badge (or with badges off, outside the tracker's edge away from the screen
--- side it's anchored to), for the cards scrolled into view.
+-- their quest's card, under its level badge (or where it would be, with badges off), for the cards scrolled into
+-- view.
 local function PlaceItems()
     if InCombatLockdown() then
         itemsPending = true
@@ -670,13 +670,11 @@ local function PlaceItems()
         local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local viewTop = top and (top - S.metrics.edge - TITLE_H)
         local scrolled, viewH = scroll:GetVerticalScroll(), scroll:GetHeight()
-        local inCard = Settings().levels
         local below = CARD_GAP + 3 + Settings().titleSize + 4 + ITEM_GAP + ITEM_SIZE / 2
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
             local onRoute = r.kind == "route" and r.qid ~= nil
-            local mid = (onRoute and (b.y - ROUTE_ITEM_Y - ITEM_SIZE / 2) or inCard and (b.y - below)
-                or (b.y - b.h / 2)) + scrolled
+            local mid = b.y - (onRoute and ROUTE_ITEM_Y or below) + scrolled
             local entry = (r.kind == "quest" or onRoute) and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
             local link, icon, itemId = nil, nil, nil
             if entry then
@@ -698,17 +696,8 @@ local function PlaceItems()
                 ib:ClearAllPoints()
                 ib.onLeft = onLeft
                 ib:SetSize(ITEM_SIZE * scale, ITEM_SIZE * scale)
-                if onRoute then
-                    ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
-                        (left + S.metrics.edge + b:GetWidth() - PAD - 6 - ITEM_SIZE / 2) * scale, (viewTop + mid) * scale)
-                elseif inCard then
-                    ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
-                        (viewTop + mid) * scale)
-                elseif onLeft then
-                    ib:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (frame:GetRight() + 2) * scale, (viewTop + mid) * scale)
-                else
-                    ib:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", (left - 2) * scale, (viewTop + mid) * scale)
-                end
+                ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
+                    (viewTop + mid) * scale)
                 ib:Show()
             end
         end
@@ -788,7 +777,7 @@ function TF.Refresh()
             local nextRow = newRows[i + 1]
             r.last = (r.kind == "quest" or r.kind == "objective") and not (nextRow and nextRow.kind == "objective")
         end
-        if newRows and s.levels then
+        if newRows then
             MakeRoomForItems(newRows, rowH)
         end
         local layout = newRows and Layout(newRows, rowH) or 0
