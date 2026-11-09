@@ -211,10 +211,18 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local key = "a" .. qid .. ":" .. slot
                 covered[slot] = true
                 local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
+                local areaOnly = label == "Objective Area"
+                -- nothing known stands there: named for its objective's log line, else the quest
+                if areaOnly then
+                    label = q[Q.NAME]
+                    for i, t in ipairs(targets) do
+                        local line = t.slot == slot and state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
+                        label = t.slot == slot and (line and line.text or t.name) or label
+                    end
+                end
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
                     after = after, label = label, place = place, slot = slot,
-                    note = place and place:find("^Use ") and place
-                        or (label == "Objective Area" and RT.AREA_ONLY) or nil }
+                    note = place and place:find("^Use ") and place or (areaOnly and RT.AREA_ONLY) or nil }
                 keys[#keys + 1] = key
             end
         end

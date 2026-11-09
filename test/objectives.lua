@@ -141,6 +141,14 @@ for _, s in ipairs(NS.Router.Build(pylon, ungoro, 202, -7100, -1100, {})) do
     pylonStop = pylonStop or (s.qid == 4285 and s.kind == "objective")
 end
 check("pylon route stop", pylonStop)
+-- The Bait for Lar'korwi: Lar'korwi is summoned, so the stop is his objective area, named for the log line
+local bait = Char({ [4292] = S.INCOMPLETE }, { [4292] = { { text = "Lar'korwi's Head: 0/1", type = "item", done = false } } })
+local baitStop
+for _, s in ipairs(NS.Router.Build(bait, ungoro, 202, -7100, -1100, {})) do
+    baitStop = s.qid == 4292 and s.kind == "objective" and s or baitStop
+end
+check("area stop named", baitStop and baitStop.label == "Lar'korwi's Head: 0/1" and baitStop.note == NS.Router.AREA_ONLY,
+    baitStop and baitStop.label)
 
 -- Frostmaw has no spawn: one objective area, in Growless Cave; its area 11 belongs to no objective and stays off
 local alterac = NS.Spawns.MapArea(16)
