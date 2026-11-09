@@ -241,7 +241,7 @@ function RV.DrawMap()
     local key = GetCurrentMapAreaID()
     local floor = GetCurrentMapDungeonLevel()
     mapStops:Begin()
-    if RT.active and RT.area and key == RT.mapKey and NS.Spawns.Placeable(key, floor) then
+    if RT.active and RT.area and NS.Spawns.ZoneKey(key) == RT.mapKey and NS.Spawns.Placeable(key, floor) then
         -- the shown floor's bounds, for a map drawn in floors such as Dalaran's
         local area, state = NS.Spawns.MapArea(key, floor) or RT.area, NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()

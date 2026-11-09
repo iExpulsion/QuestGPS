@@ -516,6 +516,23 @@ def main():
     zone_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)}
     out_maps = {r[0]: [r[1], r[2], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1), round(r[7], 1),
                        zone_names.get(r[2], r[3])] for r in wma}
+    # WDM's cave and sub-zone maps (dbc/wdm, tools/extract_wdm.py): a map the client switches to inside a cave,
+    # drawn within its zone's map. Each takes its zone's AreaTable zone, so the zone's spawns inside its bounds show,
+    # and the zone's map ID; a map that names no zone takes the zone the terrain has at its middle.
+    out_caves = {}
+    wdm_wma = os.path.join(a.dbc, "wdm", "WorldMapArea.dbc")
+    if os.path.isfile(wdm_wma):
+        wdm_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "wdm", "AreaTable.dbc"),
+                                                  "i" + "x" * 10 + "s" + "x" * 24)}
+        zones = {k: m for k, m in out_maps.items() if m[1] and m[3] != m[4]}
+        zone_map = {(m[0], m[1]): k for k, m in zones.items()}
+        for r in dbc.load(wdm_wma, "iiisffffiii"):
+            middle = r[1] in areas.MAPS and areas.zone_at(r[1], (r[6] + r[7]) / 2, (r[4] + r[5]) / 2)
+            parent = r[10] if r[10] in zones else zone_map.get((r[1], middle))
+            if r[0] not in out_maps and r[1] in areas.MAPS and r[4] != r[5] and parent:
+                out_caves[r[0]] = [r[1], zones[parent][1], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1),
+                                   round(r[7], 1), wdm_names.get(r[2], r[3]), parent]
+    report.append("cave maps (WDM): %d" % len(out_caves))
     # WorldMapContinent: where each continent map sits on the world map (offset in tiles, scale), keyed by the
     # continent's WorldMapArea; only those drawn on Azeroth's world map (Outland has its own)
     continent_area = {r[1]: r[0] for r in wma if r[2] == 0}
@@ -607,7 +624,8 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
-                                "floors": out_floors, "instances": out_instances, "wings": dict(out_wings)})
+                                "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
+                                "caves": out_caves})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

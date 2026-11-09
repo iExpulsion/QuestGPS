@@ -152,10 +152,10 @@ end
 
 -- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC).
 -- With a floor (GetCurrentMapDungeonLevel) of a zone map drawn in floors, such as Dalaran's Underbelly, the record
--- carries that floor's bounds.
+-- carries that floor's bounds. A cave map from WDM's client patch (NS.Data.caves) is its own bounds inside its zone.
 local floorAreas = {}
 function S.MapArea(apiMapId, floor)
-    local area = apiMapId and NS.Data.maps[apiMapId - 1]
+    local area = apiMapId and (NS.Data.maps[apiMapId - 1] or NS.Data.caves and NS.Data.caves[apiMapId - 1])
     local bounds = area and floor and floor > 0 and NS.Data.floors and NS.Data.floors[apiMapId - 1]
     bounds = bounds and bounds[floor]
     if bounds then
@@ -165,6 +165,12 @@ function S.MapArea(apiMapId, floor)
         area = floorAreas[key]
     end
     return area
+end
+
+-- The map key of the zone a map belongs to: a cave's zone (The Slithering Scar's is Un'Goro Crater), else the map's own
+function S.ZoneKey(apiMapId)
+    local cave = apiMapId and NS.Data.caves and NS.Data.caves[apiMapId - 1]
+    return cave and cave[9] + 1 or apiMapId
 end
 
 -- Whether a map shown at this floor can have things placed on it: floor 0, or a floor QuestGPS knows the bounds of

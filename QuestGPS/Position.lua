@@ -33,7 +33,7 @@ function Pos.Player()
         and NS.Spawns.Placeable(apiKey, floor)
     if onZone then
         last.x, last.y = Pos.ToWorld(area, zx, zy)
-        last.map, last.key = area[1], apiKey
+        last.map, last.key = area[1], NS.Spawns.ZoneKey(apiKey)
     elseif not mapShown then
         last.x, last.y, last.map, last.key = nil, nil, nil, nil
     end
@@ -47,7 +47,7 @@ function Pos.Zone()
     local _, _, _, key = Pos.Player()
     if not key and not WorldMapFrame:IsShown() then
         SetMapToCurrentZone()
-        key = GetCurrentMapAreaID()
+        key = NS.Spawns.ZoneKey(GetCurrentMapAreaID())
     end
     return key
 end

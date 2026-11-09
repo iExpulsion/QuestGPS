@@ -291,7 +291,7 @@ end
 local function Gather(collect, mapId, area)
     local out
     if area then
-        out = collect(area, mapId)
+        out = collect(area, NS.Spawns.ZoneKey(mapId))
     else
         out = {}
         for key in pairs(NS.Data.world) do
