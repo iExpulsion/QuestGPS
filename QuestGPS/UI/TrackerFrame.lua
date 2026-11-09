@@ -567,7 +567,11 @@ local function ItemButton(i)
         b.cooldown:SetAllPoints()
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, self.onLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
-            GameTooltip:SetQuestLogSpecialItem(self.logIndex)
+            if self.itemId then
+                GameTooltip:SetHyperlink("item:" .. self.itemId)
+            else
+                GameTooltip:SetQuestLogSpecialItem(self.logIndex)
+            end
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         itemButtons[i] = b
@@ -593,17 +597,27 @@ local function PlaceItems()
             local r = b.row
             local mid = b.y - b.h / 2 + scrolled
             local entry = r.kind == "quest" and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
-            local link, icon = nil, nil
+            local link, icon, itemId = nil, nil, nil
             if entry then
                 link, icon = GetQuestLogSpecialItemInfo(entry.index)
+            end
+            -- without an item of the quest log's own, an item the quest has you use from the bags
+            if entry and not link then
+                itemId = T.SourceItem(NS.Player.state, r.qid)
+                link, icon = itemId and ("item:" .. itemId), itemId and GetItemIcon(itemId)
             end
             if link then
                 n = n + 1
                 local ib = ItemButton(n)
-                ib.logIndex = entry.index
+                ib.logIndex, ib.itemId = entry.index, itemId
                 ib:SetAttribute("item", link:match("(item:[%d:%-]+)") or link)
                 ib.icon:SetTexture(icon)
-                local start, duration, enable = GetQuestLogSpecialItemCooldown(entry.index)
+                local start, duration, enable
+                if itemId then
+                    start, duration, enable = GetItemCooldown(itemId)
+                else
+                    start, duration, enable = GetQuestLogSpecialItemCooldown(entry.index)
+                end
                 CooldownFrame_SetTimer(ib.cooldown, start or 0, duration or 0, enable or 0)
                 ib:ClearAllPoints()
                 ib.onLeft = onLeft

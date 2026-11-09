@@ -246,6 +246,32 @@ local function ItemButtons()
 end
 local items = ItemButtons()
 check("item button", #items == 1 and items[1].shown and items[1]:GetAttribute("item") == "item:752:0:0:0")
+-- A quest with no item of its own whose objective is made by using an item in the bags (The Sacred Flame's Etched
+-- Phial) gets that item's button; without the phial in the bags it gets none
+function GetItemIcon() return "phial icon" end
+function GetItemCooldown() return 0, 0, 1 end
+-- the only quest in the log, so its row is in view
+local savedLog, savedObjectives, savedEntries = st.log, st.objectives, st.entries
+st.log = { [1195] = S.INCOMPLETE }
+st.objectives = { [1195] = { { text = "Filled Etched Phial: 0/1", type = "item", done = false } } }
+st.entries = { [1195] = { index = 4, title = "The Sacred Flame", level = 25, header = "Thunder Bluff" } }
+st.order = { 1195 }
+NS.TrackerFrame.Refresh()
+local function PhialButton()
+    for _, b in ipairs(ItemButtons()) do
+        if b.shown and b.itemId == 5867 then return b end
+    end
+end
+check("no phial, no button", PhialButton() == nil)
+ITEM_COUNTS[5867] = 1
+NS.TrackerFrame.Refresh()
+local phial = PhialButton()
+check("phial button", phial and phial:GetAttribute("item") == "item:5867" and phial.icon.texture_ ~= false,
+    phial and phial:GetAttribute("item"))
+ITEM_COUNTS[5867] = nil
+st.log, st.objectives, st.entries = savedLog, savedObjectives, savedEntries
+st.order = { 7, 33, 36, 18 }
+NS.TrackerFrame.Refresh()
 -- In combat it stays as it is; it's hidden once combat ends if the quest has gone
 combat = true
 st.log[18], st.entries[18] = nil, nil

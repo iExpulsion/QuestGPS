@@ -21,6 +21,20 @@ T.defaults = {
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
 local pointCache, pointsReadAt = {}, nil
 
+-- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
+-- moonwell), for a quest the log gives no item button of its own; nil when there's none
+function T.SourceItem(state, qid)
+    local found
+    local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
+    for i, t in ipairs(targets) do
+        local line = NS.Objectives.Line(state, qid, targets, i)
+        if not found and t.made and not (line and line.done) and GetItemCount(t.made.item) > 0 then
+            found = t.made.item
+        end
+    end
+    return found
+end
+
 -- Forgets the points worked out, for when where to go changes without the log being read (an item looted)
 function T.InvalidatePoints()
     pointCache = {}
