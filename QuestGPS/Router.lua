@@ -304,23 +304,31 @@ local function Center(stops, keys, fallback)
 end
 
 -- A quest the route picks up: its pickup, objectives and turn-in. A quest the server hands in straight away
--- (auto-complete: never in the log, such as The Super Egg-O-Matic) has no pickup; its objectives come first.
+-- (auto-complete: never in the log, such as The Super Egg-O-Matic) has no pickup, so nothing ties it to the zone
+-- but its hand-in: it joins only when its turn-in and every item it still needs are in the zone (The Spectral
+-- Chalice's Gold Bars aren't fetched in Tanaris for a hand-in in Blackrock Depths).
 -- Returns the first stop's key, and the turn-in key if it's in the zone and so are all its objectives.
 local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
     local handIn = band(NS.Data.quests[qid][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
     local pickup = not handIn and PickupStop(stops, qid, area, state.events, px, py, after) or nil
+    local own = handIn and {} or stops
     local first, turnIn
     if pickup or handIn then
         local start = pickup and { pickup } or after
-        local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, start)
+        local objectives, allPlaced = ObjectiveStops(own, qid, state, area, mapKey, px, py, start)
         local afterAll = {}
         for _, k in ipairs(start or {}) do afterAll[#afterAll + 1] = k end
         for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
         if allPlaced then
-            turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }),
+            turnIn = TurnInStop(own, qid, area, state.events, Center(own, objectives, { px, py }),
                 #afterAll > 0 and afterAll or nil)
         end
         first = pickup or objectives[1] or turnIn
+    end
+    if handIn and turnIn then
+        for _, s in ipairs(own) do stops[#stops + 1] = s end
+    elseif handIn then
+        first = nil
     end
     return first, turnIn
 end

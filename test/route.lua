@@ -357,13 +357,23 @@ NS.MapPins.Invalidate()
 local tanarisStops = Keys(TANARIS, machine[1], machine[2])
 check("hand-in: no pickup", tanarisStops.p2741 == nil)
 check("hand-in: no turn-in without an egg", tanarisStops.t2741 == nil)
--- In Feralas the route gathers an egg, with no pickup first
+-- Nor does Feralas's route gather an egg for a hand-in in Tanaris
 local feralasStops = Keys(FERALAS, eggs[1], eggs[2])
-local eggStop = feralasStops["o2741:1"]
-check("hand-in: egg stop", eggStop ~= nil and eggStop.after == nil and feralasStops.p2741 == nil)
--- Looting an egg finishes that stop, and Tanaris's route turns it in at the Egg-O-Matic
+check("hand-in: nothing away from its turn-in", feralasStops["o2741:1"] == nil and feralasStops.t2741 == nil)
+-- The Spectral Chalice is handed in inside Blackrock Depths: a miner's Tanaris route doesn't hunt its Gold Bars
+st.skills = { [186] = 230 }
+NS.MapPins.Invalidate()
+check("chalice on offer", NS.MapPins.Classified()[4083] ~= nil)
+local chalice = 0
+for k in pairs(Keys(TANARIS, machine[1], machine[2])) do
+    if k:find("4083") then chalice = chalice + 1 end
+end
+check("hand-in elsewhere: no item stops", chalice == 0, chalice)
+st.skills = nil
+NS.MapPins.Invalidate()
+-- An egg stop is done once an egg is in the bags; with one, Tanaris's route turns it in at the Egg-O-Matic
 ITEM_COUNTS[8564] = 1
-check("egg held: stop done", eggStop and RT.IsDone(eggStop, st))
+check("egg held: stop done", RT.IsDone({ kind = "objective", qid = 2741, target = 1 }, st))
 tanarisStops = Keys(TANARIS, machine[1], machine[2])
 check("egg held: turn-in", tanarisStops.t2741 and tanarisStops.t2741.place == "Egg-O-Matic"
     and tanarisStops["o2741:1"] == nil)
