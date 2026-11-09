@@ -34,6 +34,8 @@ local SWATCH = 8
 local ROUTE_ROWS = 3
 -- a quest's item button sits in its card under the level badge, as wide as the badge
 local ITEM_SIZE, ITEM_GAP = BADGE_W, 3
+-- the route card's item button sits at its right, under the distance, this far below the card row's top
+local ROUTE_ITEM_Y = 3 + 20
 -- the scroll bar's width and its gap from the rows
 local SCROLL_W = 10
 
@@ -68,7 +70,8 @@ local function Options()
         for _, stop in ipairs(RT.route) do
             if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label, place = stop.kind ~= "objective" and stop.place or nil,
-                    distance = x and NS.Route.Distance(x, y, stop.x, stop.y) }
+                    distance = x and NS.Route.Distance(x, y, stop.x, stop.y),
+                    qid = stop.kind == "objective" and stop.qid or nil }
             end
         end
     end
@@ -504,6 +507,9 @@ local function DrawCard(card, r)
         card.where:SetText(r.place and (r.place .. "  ·  " .. StopsLeft(r.left)) or StopsLeft(r.left))
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end
+    local room = r.kind == "route" and r.qid and QuestItem(r.qid) and ITEM_SIZE + 4 or 0
+    card.where:SetPoint("RIGHT", -6 - room, 0)
+    card.later:SetPoint("RIGHT", -6 - room, 0)
 end
 
 -- A quest and its objectives draw as one card: each of its rows paints its slice of the card's background and
@@ -668,8 +674,10 @@ local function PlaceItems()
         local below = CARD_GAP + 3 + Settings().titleSize + 4 + ITEM_GAP + ITEM_SIZE / 2
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
-            local mid = (inCard and (b.y - below) or (b.y - b.h / 2)) + scrolled
-            local entry = r.kind == "quest" and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
+            local onRoute = r.kind == "route" and r.qid ~= nil
+            local mid = (onRoute and (b.y - ROUTE_ITEM_Y - ITEM_SIZE / 2) or inCard and (b.y - below)
+                or (b.y - b.h / 2)) + scrolled
+            local entry = (r.kind == "quest" or onRoute) and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
             local link, icon, itemId = nil, nil, nil
             if entry then
                 link, icon, itemId = QuestItem(r.qid)
@@ -690,7 +698,10 @@ local function PlaceItems()
                 ib:ClearAllPoints()
                 ib.onLeft = onLeft
                 ib:SetSize(ITEM_SIZE * scale, ITEM_SIZE * scale)
-                if inCard then
+                if onRoute then
+                    ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+                        (left + S.metrics.edge + b:GetWidth() - PAD - 6 - ITEM_SIZE / 2) * scale, (viewTop + mid) * scale)
+                elseif inCard then
                     ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
                         (viewTop + mid) * scale)
                 elseif onLeft then

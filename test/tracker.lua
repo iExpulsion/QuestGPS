@@ -273,6 +273,29 @@ check("phial button", phial and phial:GetAttribute("item") == "item:5867" and ph
     phial and phial:GetAttribute("item"))
 -- It sits in the card under the level badge, as wide as the badge, and the card is tall enough to hold it
 check("in the card", rawget(phial, "w_") == 20, rawget(phial, "w_"))
+-- With the route's next stop an objective of that quest, the route card carries the item too, and its lines make
+-- room for it; a stop of another kind doesn't
+local savedNext, savedDone = RT.Next, RT.IsDone
+RT.active, RT.skipped, RT.Next, RT.IsDone = true, {}, function() return nil, 1 end, function() return false end
+RT.route = { { key = "o1195", kind = "objective", qid = 1195, label = "Use Etched Phial", x = 0, y = 0 } }
+NS.TrackerFrame.Refresh()
+local phials, routeCard = 0, nil
+for _, b in ipairs(ItemButtons()) do
+    phials = phials + ((b.shown and b.itemId == 5867) and 1 or 0)
+end
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "row") and f.shown and f.row.kind == "route" then routeCard = f.card end
+end
+check("route card item", phials == 2 and routeCard ~= nil, phials)
+RT.route[1].kind = "turnin"
+NS.TrackerFrame.Refresh()
+phials = 0
+for _, b in ipairs(ItemButtons()) do
+    phials = phials + ((b.shown and b.itemId == 5867) and 1 or 0)
+end
+check("no item on a turn-in stop", phials == 1, phials)
+RT.active, RT.route, RT.Next, RT.IsDone = false, {}, savedNext, savedDone
+NS.TrackerFrame.Refresh()
 -- In combat it stays as it is, and so do the cards: a refresh that would move them waits; once combat ends the
 -- tracker catches up and the button goes with its quest
 combat = true

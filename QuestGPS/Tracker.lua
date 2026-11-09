@@ -265,13 +265,14 @@ function T.Rows(state, opts)
         rows[#rows + 1] = { kind = "card", card = c }
     end
     -- The route as one card on top: its next stop, and the two after it. opts.route = { left = n, stops =
-    -- { {label, place, distance} } }
+    -- { {label, place, distance, qid} } }, qid being the quest of an objective stop, whose item the card carries
     if opts.route then
         local first, later = opts.route.stops[1], {}
         for i = 2, #opts.route.stops do
             later[#later + 1] = opts.route.stops[i].label
         end
         rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
+            qid = first and first.qid,
             distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
     end
     for _, g in ipairs(groups) do
