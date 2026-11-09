@@ -113,6 +113,23 @@ function TR.AddTeleports(fn)
     TR.teleportHooks[#TR.teleportHooks + 1] = fn
 end
 
+-- fn(zoneKey) returns the ways a server module can take the player into that zone (a map key) on a click, landing
+-- known or not, each { key, label, icon (texture), cast = function }, or nil. The arrow offers the first beside it.
+TR.shortcutHooks = {}
+function TR.AddShortcuts(fn)
+    TR.shortcutHooks[#TR.shortcutHooks + 1] = fn
+end
+
+function TR.Shortcut(zoneKey)
+    for _, fn in ipairs(TR.shortcutHooks) do
+        local s = fn(zoneKey)
+        if s then
+            return s
+        end
+    end
+    return nil
+end
+
 -- Every teleport the hooks offer toward (x, y) on continent `map`
 function TR.Teleports(map, x, y)
     local list = {}

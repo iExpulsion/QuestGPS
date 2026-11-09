@@ -244,3 +244,26 @@ RV.FocusTravel = realFocusTravel
 NS.Tracker.focus = nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 check("unfocused", RV.Target(st, ifx, ify, 0) == nil)
+
+-- A server module's warp into the arrow's zone is offered beside the arrow, even while the arrow leads to a
+-- flight: focusing The People's Militia from Ironforge, the arrow flies and the shortcut warps to Westfall
+local WESTFALL
+for id, area in pairs(NS.Data.maps) do
+    if area[8] == "Westfall" then WESTFALL = id + 1 end
+end
+TR.AddShortcuts(function(zoneKey)
+    return zoneKey == WESTFALL and { key = "warp22", label = "Warp to Westfall", cast = function() end } or nil
+end)
+st.log = { [12] = S.INCOMPLETE }
+NS.Tracker.focus = 12
+NS.Fire("QGPS_FOCUS_CHANGED")
+local flyTarget = RV.Target(st, ifx, ify, 0, KEY)
+check("shortcut beside flight", flyTarget.title == "Fly to Sentinel Hill" and RV.Shortcut()
+    and RV.Shortcut().label == "Warp to Westfall", flyTarget.title)
+-- In Westfall itself there's no shortcut, and none once unfocused
+check("no shortcut in its own zone", RV.ShortcutFor(st, ifx, ify, 0, WESTFALL) == nil)
+NS.Tracker.focus = nil
+NS.Fire("QGPS_FOCUS_CHANGED")
+RV.Target(st, ifx, ify, 0, KEY)
+check("no shortcut unfocused", RV.Shortcut() == nil)
+table.remove(TR.shortcutHooks)

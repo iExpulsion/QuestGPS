@@ -380,3 +380,29 @@ check("egg held: turn-in", tanarisStops.t2741 and tanarisStops.t2741.place == "E
 ITEM_COUNTS[8564] = nil
 st.level = 1
 NS.MapPins.Invalidate()
+
+-- The arrow's shortcut shows as a button on its right: a warp to Westfall beside the arrow to The People's Militia,
+-- clicked to cast it, gone once the quest is unfocused
+local WESTFALL
+for id, area in pairs(NS.Data.maps) do
+    if area[8] == "Westfall" then WESTFALL = id + 1 end
+end
+local shortcutCasts = 0
+NS.Travel.AddShortcuts(function(zoneKey)
+    return zoneKey == WESTFALL and { key = "warp22", label = "Warp to Westfall", icon = "warp",
+        cast = function() shortcutCasts = shortcutCasts + 1 end } or nil
+end)
+st.log[12], st.readAt = S.INCOMPLETE, (st.readAt or 0) + 1
+NS.Tracker.focus = 12
+NS.Fire("QGPS_FOCUS_CHANGED")
+NS.RouteView.Tick(nil, 1)
+local warpButton = NS.RouteView.shortcutButton
+check("warp button shown", warpButton:IsShown())
+warpButton:GetScript("OnClick")(warpButton)
+check("warp button casts", shortcutCasts == 1)
+NS.Tracker.focus = nil
+NS.Fire("QGPS_FOCUS_CHANGED")
+NS.RouteView.Tick(nil, 1)
+check("warp button gone unfocused", not warpButton:IsShown())
+table.remove(NS.Travel.shortcutHooks)
+st.log[12] = nil

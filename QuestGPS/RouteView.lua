@@ -64,12 +64,28 @@ function RV.FocusTravel(state, x, y, map)
     return stop
 end
 
-local function TravelFor(state, x, y, map)
+-- A server module's way into the zone the arrow leads to (a warp to click beside the arrow), when that's another
+-- zone than the player's: the focused quest's zone, or a route's. Nil when the arrow's own stop is that way.
+local shortcut
+function RV.ShortcutFor(state, x, y, map, playerKey)
+    local qid = NS.Tracker.focus
+    local zoneKey = qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey) or nil
+    local s = zoneKey and zoneKey ~= playerKey and NS.Travel.Shortcut(zoneKey) or nil
+    local own = qid and focusTravel or (RT.active and RT.Next()) or nil
+    return s and not (own and own.key == s.key) and s or nil
+end
+
+local function TravelFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
         travelStale, travelX, travelY = false, x, y
         focusTravel = RV.FocusTravel(state, x, y, map)
+        shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
     return NS.Tracker.focus and focusTravel or nil
+end
+
+function RV.Shortcut()
+    return shortcut
 end
 
 function RV.TravelChanged()
@@ -79,8 +95,8 @@ end
 -- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
 -- A focused quest takes the arrow (its travel first), a route's next stop otherwise; unfocusing hands it back to
 -- the route.
-function RV.Target(state, x, y, map)
-    local travel = TravelFor(state, x, y, map)
+function RV.Target(state, x, y, map, playerKey)
+    local travel = TravelFor(state, x, y, map, playerKey)
     local t = travel and Found(travel.x, travel.y, travel.radius, travel.label, travel.place, nil, travel, nil)
         or FocusTarget(state, x, y, map)
     if not t and RT.active then
@@ -128,14 +144,29 @@ local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
 local drawnX, drawnY, drawnFacing, drawnCount
 local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone
+local shortcutButton, shownShortcut
+
+function RV.ShowShortcut(s)
+    shownShortcut = s
+    if s then
+        shortcutButton.icon:SetTexture(s.icon or "Interface\\Icons\\Spell_Arcane_TeleportMoonglade")
+        shortcutButton:Show()
+    else
+        shortcutButton:Hide()
+    end
+end
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
     if sincePosition >= 0.2 or not px then
         sincePosition = 0
-        target = px and RV.Target(NS.Player.state, px, py, pmap)
+        target = px and RV.Target(NS.Player.state, px, py, pmap, pkey)
     end
     local show = NS.db.routeView.arrow and target ~= nil
+    local wanted = show and not target.done and shortcut or nil
+    if wanted ~= shownShortcut then
+        RV.ShowShortcut(wanted)
+    end
     if show then
         arrow:Show()
         if target.done then
@@ -373,6 +404,27 @@ NS.On("PLAYER_LOGIN", function()
             end
         end,
     })
+    shortcutButton = CreateFrame("Button", "QuestGPSArrowShortcut", arrow)
+    shortcutButton:SetSize(30, 30)
+    shortcutButton:SetPoint("LEFT", arrow, "RIGHT", 6, 0)
+    shortcutButton.icon = shortcutButton:CreateTexture(nil, "ARTWORK")
+    shortcutButton.icon:SetAllPoints()
+    shortcutButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    shortcutButton:Hide()
+    shortcutButton:SetScript("OnClick", function()
+        if shownShortcut then
+            shownShortcut.cast()
+            RT.Soon(15, true)
+        end
+    end)
+    shortcutButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(shownShortcut and shownShortcut.label or "")
+        GameTooltip:AddLine("Click: Cast It", unpack(NS.Style.colors.heading))
+        GameTooltip:Show()
+    end)
+    shortcutButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    RV.shortcutButton = shortcutButton
     minimapPath = R.NewMinimapPath()
     MapParts()
     RV.arrow = arrow
@@ -391,7 +443,7 @@ function RV.ResetArrow()
 end
 
 NS.On("QGPS_ROUTE_CHANGED", function()
-    sincePosition = 1
+    sincePosition, travelStale = 1, true
     if WorldMapFrame:IsShown() and mapPath then
         RV.DrawMap()
     end
