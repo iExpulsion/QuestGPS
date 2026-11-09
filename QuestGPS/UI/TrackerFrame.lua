@@ -31,6 +31,8 @@ local function SizeFont(fs, kind, size)
 end
 local CHECK_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
 local SWATCH = 8
+-- the color of an objective's "From 4 Daily Quests", grayer than the line itself
+local FROM_COLOR = "|cff7f7f7f"
 local ROUTE_ROWS = 3
 -- a quest's item button sits in its card under the level badge, as wide as the badge
 local ITEM_SIZE, ITEM_GAP = BADGE_W, 3
@@ -393,6 +395,24 @@ local function NewCard(b)
     return card
 end
 
+-- An objective for an item only quests reward lists them: done today, in the log, or still to do
+local function RowOnEnter(self)
+    local r = self.row
+    if r and r.reward then
+        local state = NS.Player.state
+        GameTooltip:SetOwner(self, TF.Corner():find("LEFT") and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+        GameTooltip:AddLine(r.reward.name)
+        GameTooltip:AddLine("Rewarded by these quests:", unpack(C.muted))
+        for _, id in ipairs(NS.Objectives.RewardQuests(state, r.reward)) do
+            local done, inLog = state.dailyDone and state.dailyDone[id], state.log[id]
+            local c = done and C.disabled or inLog and C.good or C.text
+            GameTooltip:AddDoubleLine(NS.Data.quests[id][NS.Q.NAME], done and "Done Today" or inLog and "In Your Log" or "",
+                c[1], c[2], c[3], c[1], c[2], c[3])
+        end
+        GameTooltip:Show()
+    end
+end
+
 local function NewRow()
     local b = CreateFrame("Button", nil, content)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -432,6 +452,8 @@ local function NewRow()
     b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.swatch, b.icon, b.toggle, b.rule, b.track,
         b.fill }
     b:SetScript("OnClick", OnRowClick)
+    b:SetScript("OnEnter", RowOnEnter)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:EnableMouseWheel(true)
     b:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
     return b
@@ -605,7 +627,7 @@ local function DrawRow(b, r, s, width, rowH)
         end
         SizeFont(b.text, "small", s.objectiveSize)
         b.text:SetTextColor(unpack(r.turnIn and C.good or r.failed and C.bad or r.done and C.disabled or C.muted))
-        b.text:SetText(r.text)
+        b.text:SetText(r.from and (r.text .. "  " .. FROM_COLOR .. r.from .. "|r") or r.text)
         b.text:SetHeight(objectiveH)
         b.right:SetHeight(objectiveH)
         b.right:SetPoint("TOPRIGHT", -PAD - 4, -1)

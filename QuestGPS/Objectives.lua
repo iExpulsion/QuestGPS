@@ -85,7 +85,8 @@ function O.Targets(qid)
             local item = NS.Data.items[o[1]]
             local sources = ItemSources(item)
             targets[#targets + 1] = { kind = K.LOOT, slot = o[3], name = item and item[ITEM.NAME] or "?",
-                sources = sources, made = #sources == 0 and MadeFrom(item) or nil }
+                sources = sources, made = #sources == 0 and MadeFrom(item) or nil,
+                rewardedBy = item and item[ITEM.REWARDED_BY] }
         end
         for _, t in ipairs(q[Q.TRIGGERS] or {}) do
             local trigger = NS.Data.triggers[t]
@@ -125,6 +126,32 @@ function O.Sources(t)
         sources = GetItemCount(made.item) > 0 and (made.use or NONE) or made.get
     end
     return sources
+end
+
+-- For an objective item only quests reward (Venomhide Baby Teeth): those quests the character's race can do, one
+-- per title (the Horde and Alliance copies of a daily share theirs)
+function O.RewardQuests(state, t)
+    local list, seen = {}, {}
+    for _, id in ipairs(t.rewardedBy or NONE) do
+        local q = NS.Data.quests[id]
+        local races = q and q[Q.RACES] or 0
+        if q and not seen[q[Q.NAME]] and (races == 0 or bit.band(races, state.race or 0) ~= 0) then
+            seen[q[Q.NAME]] = true
+            list[#list + 1] = id
+        end
+    end
+    return list
+end
+
+-- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
+function O.FromText(state, t)
+    local list = O.RewardQuests(state, t)
+    local daily = true
+    for _, id in ipairs(list) do
+        daily = daily and bit.band(NS.Data.quests[id][Q.FLAGS] or 0, NS.QF.DAILY) ~= 0
+    end
+    return #list == 1 and ("From " .. NS.Data.quests[list[1]][Q.NAME])
+        or ("From %d %s"):format(#list, daily and "Daily Quests" or "Quests")
 end
 
 -- For an addon that guides inside instances (InstanceGPS): where the quests in the log have something to do on

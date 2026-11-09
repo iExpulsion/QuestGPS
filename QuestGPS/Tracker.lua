@@ -94,9 +94,13 @@ local function ObjectivePoints(state, qid, q, map)
     if not out then
         out = {}
         local targets = NS.Objectives.Targets(qid)
+        -- an objective only quests reward is done by doing those, so it leads nowhere; while it's all that's left the
+        -- quest doesn't fall back to its turn-in either
+        local rewarded, other = 0, 0
         for i, t in ipairs(targets) do
             local line = NS.Objectives.Line(state, qid, targets, i)
             if not (line and line.done) then
+                rewarded, other = rewarded + (t.rewardedBy and 1 or 0), other + (t.rewardedBy and 0 or 1)
                 if t.point and t.point[1] == map then
                     out[#out + 1] = t.point[2]
                     out[#out + 1] = t.point[3]
@@ -108,6 +112,7 @@ local function ObjectivePoints(state, qid, q, map)
                 end
             end
         end
+        out.rewardOnly = rewarded > 0 and other == 0
         for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
             if poi[1] >= 0 and poi[2] == map and NS.Objectives.AreaCounts(targets, poi[1]) then
                 local x, y = Centroid(poi[5])
@@ -156,7 +161,7 @@ function T.Points(state, qid, map)
             out.areaOnly = objective.areaOnly
             -- Objectives placed nowhere at all go by where the quest is turned in; ones on another continent
             -- leave this one with nothing
-            if #out == 0 and not PlacedElsewhere(state, qid, q, map) then
+            if #out == 0 and not objective.rewardOnly and not PlacedElsewhere(state, qid, q, map) then
                 for _, npc in ipairs(q[Q.END_NPCS] or {}) do
                     AddSpawns(out, "n", npc, map, state.events)
                 end
@@ -207,6 +212,15 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     elseif status == STATUS.FAILED then
         rows[#rows + 1] = { kind = "objective", qid = qid, text = "Failed", failed = true }
     else
+        -- lines for items only quests reward say where they come from
+        local targets = q and NS.Objectives.Targets(qid) or {}
+        local rewardOf = {}
+        for i, t in ipairs(targets) do
+            local line = t.rewardedBy and NS.Objectives.Line(state, qid, targets, i)
+            if line then
+                rewardOf[line] = t
+            end
+        end
         for j, line in ipairs(state.objectives[qid] or {}) do
             local key = qid .. "#" .. j
             local show = true
@@ -219,8 +233,10 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
             if show then
                 -- "Kobold Vermin slain: 3/8" splits into its label and count, for the count column and progress bar
                 local label, have, need = line.text:match("^(.-):%s*(%d+)%s*/%s*(%d+)$")
+                local reward = rewardOf[line]
                 rows[#rows + 1] = { kind = "objective", qid = qid, text = label or line.text, done = line.done,
-                    have = tonumber(have), need = tonumber(need) }
+                    have = tonumber(have), need = tonumber(need), reward = reward,
+                    from = reward and NS.Objectives.FromText(state, reward) }
             end
         end
     end

@@ -401,7 +401,15 @@ def main():
             kind_set.add(oid)
         return flat, cut
 
-    out_items, capped = {}, 0
+    # Quests whose reward an item is, for objective items nothing else gives (Venomhide Baby Teeth, one per hatchling
+    # daily): they're got by doing those quests, so there's nowhere to go for them
+    rewarded_by = collections.defaultdict(list)
+    for qid in sorted(out_quests):
+        r = quests[qid]
+        for k in ["RewardItem%d" % n for n in range(1, 5)] + ["RewardChoiceItemID%d" % n for n in range(1, 7)]:
+            if r[qc[k]] and qid not in rewarded_by[r[qc[k]]]:
+                rewarded_by[r[qc[k]]].append(qid)
+    out_items, capped, reward_only = {}, 0, 0
     for iid in sorted(need_items):
         r = items_all.get(iid)
         if r is not None:
@@ -411,7 +419,13 @@ def main():
             capped += c1 or c2
             v = vendors.get(iid, [])
             need_npcs.update(v)
-            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made_with.get(iid, [])]
+            made = made_with.get(iid, [])
+            only_rewarded = (iid in objective_items and not (d or o or c or v or made or iid in made_from)
+                             and rewarded_by.get(iid))
+            reward_only += bool(only_rewarded)
+            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
+                              only_rewarded or None]
+    report.append("objective items only quests reward: %d" % reward_only)
     report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
 
     # Spawns

@@ -237,6 +237,19 @@ check("ctrl-click pins", NS.charDB.pinned[18] == true and T.focus == 18)
 NS.charDB.pinned[18] = nil
 function IsControlKeyDown() return nil end
 
+-- Hovering a line for an item only quests reward lists those quests: the tooltip names each
+local lines, saved = {}, questRow.row
+GameTooltip = GameTooltip or CreateFrame()
+GameTooltip.AddDoubleLine = function(_, left) lines[#lines + 1] = left end
+for _, t in ipairs(NS.Objectives.Targets(13906)) do
+    questRow.row = t.rewardedBy and { kind = "objective", reward = t } or questRow.row
+end
+st.race = NS.RACE_BIT.Orc
+questRow:GetScript("OnEnter")(questRow)
+check("reward tooltip", #lines == 4 and GameTooltip.shown, #lines)
+questRow.row, GameTooltip.AddDoubleLine, st.race = saved, nil, NS.RACE_BIT.Human
+GameTooltip:Hide()
+
 -- The quest's usable item gets a secure button in its card
 local function ItemButtons()
     local list = {}

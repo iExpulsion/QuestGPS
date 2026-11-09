@@ -164,6 +164,31 @@ for _, mark in ipairs(O.Collect(toxic, ungoro, 202, {})) do
 end
 check("credit from ravasaurs", ravasaurs > 0, ravasaurs)
 
+-- They Grow Up So Fast: Venomhide Baby Teeth only come as rewards of the hatchling dailies, one title each for the
+-- Horde and Alliance copies, so the line says so and the quest has nowhere to point while they're all that's left
+local teeth = Char({ [13906] = S.INCOMPLETE }, { [13906] = {
+    { text = "Venomhide Hatchling: 1/1", type = "item", done = true },
+    { text = "Venomhide Baby Tooth: 3/20", type = "item", done = false },
+    { text = "Runecloth: 20/20", type = "item", done = true },
+    { text = "Rugged Leather: 20/20", type = "item", done = true } } })
+teeth.race = NS.RACE_BIT.Orc
+local tooth
+for _, t in ipairs(O.Targets(13906)) do
+    tooth = t.rewardedBy and t or tooth
+end
+check("tooth reward only", tooth and tooth.name == "Venomhide Baby Tooth" and #O.RewardQuests(teeth, tooth) == 4)
+check("tooth from text", tooth and O.FromText(teeth, tooth) == "From 4 Daily Quests", tooth and O.FromText(teeth, tooth))
+check("no turn-in fallback", #NS.Tracker.Points(teeth, 13906, 1) == 0 and NS.Tracker.Distance(teeth, 13906, 1, 0, 0) == nil)
+-- ...and its tracker line carries the text and the reward quests
+local toothRow
+teeth.entries = { [13906] = { index = 1, title = "They Grow Up So Fast", level = 53, header = "Un'Goro Crater" } }
+teeth.order = { 13906 }
+for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", pinned = {}, collapsed = {}, distances = {}, now = 0,
+    doneAt = {}, fade = 0 })) do
+    toothRow = r.reward and r or toothRow
+end
+check("tooth row", toothRow and toothRow.from == "From 4 Daily Quests" and toothRow.text == "Venomhide Baby Tooth")
+
 -- Objectives the build traces from the server's scripts: a creature a script turns into the target (Felblood
 -- Initiates becoming Emaciated Felbloods), one whose death frees it (Webbed Creatures), and one summoned where an
 -- object is used (Sangrias Stillblade at the Gilded Brazier, with the brazier as its bait)
