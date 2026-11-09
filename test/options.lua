@@ -129,8 +129,14 @@ check("page reset", NS.db.markers.scale == 1 and NS.db.markers.lowRange == 100 a
 local events = Row(markers, "World Event Quests")
 events.cells[2].scripts.OnClick(events.cells[2])
 check("grid minimap cell", NS.db.markers.miniEvent == false and NS.db.markers.mapEvent == true)
--- The sidebar lists pages under their groups, in order
-check("nav grouped", O.frame.nav[1].key == "markers" and O.frame.nav[#O.frame.nav].key ~= "markers")
+-- The sidebar lists pages under their groups, in order: General first, then Questing, then In the World; a page
+-- with a group of its own (a server module's) goes under Modules at the bottom
+local navKeys = {}
+for _, b in ipairs(O.frame.nav) do navKeys[#navKeys + 1] = b.key end
+check("nav grouped", table.concat(navKeys, ",") == "general,tracker,routes,automation,sounds,markers,nameplates,tooltips",
+    table.concat(navKeys, ","))
+check("module group", O.GroupOf({ group = "Other" }) == "Modules" and O.GroupOf({}) == "Modules"
+    and O.GroupOf({ group = "Questing" }) == "Questing")
 
 -- Snap to Screen Pixels is on by default; turning it off sets the window's scale back to 1
 local scaled

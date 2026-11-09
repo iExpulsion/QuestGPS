@@ -46,11 +46,10 @@ Routes stay in one zone; stops in other zones are left out.
 - **Sounds** (off by default) when a quest is ready to turn in, an objective is done, or an objective moves on.
 
 - **Options window**, opened with `/qgps`, the gear on the tracker's title bar, or Interface → AddOns → QuestGPS. Changes apply as you make them, each setting says what it does, and each page can be reset.
-  - **Map Markers**: markers on the world map, the minimap and zoomed-out maps; each quest type (available, repeatable, world event, dungeon and raid, profession, turn-ins, objectives) on or off for the map and the minimap; low-level quests down to how far below you; quests above your level; Only Pinned Quests; marker sizes.
-  - **Nameplates**: the icons, their count and where they sit.
-  - **Tracker**: what it lists and in what order, finished quests, combat and dungeons, clicks, level badges, text sizes, size, opacity, anchor and lock.
-  - **Tooltips**, **Routes**, **Automation** and **Sounds**.
-  - **General**: the theme (Material, Classic or Cognac, after a reload), Snap to Screen Pixels (the tracker and options window scaled so their thin lines stay sharp), and Reset All.
+  - **General**: the theme (Material, Classic or Cognac, after a reload), Snap to Screen Pixels (the tracker and options window scaled so their thin lines stay sharp), window positions, and Reset All.
+  - **Questing**: **Tracker** (what it lists and in what order, finished quests, combat and dungeons, clicks, level badges, text sizes, size, opacity, anchor and lock), **Routes**, **Automation** and **Sounds**.
+  - **In the World**: **Map Markers** (markers on the world map, the minimap and zoomed-out maps; each quest type, such as available, repeatable, world event, dungeon and raid, profession, turn-ins and objectives, on or off for the map and the minimap; low-level quests down to how far below you; quests above your level; Only Pinned Quests; marker sizes), **Nameplates** (the icons, their count and where they sit) and **Tooltips**.
+  - **Modules**: a page for each server module, such as a server.
 
 ## Commands
 

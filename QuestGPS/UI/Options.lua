@@ -18,7 +18,8 @@ local CLIP_MARGIN = 4
 local CONTENT_W = W - NAV_W - 2 * S.PAD - 10 - CLIP_MARGIN
 -- the Map and Minimap columns of a grid section, from the right edge
 local COLUMN_W = 64
-local GROUP_ORDER = { "Map", "Questing", "Other" }
+-- The sidebar's groups, top to bottom; pages server modules add go under Modules at the bottom
+local GROUP_ORDER = { "General", "Questing", "In the World", "Modules" }
 
 local frame, current
 
@@ -187,7 +188,7 @@ O.MarkersChanged = MarkersChanged
 
 O.PAGES = {
     {
-        key = "markers", title = "Map Markers", group = "Map",
+        key = "markers", title = "Map Markers", group = "In the World",
         settings = {
             Section("Show"),
             Check("Show Markers", "Quest givers, turn-ins and objectives on the world map.", Markers, "enabled",
@@ -235,7 +236,7 @@ O.PAGES = {
         },
     },
     {
-        key = "nameplates", title = "Nameplates", group = "Map",
+        key = "nameplates", title = "Nameplates", group = "In the World",
         settings = {
             Section("Show"),
             Check("Objective Icons", "An icon over the nameplates of creatures your quests need to kill or loot.",
@@ -333,7 +334,7 @@ O.PAGES = {
         },
     },
     {
-        key = "tooltips", title = "Tooltips", group = "Questing",
+        key = "tooltips", title = "Tooltips", group = "In the World",
         settings = {
             Section("Show"),
             Check("Quest Lines on Tooltips",
@@ -402,7 +403,7 @@ O.PAGES = {
         },
     },
     {
-        key = "general", title = "General", group = "Other",
+        key = "general", title = "General", group = "General",
         settings = {
             Section("Look"),
             {
@@ -641,27 +642,47 @@ end
 
 ------------------------------------------------------------------------ the window
 
--- The sidebar: pages under their group's heading, in GROUP_ORDER, a page without a group under Other
+-- A page's sidebar group: its own when it's one of GROUP_ORDER's, Modules otherwise (pages server modules add)
+function O.GroupOf(def)
+    local group = "Modules"
+    for _, g in ipairs(GROUP_ORDER) do
+        if def.group == g then
+            group = g
+        end
+    end
+    return group
+end
+
+-- The sidebar: pages under their group's heading, in GROUP_ORDER; a group with no pages (Modules, with no server
+-- module loaded) is left out
 local function BuildNav(side)
     local inset = 1 + S.metrics.navInset
     local y = -S.GAP
     frame.nav = {}
-    for i, group in ipairs(GROUP_ORDER) do
-        y = y - (i > 1 and S.GAP or 0)
-        S.SectionHeading(side, group, inset + S.PAD - 1, y - 4)
-        y = y - NS.Window.SECTION_H
+    local first = true
+    for _, group in ipairs(GROUP_ORDER) do
+        local pages = {}
         for _, def in ipairs(O.PAGES) do
-            if (def.group or "Other") == group then
-                local b = CreateFrame("Button", nil, side)
-                b:SetHeight(NAV_H)
-                b:SetPoint("TOPLEFT", inset, y)
-                b:SetPoint("TOPRIGHT", -inset, y)
-                S.NavEntry(b, def.title)
-                b.key = def.key
-                b:SetScript("OnClick", function() O.Open(def.key) end)
-                frame.nav[#frame.nav + 1] = b
-                y = y - NAV_H
+            if O.GroupOf(def) == group then
+                pages[#pages + 1] = def
             end
+        end
+        if #pages > 0 then
+            y = y - (first and 0 or S.GAP)
+            first = false
+            S.SectionHeading(side, group, inset + S.PAD - 1, y - 4)
+            y = y - NS.Window.SECTION_H
+        end
+        for _, def in ipairs(pages) do
+            local b = CreateFrame("Button", nil, side)
+            b:SetHeight(NAV_H)
+            b:SetPoint("TOPLEFT", inset, y)
+            b:SetPoint("TOPRIGHT", -inset, y)
+            S.NavEntry(b, def.title)
+            b.key = def.key
+            b:SetScript("OnClick", function() O.Open(def.key) end)
+            frame.nav[#frame.nav + 1] = b
+            y = y - NAV_H
         end
     end
 end
