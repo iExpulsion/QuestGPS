@@ -340,8 +340,9 @@ def main():
     creature_event = {g: e for e, g in sqlparse.rows("game_event_creature", a.cache) if e > 0}
     object_event = {g: e for e, g in sqlparse.rows("game_event_gameobject", a.cache) if e > 0}
     nested = lambda: collections.defaultdict(lambda: collections.defaultdict(list))
+    # Heights of the usual spawns, in step with their points, for telling an instance's floors apart
     cr, crc = T("creature")
-    npc_spawns, npc_event_spawns = nested(), collections.defaultdict(nested)
+    npc_spawns, npc_event_spawns, npc_heights = nested(), collections.defaultdict(nested), nested()
     for r in cr:
         for k in ("id1", "id2", "id3"):
             cid = r[crc[k]]
@@ -349,17 +350,35 @@ def main():
                 ev = creature_event.get(r[crc["guid"]])
                 target = npc_event_spawns[cid][ev] if ev else npc_spawns[cid]
                 target[r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
+                if not ev:
+                    npc_heights[cid][r[crc["map"]]].append(r[crc["position_z"]])
     gr, grc = T("gameobject")
-    obj_spawns, obj_event_spawns = nested(), collections.defaultdict(nested)
+    obj_spawns, obj_event_spawns, obj_heights = nested(), collections.defaultdict(nested), nested()
     for r in gr:
         oid = r[grc["id"]]
         if oid in need_objects:
             ev = object_event.get(r[grc["guid"]])
             target = obj_event_spawns[oid][ev] if ev else obj_spawns[oid]
             target[r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
+            if not ev:
+                obj_heights[oid][r[grc["map"]]].append(r[grc["position_z"]])
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
+
+    # One packed height per packed point, on instance maps only (the open world has no floors to tell apart)
+    def spawn_heights(by_map, heights):
+        out = {}
+        for m, pts in sorted(by_map.items()):
+            if m not in areas.MAPS:
+                seen, packed = set(), []
+                for (x, y), z in zip(pts, heights[m]):
+                    key = (int(round(x)), int(round(y)))
+                    if key not in seen:
+                        seen.add(key)
+                        packed.append(luawrite.pack_coord(z))
+                out[m] = "".join(packed)
+        return out
 
     # Each usual spawn's zone (from the terrain, tools/areas.py), in the same order as its packed point, so the
     # maps can leave out spawns across a zone's border. Maps without terrain get none.
@@ -414,7 +433,8 @@ def main():
             giver = 1 if flagged and cid not in scripted_off else 0
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
-                             spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]])]
+                             spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
+                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {}))]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects = {}
@@ -422,7 +442,8 @@ def main():
         r = object_tpl.get(oid)
         if r is not None:
             out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
-                                event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {}))]
+                                event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
+                                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {}))]
     report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
         len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),

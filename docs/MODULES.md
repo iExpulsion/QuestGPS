@@ -27,8 +27,8 @@ Addons that work alongside QuestGPS, such as InstanceGPS inside dungeons, have t
 
 | Hook | Use |
 | --- | --- |
-| `QuestGPS.TrackerFrame.AddCard(fn)` | Puts a card at the top of QuestGPS's tracker, above the route card. `fn()` returns `{ title, right, where, later, menu }` (the card's title, the text on its right such as a distance, the line under the title, a last line, and a function returning the right-click menu's items), or nil for no card. Call `QuestGPS.TrackerFrame.Refresh()` when the card changes. |
-| `QuestGPS.InstanceObjectives(mapId)` | What the quests in the log have to do on an instance map: `{ { qid, title, text, kind, points } }`, `kind` being `"objective"` for an unfinished objective or `"turnin"` for a finished quest whose turn-in is inside, and `points` its spawns as `{ x1, y1, x2, y2, ... }` in world yards on that map. |
+| `QuestGPS.TrackerFrame.AddCard(fn)` | Puts a card at the top of QuestGPS's tracker, above the route card. `fn()` returns `{ title, right, where, later, menu }` (the card's title, the text on its right such as a distance, the line under the title, a last line, and a function returning the right-click menu's items), or nil for no card. Call `QuestGPS.TrackerFrame.RefreshCards()` when the card changes: it redraws just the cards, and the whole tracker only when a card comes or goes. |
+| `QuestGPS.InstanceObjectives(mapId)` | What the quests in the log have to do on an instance map: `{ { id, qid, index, title, text, kind, points, heights } }`. `kind` is `"objective"` for an unfinished objective or `"turnin"` for a finished quest whose turn-in is inside; `points` are its spawns as `{ x1, y1, x2, y2, ... }` in world yards on that map, and `heights` the height of each point (`{ z1, z2, ... }`), for telling the floors apart. `index` is the objective's place among the quest's targets (0 for the turn-in), and `id` (`"qid:index"`) stays the same while the quest is in the log, whatever its text says. |
 | `QuestGPS.On("QGPS_STATE_CHANGED", fn)` | Runs `fn` when the quest log or its progress changes, which is when `InstanceObjectives` answers differently. |
 
 ## Testing

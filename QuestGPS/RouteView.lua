@@ -99,7 +99,7 @@ local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
-    if sincePosition >= 0.2 then
+    if sincePosition >= 0.2 or not px then
         sincePosition = 0
         target = px and RV.Target(NS.Player.state, px, py, pmap)
     end
@@ -367,6 +367,12 @@ end)
 NS.On("QGPS_FOCUS_CHANGED", function()
     sincePosition = 1
 end)
+-- Zoning into an instance hands the arrow to InstanceGPS's at once, not on the next 0.2 s tick
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+    NS.On(event, function()
+        sincePosition = 1
+    end)
+end
 NS.On("WORLD_MAP_UPDATE", function()
     if WorldMapFrame:IsShown() and mapPath then
         RV.DrawMap()

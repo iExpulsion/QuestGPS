@@ -140,6 +140,14 @@ st.order = { 7 }
 RT.Start()
 NS.RouteView.Tick(nil, 1)
 check("arrow shown", NS.RouteView.arrow.shown == true)
+-- With no position to read (zoned into an instance) the arrow hides on the next frame, not the next 0.2 s tick
+local realPlayer = NS.Position.Player
+NS.Position.Player = function() return nil end
+NS.RouteView.Tick(nil, 0.01)
+check("arrow hides without position", NS.RouteView.arrow.shown == false)
+NS.Position.Player = realPlayer
+NS.RouteView.Tick(nil, 0.2)
+check("arrow back with position", NS.RouteView.arrow.shown == true)
 WorldMapFrame:Show()
 NS.RouteView.DrawMap()
 -- The shown rings on the map, in the order they were added

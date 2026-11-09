@@ -82,18 +82,21 @@ end
 
 -- Cards other addons put on top of the tracker: fn() returns { title, right, where, later, menu } while it has
 -- something to show (menu() returns the right-click menu's items, { text, action, disabled, danger }), else nil.
--- Call TF.Refresh when what it shows changes.
+-- Call TF.RefreshCards when what it shows changes, which redraws the whole tracker only when a card comes or goes.
 TF.cardHooks = {}
 function TF.AddCard(fn)
     TF.cardHooks[#TF.cardHooks + 1] = fn
 end
 
+local cardList = {}
 function TF.Cards()
-    local list = {}
-    for _, fn in ipairs(TF.cardHooks) do
-        list[#list + 1] = fn()
+    for i = #cardList, 1, -1 do
+        cardList[i] = nil
     end
-    return list
+    for _, fn in ipairs(TF.cardHooks) do
+        cardList[#cardList + 1] = fn()
+    end
+    return cardList
 end
 
 ------------------------------------------------------------------------ menu
@@ -851,6 +854,26 @@ function TF.Refresh()
             end
             PlaceItems()
         end
+    end
+end
+
+function TF.RefreshCards()
+    local cards = TF.Cards()
+    local shownCount = 0
+    for _, r in ipairs(rows) do
+        if r.kind == "card" then
+            shownCount = shownCount + 1
+        end
+    end
+    if frame and frame:IsShown() and shownCount == #cards then
+        for i, b in ipairs(visible) do
+            if b.row.kind == "card" then
+                b.row.card = cards[i]
+                DrawCard(b.card, b.row)
+            end
+        end
+    else
+        TF.Refresh()
     end
 end
 

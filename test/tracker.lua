@@ -321,6 +321,16 @@ local function CardRow()
     end
 end
 check("external card drawn", CardRow() ~= nil)
+-- RefreshCards redraws just the card when it changes, keeping the other rows where they are
+local refreshes, realRefresh = 0, NS.TrackerFrame.Refresh
+NS.TrackerFrame.Refresh = function() refreshes = refreshes + 1 realRefresh() end
+external = { title = "Deadmines", right = "25 yd", where = "Boss 3 of 6" }
+NS.TrackerFrame.RefreshCards()
+check("card redrawn alone", refreshes == 0 and CardRow().card.distance:GetText() == "25 yd"
+    and CardRow().card.where:GetText() == "Boss 3 of 6")
+-- ...and the whole tracker when the card goes
 external = nil
-NS.TrackerFrame.Refresh()
+NS.TrackerFrame.RefreshCards()
+check("card going refreshes all", refreshes == 1)
+NS.TrackerFrame.Refresh = realRefresh
 check("external card gone", CardRow() == nil)

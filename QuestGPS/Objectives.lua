@@ -104,42 +104,49 @@ function O.Sources(t)
 end
 
 -- For an addon that guides inside instances (InstanceGPS): where the quests in the log have something to do on
--- instance map `m`, as { { qid, title, text, kind = "objective" | "turnin", points = { x1, y1, ... } } }, the
--- points in world yards on that map. An objective's entry goes once it's done; a finished quest gets its turn-in
--- if that's inside.
+-- instance map `m`, as { { id, qid, index, title, text, kind = "objective" | "turnin", points = { x1, y1, ... },
+-- heights = { z1, ... } } }, the points in world yards on that map with one height per point. `index` is the
+-- objective's place among the quest's targets (0 for the turn-in), and `id` ("qid:index") stays the same while
+-- the quest is in the log. An objective's entry goes once it's done; a finished quest gets its turn-in if that's
+-- inside.
 function O.InInstance(state, m)
     local list = {}
-    local function Points(gkind, id)
+    local function Add(gkind, id, pts, heights)
         local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
         local spawns = rec and rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-        return spawns and spawns[m] and NS.Spawns.Unpack(spawns[m]) or NONE
+        local zs = rec and rec[gkind == "n" and NPC.SPAWN_HEIGHTS or OBJ.SPAWN_HEIGHTS]
+        local found = spawns and spawns[m] and NS.Spawns.Unpack(spawns[m]) or NONE
+        local foundZ = zs and zs[m] and NS.Spawns.Unpack(zs[m]) or NONE
+        for i = 1, #found, 2 do
+            pts[#pts + 1], pts[#pts + 2] = found[i], found[i + 1]
+            heights[#heights + 1] = foundZ[(i + 1) / 2] or 0
+        end
+    end
+    local function Entry(qid, index, title, text, kind, pts, heights)
+        list[#list + 1] = { id = qid .. ":" .. index, qid = qid, index = index, title = title, text = text,
+            kind = kind, points = pts, heights = heights }
     end
     for qid, status in pairs(state.log) do
         local q = NS.Data.quests[qid]
         local entry = state.entries and state.entries[qid]
         local title = entry and entry.title or (q and q[Q.NAME])
         if q and status == STATUS.COMPLETE then
-            local pts = {}
-            for _, npc in ipairs(q[Q.END_NPCS] or NONE) do
-                for _, v in ipairs(Points("n", npc)) do pts[#pts + 1] = v end
-            end
-            for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do
-                for _, v in ipairs(Points("o", obj)) do pts[#pts + 1] = v end
-            end
+            local pts, heights = {}, {}
+            for _, npc in ipairs(q[Q.END_NPCS] or NONE) do Add("n", npc, pts, heights) end
+            for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
             if #pts > 0 then
-                list[#list + 1] = { qid = qid, title = title, text = "Turn In " .. title, kind = "turnin", points = pts }
+                Entry(qid, 0, title, "Turn In " .. title, "turnin", pts, heights)
             end
         elseif q and status == STATUS.INCOMPLETE then
             local targets = O.Targets(qid)
             for i, t in ipairs(targets) do
                 local line = O.Line(state, qid, targets, i)
-                local pts = {}
+                local pts, heights = {}, {}
                 for _, s in ipairs(not (line and line.done) and O.Sources(t) or NONE) do
-                    for _, v in ipairs(Points(s[1], s[2])) do pts[#pts + 1] = v end
+                    Add(s[1], s[2], pts, heights)
                 end
                 if #pts > 0 then
-                    list[#list + 1] = { qid = qid, title = title, text = line and line.text or t.name,
-                        kind = "objective", points = pts }
+                    Entry(qid, i, title, line and line.text or t.name, "objective", pts, heights)
                 end
             end
         end
