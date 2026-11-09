@@ -48,10 +48,41 @@ local function FocusTarget(state, x, y, map)
     return t
 end
 
+-- The focused quest's way there when riding isn't quickest, as Route to Quest travels: a flight, or a server
+-- module's warp, toward the quest's next point, even on another continent. Worked out when it may have changed (a
+-- new focus, the quest's progress, a flight taken or ended, a zone entered, or the player 100 yards from where it
+-- was last worked out, as after a warp), not on every look.
+RV.TRAVEL_RECHECK = 100
+local focusTravel, travelStale, travelX, travelY
+function RV.FocusTravel(state, x, y, map)
+    local qid = NS.Tracker.focus
+    local stop
+    if qid and x then
+        local _, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
+        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty) or nil
+    end
+    return stop
+end
+
+local function TravelFor(state, x, y, map)
+    if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
+        travelStale, travelX, travelY = false, x, y
+        focusTravel = RV.FocusTravel(state, x, y, map)
+    end
+    return NS.Tracker.focus and focusTravel or nil
+end
+
+function RV.TravelChanged()
+    travelStale = true
+end
+
 -- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
--- A focused quest takes the arrow, a route's next stop otherwise; unfocusing hands it back to the route.
+-- A focused quest takes the arrow (its travel first), a route's next stop otherwise; unfocusing hands it back to
+-- the route.
 function RV.Target(state, x, y, map)
-    local t = FocusTarget(state, x, y, map)
+    local travel = TravelFor(state, x, y, map)
+    local t = travel and Found(travel.x, travel.y, travel.radius, travel.label, travel.place, nil, travel, nil)
+        or FocusTarget(state, x, y, map)
     if not t and RT.active then
         local s, left = RT.Next()
         if s then
@@ -366,13 +397,16 @@ NS.On("QGPS_ROUTE_CHANGED", function()
     end
 end)
 NS.On("QGPS_FOCUS_CHANGED", function()
-    sincePosition = 1
+    sincePosition, travelStale = 1, true
 end)
 -- Zoning into an instance hands the arrow to InstanceGPS's at once, not on the next 0.2 s tick
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
     NS.On(event, function()
-        sincePosition = 1
+        sincePosition, travelStale = 1, true
     end)
+end
+for _, event in ipairs({ "QGPS_STATE_CHANGED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
+    NS.On(event, RV.TravelChanged)
 end
 NS.On("WORLD_MAP_UPDATE", function()
     if WorldMapFrame:IsShown() and mapPath then

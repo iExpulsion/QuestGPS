@@ -159,7 +159,7 @@ RT.Stop()
 table.remove(TR.teleportHooks)
 check("no route without it", NS.TrackerFrame.RouteOption(790) == nil)
 
--- A teleport within the zone (an attuned warp lands anywhere in it) has to save 30 seconds over riding: 600 yards
+-- A teleport within the zone (a warp landing across it) has to save 30 seconds over riding: 600 yards
 -- at a 100% mount is worth a 12-second cast, 200 yards isn't
 local here = 0
 local function HereWarp(map, x, y)
@@ -206,3 +206,41 @@ RT.Soon(0, true)
 RT.timer:GetScript("OnUpdate")(RT.timer, 1)
 check("forced replan after warp", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
 RT.Stop()
+
+-- Focus travels as Route to Quest does: from Ironforge's flight master, focusing The People's Militia points the
+-- arrow at the flight to Sentinel Hill, with no route running
+local RV = NS.RouteView
+local ifx, ify = ironforge[2], ironforge[3]
+st.log, st.entries, st.readAt = { [12] = S.INCOMPLETE }, {}, 403
+NS.Tracker.focus = 12
+NS.Fire("QGPS_FOCUS_CHANGED")
+local ft = RV.Target(st, ifx, ify, 0)
+check("focus flies", ft and ft.stop and ft.title == "Fly to Sentinel Hill" and ft.place == "Ironforge",
+    ft and ft.title)
+-- Once in the air the flight drops out and the arrow leads to the quest itself
+function UnitOnTaxi() return 1 end
+NS.Fire("PLAYER_CONTROL_LOST")
+ft = RV.Target(st, ifx, ify, 0)
+check("focus in the air", ft and ft.stop == nil, ft and ft.title)
+function UnitOnTaxi() return nil end
+-- A quest on another continent is reached by a warp, clicked from the arrow
+TR.AddTeleports(Warps)
+st.log[790] = S.INCOMPLETE
+NS.Tracker.focus = 790
+NS.Fire("QGPS_FOCUS_CHANGED")
+ft = RV.Target(st, ifx, ify, 0)
+check("focus warps", ft and ft.stop and ft.title == "Warp to Thunder Bluff" and ft.stop.cast ~= nil, ft and ft.title)
+-- It isn't worked out again on every look, only once the player has moved on (here, landed 100+ yards away)
+local plans = 0
+local realFocusTravel = RV.FocusTravel
+RV.FocusTravel = function(...) plans = plans + 1 return realFocusTravel(...) end
+RV.Target(st, ifx + 5, ify, 0)
+check("not planned on every look", plans == 0, plans)
+table.remove(TR.teleportHooks)
+RV.Target(st, ifx + 500, ify, 0)
+check("planned again after moving", plans == 1, plans)
+RV.FocusTravel = realFocusTravel
+-- Unfocused, the arrow has nothing to travel to
+NS.Tracker.focus = nil
+NS.Fire("QGPS_FOCUS_CHANGED")
+check("unfocused", RV.Target(st, ifx, ify, 0) == nil)
