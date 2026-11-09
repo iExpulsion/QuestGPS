@@ -338,6 +338,16 @@ local near = RV.Target(st, 380, 0, 0)
 check("target close by", near.x == 300 and near.y == 0, near.x .. "," .. near.y)
 local inside = RV.Target(st, 12, 12, 0)
 check("inside: nearest target", inside.x == 10 and inside.y == 10)
+-- Inside the camp, or within 40 yards of one of its targets, the player is in the area (the arrow points down at
+-- them); 80 yards from the lone target outside it isn't
+check("inside: in the area", inside.here == true and select(2, RV.ArrowText(inside, 5)) == "In the Area")
+check("by an outlying target: in the area", RV.Target(st, 330, 0, 0).here == true)
+check("near but not there: pointing", RV.Target(st, 380, 0, 0).here == false
+    and RV.Target(st, 1000, 1000, 0).here == false)
+-- A pickup or turn-in stop always points at its NPC
+camp.kind = "pickup"
+check("pickup never in the area", RV.Target(st, 12, 12, 0).here == false)
+camp.kind = "objective"
 RT.Next, RT.active = next, false
 
 -- Focusing a quest during a route takes the arrow to it; unfocusing hands it back to the route's next stop

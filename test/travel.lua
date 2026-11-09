@@ -244,6 +244,21 @@ RV.FocusTravel = realFocusTravel
 NS.Tracker.focus = nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 check("unfocused", RV.Target(st, ifx, ify, 0) == nil)
+-- A focused quest's arrow points down at the player within 40 yards of an objective spawn, and at the spawn
+-- from further off; never for a turn-in, which is one NPC
+local realPoints = NS.Tracker.Points
+NS.Tracker.Points = function() return { ifx + 30, ify } end
+RV.FocusTravel = function() return nil end
+st.log[12] = S.INCOMPLETE
+NS.Tracker.focus = 12
+NS.Fire("QGPS_FOCUS_CHANGED")
+check("focus in the area", RV.Target(st, ifx, ify, 0).here == true)
+check("focus outside the area", RV.Target(st, ifx - 30, ify, 0).here == false)
+st.log[12] = S.COMPLETE
+check("focus turn-in points", RV.Target(st, ifx, ify, 0).here == false)
+st.log[12] = S.INCOMPLETE
+NS.Tracker.Points, RV.FocusTravel, NS.Tracker.focus = realPoints, realFocusTravel, nil
+NS.Fire("QGPS_FOCUS_CHANGED")
 
 -- A server module's warp into the arrow's zone is offered beside the arrow, even while the arrow leads to a
 -- flight: focusing The People's Militia from Ironforge, the arrow flies and the shortcut warps to Westfall

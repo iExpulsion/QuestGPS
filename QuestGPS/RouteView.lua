@@ -13,6 +13,8 @@ RV.defaults = { arrow = true }
 local MINIMAP_STOPS = 4
 -- Yards within which the arrow turns to an objective's nearest target even outside its camp
 RV.NEAR_TARGET = 120
+-- Yards from an objective's nearest target within which the player is in its area: the arrow points down at them
+RV.IN_AREA = 40
 
 local arrow, minimapPath, mapPath
 local px, py, pmap, pkey
@@ -20,9 +22,10 @@ local target
 
 -- The arrow asks five times a second, so its answer is one table, filled again each time
 local found = {}
-local function Found(x, y, radius, title, place, left, stop, done)
+-- `here`: the player is already where the stop is done (in an objective's area), so the arrow points down at them
+local function Found(x, y, radius, title, place, left, stop, done, here)
     found.x, found.y, found.radius, found.title, found.place = x, y, radius, title, place
-    found.left, found.stop, found.done = left, stop, done
+    found.left, found.stop, found.done, found.here = left, stop, done, here
     return found
 end
 
@@ -41,9 +44,9 @@ local function FocusTarget(state, x, y, map)
     end
     if bx then
         local entry = state.entries[qid]
-        local place = state.log[qid] == STATUS.COMPLETE and "Turn-In"
-            or (pts.areaOnly and RT.AREA_ONLY) or nil
-        t = Found(bx, by, 10, entry and entry.title or "", place, nil, nil, nil)
+        local turnIn = state.log[qid] == STATUS.COMPLETE
+        local place = turnIn and "Turn-In" or (pts.areaOnly and RT.AREA_ONLY) or nil
+        t = Found(bx, by, 10, entry and entry.title or "", place, nil, nil, nil, not turnIn and best < RV.IN_AREA)
     end
     return t
 end
@@ -112,10 +115,13 @@ function RV.Target(state, x, y, map, playerKey)
                     best, bx, by = d, s.points[i], s.points[i + 1]
                 end
             end
-            if best and (best < RV.NEAR_TARGET or R.Distance(x, y, s.x, s.y) < s.radius + 40) then
+            local toCamp = R.Distance(x, y, s.x, s.y)
+            if best and (best < RV.NEAR_TARGET or toCamp < s.radius + 40) then
                 tx, ty = bx, by
             end
-            t = Found(tx, ty, s.kind == "objective" and 10 or s.radius, s.label, s.place, left, s, nil)
+            local objective = s.kind == "objective"
+            local here = objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA))
+            t = Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
         else
             t = Found(nil, nil, nil, nil, nil, nil, nil, true)
         end
@@ -124,7 +130,7 @@ function RV.Target(state, x, y, map, playerKey)
 end
 
 -- A stop cast where you stand (a server's teleport) says how to cast it in place of a distance
-local function ArrowText(t, dist)
+function RV.ArrowText(t, dist)
     local hint = ""
     local cast = t.stop and t.stop.cast
     if t.left then
@@ -135,7 +141,8 @@ local function ArrowText(t, dist)
     elseif t.place then
         hint = t.place
     end
-    return t.title, cast and (t.stop.hint or "Click to Travel") or R.FormatDistance(dist), hint
+    return t.title, cast and (t.stop.hint or "Click to Travel") or (t.here and "In the Area") or R.FormatDistance(dist),
+        hint
 end
 
 -- This runs every frame, so it makes no garbage: the arrow's text is only written again when what it says changes
@@ -143,7 +150,7 @@ end
 local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
 local drawnX, drawnY, drawnFacing, drawnCount
-local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone
+local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere
 local shortcutButton, shownShortcut
 
 function RV.ShowShortcut(s)
@@ -180,18 +187,19 @@ local function Tick(_, elapsed)
         elseif px then
             local facing = GetPlayerFacing() or 0
             local dist = R.Distance(px, py, target.x, target.y)
-            -- a teleport is cast where the player stands, so the arrow points down at them rather than anywhere
-            if target.stop and target.stop.cast then
+            -- a teleport is cast where the player stands, and in an objective's area the targets are all around, so
+            -- the arrow points down at the player rather than at one spot
+            if target.here or (target.stop and target.stop.cast) then
                 arrow:Here()
             else
                 arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
             end
             local yards = dist >= 1000 and math.floor(dist / 100) * 100 or math.floor(dist)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
-                or target.left ~= shownLeft or target.stop ~= shownStop then
+                or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere then
                 shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
-                shownLeft, shownStop = target.left, target.stop
-                arrow:SetText(ArrowText(target, dist))
+                shownLeft, shownStop, shownHere = target.left, target.stop, target.here
+                arrow:SetText(RV.ArrowText(target, dist))
             end
         end
     else
