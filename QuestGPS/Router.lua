@@ -531,33 +531,42 @@ function RT.QuestZone(state, qid, pmap, px, py)
 end
 
 -- The next stop not done yet, and how many are left
+-- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do), and how
+-- many are left
 function RT.Next()
     local state = NS.Player.state
-    local left, first = 0, nil
+    local left, first, picked = 0, nil, nil
     for _, s in ipairs(RT.route) do
         if not RT.skipped[s.key] and not RT.IsDone(s, state) then
             left = left + 1
             first = first or s
+            picked = picked or (s.key == RT.picked and s) or nil
         end
     end
-    return first, left
+    return picked or first, left
+end
+
+-- Takes the route to this stop next, then on in its order
+function RT.GoNext(stop)
+    RT.picked = stop.key
+    NS.Fire("QGPS_ROUTE_CHANGED")
 end
 
 -- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
 -- zone the player is in when it's nil
 function RT.Start(zoneKey)
-    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest = true, {}, nil, zoneKey, nil
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, zoneKey, nil, nil
     RT.Update(true)
 end
 
 -- Starts a route through one quest's stops, zone after zone, ending at its turn-in
 function RT.StartQuest(qid)
-    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest = true, {}, nil, nil, qid
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, nil, qid, nil
     RT.Update(true)
 end
 
 function RT.Stop()
-    RT.active, RT.route, RT.keys, RT.zoneKey, RT.quest = false, {}, nil, nil, nil
+    RT.active, RT.route, RT.keys, RT.zoneKey, RT.quest, RT.picked = false, {}, nil, nil, nil, nil
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 

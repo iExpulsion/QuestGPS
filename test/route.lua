@@ -142,11 +142,25 @@ NS.RouteView.Tick(nil, 1)
 check("arrow shown", NS.RouteView.arrow.shown == true)
 WorldMapFrame:Show()
 NS.RouteView.DrawMap()
-local ringPins = 0
-for _, f in ipairs(CREATED_FRAMES) do
-    if rawget(f, "stop") and f.shown then ringPins = ringPins + 1 end
+-- The shown rings on the map, in the order they were added
+local function Rings()
+    local out = {}
+    for _, p in ipairs(NS.RouteView.mapStops.rings) do
+        if p.shown then out[#out + 1] = p end
+    end
+    return out
 end
-check("route on map", ringPins == 2, ringPins)
+local rings = Rings()
+check("route on map", #rings == 2, #rings)
+-- The next stop's ring is the large gold one, the others red
+check("next stop ring", rings[1].state == "next" and rings[2].state == "stop", rings[1].state)
+-- Clicking the later ring takes the arrow there next; the map redraws with it as the next stop
+rings[2].scripts.OnClick(rings[2], "LeftButton")
+check("go here next", RT.Next() == rings[2].stops[1])
+NS.RouteView.DrawMap()
+rings = Rings()
+check("picked is next", rings[2].state == "next" and rings[1].state == "stop")
+RT.picked = nil
 
 -- With the world map on the Eastern Kingdoms, the position stays the last one read in Elwynn, and a route
 -- started then plans Elwynn only, not the whole continent
@@ -175,14 +189,12 @@ for k, v in pairs(RT.route[1]) do copy[k] = v end
 copy.key, copy.label = "same-spot", "Same Spot"
 table.insert(RT.route, 2, copy)
 NS.RouteView.DrawMap()
-local shown, shared = 0, nil
-for _, f in ipairs(CREATED_FRAMES) do
-    if rawget(f, "stop") and f.shown then
-        shown = shown + 1
-        if f.count == 2 then shared = f end
-    end
+local shown, shared = Rings(), nil
+for _, p in ipairs(shown) do
+    if p.count == 2 then shared = p end
 end
-check("shared ring", shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2, shown)
+check("shared ring", #shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2
+    and shared.num:GetText() == "1+", #shown)
 
 -- A quest's menu offers Route to Quest for quests in another zone on this continent; Elwynn's own quest and one
 -- in Durotar get no item

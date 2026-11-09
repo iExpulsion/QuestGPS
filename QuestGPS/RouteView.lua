@@ -161,9 +161,13 @@ end
 
 ------------------------------------------------------------------------ world map
 
-local pins = {}
+-- The route's stops still to do on the zone map in RouteUtils' rings, as InstanceGPS draws a dungeon's bosses: the
+-- next stop large and gold, later ones red and numbered. Stops this close together share one ring ("3+"). The
+-- dotted line is bright from the player to the next stop and faint after.
+local SHARED_PIXELS = 10
+local mapStops
 
-local function PinOnEnter(self)
+local function RingOnEnter(self)
     local tip = NS.MapPins.Tooltip()
     tip:SetOwner(self, "ANCHOR_RIGHT")
     for i = 1, self.count do
@@ -173,49 +177,58 @@ local function PinOnEnter(self)
             tip:AddLine(s.place, 0.8, 0.8, 0.8)
         end
     end
+    if self.state ~= "next" then
+        tip:AddLine("Click: Go Here Next", unpack(NS.Style.colors.heading))
+    end
     NS.MapPins.FillUnderMouse(tip, true)
     tip:Show()
 end
 
--- Stops this close together on the map share one ring
-local SHARED_PIXELS = 10
-
-local function Pin(i)
-    local p = pins[i]
-    if not p then
-        p = CreateFrame("Button", nil, mapPath.frame)
-        p:SetSize(18, 18)
-        p:SetFrameLevel(mapPath.frame:GetFrameLevel() + 3)
-        p.ring = p:CreateTexture(nil, "ARTWORK")
-        p.ring:SetAllPoints()
-        p.ring:SetTexture(R.MEDIA .. "Ring")
-        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        p.num:SetPoint("CENTER")
-        p.stops, p.orders = {}, {}
-        p:SetScript("OnEnter", PinOnEnter)
-        p:SetScript("OnLeave", function() NS.MapPins.Tooltip():Hide() end)
-        pins[i] = p
+-- Clicking a ring takes the arrow to its first stop next
+local function RingOnClick(self, button)
+    if button == "LeftButton" and self.state == "stop" then
+        RT.GoNext(self.stops[1])
     end
-    return p
 end
 
--- The ring among the first `used` already placed within SHARED_PIXELS of a map point
-function RV.PinAt(used, sx, sy)
-    for i = 1, used do
-        local p = pins[i]
-        local dx, dy = p.sx - sx, p.sy - sy
+-- The group already made this draw within SHARED_PIXELS of a map point
+function RV.GroupAt(groups, sx, sy)
+    for _, g in ipairs(groups) do
+        local dx, dy = g.sx - sx, g.sy - sy
         if dx * dx + dy * dy <= SHARED_PIXELS * SHARED_PIXELS then
-            return p
+            return g
         end
     end
     return nil
 end
 
+local function Group(groups, s, order, state, sx, sy)
+    local g = RV.GroupAt(groups, sx, sy)
+    if not g then
+        g = { sx = sx, sy = sy, state = state, stops = {}, orders = {} }
+        groups[#groups + 1] = g
+    end
+    g.stops[#g.stops + 1], g.orders[#g.orders + 1] = s, order
+    -- the next stop makes its ring the next one
+    g.state = state == "next" and "next" or g.state
+end
+
+-- Draws the groups' rings: a shared ring shows its first number with a +
+local function Rings(groups)
+    for _, g in ipairs(groups) do
+        local p = mapStops:Add(g.sx, g.sy, g.state, g.orders[1] .. (#g.stops > 1 and "+" or ""))
+        p.stops, p.orders, p.count, p.sx, p.sy = g.stops, g.orders, #g.stops, g.sx, g.sy
+    end
+end
+
 function RV.DrawMap()
-    local used = 0
     local key = GetCurrentMapAreaID()
+    mapStops:Begin()
     if RT.active and RT.area and key == RT.mapKey and GetCurrentMapDungeonLevel() == 0 then
         local area, state = RT.area, NS.Player.state
+        local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+        local nextStop = RT.Next()
+        -- the line runs from the player to the next stop, then on through the others in route order
         local pts, n = {}, 0
         local x, y
         if px then
@@ -224,42 +237,33 @@ function RV.DrawMap()
         if x then
             pts[1], pts[2], n = x, y, 2
         end
-        local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+        local nx, ny
+        if nextStop then
+            nx, ny = NS.Spawns.ToZone(area, nextStop.x, nextStop.y)
+        end
+        if nx then
+            pts[n + 1], pts[n + 2], n = nx, ny, n + 2
+        end
         local order = 0
+        local groups = {}
         for _, s in ipairs(RT.route) do
             if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+                order = order + 1
                 local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
                 if zx then
-                    pts[n + 1], pts[n + 2], n = zx, zy, n + 2
-                    order = order + 1
-                    local sx, sy = zx * w, zy * h
-                    local p = RV.PinAt(used, sx, sy)
-                    if p then
-                        p.count = p.count + 1
-                        p.num:SetText(p.orders[1] .. "+")
-                    else
-                        used = used + 1
-                        p = Pin(used)
-                        p.count, p.sx, p.sy = 1, sx, sy
-                        p.stop, p.order = s, order
-                        p.num:SetText(order)
-                        p.ring:SetVertexColor(order == 1 and 1 or 0.9, order == 1 and 0.82 or 0.6, order == 1 and 0.1 or 0.2)
-                        p:SetFrameLevel(mapPath.frame:GetFrameLevel() + 3)
-                        p:ClearAllPoints()
-                        p:SetPoint("CENTER", WorldMapButton, "TOPLEFT", sx, -sy)
-                        p:Show()
+                    Group(groups, s, order, s == nextStop and "next" or "stop", zx * w, zy * h)
+                    if s ~= nextStop then
+                        pts[n + 1], pts[n + 2], n = zx, zy, n + 2
                     end
-                    p.stops[p.count], p.orders[p.count] = s, order
                 end
             end
         end
-        mapPath:Draw(pts, n)
+        Rings(groups)
+        mapPath:Draw(pts, n, x and nx and 4 or 0)
     else
         mapPath:Clear()
     end
-    for i = used + 1, #pins do
-        pins[i]:Hide()
-    end
+    mapStops:Finish()
 end
 
 ------------------------------------------------------------------------ setup
@@ -309,6 +313,12 @@ NS.On("PLAYER_LOGIN", function()
     })
     minimapPath = R.NewMinimapPath()
     mapPath = R.NewMapPath(WorldMapButton)
+    mapStops = R.NewMapStops(WorldMapButton, {
+        onEnter = RingOnEnter,
+        onLeave = function() NS.MapPins.Tooltip():Hide() end,
+        onClick = RingOnClick,
+    })
+    RV.mapStops = mapStops
     RV.arrow = arrow
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", Tick)

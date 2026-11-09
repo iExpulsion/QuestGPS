@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.1.0-2-g7681784. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.1.0-3-g319b951. Change it there, then run tools/sync_route.py.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
 -- copy (RouteUtils/RouteUtils.lua and RouteUtils/Media) and reads it as NS.Route from its addon table.
@@ -301,8 +301,14 @@ end
 
 -------------------------------------------------------------------------------- world map
 
--- Dots along a path of 0..1 map points on a map frame (WorldMapButton): path:Draw(pts, n, from), path:Clear().
--- Points before index `from` (the legs already walked) are skipped. Dots are `spacing` pixels apart.
+-- How a map path's dots look: the leg being walked bright in `color`, the legs after it small and faint, further
+-- apart, so a route that doubles back still reads (InstanceGPS's look)
+R.LEG_DOT, R.LATER_DOT, R.LATER_SPACING = 8, 5, 1.6
+R.LATER_COLOR = { 0.85, 0.85, 0.85, 0.45 }
+
+-- Dots along a path of 0..1 map points on a map frame (WorldMapButton): path:Draw(pts, n, active), path:Clear().
+-- The first `active` coordinates (the leg being walked: 4 for the player and the next stop) are drawn bright, the
+-- rest faint; without `active` the whole path is bright. Dots are `spacing` pixels apart at a 1002px wide map.
 function R.NewMapPath(parent, color, spacing)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints(parent)
@@ -310,19 +316,31 @@ function R.NewMapPath(parent, color, spacing)
 	local dots = R.Pool(frame, R.MEDIA .. "Dot", "ARTWORK")
 	local col = color or { 1, 0.82, 0.1 }
 	local path = { frame = frame }
-	function path:Draw(pts, n)
-		local w, h = parent:GetWidth(), parent:GetHeight()
-		local screen = {}
-		for i = 1, n, 2 do
-			screen[i], screen[i + 1] = pts[i] * w, pts[i + 1] * h
-		end
-		dots:Begin()
-		R.Sample(screen, n, spacing or 9, math.huge, function(x, y)
+	local function Dots(screen, n, gap, size, c)
+		R.Sample(screen, n, gap, math.huge, function(x, y)
 			local t = dots:Get()
-			t:SetSize(6, 6)
-			t:SetVertexColor(col[1], col[2], col[3], 0.9)
+			t:SetSize(size, size)
+			t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
 			t:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
 		end)
+	end
+	function path:Draw(pts, n, active)
+		local w, h = parent:GetWidth(), parent:GetHeight()
+		local gap = (spacing or 9) * w / 1002
+		local split = math.min(active or n, n)
+		local leg, later = {}, {}
+		for i = 1, n, 2 do
+			local x, y = pts[i] * w, pts[i + 1] * h
+			if i < split then
+				leg[i], leg[i + 1] = x, y
+			end
+			if i >= split - 1 then
+				later[#later + 1], later[#later + 2] = x, y
+			end
+		end
+		dots:Begin()
+		Dots(leg, split, gap, R.LEG_DOT, col)
+		Dots(later, #later, gap * R.LATER_SPACING, R.LATER_DOT, R.LATER_COLOR)
 		dots:Finish()
 	end
 	function path:Clear()
@@ -330,6 +348,77 @@ function R.NewMapPath(parent, color, spacing)
 		dots:Finish()
 	end
 	return path
+end
+
+-- How a numbered stop ring looks in each state: size in pixels and color (InstanceGPS's look)
+R.STOP_LOOK = {
+	next = { 26, 1, 0.82, 0 },     -- where the route goes next
+	stop = { 20, 1, 0.25, 0.2 },   -- later stops on the route
+	other = { 16, 0.6, 0.6, 0.6 }, -- off the route, unnumbered
+	done = { 18, 0.3, 0.9, 0.3 },  -- done, with a check in place of its number
+}
+
+-- Numbered stop rings on a map frame: stops:Begin(), stops:Add(x, y, state, text) for each (x, y in the frame's
+-- pixels from its top left, state a key of R.STOP_LOOK), stops:Finish() hides the rest. Add returns the ring, a
+-- button the caller can keep its own fields on. opts: onEnter(ring), onLeave(ring), onClick(ring, button).
+function R.NewMapStops(parent, opts)
+	opts = opts or {}
+	local frame = CreateFrame("Frame", nil, parent)
+	frame:SetAllPoints(parent)
+	frame:SetFrameLevel(parent:GetFrameLevel() + 5)
+	local rings, used = {}, 0
+	local stops = { frame = frame, rings = rings }
+	local function Ring(i)
+		local p = rings[i]
+		if not p then
+			p = CreateFrame("Button", nil, frame)
+			p:SetFrameLevel(frame:GetFrameLevel() + 2)
+			p.ring = p:CreateTexture(nil, "ARTWORK")
+			p.ring:SetAllPoints()
+			p.ring:SetTexture(R.MEDIA .. "Ring")
+			p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			p.num:SetPoint("CENTER")
+			p.check = p:CreateTexture(nil, "OVERLAY")
+			p.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+			p.check:SetSize(14, 14)
+			p.check:SetPoint("CENTER")
+			p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			p:SetScript("OnEnter", function(self) if opts.onEnter then opts.onEnter(self) end end)
+			p:SetScript("OnLeave", function(self) if opts.onLeave then opts.onLeave(self) end end)
+			p:SetScript("OnClick", function(self, button) if opts.onClick then opts.onClick(self, button) end end)
+			rings[i] = p
+		end
+		return p
+	end
+	function stops:Begin() used = 0 end
+	function stops:Add(x, y, state, text)
+		used = used + 1
+		local p = Ring(used)
+		local look = R.STOP_LOOK[state] or R.STOP_LOOK.stop
+		p.state = state
+		p:SetSize(look[1], look[1])
+		p.ring:SetVertexColor(look[2], look[3], look[4])
+		p.num:SetText(text or "")
+		if state == "done" then
+			p.check:Show()
+			p.num:Hide()
+		else
+			p.check:Hide()
+			p.num:Show()
+		end
+		p:ClearAllPoints()
+		p:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
+		p:Show()
+		return p
+	end
+	function stops:Finish()
+		for i = used + 1, #rings do rings[i]:Hide() end
+	end
+	function stops:Clear()
+		self:Begin()
+		self:Finish()
+	end
+	return stops
 end
 
 -------------------------------------------------------------------------------- arrow
