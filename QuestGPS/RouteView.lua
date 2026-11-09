@@ -80,7 +80,8 @@ local function ArrowText(t, dist)
     local hint = ""
     local cast = t.stop and t.stop.cast
     if t.left then
-        hint = (t.place and t.stop and t.stop.kind ~= "objective") and ("At " .. t.place) or ""
+        -- a stop's note (what to use there) or where a pickup or turn-in is
+        hint = t.stop and t.stop.note or ((t.place and t.stop and t.stop.kind ~= "objective") and ("At " .. t.place) or "")
         hint = hint .. (hint ~= "" and "  ·  " or "")
             .. (t.left == 1 and "|cffaaaaaa1 Stop Left|r" or ("|cffaaaaaa%d Stops Left|r"):format(t.left))
     elseif t.place then

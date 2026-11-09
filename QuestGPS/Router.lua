@@ -109,6 +109,31 @@ end
 
 -- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet). Also says
 -- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
+-- Yards from an objective area within which one of the objective's own creatures or objects is what's there
+RT.AREA_TARGET = 40
+
+-- What stands at an objective area (x, y on continent map): the name of the objective's creature or object
+-- spawned there, such as the Ancient Brazier just across the Barrens' border by the terrain's count, with the
+-- quest's own item to use as the place when it gives one; "Objective Area" and the quest's name otherwise
+function RT.AreaTarget(q, targets, slot, map, x, y)
+    local label, place = "Objective Area", q[Q.NAME]
+    for _, t in ipairs(targets) do
+        for _, s in ipairs(t.slot == slot and NS.Objectives.Sources(t) or {}) do
+            local rec = (s[1] == "n" and NS.Data.npcs or NS.Data.objects)[s[2]]
+            local packed = rec and rec[s[1] == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+            local pts = packed and packed[map] and NS.Spawns.Unpack(packed[map]) or {}
+            for i = 1, #pts, 2 do
+                if label == "Objective Area" and NS.Route.Distance(pts[i], pts[i + 1], x, y) <= RT.AREA_TARGET then
+                    label = rec[1]
+                    local given = (q[Q.SOURCE_ITEM] or 0) > 0 and NS.Data.items[q[Q.SOURCE_ITEM]]
+                    place = given and ("Use " .. given[NS.ITEM.NAME]) or t.name
+                end
+            end
+        end
+    end
+    return label, place
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -169,8 +194,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             if InZone(area, x, y) then
                 local key = "a" .. qid .. ":" .. slot
                 covered[slot] = true
+                local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
-                    after = after, label = "Objective Area", place = q[Q.NAME], slot = slot }
+                    after = after, label = label, place = place, slot = slot,
+                    note = place and place:find("^Use ") and place or nil }
                 keys[#keys + 1] = key
             end
         end
