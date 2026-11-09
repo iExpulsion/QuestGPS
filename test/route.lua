@@ -311,6 +311,18 @@ RT.RefreshLabels(labelState)
 check("label follows count", RT.route[1].label == "Kobold Vermin slain: 3/8", RT.route[1].label)
 RT.active, RT.route = false, {}
 
+-- A quest the active route picks up is a planned pickup; one it only turns in, one it doesn't have, and a skipped
+-- pickup aren't, and nothing is once the route stops
+RT.active, RT.skipped = true, {}
+RT.route = { { key = "p7", kind = "pickup", qid = 7 }, { key = "t33", kind = "turnin", qid = 33 },
+    { key = "p34", kind = "pickup", qid = 34 } }
+RT.skipped.p34 = true
+check("planned pickup", RT.IsPlannedPickup(7) == true and RT.IsPlannedPickup(33) == false
+    and RT.IsPlannedPickup(8) == false and RT.IsPlannedPickup(34) == false)
+RT.active = false
+check("no route, no pickup", RT.IsPlannedPickup(7) == false)
+RT.route, RT.skipped = {}, {}
+
 -- The arrow points at an objective's camp from afar, at its nearest target once one is within 120 yards even
 -- outside the camp, and at the nearest target inside the camp
 local RV = NS.RouteView

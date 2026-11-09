@@ -75,6 +75,9 @@ check("arrow makes none", arrow < 1, ("%.1f KB/min"):format(arrow))
 RT.Start()
 local route = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
 check("route makes none", route < 1, ("%.1f KB/min"):format(route))
+-- Asking whether the route picks a quest up, as a server's auto-accept does twice a second, makes none
+local pickups = Garbage(function() RT.IsPlannedPickup(7) RT.IsPlannedPickup(783) end, 7200)
+check("planned pickup makes none", pickups < 1, ("%.1f KB"):format(pickups))
 -- A minute of the tracker's once-a-second tick: standing still with no timed quest or fading line, it skips the
 -- refresh
 local TF = NS.TrackerFrame

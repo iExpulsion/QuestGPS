@@ -9,6 +9,7 @@ local _, NS = ...
 local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
 local MK = NS.Markers.KIND
 local band = bit.band
+local NONE = {}
 
 local RT = {}
 NS.Router = RT
@@ -646,6 +647,18 @@ function RT.Next()
         end
     end
     return picked or first, left
+end
+
+-- Whether the active route still means to pick this quest up; makes no garbage, for hooks called on a timer
+function RT.IsPlannedPickup(qid)
+    local route = RT.active and RT.route or NONE
+    for i = 1, #route do
+        local s = route[i]
+        if s.kind == "pickup" and s.qid == qid and not RT.skipped[s.key] then
+            return true
+        end
+    end
+    return false
 end
 
 -- Takes the route to this stop next, then on in its order
