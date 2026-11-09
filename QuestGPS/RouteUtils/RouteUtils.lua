@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.1.0-3-g319b951. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.2.0-1-gfdb6974. Change it there, then run tools/sync_route.py.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
 -- copy (RouteUtils/RouteUtils.lua and RouteUtils/Media) and reads it as NS.Route from its addon table.
@@ -309,6 +309,9 @@ R.LATER_COLOR = { 0.85, 0.85, 0.85, 0.45 }
 -- Dots along a path of 0..1 map points on a map frame (WorldMapButton): path:Draw(pts, n, active), path:Clear().
 -- The first `active` coordinates (the leg being walked: 4 for the player and the next stop) are drawn bright, the
 -- rest faint; without `active` the whole path is bright. Dots are `spacing` pixels apart at a 1002px wide map.
+-- A path with gaps (other map levels, teleports) is drawn in pieces: path:Begin(), path:Add(pts, n, active) for
+-- each piece, path:Finish(). path:Dot(x, y) between them places one more dot (frame pixels from the top left) for
+-- the caller to size and color.
 function R.NewMapPath(parent, color, spacing)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints(parent)
@@ -316,32 +319,49 @@ function R.NewMapPath(parent, color, spacing)
 	local dots = R.Pool(frame, R.MEDIA .. "Dot", "ARTWORK")
 	local col = color or { 1, 0.82, 0.1 }
 	local path = { frame = frame }
-	local function Dots(screen, n, gap, size, c)
-		R.Sample(screen, n, gap, math.huge, function(x, y)
-			local t = dots:Get()
-			t:SetSize(size, size)
-			t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-			t:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
-		end)
+	local leg, later = {}, {}
+	local size, c
+	local function mark(x, y)
+		local t = dots:Get()
+		t:SetSize(size, size)
+		t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+		t:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
 	end
-	function path:Draw(pts, n, active)
+	function path:Begin()
+		dots:Begin()
+	end
+	function path:Add(pts, n, active)
 		local w, h = parent:GetWidth(), parent:GetHeight()
 		local gap = (spacing or 9) * w / 1002
 		local split = math.min(active or n, n)
-		local leg, later = {}, {}
+		local nLater = 0
 		for i = 1, n, 2 do
 			local x, y = pts[i] * w, pts[i + 1] * h
 			if i < split then
 				leg[i], leg[i + 1] = x, y
 			end
 			if i >= split - 1 then
-				later[#later + 1], later[#later + 2] = x, y
+				later[nLater + 1], later[nLater + 2] = x, y
+				nLater = nLater + 2
 			end
 		end
-		dots:Begin()
-		Dots(leg, split, gap, R.LEG_DOT, col)
-		Dots(later, #later, gap * R.LATER_SPACING, R.LATER_DOT, R.LATER_COLOR)
+		size, c = R.LEG_DOT, col
+		R.Sample(leg, split, gap, math.huge, mark)
+		size, c = R.LATER_DOT, R.LATER_COLOR
+		R.Sample(later, nLater, gap * R.LATER_SPACING, math.huge, mark)
+	end
+	function path:Dot(x, y)
+		local t = dots:Get()
+		t:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
+		return t
+	end
+	function path:Finish()
 		dots:Finish()
+	end
+	function path:Draw(pts, n, active)
+		self:Begin()
+		self:Add(pts, n, active)
+		self:Finish()
 	end
 	function path:Clear()
 		dots:Begin()
@@ -423,10 +443,14 @@ end
 
 -------------------------------------------------------------------------------- arrow
 
+-- How fast (radians a second) and how high (pixels) the arrow bobs in arrow:Here()
+R.BOB_SPEED, R.BOB_HEIGHT = 4, 10
+
 -- A movable arrow with a title and two lines under it. opts: name (global frame name), onClick(arrow) on
 -- left-click (not after a drag), onMenu(arrow) on right-click, onTooltip(tooltip) to fill its tooltip,
 -- position = saved { point, relPoint, x, y } or nil, onMoved(position).
--- arrow:Point(px, py, facing, x, y, arrived) turns it toward a world point; arrow:Idle() greys it out;
+-- arrow:Point(px, py, facing, x, y, arrived) turns it toward a world point; arrow:Here() points it down and bobs it,
+-- for a step done where the player stands (call it every frame); arrow:Idle() greys it out;
 -- arrow:SetText(title, sub, hint).
 function R.NewArrow(opts)
 	local arrow = CreateFrame("Button", opts.name, UIParent)
@@ -485,13 +509,32 @@ function R.NewArrow(opts)
 	end)
 	arrow:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+	local bobbing = false
+	local function Settle()
+		if bobbing then
+			bobbing = false
+			tex:ClearAllPoints()
+			tex:SetAllPoints()
+		end
+	end
 	function arrow:Point(px, py, facing, x, y, arrived)
+		Settle()
 		local rel, dist = R.Turn(px, py, facing, x, y)
 		R.SetRotation(tex, rel)
 		tex:SetVertexColor(R.ArrowColor(rel, arrived))
 		return dist
 	end
+	function arrow:Here()
+		bobbing = true
+		R.SetRotation(tex, pi)
+		tex:SetVertexColor(0.3, 1, 0.3)
+		local dy = abs(sin(GetTime() * R.BOB_SPEED)) * R.BOB_HEIGHT
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", arrow, "TOPLEFT", 0, dy)
+		tex:SetPoint("BOTTOMRIGHT", arrow, "BOTTOMRIGHT", 0, dy)
+	end
 	function arrow:Idle()
+		Settle()
 		R.SetRotation(tex, 0)
 		tex:SetVertexColor(0.5, 0.5, 0.5)
 	end

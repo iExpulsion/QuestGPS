@@ -180,7 +180,12 @@ local function Tick(_, elapsed)
         elseif px then
             local facing = GetPlayerFacing() or 0
             local dist = R.Distance(px, py, target.x, target.y)
-            arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
+            -- a teleport is cast where the player stands, so the arrow points down at them rather than anywhere
+            if target.stop and target.stop.cast then
+                arrow:Here()
+            else
+                arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
+            end
             local yards = dist >= 1000 and math.floor(dist / 100) * 100 or math.floor(dist)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
                 or target.left ~= shownLeft or target.stop ~= shownStop then
