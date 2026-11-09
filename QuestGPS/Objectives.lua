@@ -84,7 +84,8 @@ function O.Targets(qid)
         for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do
             local item = NS.Data.items[o[1]]
             local sources = ItemSources(item)
-            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], name = item and item[ITEM.NAME] or "?",
+            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
+                name = item and item[ITEM.NAME] or "?",
                 sources = sources, made = #sources == 0 and MadeFrom(item) or nil,
                 rewardedBy = item and item[ITEM.REWARDED_BY] }
         end

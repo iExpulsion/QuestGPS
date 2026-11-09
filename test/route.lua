@@ -341,3 +341,32 @@ local back = RV.Target(st, -8900, -150, 0)
 check("route back after unfocus", back.stop == camp)
 RT.Next, RT.active = next, false
 st.log[7], st.objectives[7], st.entries[7] = nil, nil, nil
+
+-- A quest the server hands in without taking it (The Super Egg-O-Matic in Tanaris) gets no pickup. Its Hippogryph
+-- Eggs are in Feralas: a Tanaris route leaves it out until an egg is in the bags, then turns it in
+local function Keys(key, x, y)
+    local out = {}
+    for _, s in ipairs(RT.Build(st, NS.Spawns.MapArea(key), key, x, y, { completionist = true })) do out[s.key] = s end
+    return out
+end
+local TANARIS, FERALAS = 162, 122
+local machine = NS.Spawns.Unpack(NS.Data.objects[142071][NS.OBJ.SPAWNS][1])
+local eggs = NS.Spawns.Unpack(NS.Data.objects[141931][NS.OBJ.SPAWNS][1])
+st.level, st.log, st.rewarded = 45, {}, {}
+NS.MapPins.Invalidate()
+local tanarisStops = Keys(TANARIS, machine[1], machine[2])
+check("hand-in: no pickup", tanarisStops.p2741 == nil)
+check("hand-in: no turn-in without an egg", tanarisStops.t2741 == nil)
+-- In Feralas the route gathers an egg, with no pickup first
+local feralasStops = Keys(FERALAS, eggs[1], eggs[2])
+local eggStop = feralasStops["o2741:1"]
+check("hand-in: egg stop", eggStop ~= nil and eggStop.after == nil and feralasStops.p2741 == nil)
+-- Looting an egg finishes that stop, and Tanaris's route turns it in at the Egg-O-Matic
+ITEM_COUNTS[8564] = 1
+check("egg held: stop done", eggStop and RT.IsDone(eggStop, st))
+tanarisStops = Keys(TANARIS, machine[1], machine[2])
+check("egg held: turn-in", tanarisStops.t2741 and tanarisStops.t2741.place == "Egg-O-Matic"
+    and tanarisStops["o2741:1"] == nil)
+ITEM_COUNTS[8564] = nil
+st.level = 1
+NS.MapPins.Invalidate()

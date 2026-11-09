@@ -162,7 +162,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             slots[t.slot] = true
         end
         local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
-        if not (line and line.done) then
+        if not (line and line.done) and not RT.Held(state, qid, t) then
             local pts = {}
             if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
                 pts[1], pts[2] = t.point[2], t.point[3]
@@ -303,20 +303,26 @@ local function Center(stops, keys, fallback)
     return n > 0 and { sx / n, sy / n } or fallback
 end
 
--- A quest the route picks up: its pickup, objectives and turn-in. Returns the turn-in key, if it's in the zone
--- and so are all its objectives.
+-- A quest the route picks up: its pickup, objectives and turn-in. A quest the server hands in straight away
+-- (auto-complete: never in the log, such as The Super Egg-O-Matic) has no pickup; its objectives come first.
+-- Returns the first stop's key, and the turn-in key if it's in the zone and so are all its objectives.
 local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
-    local pickup = PickupStop(stops, qid, area, state.events, px, py, after)
-    local turnIn
-    if pickup then
-        local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, { pickup })
-        local afterAll = { pickup }
+    local handIn = band(NS.Data.quests[qid][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
+    local pickup = not handIn and PickupStop(stops, qid, area, state.events, px, py, after) or nil
+    local first, turnIn
+    if pickup or handIn then
+        local start = pickup and { pickup } or after
+        local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, start)
+        local afterAll = {}
+        for _, k in ipairs(start or {}) do afterAll[#afterAll + 1] = k end
         for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
         if allPlaced then
-            turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), afterAll)
+            turnIn = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }),
+                #afterAll > 0 and afterAll or nil)
         end
+        first = pickup or objectives[1] or turnIn
     end
-    return pickup, turnIn
+    return first, turnIn
 end
 
 local function Repeatable(q)
@@ -414,6 +420,11 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
     return stops
 end
 
+-- An item objective of a quest not in the log whose items are already in the bags
+function RT.Held(state, qid, t)
+    return state.log[qid] == nil and t.item ~= nil and GetItemCount(t.item) >= t.count
+end
+
 -- Whether the character has done a stop
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
@@ -426,11 +437,13 @@ function RT.IsDone(stop, state)
         done = status == nil and state.rewarded[stop.qid] == true
     else
         done = status == STATUS.COMPLETE or (status == nil and state.rewarded[stop.qid] == true)
+        local i = stop.target
+        local targets = NS.Objectives.Targets(stop.qid)
         if not done and status == STATUS.INCOMPLETE then
-            local i = stop.target
-            local targets = NS.Objectives.Targets(stop.qid)
             local line = i and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
             done = line and line.done or false
+        elseif not done and i and targets[i] then
+            done = RT.Held(state, stop.qid, targets[i])
         end
     end
     return done
@@ -703,6 +716,16 @@ end
 
 NS.On("QGPS_STATE_CHANGED", function() RT.RefreshLabels(NS.Player.state) end)
 NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
+-- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
+NS.On("BAG_UPDATE", function()
+    local state = NS.Player.state
+    for _, stop in ipairs(RT.active and RT.route or {}) do
+        if stop.kind == "objective" and state.log[stop.qid] == nil and RT.IsDone(stop, state) then
+            RT.Soon()
+            break
+        end
+    end
+end)
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
 -- Taking off drops the flight from the route, landing plans the rest from where the flight ended
 NS.On("PLAYER_CONTROL_LOST", RT.Soon)

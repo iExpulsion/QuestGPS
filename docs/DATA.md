@@ -37,7 +37,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 32 | zones the quest is listed under in the Zone Quests window (AreaTable IDs with a zone map): its sort's area, up `AreaTable.dbc`'s parents to a zone with a map, or for a dungeon the zone its entrance is in (`Map.dbc`'s corpse point); for a sort that's a category, or none, the terrain zones of its givers' spawns (event spawns too), failing those its turn-ins' | `QuestSortID`, `creature`, `gameobject` |
 | 33 | objectives a script completes: `{{id, killed}}`, the creature (positive) or object (negative) whose script calls "area explored or event happened" for the quest (actions 15 and 26), killed 1 when it runs on the creature's death, else 0 (used or talked to, such as the Crystal Pylons' gossip). Their objective area is Blizzard's slot 16 | `smart_scripts` |
 
-QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete, 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept, 16384 no giver marker (set from `tools/overrides.py` for quests a script hands out).
+QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthly, 32 timed, 64 auto-complete (`Flags` 0x10000 or `QuestType` 0: handed in at the giver, never taken into the log, such as The Super Egg-O-Matic), 128 tracking (never shown in the log), 256 unavailable, 512 Dungeon Finder, 1024 explore or event, 2048 PvP, 4096 spell cast, 8192 auto-accept, 16384 no giver marker (set from `tools/overrides.py` for quests a script hands out).
 
 ## NPCs, Objects, Items and Triggers
 
