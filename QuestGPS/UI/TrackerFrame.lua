@@ -811,11 +811,6 @@ function TF.Refresh()
             chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
             chip:SetWidth(chipText:GetStringWidth() + 10)
             minimize.label:SetText(folded and "+" or "-")
-            -- the grip says it can be dragged, so it goes while the tracker is locked
-            Toggle(TF.grip, not s.locked)
-            title:ClearAllPoints()
-            title:SetPoint("LEFT", s.locked and TF.grip:GetParent() or TF.grip, s.locked and "LEFT" or "RIGHT",
-                s.locked and PAD or 6, 0)
             PaintIcon(routeButton)
             for i = #visible, 1, -1 do
                 visible[i] = nil
@@ -976,9 +971,6 @@ function TF.Build()
     bar:SetPoint("TOPRIGHT", -edge, -edge)
     bar:SetHeight(TITLE_H)
     S.Rule(bar, "BOTTOM")
-    local grip = S.Grip(bar)
-    grip:SetPoint("LEFT", PAD, 0)
-    TF.grip = grip
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function()
         if not Settings().locked then
@@ -991,7 +983,7 @@ function TF.Build()
         TF.Refresh()
     end)
     title = S.Text(bar, "normal", C.heading)
-    title:SetPoint("LEFT", grip, "RIGHT", 6, 0)
+    title:SetPoint("LEFT", PAD, 0)
     title:SetText("Quests")
     minimize = S.Button(bar, "-", "ghost", 20, function()
         Settings().minimized = not Settings().minimized
