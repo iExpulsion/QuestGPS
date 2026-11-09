@@ -89,9 +89,11 @@ st.objectives = { [COMPENDIUM] = { { text = "Compendium of the Fallen: 0/1", typ
 st.readAt = 502
 NS.Tracker.InvalidatePoints()
 local ek = NS.Tracker.Points(st, COMPENDIUM, 0)
-check("entrance point", #ek == 2 and NS.Route.Distance(ek[1], ek[2], 2892, -811) < 5, #ek)
+-- It's in the Library wing (its teleporter's inside point is the nearest), so the Library's own door
+check("entrance point", #ek == 2 and NS.Route.Distance(ek[1], ek[2], 2860, -825) < 5, #ek)
 check("not the turn-in", #NS.Tracker.Points(st, COMPENDIUM, 1) == 0)
--- The route through Tirisfal makes it an "Enter Scarlet Monastery" stop at the door
+-- The route through Tirisfal makes it an "Enter Scarlet Monastery - Library" stop at the door, which queues for
+-- the Library in the Dungeon Finder
 local TIRISFAL
 for id, a in pairs(NS.Data.maps) do
     if a[8] == "Tirisfal Glades" then TIRISFAL = id + 1 end
@@ -101,11 +103,24 @@ local door
 for _, s in ipairs(RT.Build(st, tirisfal, TIRISFAL, 2200, 0, {})) do
     if s.qid == COMPENDIUM and s.kind == "objective" then door = s end
 end
-check("enter stop", door and door.label == "Enter Scarlet Monastery" and door.note:find("Inside", 1, true) == 1,
-    door and door.label)
+check("enter stop", door and door.label == "Enter Scarlet Monastery - Library"
+    and door.note:find("Inside", 1, true) == 1 and door.wing and door.wing[1] == 165, door and door.label)
 -- And Tirisfal's map gets a marker on the door
 local marked = false
 for _, m in ipairs(O.Collect(st, tirisfal, TIRISFAL, {})) do
-    marked = marked or m.sources["Inside Scarlet Monastery"] ~= nil
+    marked = marked or m.sources["Inside Scarlet Monastery - Library"] ~= nil
 end
 check("door marker", marked)
+-- The quest knows its wing, and queuing for it clears the Dungeon Finder's picks, picks the Library and joins
+check("quest wing", NS.Travel.QuestWing(st, COMPENDIUM)[1] == 165)
+local calls = {}
+function ClearAllLFGDungeons() calls[#calls + 1] = "clear" end
+function SetLFGDungeon(id) calls[#calls + 1] = "set " .. id end
+function JoinLFG() calls[#calls + 1] = "join" end
+LFGLockList = {}
+NS.Travel.Queue(door.wing)
+check("queued", table.concat(calls, ",") == "clear,set 165,join", table.concat(calls, ","))
+-- A locked entry isn't queued for
+calls, LFGLockList = {}, { [165] = 1 }
+check("locked", NS.Travel.Queue(door.wing) == false and #calls == 0)
+LFGLockList = nil

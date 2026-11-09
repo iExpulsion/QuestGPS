@@ -129,6 +129,11 @@ function TF.MenuOptions(qid)
         end },
     }
     options[#options + 1] = TF.RouteOption(qid)
+    -- an objective inside a dungeon or raid: queue for it (its wing) in the Dungeon Finder
+    local wing = NS.Travel.QuestWing(NS.Player.state, qid)
+    if wing then
+        options[#options + 1] = { text = "Queue for " .. wing[2], action = function() NS.Travel.Queue(wing) end }
+    end
     local more = {
         { text = "Show on Map", action = function() TF.ShowOnMap(qid) end },
         { text = pinned and "Unpin" or "Pin", action = function()

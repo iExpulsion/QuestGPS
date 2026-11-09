@@ -194,6 +194,35 @@ NS.On("QGPS_DB_READY", function()
     NS.charDB.taxi = NS.charDB.taxi or {}
 end)
 
+------------------------------------------------------------------------ the Dungeon Finder
+
+-- Queues for one Dungeon Finder entry (a dungeon, or one wing of one), as the Dungeon Finder's own Find Group does
+-- for a single dungeon. Returns whether it queued: not while the Dungeon Finder says the entry is locked.
+function TR.Queue(wing)
+    local locked = LFGLockList and LFGLockList[wing[1]]
+    if locked then
+        NS.Print(("You can't queue for %s yet."):format(wing[2]))
+    else
+        ClearAllLFGDungeons()
+        SetLFGDungeon(wing[1])
+        JoinLFG()
+    end
+    return not locked
+end
+
+-- The Dungeon Finder entry for the instance a quest's next unfinished objective is inside, or nil
+function TR.QuestWing(state, qid)
+    local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
+    local wing
+    for i, t in ipairs(targets) do
+        local line = NS.Objectives.Line(state, qid, targets, i)
+        for _, s in ipairs(not (line and line.done) and NS.Objectives.Sources(t) or NONE) do
+            wing = wing or NS.Spawns.InstanceWing(s[1], s[2])
+        end
+    end
+    return wing
+end
+
 ------------------------------------------------------------------------ the flight map
 
 -- The flight master's map rings the flight the route takes next: a pulsing gold ring on its destination's button,

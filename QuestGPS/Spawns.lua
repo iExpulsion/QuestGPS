@@ -85,8 +85,25 @@ end
 -- The continents' map IDs, where spawns are placed as they are; anywhere else is inside an instance
 S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = true }
 
+-- The wing of instance map `m` that a spawn there is in: the Dungeon Finder entry { id, name, inside x, inside y,
+-- door map, door x, door y } whose inside point is nearest the spawn (the only one for most instances), or nil
+function S.WingOf(m, packed)
+    local wings = NS.Data.wings and NS.Data.wings[m]
+    local pts = wings and packed and S.Unpack(packed) or {}
+    local best, wing = nil, wings and wings[1]
+    for _, w in ipairs(#pts > 0 and wings or {}) do
+        local dx, dy = w[3] - pts[1], w[4] - pts[2]
+        local d = dx * dx + dy * dy
+        if not best or d < best then
+            best, wing = d, w
+        end
+    end
+    return wing
+end
+
 -- For an NPC or object found only inside dungeons or raids, their entrances on continent `map`: x, y added to
--- `out`. Returns the first instance's name, or nil when there's none to add.
+-- `out`, the door of the wing it's in where the instance has several. Returns the first one's name and its
+-- Dungeon Finder entry, or nil when there's none to add.
 function S.AddEntrances(out, gkind, id, map)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
@@ -94,15 +111,43 @@ function S.AddEntrances(out, gkind, id, map)
     for m in pairs(spawns) do
         outside = outside or S.CONTINENTS[m] == true
     end
-    local name
-    for m in pairs(outside and {} or spawns) do
+    local name, wingOf
+    for m, packed in pairs(outside and {} or spawns) do
         local inst = NS.Data.instances and NS.Data.instances[m]
-        if inst and inst[1] == map then
-            out[#out + 1], out[#out + 2] = inst[2], inst[3]
-            name = name or inst[4]
+        local wing = S.WingOf(m, packed)
+        local dm, dx, dy, dn = inst and inst[1], inst and inst[2], inst and inst[3], inst and inst[4]
+        if wing then
+            dm, dx, dy, dn = wing[5], wing[6], wing[7], wing[2]
+        end
+        if dm == map then
+            out[#out + 1], out[#out + 2] = dx, dy
+            name, wingOf = name or dn, wingOf or wing
         end
     end
-    return name
+    return name, wingOf
+end
+
+-- The Dungeon Finder entry for the wing an NPC or object found only inside an instance is in, or nil
+function S.InstanceWing(gkind, id)
+    local doors = {}
+    local wing
+    for _, map in ipairs({ 0, 1, 530, 571 }) do
+        local _, w = S.AddEntrances(doors, gkind, id, map)
+        wing = wing or w
+    end
+    return wing
+end
+
+-- The Dungeon Finder entry whose door is at world point (x, y) on continent `map`, or nil
+function S.WingAt(map, x, y)
+    for _, wings in pairs(NS.Data.wings or {}) do
+        for _, w in ipairs(wings) do
+            if w[5] == map and math.abs(w[6] - x) < 1 and math.abs(w[7] - y) < 1 then
+                return w
+            end
+        end
+    end
+    return nil
 end
 
 -- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC).

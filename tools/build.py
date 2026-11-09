@@ -33,6 +33,8 @@ UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
 SPELL_CREATE_ITEM = {24, 157}
 ITEM_SPELL_ON_USE = 0
 GO_SPELL_FOCUS = 8
+# LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
+LFG_HOLIDAY = 4
 # Continents with flight paths, how far a node's flight master may stand from it (yards), and taxi speed
 # (yards per second) for turning a path's length into flight time
 TAXI_MAPS = {0, 1, 530, 571}
@@ -508,6 +510,28 @@ def main():
                      for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "".join(map_fmt))
                      if r[1] in (1, 2) and r[3] in areas.MAPS and (r[4] or r[5])}
     report.append("instances with an entrance: %d" % len(out_instances))
+    # Each instance's Dungeon Finder entries, its wings where it has several (Scarlet Monastery's four): the entry's
+    # ID and name (LFGDungeons.dbc, normal dungeons and raids, no holiday ones), where its teleporter puts you
+    # inside (areatrigger_teleport, matched by name) and where that teleporter stands outside (AreaTrigger.dbc), else
+    # the instance's own entrance. An objective inside is in the wing whose inside point is nearest it.
+    lfg_fmt = ["x"] * 49
+    for i, c in ((0, "i"), (1, "s"), (23, "i"), (24, "i"), (25, "i"), (26, "i")):
+        lfg_fmt[i] = c
+    entries = [r for r in dbc.load(os.path.join(a.dbc, "LFGDungeons.dbc"), "".join(lfg_fmt))
+               if r[2] in out_instances and r[3] == 0 and not r[4] & LFG_HOLIDAY and r[5] in (1, 2)]
+    trigger_at = {r[0]: r for r in at}
+    teleports, tpc = T("areatrigger_teleport")
+    by_map = collections.Counter(r[2] for r in entries)
+    out_wings = collections.defaultdict(list)
+    for lid, name, m, _, _, _ in entries:
+        tps = [t for t in teleports if t[tpc["target_map"]] == m
+               and (t[tpc["Name"]].split(" (")[0] == name or by_map[m] == 1)]
+        tp = tps[0] if tps else None
+        door = trigger_at.get(tp[tpc["ID"]]) if tp else None
+        outside = (door[1], door[2], door[3]) if door and door[1] in areas.MAPS else tuple(out_instances[m][:3])
+        inside = (round(tp[tpc["target_position_x"]]), round(tp[tpc["target_position_y"]])) if tp else (0, 0)
+        out_wings[m].append([lid, name, inside[0], inside[1], outside[0], round(outside[1]), round(outside[2])])
+    report.append("dungeon finder entries: %d, in %d instances" % (len(entries), len(out_wings)))
 
     # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events
     # they run. Several events can share a holiday as stages (Darkmoon Faire Building, then the Faire):
@@ -562,7 +586,7 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
-                                "floors": out_floors, "instances": out_instances})
+                                "floors": out_floors, "instances": out_instances, "wings": dict(out_wings)})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

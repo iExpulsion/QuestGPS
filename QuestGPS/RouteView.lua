@@ -314,6 +314,8 @@ NS.On("PLAYER_LOGIN", function()
             if stop and stop.cast then
                 stop.cast()
                 RT.Soon(15, true)
+            elseif stop and stop.wing then
+                NS.Travel.Queue(stop.wing)
             end
         end,
         onMenu = function()
@@ -330,6 +332,8 @@ NS.On("PLAYER_LOGIN", function()
             tip:AddLine(NS.Window.Title())
             if target and target.stop and target.stop.cast then
                 tip:AddLine("Click: Cast It", unpack(hint))
+            elseif target and target.stop and target.stop.wing then
+                tip:AddLine("Click: Queue for " .. target.stop.wing[2], unpack(hint))
             end
             tip:AddLine(RT.active and "Right-Click: Skip This Stop" or "Right-Click: Stop Pointing Here", unpack(hint))
             if not NS.db.tracker.locked then
