@@ -150,6 +150,8 @@ function RV.ShowShortcut(s)
     shownShortcut = s
     if s then
         shortcutButton.icon:SetTexture(s.icon or "Interface\\Icons\\Spell_Arcane_TeleportMoonglade")
+        -- a child sits a level above its parent, enough to show over a windowed world map the arrow stays under
+        shortcutButton:SetFrameLevel(arrow:GetFrameLevel())
         shortcutButton:Show()
     else
         shortcutButton:Hide()
