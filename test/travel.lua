@@ -267,3 +267,24 @@ NS.Fire("QGPS_FOCUS_CHANGED")
 RV.Target(st, ifx, ify, 0, KEY)
 check("no shortcut unfocused", RV.Shortcut() == nil)
 table.remove(TR.shortcutHooks)
+
+-- Riding into another zone is reckoned longer than riding within one: from Waterspring Field (61.9, 35.6) in
+-- Tanaris, with its Un'Goro Soil done, Bungle in the Jungle's Gorishi Scent Gland comes from southern Un'Goro's
+-- hive, across the crater wall. Straight over the wall riding looks a few seconds quicker; going around it, a Horde
+-- rider with instant flights flies from Gadgetzan to Marshal's Refuge
+local TANARIS_KEY, UNGORO_KEY = 162, 202
+local wfx, wfy = NS.Position.ToWorld(NS.Spawns.MapArea(TANARIS_KEY), 0.619, 0.356)
+st.log, st.readAt = { [4496] = S.INCOMPLETE }, 404
+st.objectives = { [4496] = { { text = "Gorishi Scent Gland: 0/1", type = "item", done = false },
+    { text = "Un'Goro Soil: 25/25", type = "item", done = true } } }
+local hiveZone, _, gx, gy = RT.QuestZone(st, 4496, 1, wfx, wfy)
+check("hive in un'goro", hiveZone == UNGORO_KEY, hiveZone)
+TR.AddFlightTime(function() return 0 end)
+local within = Opts(1, TR.RideSpeed(80), horde)
+check("straight line rides", TR.Plan(1, wfx, wfy, 1, gx, gy, within) == nil)
+local across = Opts(1, TR.RideSpeed(80), horde)
+across.across = true
+local crater = TR.Plan(1, wfx, wfy, 1, gx, gy, across)
+check("across the crater flies", crater and crater.kind == "flight" and crater.from == 40 and crater.to == 79,
+    crater and crater.to)
+table.remove(TR.flightTimeHooks)

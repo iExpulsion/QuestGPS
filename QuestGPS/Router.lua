@@ -495,12 +495,12 @@ end
 
 -- The way to (tx, ty on continent tmap) when riding isn't quickest: a "travel" stop, with where it lands (landX,
 -- landY, landMap). A flight's stop is at the flight master and done once in the air; a teleport's is cast where
--- the player stands, by clicking the arrow (stop.cast). Nil in flight.
-function RT.TravelStop(state, map, x, y, tmap, tx, ty)
+-- the player stands, by clicking the arrow (stop.cast). Nil in flight. `across`: the target is in another zone.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across)
     local TR = NS.Travel
     local plan = UnitOnTaxi("player") ~= 1 and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
-        known = NS.charDB.taxi }) or nil
+        known = NS.charDB.taxi, across = across }) or nil
     local stop
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
@@ -529,7 +529,7 @@ function RT.Update(force)
         end
         mapKey = mapKey or RT.zoneKey or playerKey
         local area = mapKey and NS.Spawns.MapArea(mapKey)
-        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty)
+        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey)
         -- the stops are ordered from where the trip lands
         local ox, oy, omap = x, y, map
         if travel then

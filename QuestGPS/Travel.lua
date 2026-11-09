@@ -14,6 +14,9 @@ NS.Travel = TR
 TR.FLIGHT_OVERHEAD = 20
 -- How much longer riding is than the straight line, going around cliffs and along roads
 TR.RIDE_DETOUR = 1.3
+-- The same for riding straight into another zone, which has to find a pass between them: Tanaris to Un'Goro
+-- Crater's Gorishi hives goes around the crater wall the straight line runs over
+TR.RIDE_ACROSS = 1.8
 -- Seconds a teleport has to save over riding or flying before a route asks you to stop and cast it
 TR.TELEPORT_SAVING = 30
 local MAP, X, Y, NAME, SIDE = 1, 2, 3, 4, 5
@@ -191,10 +194,12 @@ end
 
 -- The quickest way from (px, py) on continent `map` to (tx, ty) on continent `tmap` that isn't riding all the way:
 -- a flight (`flights` on, same continent) or a teleport the server modules offer, whichever beats riding.
+-- With opts.across (the target is in another zone) riding straight there is reckoned at TR.RIDE_ACROSS.
 -- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
 function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local ride = TR.RIDE_DETOUR / opts.speed
-    local best = map == tmap and R.Distance(px, py, tx, ty) * ride or math.huge
+    local direct = (opts.across and TR.RIDE_ACROSS or TR.RIDE_DETOUR) / opts.speed
+    local best = map == tmap and R.Distance(px, py, tx, ty) * direct or math.huge
     local plan = map == tmap and opts.flights
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
     best = plan and plan.seconds or best

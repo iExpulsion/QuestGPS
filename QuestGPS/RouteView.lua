@@ -54,12 +54,12 @@ end
 -- was last worked out, as after a warp), not on every look.
 RV.TRAVEL_RECHECK = 100
 local focusTravel, travelStale, travelX, travelY
-function RV.FocusTravel(state, x, y, map)
+function RV.FocusTravel(state, x, y, map, playerKey)
     local qid = NS.Tracker.focus
     local stop
     if qid and x then
-        local _, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
-        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty) or nil
+        local zoneKey, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
+        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, zoneKey ~= playerKey) or nil
     end
     return stop
 end
@@ -78,7 +78,7 @@ end
 local function TravelFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
         travelStale, travelX, travelY = false, x, y
-        focusTravel = RV.FocusTravel(state, x, y, map)
+        focusTravel = RV.FocusTravel(state, x, y, map, playerKey)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
     return NS.Tracker.focus and focusTravel or nil
