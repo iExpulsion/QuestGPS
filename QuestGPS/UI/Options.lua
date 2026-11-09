@@ -10,7 +10,7 @@ local C = S.colors
 local O = {}
 NS.Options = O
 
-local W, H, TITLE_H, NAV_W, NAV_H, GROUP_H = 640, 480, 30, 150, 26, 22
+local W, H, NAV_W, NAV_H = 640, 480, 150, 26
 local ROW_H, PLAIN_H, SECTION_H, GRID_H, CONTROL_W, INDENT = 40, 30, 30, 24, 200, 16
 -- a page's width inside its padding and scroll bar, less a few pixels: the scroll frame clips at its edge, and a
 -- check box's outline reaches just past its bounds
@@ -421,7 +421,7 @@ O.PAGES = {
             Check("Snap to Screen Pixels",
                 "Scales QuestGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
                 General, "pixelScale", function() NS.SetPixelScale(NS.db.pixelScale) end),
-            Button("Options Window Position", "Reset", "Puts this window back at its default place.",
+            Button("Window Positions", "Reset", "Puts the Options and Zone Quests windows back at their default place.",
                 function() O.ResetPosition() end),
             Section("Reset"),
             Button("Every Setting", "Reset All", "Puts every QuestGPS setting, on every page, back to its default.",
@@ -641,21 +641,15 @@ end
 
 ------------------------------------------------------------------------ the window
 
-local function SavePosition()
-    local point, _, relPoint, x, y = frame:GetPoint(1)
-    NS.db.optionsPoint = { point, relPoint, x, y }
-end
-
 -- The sidebar: pages under their group's heading, in GROUP_ORDER, a page without a group under Other
 local function BuildNav(side)
     local inset = 1 + S.metrics.navInset
     local y = -S.GAP
     frame.nav = {}
-    for _, group in ipairs(GROUP_ORDER) do
-        local heading = S.Text(side, "small", C.muted)
-        heading:SetPoint("TOPLEFT", inset + 8, y - 6)
-        heading:SetText(group)
-        y = y - GROUP_H
+    for i, group in ipairs(GROUP_ORDER) do
+        y = y - (i > 1 and S.GAP or 0)
+        S.SectionHeading(side, group, inset + S.PAD - 1, y - 4)
+        y = y - NS.Window.SECTION_H
         for _, def in ipairs(O.PAGES) do
             if (def.group or "Other") == group then
                 local b = CreateFrame("Button", nil, side)
@@ -669,76 +663,16 @@ local function BuildNav(side)
                 y = y - NAV_H
             end
         end
-        y = y - S.GAP
     end
 end
 
 local function Create()
-    S.RefreshFonts()
-    local edge = S.metrics.edge
-    local f = CreateFrame("Frame", "QuestGPSOptions", UIParent)
+    local f = NS.Window.New({ name = "QuestGPSOptions", subtitle = "Options", width = W, height = H,
+        positionKey = "optionsPoint", sidebar = true })
     frame = f
     O.frame = f
-    f:SetSize(W + 2 * edge, H + 2 * edge)
-    f:SetFrameStrata("MEDIUM")
-    f:SetToplevel(true)
-    f:EnableMouse(true)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    NS.PixelScale(f)
-    local p = NS.db.optionsPoint
-    if p then
-        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-    else
-        S.PlaceWindow(f)
-    end
-    NS.SnapPosition(f)
-    S.Frame(f, "window")
-    tinsert(UISpecialFrames, "QuestGPSOptions")
-    f:Hide()
-
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetPoint("TOPLEFT", edge, -edge)
-    bar:SetPoint("TOPRIGHT", -edge, -edge)
-    bar:SetHeight(TITLE_H)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    bar:SetScript("OnDragStart", function()
-        S.Dismiss()
-        f:StartMoving()
-    end)
-    bar:SetScript("OnDragStop", function()
-        f:StopMovingOrSizing()
-        NS.SnapPosition(f)
-        SavePosition()
-    end)
-    S.Rule(bar, "BOTTOM")
-    local title = S.Text(bar, "normal")
-    title:SetPoint("LEFT", S.PAD, 0)
-    title:SetText("Quest" .. S.Hex(C.accent, "GPS") .. " Options")
-    local version = S.Text(bar, "small", C.muted)
-    version:SetPoint("LEFT", title, "RIGHT", S.GAP, 0)
-    version:SetText("v" .. (NS.version or ""))
-    local close = S.Button(bar, "Close", "ghost", 56, function() f:Hide() end)
-    close:SetPoint("RIGHT", -(TITLE_H - S.CONTROL_H) / 2, 0)
-
-    local side = CreateFrame("Frame", nil, f)
-    side:SetPoint("TOPLEFT", edge, -edge - TITLE_H)
-    side:SetPoint("BOTTOMLEFT", edge, edge)
-    side:SetWidth(NAV_W)
-    S.Sidebar(side)
-    BuildNav(side)
-
-    f.main = CreateFrame("Frame", nil, f)
-    f.main:SetPoint("TOPLEFT", edge + NAV_W, -edge - TITLE_H)
-    f.main:SetPoint("BOTTOMRIGHT", -edge, edge)
+    BuildNav(f.side)
     f.pages = {}
-    f:SetScript("OnShow", function() PlaySound("igCharacterInfoOpen") end)
-    f:SetScript("OnHide", function()
-        PlaySound("igCharacterInfoClose")
-        S.Dismiss()
-        f:StopMovingOrSizing()
-    end)
     return f
 end
 
@@ -779,13 +713,9 @@ end
 
 O.ResetPage = ResetPage
 
--- Back at the default spot every window of the style kit opens at, and forgets the saved one
+-- QuestGPS's windows back at the default spot every window of the style kit opens at, forgetting the saved ones
 function O.ResetPosition()
-    NS.db.optionsPoint = nil
-    if frame then
-        S.PlaceWindow(frame)
-        NS.SnapPosition(frame)
-    end
+    NS.Window.ResetPositions()
 end
 
 -- Every page's settings back to their defaults, and the tracker and arrow back in place

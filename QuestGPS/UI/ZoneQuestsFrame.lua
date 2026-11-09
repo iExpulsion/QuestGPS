@@ -1,8 +1,8 @@
 local _, NS = ...
 
--- The Zone Quests window: every quest of a zone (NS.ZoneQuests), in a sidebar of groups (In Progress, Available,
--- Repeatable, Upcoming, Unavailable, Completed) beside a sortable table of the chosen group's quests. Pick another
--- zone with the continent and zone menus on its title bar.
+-- The Zone Quests window: every quest of a zone (NS.ZoneQuests). A search box and the continent and zone pickers
+-- along the top; a rail of groups (All, In Progress, Available, Repeatable, Upcoming, Unavailable, Completed) with
+-- their counts beside a sortable table of the chosen group's quests; a status line and the click hint below.
 
 local S = NS.Style
 local C = S.colors
@@ -12,14 +12,30 @@ local ZQ = NS.ZoneQuests
 local ZF = {}
 NS.ZoneQuestsFrame = ZF
 
-local W, H, TITLE_H, NAV_W, NAV_H = 600, 440, 30, 150, 26
+local W, H, RAIL_W = 760, 460, 170
+local SEARCH_DELAY = 0.15
+local ALL = "all"
 local CONTINENTS = {
     { value = 1, text = "Kalimdor" }, { value = 0, text = "Eastern Kingdoms" },
     { value = 530, text = "Outland" }, { value = 571, text = "Northrend" },
 }
+-- What each group's list says when it's empty
+local EMPTY = {
+    all = "No Quests Here", progress = "No Quests in Progress", available = "Nothing Available Here",
+    repeatable = "No Repeatable Quests", upcoming = "No Upcoming Quests", unavailable = "Nothing Unavailable",
+    completed = "None Completed Yet",
+}
+-- The status column's heading for a group, and no column where there's nothing to say
+local NOTE_LABEL = { all = "Status", upcoming = "Opens At", unavailable = "Why" }
+
+ZF.defaults = { group = "available", sortKey = "level", sortDesc = false }
 
 local frame
-local shownMap, shownZone, shownGroup
+local shownMap, shownZone
+
+local function Settings()
+    return NS.db.zoneQuests
+end
 
 local function ContinentName(map)
     for _, c in ipairs(CONTINENTS) do
@@ -36,7 +52,7 @@ local function ZoneName(map, zone)
             return z.name
         end
     end
-    return ""
+    return "Pick a Zone"
 end
 
 -- The world map turned to a zone, by its AreaTable ID
@@ -58,18 +74,18 @@ local function Tooltip(tip, item)
     local q = NS.Data.quests[item.id]
     tip:AddLine(item.name, item.color[1], item.color[2], item.color[3])
     tip:AddLine(q[Q.LEVEL] == -1 and ("Scales to your level, from level %d"):format(q[Q.MIN_LEVEL] or 0)
-        or ("Level %d, from level %d"):format(q[Q.LEVEL] or 0, q[Q.MIN_LEVEL] or 0), 1, 1, 1)
+        or ("Level %d, from level %d"):format(q[Q.LEVEL] or 0, q[Q.MIN_LEVEL] or 0), unpack(C.text))
     for _, npc in ipairs(q[Q.START_NPCS] or {}) do
         local rec = NS.Data.npcs[npc]
         if rec then
-            tip:AddLine("Given by " .. rec[1], 0.8, 0.8, 0.8)
+            tip:AddLine("Given by " .. rec[1], unpack(C.muted))
         end
     end
     local _, reason = NS.Availability.CanTake(NS.Player.state, item.id)
     if item.group == "unavailable" and reason then
-        tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", 1, 0.5, 0.4, true)
+        tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
     end
-    tip:AddLine("Click to show the zone's map.", 0.6, 0.6, 0.6)
+    tip:AddLine("Click: Show on Map", unpack(C.heading))
 end
 
 local function Cell(item, key)
@@ -85,14 +101,14 @@ local function Cell(item, key)
 end
 
 -- Sorted by the table's column, then by level and name
-local sortKey, sortDesc = "level", false
 local function Sort(items)
+    local key, desc = Settings().sortKey, Settings().sortDesc
     table.sort(items, function(a, b)
-        local x, y = a[sortKey], b[sortKey]
+        local x, y = a[key], b[key]
         local lt
         if x ~= y then
             lt = x < y
-            if sortDesc then lt = not lt end
+            if desc then lt = not lt end
         else
             lt = a.level ~= b.level and a.level < b.level or (a.level == b.level and a.name < b.name)
         end
@@ -100,50 +116,70 @@ local function Sort(items)
     end)
 end
 
--- The status column names what it shows for the group, and goes when there's nothing to show
-local NOTE_LABEL = { upcoming = "Opens At", unavailable = "Why" }
-
--- Draws the shown zone: the groups' counts in the sidebar and the chosen group's quests in the table
-function ZF.Refresh()
-    if frame and frame:IsShown() and shownZone then
-        local state = NS.Player.state
-        local groups = ZQ.ForZone(state, shownZone)
-        for _, b in ipairs(frame.nav) do
-            b.label:SetText(("%s  %s"):format(b.title, S.Hex(C.muted, #groups[b.key])))
-            b:SetSelected(b.key == shownGroup)
-        end
-        local items = {}
-        for _, id in ipairs(groups[shownGroup] or {}) do
-            local q = NS.Data.quests[id]
-            -- a level of -1 scales to whoever takes it: "Any", sorted first, with no difficulty color
-            local scales = (q[Q.LEVEL] or 0) < 0
-            local level = scales and 0 or (q[Q.LEVEL] or 0)
-            local d = GetQuestDifficultyColor(level)
-            items[#items + 1] = { id = id, group = shownGroup, level = level, levelText = scales and "Any" or level,
-                name = q[Q.NAME], note = ZQ.Note(state, id, shownGroup),
-                color = scales and C.text or { d.r, d.g, d.b } }
-        end
-        Sort(items)
-        frame.table:SetColumnShown("note", NOTE_LABEL[shownGroup] ~= nil)
-        frame.table:SetColumnLabel("note", NOTE_LABEL[shownGroup] or "")
-        frame.table:SetItems(items, "No quests here.", true)
-        frame.zoneMenu:SetText(ZoneName(shownMap, shownZone))
-        frame.continentMenu:SetText(ContinentName(shownMap))
-    end
+local function Item(state, id, group)
+    local q = NS.Data.quests[id]
+    -- a level of -1 scales to whoever takes it: "Any", sorted first, with no difficulty color
+    local scales = (q[Q.LEVEL] or 0) < 0
+    local level = scales and 0 or (q[Q.LEVEL] or 0)
+    local d = GetQuestDifficultyColor(level)
+    return { id = id, group = group, level = level, levelText = scales and "Any" or level, name = q[Q.NAME],
+        note = ZQ.Note(state, id, group), color = scales and C.text or { d.r, d.g, d.b } }
 end
 
-local function ZoneOptions(map)
-    local options = {}
-    for _, z in ipairs(ZQ.Zones(map)) do
-        options[#options + 1] = { value = z.zone, text = z.name }
+-- Draws the shown zone: the rail's counts, the chosen group's quests (every group under its heading for All),
+-- the pickers and the status line
+function ZF.Refresh(keepScroll)
+    if frame and frame:IsShown() and shownZone then
+        local state, s = NS.Player.state, Settings()
+        local query = (frame.search:GetText() or ""):lower()
+        local groups = ZQ.ForZone(state, shownZone)
+        local lists, counts, total = {}, { [ALL] = 0 }, 0
+        for _, g in ipairs(ZQ.GROUPS) do
+            local list = {}
+            for _, id in ipairs(groups[g.key]) do
+                local item = Item(state, id, g.key)
+                if query == "" or item.name:lower():find(query, 1, true) then
+                    list[#list + 1] = item
+                end
+            end
+            Sort(list)
+            lists[g.key], counts[g.key] = list, #list
+            counts[ALL], total = counts[ALL] + #list, total + #groups[g.key]
+        end
+        local rail = { { key = ALL, label = "All" } }
+        for _, g in ipairs(ZQ.GROUPS) do
+            rail[#rail + 1] = { key = g.key, label = g.title }
+        end
+        for _, entry in ipairs(rail) do
+            entry.count = counts[entry.key]
+        end
+        frame.rail:SetItems(rail, nil, true)
+
+        local items = lists[s.group]
+        if s.group == ALL then
+            items = {}
+            for _, g in ipairs(ZQ.GROUPS) do
+                if #lists[g.key] > 0 then
+                    items[#items + 1] = { header = g.title }
+                    for _, item in ipairs(lists[g.key]) do
+                        items[#items + 1] = item
+                    end
+                end
+            end
+        end
+        frame.table:SetColumnShown("note", NOTE_LABEL[s.group] ~= nil)
+        frame.table:SetColumnLabel("note", NOTE_LABEL[s.group] or "")
+        frame.table:SetItems(items, query ~= "" and "No Quests Match" or EMPTY[s.group], keepScroll)
+        frame.zonePicker:SetText(ZoneName(shownMap, shownZone))
+        frame.continentMenu:SetText(ContinentName(shownMap))
+        frame.status:SetText(("%s  " .. S.Hex(C.muted, "|  %d in Progress  |  %d Completed")):format(
+            S.Count(total, "Quest"), #groups.progress, #groups.completed))
     end
-    return options
 end
 
 -- Shows a zone (its AreaTable ID) on continent `map`
 function ZF.SetZone(map, zone)
     shownMap, shownZone = map, zone
-    frame.zoneMenu:SetOptions(ZoneOptions(map))
     ZF.Refresh()
 end
 
@@ -152,119 +188,102 @@ local function SetContinent(map)
     ZF.SetZone(map, zones[1] and zones[1].zone)
 end
 
+local function ZoneSpec()
+    local items = {}
+    for _, z in ipairs(ZQ.Zones(shownMap)) do
+        items[#items + 1] = { value = z.zone, text = z.name }
+    end
+    return { items = items, placeholder = "Search Zones", emptyText = "No Zones Match",
+        isSelected = function(zone) return zone == shownZone end,
+        onPick = function(zone) ZF.SetZone(shownMap, zone) end }
+end
+
 local function Create()
-    S.RefreshFonts()
-    local edge = S.metrics.edge
-    local f = CreateFrame("Frame", "QuestGPSZoneQuests", UIParent)
+    local f = NS.Window.New({ name = "QuestGPSZoneQuests", subtitle = "Zone Quests", width = W, height = H,
+        positionKey = "zoneQuestsPoint" })
     frame = f
     ZF.frame = f
-    f:SetSize(W + 2 * edge, H + 2 * edge)
-    f:SetFrameStrata("MEDIUM")
-    f:SetToplevel(true)
-    f:EnableMouse(true)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    NS.PixelScale(f)
-    local p = NS.db.zoneQuestsPoint
-    if p then
-        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-    else
-        S.PlaceWindow(f)
-    end
-    NS.SnapPosition(f)
-    S.Frame(f, "window")
-    tinsert(UISpecialFrames, "QuestGPSZoneQuests")
-    f:Hide()
+    local main = f.main
+    local width, height = W, H - NS.Window.TITLE_H
 
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetPoint("TOPLEFT", edge, -edge)
-    bar:SetPoint("TOPRIGHT", -edge, -edge)
-    bar:SetHeight(TITLE_H)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    bar:SetScript("OnDragStart", function()
-        S.Dismiss()
-        f:StartMoving()
+    f.search = S.Input(main, "QuestGPSZoneQuestsSearch", 220, "Search Quests", 60)
+    f.search:SetPoint("TOPLEFT", S.PAD, -S.PAD)
+    f.search:HookScript("OnTextChanged", function(_, user)
+        if user then
+            f.pending = GetTime() + SEARCH_DELAY
+            f.waiter:Show()
+        end
     end)
-    bar:SetScript("OnDragStop", function()
-        f:StopMovingOrSizing()
-        NS.SnapPosition(f)
-        local point, _, relPoint, x, y = f:GetPoint(1)
-        NS.db.zoneQuestsPoint = { point, relPoint, x, y }
+    f.search:SetScript("OnEnterPressed", f.search.ClearFocus)
+    -- the search waits for typing to pause; the waiter only runs while a search is pending
+    f.waiter = CreateFrame("Frame", nil, main)
+    f.waiter:Hide()
+    f.waiter:SetScript("OnUpdate", function(self)
+        if GetTime() >= f.pending then
+            self:Hide()
+            ZF.Refresh()
+        end
     end)
-    S.Rule(bar, "BOTTOM")
-    local title = S.Text(bar, "normal")
-    title:SetPoint("LEFT", S.PAD, 0)
-    title:SetText("Zone Quests")
-    local close = S.Button(bar, "Close", "ghost", 56, function() f:Hide() end)
-    close:SetPoint("RIGHT", -(TITLE_H - S.CONTROL_H) / 2, 0)
-    f.zoneMenu = S.Dropdown(bar, 170, function(zone) ZF.SetZone(shownMap, zone) end)
-    f.zoneMenu:SetPoint("RIGHT", close, "LEFT", -S.GAP, 0)
-    f.continentMenu = S.Dropdown(bar, 140, SetContinent)
-    f.continentMenu:SetPoint("RIGHT", f.zoneMenu, "LEFT", -S.GAP, 0)
+    f.zonePicker = S.PickerButton(main, 180, ZoneSpec)
+    f.zonePicker:SetPoint("TOPRIGHT", -S.PAD, -S.PAD)
+    f.continentMenu = S.Dropdown(main, 140, SetContinent)
+    f.continentMenu:SetPoint("RIGHT", f.zonePicker, "LEFT", -S.GAP, 0)
     f.continentMenu:SetOptions(CONTINENTS)
 
-    local side = CreateFrame("Frame", nil, f)
-    side:SetPoint("TOPLEFT", edge, -edge - TITLE_H)
-    side:SetPoint("BOTTOMLEFT", edge, edge)
-    side:SetWidth(NAV_W)
-    S.Sidebar(side)
-    f.nav = {}
-    local inset = 1 + S.metrics.navInset
-    for i, g in ipairs(ZQ.GROUPS) do
-        local b = CreateFrame("Button", nil, side)
-        b:SetHeight(NAV_H)
-        b:SetPoint("TOPLEFT", inset, -S.GAP - (i - 1) * NAV_H)
-        b:SetPoint("TOPRIGHT", -inset, -S.GAP - (i - 1) * NAV_H)
-        S.NavEntry(b, g.title)
-        b.label:SetPoint("LEFT", 10, 0)
-        b.key, b.title = g.key, g.title
-        b:SetScript("OnClick", function()
-            shownGroup = g.key
-            ZF.Refresh()
-        end)
-        f.nav[i] = b
-    end
-
-    local main = CreateFrame("Frame", nil, f)
-    main:SetPoint("TOPLEFT", edge + NAV_W, -edge - TITLE_H)
-    main:SetPoint("BOTTOMRIGHT", -edge, edge)
-    f.table = S.Table.New(main, "QuestGPSZoneQuestsTable", W - NAV_W - 2 * S.PAD, H - TITLE_H - 2 * S.PAD, {
-        columns = {
-            { key = "level", label = "Level", width = 44, justify = "RIGHT" },
-            { key = "name", label = "Quest", width = 200, stretch = true },
-            { key = "note", label = "", width = 190, justify = "RIGHT" },
-        },
-        cell = Cell,
-        tooltip = Tooltip,
-        onClick = function() ShowZoneMap(shownZone) end,
-        onSort = function(key, desc)
-            sortKey, sortDesc = key, desc
+    local top = -S.PAD - S.CONTROL_H - S.GAP
+    local footerH = S.PAD + S.CONTROL_H + S.PAD
+    local listH = height + top - footerH
+    f.rail = S.Table.New(main, "QuestGPSZoneQuestsGroups", RAIL_W, listH, {
+        columns = { { key = "label", label = "Group", width = 110, sortable = false },
+            { key = "count", label = "", width = 46, justify = "RIGHT", sortable = false } },
+        cell = function(entry, key)
+            local color = entry.count > 0 and C.text or C.disabled
+            if entry.key == Settings().group then color = C.heading end
+            if key == "label" then return entry.label, color end
+            return entry.count > 0 and tostring(entry.count) or "", C.muted
+        end,
+        isSelected = function(entry) return entry.key == Settings().group end,
+        onClick = function(entry)
+            Settings().group = entry.key
             ZF.Refresh()
         end,
     })
-    f.table.frame:SetPoint("TOPLEFT", S.PAD, -S.PAD)
-    f.table:SetSort(sortKey, sortDesc)
-    ZF.table = f.table
+    f.rail.frame:SetPoint("TOPLEFT", S.PAD, top)
 
-    f:SetScript("OnShow", function() PlaySound("igCharacterInfoOpen") end)
-    f:SetScript("OnHide", function()
-        PlaySound("igCharacterInfoClose")
-        S.Dismiss()
-        f:StopMovingOrSizing()
-    end)
+    f.table = S.Table.New(main, "QuestGPSZoneQuestsTable", width - 2 * S.PAD - RAIL_W - S.GAP, listH, {
+        columns = {
+            { key = "level", label = "Level", width = 50 },
+            { key = "name", label = "Quest", width = 220, stretch = true },
+            { key = "note", label = "", width = 210 },
+        },
+        cell = Cell,
+        tooltip = Tooltip,
+        header = function(item) return item.header end,
+        onClick = function() ShowZoneMap(shownZone) end,
+        onSort = function(key, desc)
+            Settings().sortKey, Settings().sortDesc = key, desc
+            ZF.Refresh(true)
+        end,
+    })
+    f.table.frame:SetPoint("TOPLEFT", f.rail.frame, "TOPRIGHT", S.GAP, 0)
+    f.table:SetSort(Settings().sortKey, Settings().sortDesc)
+    ZF.table, ZF.rail = f.table, f.rail
+
+    local hint = S.Text(main, "small", C.muted)
+    hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
+    hint:SetText("Click: Show on Map")
+    f.status = S.Text(main, "small")
+    f.status:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + S.CONTROL_H / 2)
     return f
 end
 
 -- Opens the window on the zone the player is in (or the first one of its continent with quests)
 function ZF.Open()
     frame = frame or Create()
-    shownGroup = shownGroup or "available"
     local _, _, map, playerKey = NS.Position.Player()
     local area = playerKey and NS.Spawns.MapArea(playerKey)
     local zone = area and area[2] ~= 0 and ZQ.Index()[area[2]] and area[2]
-    frame:Show()
-    frame:Raise()
+    NS.Window.Show(frame)
     if zone then
         ZF.SetZone(area[1], zone)
     else
@@ -280,4 +299,12 @@ function ZF.Toggle()
     end
 end
 
-NS.On("QGPS_STATE_CHANGED", function() ZF.Refresh() end)
+NS.On("QGPS_DB_READY", function()
+    NS.db.zoneQuests = NS.db.zoneQuests or {}
+    for k, v in pairs(ZF.defaults) do
+        if NS.db.zoneQuests[k] == nil then
+            NS.db.zoneQuests[k] = v
+        end
+    end
+end)
+NS.On("QGPS_STATE_CHANGED", function() ZF.Refresh(true) end)

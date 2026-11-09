@@ -296,15 +296,15 @@ NS.On("PLAYER_LOGIN", function()
             end
         end,
         onTooltip = function(tip)
-            tip:AddLine("QuestGPS")
+            local hint = NS.Style.colors.heading
+            tip:AddLine(NS.Window.Title())
             if target and target.stop and target.stop.cast then
-                tip:AddLine("Click to cast it, right-click to skip it.", 1, 1, 1)
-            elseif RT.active then
-                tip:AddLine("Right-click to skip this stop.", 1, 1, 1)
-            else
-                tip:AddLine("Right-click to stop pointing at this quest.", 1, 1, 1)
+                tip:AddLine("Click: Cast It", unpack(hint))
             end
-            tip:AddLine("Drag to move.", 0.8, 0.8, 0.8)
+            tip:AddLine(RT.active and "Right-Click: Skip This Stop" or "Right-Click: Stop Pointing Here", unpack(hint))
+            if not NS.db.tracker.locked then
+                tip:AddLine("Drag: Move", unpack(hint))
+            end
         end,
     })
     minimapPath = R.NewMinimapPath()

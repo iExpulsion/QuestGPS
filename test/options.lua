@@ -142,11 +142,22 @@ snap.scripts.OnClick(snap)
 check("pixels off", NS.db.pixelScale == false and scaled == 1)
 snap.scripts.OnClick(snap)
 
--- The options window's position resets from General too
+-- Every window's position resets from General too, Zone Quests' included
 NS.db.optionsPoint = { "CENTER", "CENTER", 40, 40 }
-local windowReset = Row(O.Page("general"), "Options Window Position").control
+local elwynn = NS.Spawns.MapArea(31)
+local zx, zy = NS.Spawns.ToZone(elwynn, -8933, -136)
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return 31 end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+GameTooltip = GameTooltip or CreateFrame()
+GameTooltip.IsOwned = function() return false end
+NS.ZoneQuestsFrame.Open()
+NS.db.zoneQuestsPoint = { "CENTER", "CENTER", 10, 10 }
+local windowReset = Row(O.Page("general"), "Window Positions").control
 windowReset.scripts.OnClick(windowReset)
-check("window position reset", NS.db.optionsPoint == nil)
+check("window position reset", NS.db.optionsPoint == nil and NS.db.zoneQuestsPoint == nil)
 
 -- Reset All, from General, puts every page's settings back, the tracker's too, after asking
 NS.db.tracker.titleSize, NS.db.markers.mapDungeon = 16, false

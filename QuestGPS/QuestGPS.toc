@@ -37,6 +37,7 @@ Travel.lua
 Router.lua
 RouteView.lua
 ZoneQuests.lua
+UI\Window.lua
 UI\TrackerFrame.lua
 UI\ZoneQuestsFrame.lua
 UI\Options.lua

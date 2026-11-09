@@ -48,8 +48,12 @@ end
 FrameMethods.GetVerticalScroll = function(self) return rawget(self, "vscroll") or 0 end
 FrameMethods.SetVerticalScroll = function(self, v) self.vscroll = v end
 FrameMethods.GetVerticalScrollRange = function() return 0 end
-function CreateFrame(_, name, _, template)
+function CreateFrame(kind, name, _, template)
     local f = setmetatable({ scripts = {} }, FrameMeta)
+    -- a one-line edit box has no frame of its own around it (the style kit's tall ones do)
+    if kind == "EditBox" then
+        f.box = false
+    end
     CREATED_FRAMES[#CREATED_FRAMES + 1] = f
     if name then
         _G[name] = f

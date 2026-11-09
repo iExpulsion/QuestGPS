@@ -74,11 +74,23 @@ function GetCurrentMapZone() return 12 end
 function GetCurrentMapDungeonLevel() return 0 end
 ZF.Open()
 local f = ZF.frame
-check("opens on your zone", f:IsShown() and f.zoneMenu.label:GetText() == "Elwynn Forest", f.zoneMenu.label:GetText())
-local t = ZF.table
+check("opens on your zone", f:IsShown() and f.zonePicker.label:GetText() == "Elwynn Forest",
+    f.zonePicker.label:GetText())
+local t, rail = ZF.table, ZF.rail
 check("rows", #t.items == #g.available and t.items[1].name == NS.Data.quests[g.available[1]][1],
     #t.items .. " of " .. #g.available)
-check("counts in sidebar", f.nav[2].label:GetText():find("Available", 1, true) ~= nil)
+-- The rail lists All first, then each group with its count; the status line counts the zone's quests
+local function RailEntry(key)
+    for _, entry in ipairs(rail.items) do
+        if entry.key == key then return entry end
+    end
+end
+local total = 0
+for _, list in pairs(g) do total = total + #list end
+check("rail counts", rail.items[1].key == "all" and RailEntry("all").count == total
+    and RailEntry("available").count == #g.available, RailEntry("all").count)
+check("status line", f.status:GetText():find(total .. " Quests", 1, true) ~= nil, f.status:GetText())
+local function Pick(key) rail.onClick(RailEntry(key)) end
 -- Available quests have no status column; Unavailable shows why
 local function NoteShown()
     for _, col in ipairs(t.columns) do
@@ -86,16 +98,47 @@ local function NoteShown()
     end
 end
 check("no status column", not NoteShown())
-f.nav[5]:GetScript("OnClick")(f.nav[5])
+Pick("unavailable")
 check("why column", NoteShown() and t.items[1].note ~= "")
--- Sorting by quest name, then back by level
+-- All lists every group under its heading
+Pick("all")
+local headers, rows = 0, 0
+for _, item in ipairs(t.items) do
+    if item.header then headers = headers + 1 else rows = rows + 1 end
+end
+check("all group", headers >= 3 and rows == total and t.items[1].header == "Available", t.items[1].header)
+-- Searching narrows every group to matching titles, after a pause in typing
+local now = 100
+GetTime = function() return now end
+f.search:SetText("kobold")
+f.search:GetScript("OnTextChanged")(f.search, true)
+now = now + 1
+f.waiter:GetScript("OnUpdate")(f.waiter)
+local matches = true
+for _, item in ipairs(t.items) do
+    matches = matches and (item.header ~= nil or item.name:lower():find("kobold", 1, true) ~= nil)
+end
+check("search", matches and RailEntry("all").count > 0 and RailEntry("all").count < total, RailEntry("all").count)
+f.search:SetText("")
+ZF.Refresh()
+-- Sorting by quest name, then back by level; the choice is kept
+Pick("available")
 t.onSort("name", false)
 local byName = true
 for i = 2, #t.items do byName = byName and t.items[i - 1].name <= t.items[i].name end
-check("sort by name", byName)
+check("sort by name", byName and NS.db.zoneQuests.sortKey == "name")
 t.onSort("level", false)
-f.nav[6]:GetScript("OnClick")(f.nav[6])
-check("completed group", #t.items == #g.completed and t.items[1].id == 783, t.items[1] and t.items[1].id)
+Pick("completed")
+check("completed group", #t.items == #g.completed and t.items[1].id == 783 and NS.db.zoneQuests.group == "completed",
+    t.items[1] and t.items[1].id)
+-- The zone picker lists the continent's zones and switches to the one picked
+f.zonePicker:GetScript("OnClick")(f.zonePicker)
+local picker = _G.QuestGPSPicker
+check("zone picker", picker and picker:IsShown() and #picker.list.items > 10, picker and #picker.list.items)
+for _, item in ipairs(picker.list.items) do
+    if item.text == "Westfall" then picker.list.onClick(item) end
+end
+check("picked zone", f.zonePicker.label:GetText() == "Westfall" and not picker:IsShown())
 -- A holiday quest's level of -1 shows as "Any", sorted as 0, never as a negative level
 st.level = 30
 local scaled
@@ -104,18 +147,13 @@ for id, q in pairs(NS.Data.quests) do
 end
 local zone = NS.Data.quests[scaled][NS.Q.ZONES][1]
 ZF.SetZone(0, zone)
+Pick("all")
 local allScaled, sawAny = true, false
-for i in ipairs(NS.ZoneQuests.GROUPS) do
-    f.nav[i]:GetScript("OnClick")(f.nav[i])
-    for _, item in ipairs(t.items) do
-        allScaled = allScaled and item.level >= 0
-        sawAny = sawAny or (item.id == scaled and item.levelText == "Any" and item.level == 0)
-    end
+for _, item in ipairs(t.items) do
+    allScaled = allScaled and (item.header ~= nil or item.level >= 0)
+    sawAny = sawAny or (item.id == scaled and item.levelText == "Any" and item.level == 0)
 end
 check("scaled level", allScaled and sawAny)
 st.level = 1
--- Another zone from the menu
-ZF.SetZone(0, WESTFALL)
-check("other zone", f.zoneMenu.label:GetText() == "Westfall")
 ZF.Toggle()
 check("closes", not f:IsShown())
