@@ -26,7 +26,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 19, 20 | required skill and points | `RequiredSkillID`, `RequiredSkillPoints` |
 | 21, 22 | minimum reputation faction and value | `RequiredMinRep*` |
 | 23 | maximum reputations: `{faction, value, ...}` | `RequiredMaxRep*`, `RequiredFactionId2` / `RequiredFactionValue2` |
-| 24 | creature and object objectives: `{{id, count, slot, creditId...}}`; a negative id is an object; slot is 0-3; creditIds are creatures whose `KillCredit` counts for it | `RequiredNpcOrGo*` |
+| 24 | creature and object objectives: `{{id, count, slot, creditId...}}`; a negative id is an object; slot is 0-3; creditIds are creatures whose `KillCredit` counts for it, or that `tools/overrides.py` (`CREDIT_FROM`) names for a credit bunny the server's code credits (Toxic Tolerance's, from Venomhide Ravasaurs) | `RequiredNpcOrGo*` |
 | 25 | item objectives: `{{item, count, slot}}`, slot 4-9 | `RequiredItemId*` |
 | 26 | area triggers to explore | `areatrigger_involvedrelation` |
 | 27 | world event the quest belongs to | `game_event_seasonal_questrelation` |

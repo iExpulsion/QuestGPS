@@ -154,6 +154,16 @@ check("summoned target placed", baitStop and NS.Route.Distance(baitStop.x, baitS
 check("bait note", baitStop and baitStop.note == "Use Preserved Threshadon Meat, Then Preserved Pheromone Mixture",
     baitStop and baitStop.note)
 
+-- Toxic Tolerance counts a credit bunny no one spawns; the server credits it while fighting Venomhide Ravasaurs, so
+-- the ravasaurs get its markers (tools/overrides.py)
+local toxic = Char({ [13850] = S.INCOMPLETE }, { [13850] = { { text = "Splashed with Venomhide blood: 0/20",
+    type = "monster", done = false } } })
+local ravasaurs = 0
+for _, mark in ipairs(O.Collect(toxic, ungoro, 202, {})) do
+    ravasaurs = ravasaurs + ((mark.qid == 13850 and mark.sources["Venomhide Ravasaur"]) and 1 or 0)
+end
+check("credit from ravasaurs", ravasaurs > 0, ravasaurs)
+
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
 -- and no objective area (his 4 is covered, his 11 belongs to no objective)
 local alterac = NS.Spawns.MapArea(16)

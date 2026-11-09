@@ -118,6 +118,8 @@ def main():
             target = r[cc[k]]
             if target:
                 credit_from[target].append(cid)
+    for target, (sources, _) in overrides.CREDIT_FROM.items():
+        credit_from[target].extend(s for s in sources if s not in credit_from[target])
 
     conds, condc = T("conditions")
     quest_conds = collections.defaultdict(lambda: collections.defaultdict(list))
