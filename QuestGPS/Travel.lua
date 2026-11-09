@@ -243,7 +243,10 @@ function TR.MarkTaxi()
         local m = Mark()
         m:ClearAllPoints()
         m:SetPoint("CENTER", button, "CENTER")
-        m:SetFrameLevel(button:GetFrameLevel() + 2)
+        -- behind the button, over the map: the ring takes the button's level and the button moves up one
+        local level = button:GetFrameLevel()
+        m:SetFrameLevel(level)
+        button:SetFrameLevel(level + 1)
         m:Show()
         m.pulse:Play()
     elseif mark then

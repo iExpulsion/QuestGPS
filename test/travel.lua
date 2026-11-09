@@ -104,13 +104,24 @@ check("arrow at flight master", RT.Next() == first)
 -- Opening the flight map rings Sentinel Hill's button, the flight the route takes; closing it takes the ring away
 TaxiFrame = CreateFrame()
 local taxiNames = { "Ironforge, Dun Morogh", "Stormwind, Elwynn", "Sentinel Hill, Westfall" }
-for i in ipairs(taxiNames) do _G["TaxiButton" .. i] = CreateFrame() end
+for i in ipairs(taxiNames) do
+    local b = CreateFrame()
+    b.level = 3
+    b.GetFrameLevel = function(self) return self.level end
+    b.SetFrameLevel = function(self, l) self.level = l end
+    _G["TaxiButton" .. i] = b
+end
 function NumTaxiNodes() return #taxiNames end
 function TaxiNodeName(i) return taxiNames[i] end
 function TaxiNodeGetType() return "REACHABLE" end
 NS.Fire("TAXIMAP_OPENED")
 local mark = TR.taxiMark
 check("flight map ring", mark and mark.shown and TR.MarkTaxi() == TaxiButton3, mark and tostring(mark.shown))
+-- The ring sits behind the button: the button is raised above the ring's level
+local ringLevel
+mark.SetFrameLevel = function(_, l) ringLevel = l end
+TR.MarkTaxi()
+check("ring behind button", ringLevel and TaxiButton3.level > ringLevel, ringLevel)
 NS.Fire("TAXIMAP_CLOSED")
 check("ring gone", not mark.shown)
 -- Once in the air the flight is done and drops out when the route is planned again
