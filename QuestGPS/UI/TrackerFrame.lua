@@ -70,7 +70,8 @@ local function Options()
         route = { left = left, stops = {} }
         for _, stop in ipairs(RT.route) do
             if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
-                route.stops[#route.stops + 1] = { label = stop.label, place = stop.kind ~= "objective" and stop.place or nil,
+                route.stops[#route.stops + 1] = { label = stop.label,
+                    place = stop.kind ~= "objective" and stop.place or stop.note,
                     distance = x and NS.Route.Distance(x, y, stop.x, stop.y),
                     qid = stop.kind == "objective" and stop.qid or nil }
             end

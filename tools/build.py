@@ -397,16 +397,34 @@ def main():
     for i in (0, 18, 71, 72, 73, 110, 111, 112):
         sfmt[i] = "i"
     event_focus = collections.defaultdict(set)
+    dbc_spell_events = collections.defaultdict(set)
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sfmt)):
         for k in range(3):
             if r[2 + k] == SEND_EVENT and r[5 + k] and r[1]:
                 event_focus[r[5 + k]].add(r[1])
+                dbc_spell_events[r[0]].add(r[5 + k])
     focus_spots = collections.defaultdict(list)
     focus_objects = {r[goc["entry"]]: r[goc["Data0"]] for r in got if r[goc["type"]] == 8}
     for r in gr:
         if r[grc["id"]] in focus_objects:
             focus_spots[focus_objects[r[grc["id"]]]].append((r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]]))
     er, erc = T("event_scripts")
+    # The bait: the items whose on-use spell sends the summoning event, after those that send an event spawning the
+    # focus it needs (Lar'korwi's Preserved Threshadon Meat leaves the carcass his Pheromone Mixture is used at)
+    RESPAWN_OBJECT = 9
+    event_items = collections.defaultdict(list)
+    for spell_owner, r in items_all.items():
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                for s in dbc_spell_events.get(spell, ()):
+                    event_items[s].append(r[ic["name"]])
+    focus_of_guid = {r[grc["guid"]]: focus_objects[r[grc["id"]]] for r in gr if r[grc["id"]] in focus_objects}
+    spawns_focus = collections.defaultdict(set)
+    for r in er:
+        if r[erc["command"]] == RESPAWN_OBJECT and r[erc["datalong"]] in focus_of_guid:
+            spawns_focus[focus_of_guid[r[erc["datalong"]]]].add(r[erc["id"]])
+    npc_bait = {}
     summoned = 0
     for r in er:
         cid, eid = r[erc["datalong"]], r[erc["id"]]
@@ -417,6 +435,9 @@ def main():
                     npc_spawns[cid][m].append((x, y))
                     npc_heights[cid][m].append(r[erc["z"]])
                     summoned += 1
+                    bait = [n for e in sorted(spawns_focus.get(focus, ())) for n in event_items.get(e, [])]
+                    bait += event_items.get(eid, [])
+                    npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + bait)) or None
     report.append("summoned creatures placed at their event's spell focus: %d" % summoned)
 
     def spawns(by_map):
@@ -490,7 +511,7 @@ def main():
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
                              spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
-                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {}))]
+                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid)]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects = {}

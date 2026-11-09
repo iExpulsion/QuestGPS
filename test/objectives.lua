@@ -148,8 +148,11 @@ local baitStop
 for _, s in ipairs(NS.Router.Build(bait, ungoro, 202, -7100, -1100, {})) do
     baitStop = s.qid == 4292 and s.kind == "objective" and s or baitStop
 end
-check("summoned target placed", baitStop and baitStop.note == nil and NS.Route.Distance(baitStop.x, baitStop.y,
-    -7196, -2405) < 5, baitStop and (baitStop.x .. "," .. baitStop.y))
+check("summoned target placed", baitStop and NS.Route.Distance(baitStop.x, baitStop.y, -7196, -2405) < 5,
+    baitStop and (baitStop.x .. "," .. baitStop.y))
+-- ...and the stop says which bait to use there, the meat first since it leaves the carcass the mixture needs
+check("bait note", baitStop and baitStop.note == "Use Preserved Threshadon Meat, Then Preserved Pheromone Mixture",
+    baitStop and baitStop.note)
 
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
 -- and no objective area (his 4 is covered, his 11 belongs to no objective)

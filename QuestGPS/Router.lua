@@ -136,6 +136,18 @@ function RT.AreaTarget(q, targets, slot, map, x, y)
     return label, place
 end
 
+-- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
+-- Lar'korwi), from the first of its sources that has one
+local function BaitNote(sources)
+    local note
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        local bait = rec and rec[NPC.BAIT]
+        note = note or (bait and ("Use " .. table.concat(bait, ", Then ")))
+    end
+    return note
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -184,7 +196,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = after, label = label, place = t.name, points = pts, phase = phase,
-                    note = instance and ("Inside: " .. (line and line.text or t.name)) or nil, inside = instance,
+                    note = instance and ("Inside: " .. (line and line.text or t.name)) or BaitNote(sources),
+                    inside = instance,
                     wing = wing,
                 }
                 keys[#keys + 1] = key
