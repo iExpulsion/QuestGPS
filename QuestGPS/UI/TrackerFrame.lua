@@ -657,8 +657,6 @@ local function ItemButton(i)
     local b = itemButtons[i]
     if not b then
         b = CreateFrame("Button", "QuestGPSTrackerItem" .. i, UIParent, "SecureActionButtonTemplate")
-        b:SetFrameStrata("LOW")
-        b:SetFrameLevel(frame:GetFrameLevel() + 10)
         b:SetSize(ITEM_SIZE, ITEM_SIZE)
         b:SetAttribute("type", "item")
         b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -717,6 +715,9 @@ local function PlaceItems()
                 end
                 CooldownFrame_SetTimer(ib.cooldown, start or 0, duration or 0, enable or 0)
                 ib:ClearAllPoints()
+                -- on UIParent, so it copies the layer of the card it sits on: just above it, never above what covers it
+                ib:SetFrameStrata(frame:GetFrameStrata())
+                ib:SetFrameLevel(b:GetFrameLevel() + 1)
                 ib.onLeft = onLeft
                 ib:SetSize(ITEM_SIZE * scale, ITEM_SIZE * scale)
                 ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
