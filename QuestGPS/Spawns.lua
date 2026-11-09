@@ -82,6 +82,29 @@ function S.Add(kind, id, name, map, points, questGiver)
     NS.Markers.ClearCache()
 end
 
+-- The continents' map IDs, where spawns are placed as they are; anywhere else is inside an instance
+S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = true }
+
+-- For an NPC or object found only inside dungeons or raids, their entrances on continent `map`: x, y added to
+-- `out`. Returns the first instance's name, or nil when there's none to add.
+function S.AddEntrances(out, gkind, id, map)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
+    local outside = false
+    for m in pairs(spawns) do
+        outside = outside or S.CONTINENTS[m] == true
+    end
+    local name
+    for m in pairs(outside and {} or spawns) do
+        local inst = NS.Data.instances and NS.Data.instances[m]
+        if inst and inst[1] == map then
+            out[#out + 1], out[#out + 2] = inst[2], inst[3]
+            name = name or inst[4]
+        end
+    end
+    return name
+end
+
 -- GetCurrentMapAreaID() is one more than the map's WorldMapArea.dbc ID (Warsong Gulch: 444 in game, 443 in the DBC).
 -- With a floor (GetCurrentMapDungeonLevel) of a zone map drawn in floors, such as Dalaran's Underbelly, the record
 -- carries that floor's bounds.

@@ -286,6 +286,15 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
                             for p = 1, #pos, 2 do
                                 Add(pos[p], pos[p + 1], t.kind, qid, text, Name(s[1], s[2]), s[3])
                             end
+                            -- found only inside a dungeon or raid: a marker on its entrance
+                            local doors = {}
+                            local instance = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+                            for d = 1, #doors, 2 do
+                                local x, y = NS.Spawns.ToZone(area, doors[d], doors[d + 1])
+                                if x then
+                                    Add(x, y, t.kind, qid, text, "Inside " .. instance, nil)
+                                end
+                            end
                         end
                     end
                 end

@@ -80,3 +80,32 @@ for _, s in ipairs(RT.Build(st, needles, NEEDLES, -4900, -2300, {})) do
 end
 check("named after the brazier", brazier and brazier.label == "Ancient Brazier"
     and brazier.place == "Use Filled Etched Phial", brazier and (brazier.label .. " / " .. tostring(brazier.place)))
+
+-- Compendium of the Fallen is found only inside Scarlet Monastery: it leads to the instance's entrance in Tirisfal,
+-- not to its turn-in in Thunder Bluff; Kalimdor has nowhere to go for it
+local COMPENDIUM = 1049
+st.log = { [COMPENDIUM] = S.INCOMPLETE }
+st.objectives = { [COMPENDIUM] = { { text = "Compendium of the Fallen: 0/1", type = "item", done = false } } }
+st.readAt = 502
+NS.Tracker.InvalidatePoints()
+local ek = NS.Tracker.Points(st, COMPENDIUM, 0)
+check("entrance point", #ek == 2 and NS.Route.Distance(ek[1], ek[2], 2892, -811) < 5, #ek)
+check("not the turn-in", #NS.Tracker.Points(st, COMPENDIUM, 1) == 0)
+-- The route through Tirisfal makes it an "Enter Scarlet Monastery" stop at the door
+local TIRISFAL
+for id, a in pairs(NS.Data.maps) do
+    if a[8] == "Tirisfal Glades" then TIRISFAL = id + 1 end
+end
+local tirisfal = NS.Spawns.MapArea(TIRISFAL)
+local door
+for _, s in ipairs(RT.Build(st, tirisfal, TIRISFAL, 2200, 0, {})) do
+    if s.qid == COMPENDIUM and s.kind == "objective" then door = s end
+end
+check("enter stop", door and door.label == "Enter Scarlet Monastery" and door.note:find("Inside", 1, true) == 1,
+    door and door.label)
+-- And Tirisfal's map gets a marker on the door
+local marked = false
+for _, m in ipairs(O.Collect(st, tirisfal, TIRISFAL, {})) do
+    marked = marked or m.sources["Inside Scarlet Monastery"] ~= nil
+end
+check("door marker", marked)

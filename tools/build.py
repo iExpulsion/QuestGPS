@@ -499,6 +499,15 @@ def main():
     out_world = {continent_area[r[1]]: [r[6], r[7], round(r[8], 3)]
                  for r in dbc.load(os.path.join(a.dbc, "WorldMapContinent.dbc"), "iiiiiifffffffi")
                  if r[13] == 1 and r[1] in continent_area}
+    # Dungeons and raids (Map.dbc instance types 1 and 2): where each is entered on a continent (its corpse point,
+    # where a ghost goes back in) and its name, so objectives inside one lead to its door
+    map_fmt = ["x"] * 66
+    for i, c in ((0, "i"), (2, "i"), (5, "s"), (59, "i"), (60, "f"), (61, "f")):
+        map_fmt[i] = c
+    out_instances = {r[0]: [r[3], round(r[4]), round(r[5]), r[2]]
+                     for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "".join(map_fmt))
+                     if r[1] in (1, 2) and r[3] in areas.MAPS and (r[4] or r[5])}
+    report.append("instances with an entrance: %d" % len(out_instances))
 
     # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events
     # they run. Several events can share a holiday as stages (Darkmoon Faire Building, then the Faire):
@@ -553,7 +562,7 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
-                                "floors": out_floors})
+                                "floors": out_floors, "instances": out_instances})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

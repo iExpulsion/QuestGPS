@@ -153,8 +153,18 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 pts[1], pts[2] = t.point[2], t.point[3]
             end
             local sources = NS.Objectives.Sources(t)
+            local instance
             for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
+                -- found only inside a dungeon or raid: its entrance, when it's in this zone
+                local doors = {}
+                local name = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+                for d = 1, #doors, 2 do
+                    if InZone(area, doors[d], doors[d + 1]) then
+                        pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                        instance = instance or name
+                    end
+                end
             end
             if #pts > 0 then
                 local x, y = RT.Camp(pts, px, py)
@@ -166,10 +176,13 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 if phase then
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
+                -- the objective is inside: the stop is the door, named for the instance
+                label = instance and ("Enter " .. instance) or label
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = after, label = label, place = t.name, points = pts, phase = phase,
+                    note = instance and ("Inside: " .. (line and line.text or t.name)) or nil, inside = instance,
                 }
                 keys[#keys + 1] = key
                 if t.slot then
@@ -648,7 +661,8 @@ end
 -- the route itself is only planned again once a stop is done
 function RT.RefreshLabels(state)
     for _, stop in ipairs(RT.active and RT.route or {}) do
-        local targets = stop.kind == "objective" and stop.target and not stop.phase and state.log[stop.qid]
+        local targets = stop.kind == "objective" and stop.target and not stop.phase and not stop.inside
+            and state.log[stop.qid]
             and NS.Objectives.Targets(stop.qid)
         local line = targets and targets[stop.target] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
         stop.label = line and line.text or stop.label

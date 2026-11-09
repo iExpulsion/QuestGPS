@@ -101,6 +101,8 @@ local function ObjectivePoints(state, qid, q, map)
                 end
                 for _, s in ipairs(NS.Objectives.Sources(t)) do
                     AddSpawns(out, s[1], s[2], map, state.events)
+                    -- found only inside a dungeon or raid: its entrance
+                    NS.Spawns.AddEntrances(out, s[1], s[2], map)
                 end
             end
         end
