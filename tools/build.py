@@ -393,6 +393,18 @@ def main():
                 scripted_off.add(r[ssc["entryorguid"]])
     report.append("quest givers a script turns off at spawn: %d" % len(scripted_off & need_npcs))
     out_npcs = {}
+    # Which faction each NPC talks to, from its faction template (FactionTemplate.dbc): hostile to a faction's group
+    # (Horde 4, Alliance 2) or naming its faction (Horde 67, Alliance 469) among its enemies, it attacks that side.
+    # 1 Horde only, 2 Alliance only, 0 neither; nil for both, the usual case.
+    templates = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "FactionTemplate.dbc"), "i" * 14)}
+
+    def talks_to(template):
+        t = templates.get(template)
+        side = 3
+        if t:
+            side = ((0 if t[5] & 4 or 67 in t[6:10] else 1) | (0 if t[5] & 2 or 469 in t[6:10] else 2))
+        return side if side != 3 else None
+
     for cid in sorted(need_npcs):
         r = creature_tpl.get(cid)
         if r is not None:
@@ -400,7 +412,9 @@ def main():
             giver = 1 if flagged and cid not in scripted_off else 0
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
-                             spawn_zones(npc_spawns.get(cid, {}))]
+                             spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]])]
+    report.append("npcs one side only: %d Horde, %d Alliance" % (
+        sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects = {}
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)

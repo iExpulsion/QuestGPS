@@ -352,6 +352,31 @@ function A.CanTake(state, id)
     return reason == nil, reason
 end
 
+-- The races of the Horde, as AllowableRaces bits; everyone else is Alliance
+A.HORDE_RACES = 2 + 16 + 32 + 128 + 512
+
+-- The NPC side bit the character's faction is (1 Horde, 2 Alliance)
+function A.Side(state)
+    return band(state.race or 0, A.HORDE_RACES) ~= 0 and 1 or 2
+end
+
+-- Whether an NPC talks to the character's faction rather than attacking it (an Alliance sentinel doesn't give a
+-- Horde character quests, though the quest itself has no race limit)
+function A.Friendly(state, npc)
+    local rec = NS.Data.npcs[npc]
+    local side = rec and rec[NS.NPC.SIDE]
+    return side == nil or band(side, A.Side(state)) ~= 0
+end
+
+-- Whether the character can get the quest from anyone: an NPC that talks to them, an object, or an item
+function A.HasGiver(state, q)
+    local found = q[Q.START_OBJECTS] ~= nil or q[Q.START_ITEMS] ~= nil
+    for _, npc in ipairs(q[Q.START_NPCS] or {}) do
+        found = found or A.Friendly(state, npc)
+    end
+    return found
+end
+
 -- Quests that can only be picked up by script, hidden tracking quests and Dungeon Finder rewards get no marker
 function A.IsOffered(q)
     return not Has(q, QF.TRACKING) and not Has(q, QF.DUNGEON_FINDER) and not Has(q, QF.NO_GIVER_MARKER)

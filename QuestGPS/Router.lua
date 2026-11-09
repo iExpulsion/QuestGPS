@@ -234,7 +234,7 @@ local function PickupStop(stops, qid, area, events, px, py, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
     for _, npc in ipairs(q[Q.START_NPCS] or {}) do
-        if NS.Markers.OffersQuests("n", npc) then
+        if NS.Markers.OffersQuests("n", npc) and NS.Availability.Friendly(NS.Player.state, npc) then
             GiverPoints("n", npc, area, events, pts)
             name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
         end
@@ -347,7 +347,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             local added = false
             for qid, q in pairs(NS.Data.quests) do
                 if not planned[qid] and q[Q.PREV] and NS.Availability.IsOffered(q) and not Repeatable(q)
-                    and Wanted(qid) and NS.Availability.CanTake(sim, qid) then
+                    and Wanted(qid) and NS.Availability.HasGiver(sim, q) and NS.Availability.CanTake(sim, qid) then
                     local after = {}
                     for _, p in ipairs(q[Q.PREV]) do
                         local key = p > 0 and turnIns[p] or (p < 0 and ("p" .. -p))

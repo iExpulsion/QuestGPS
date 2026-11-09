@@ -42,7 +42,7 @@ QuestGPS flags (`NS.QF`): 1 daily, 2 weekly, 4 repeatable, 8 seasonal, 16 monthl
 
 Only what a quest refers to is kept.
 
-- `npcs[id]`: name, subname, minimum level, maximum level, spawns, quest giver (1 if `npcflag` has the quest giver bit and no `smart_scripts` row takes it away as the NPC spawns or resets, as Morja's does until Jubjub is found), event spawns, spawn zones.
+- `npcs[id]`: name, subname, minimum level, maximum level, spawns, quest giver (1 if `npcflag` has the quest giver bit and no `smart_scripts` row takes it away as the NPC spawns or resets, as Morja's does until Jubjub is found), event spawns, spawn zones, and the side it talks to: 1 Horde only, 2 Alliance only, 0 neither, `nil` both (its `faction` template in `FactionTemplate.dbc` is hostile to the Horde's group 4 or the Alliance's group 2, or names faction 67 or 469 among its enemies). A quest whose only givers attack the character's faction isn't offered to them.
 - `objects[id]`: name, gameobject type, spawns, event spawns, spawn zones.
 
 Spawn zones are `{ [map] = "zzz..." }`, one packed AreaTable zone per usual spawn point, in the same order, from the client's terrain (`tools/areas.py`): the nearest area up the chunk's parents that has a zone map of its own. 0 means no terrain there. The maps leave out points whose zone isn't theirs.

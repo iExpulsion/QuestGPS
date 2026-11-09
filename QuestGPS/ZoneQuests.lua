@@ -51,7 +51,7 @@ function ZQ.GroupOf(state, id)
         group = "progress"
     elseif status == STATUS.REWARDED then
         group = "completed"
-    elseif A.IsOffered(q) then
+    elseif A.IsOffered(q) and A.HasGiver(state, q) then
         local ok, reason = A.CanTake(state, id)
         if ok then
             group = band(q[Q.FLAGS] or 0, REPEATS) ~= 0 and "repeatable" or "available"

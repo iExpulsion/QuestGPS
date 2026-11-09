@@ -61,3 +61,19 @@ end
 check("fresh human list has 783", has783, #available .. " quests")
 check("fresh human list is level 1", tooHigh == 0, tooHigh)
 print("full scan seconds", seconds)
+
+-- Givers that attack the character's faction give them nothing: The Enchanted Glade has no race limit, but its
+-- giver is a Darnassian sentinel, so a troll can't get it and a night elf can
+local troll, elf = Character("Troll", "WARRIOR", 11), Character("NightElf", "WARRIOR", 11)
+local glade = NS.Data.quests[937]
+check("sentinel attacks horde", not A.Friendly(troll, 3519) and A.Friendly(elf, 3519))
+check("no giver for horde", not A.HasGiver(troll, glade) and A.HasGiver(elf, glade))
+-- An NPC both sides can talk to (no side in the data) is friendly to either
+local neutral
+for id, n in pairs(NS.Data.npcs) do
+    if not neutral and n[NS.NPC.SIDE] == nil and n[NS.NPC.QUEST_GIVER] == 1 then neutral = id end
+end
+check("neutral giver", A.Friendly(troll, neutral) and A.Friendly(elf, neutral), neutral)
+-- So the troll gets no marker for it, and the night elf does
+local opts = { greenRange = 5, lowRange = 100, upcomingLevels = 2 }
+check("no horde marker", NS.Markers.Classify(troll, opts)[937] == nil and NS.Markers.Classify(elf, opts)[937] ~= nil)

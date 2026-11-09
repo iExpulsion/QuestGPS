@@ -43,7 +43,7 @@ function M.Classify(state, opts)
     local out = {}
     local level = state.level
     for id, q in pairs(NS.Data.quests) do
-        if A.IsOffered(q) then
+        if A.IsOffered(q) and A.HasGiver(state, q) then
             local ok, reason = A.CanTake(state, id)
             local kind
             if ok then
@@ -199,8 +199,9 @@ function M.Collect(classified, area, mapKey, events, where)
             local wanted = M.Wanted(qid, kind, where)
             local npcs = wanted and q[turnIn and Q.END_NPCS or Q.START_NPCS]
             local objects = wanted and q[turnIn and Q.END_OBJECTS or Q.START_OBJECTS]
-            if npcs then
-                for _, gid in ipairs(npcs) do
+            -- a giver that would attack the character gets no marker, though another of the quest's does
+            for _, gid in ipairs(npcs or {}) do
+                if turnIn or NS.Availability.Friendly(NS.Player.state, gid) then
                     Add("n", gid, qid, kind)
                 end
             end
