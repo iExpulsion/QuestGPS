@@ -50,6 +50,13 @@ local wx, wy = NS.Spawns.Unpack(well[NS.OBJ.SPAWNS][1])[1], NS.Spawns.Unpack(wel
 check("route uses it", use and use.label == "Use Etched Phial" and use.key ~= get.key
     and NS.Route.Distance(use.x, use.y, wx, wy) < 60, use and use.label)
 
+-- Blizzard's objective area numbered for none of the quest's objectives (10) adds no stop of its own
+local count = 0
+for _, s in ipairs(RT.Build(st, ashenvale, ASHENVALE, cx, cy, {})) do
+    if s.qid == SACRED_FLAME and s.kind == "objective" then count = count + 1 end
+end
+check("no stray objective area", count == 1, count)
+
 -- The tracker's distance goes to the moonwell now
 NS.Tracker.InvalidatePoints()
 local pts = NS.Tracker.Points(st, SACRED_FLAME, 1)

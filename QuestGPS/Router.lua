@@ -116,8 +116,11 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local counts = {}
     for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
     for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
-    local covered, unplaced, unplacedOther = {}, {}, false
+    local covered, unplaced, unplacedOther, slots = {}, {}, false, {}
     for i, t in ipairs(targets) do
+        if t.slot then
+            slots[t.slot] = true
+        end
         local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
         if not (line and line.done) then
             local pts = {}
@@ -156,10 +159,12 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             covered[t.slot] = true
         end
     end
-    -- Objectives nothing above could place: Blizzard's objective area on this map
+    -- Objectives nothing above could place: Blizzard's objective area on this map. An area numbered for none of
+    -- the quest's objectives (The Sacred Flame's 10) only counts while an objective without a number is unplaced.
     for _, poi in ipairs(q[Q.POI] or {}) do
         local slot = poi[1]
-        if slot >= 0 and not covered[slot] and poi[2] == area[1] and poi[3] == mapKey - 1 then
+        if slot >= 0 and not covered[slot] and (slots[slot] or unplacedOther) and poi[2] == area[1]
+            and poi[3] == mapKey - 1 then
             local x, y = Centroid(poi[5])
             if InZone(area, x, y) then
                 local key = "a" .. qid .. ":" .. slot
