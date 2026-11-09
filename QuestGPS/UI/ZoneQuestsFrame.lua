@@ -57,7 +57,7 @@ end
 local function Tooltip(tip, item)
     local q = NS.Data.quests[item.id]
     tip:AddLine(item.name, item.color[1], item.color[2], item.color[3])
-    tip:AddLine(q[Q.LEVEL] == -1 and ("Your level, from level %d"):format(q[Q.MIN_LEVEL] or 0)
+    tip:AddLine(q[Q.LEVEL] == -1 and ("Scales to your level, from level %d"):format(q[Q.MIN_LEVEL] or 0)
         or ("Level %d, from level %d"):format(q[Q.LEVEL] or 0, q[Q.MIN_LEVEL] or 0), 1, 1, 1)
     for _, npc in ipairs(q[Q.START_NPCS] or {}) do
         local rec = NS.Data.npcs[npc]
@@ -75,7 +75,7 @@ end
 local function Cell(item, key)
     local text, color
     if key == "level" then
-        text, color = item.level, C.muted
+        text, color = item.levelText, C.muted
     elseif key == "name" then
         text, color = item.name, item.color
     else
@@ -115,11 +115,13 @@ function ZF.Refresh()
         local items = {}
         for _, id in ipairs(groups[shownGroup] or {}) do
             local q = NS.Data.quests[id]
-            -- a level of -1 scales to the player's
-            local level = (q[Q.LEVEL] or 0) < 0 and state.level or (q[Q.LEVEL] or 0)
+            -- a level of -1 scales to whoever takes it: "Any", sorted first, with no difficulty color
+            local scales = (q[Q.LEVEL] or 0) < 0
+            local level = scales and 0 or (q[Q.LEVEL] or 0)
             local d = GetQuestDifficultyColor(level)
-            items[#items + 1] = { id = id, group = shownGroup, level = level, name = q[Q.NAME],
-                note = ZQ.Note(state, id, shownGroup), color = { d.r, d.g, d.b } }
+            items[#items + 1] = { id = id, group = shownGroup, level = level, levelText = scales and "Any" or level,
+                name = q[Q.NAME], note = ZQ.Note(state, id, shownGroup),
+                color = scales and C.text or { d.r, d.g, d.b } }
         end
         Sort(items)
         frame.table:SetColumnShown("note", NOTE_LABEL[shownGroup] ~= nil)

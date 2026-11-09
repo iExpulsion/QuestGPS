@@ -96,22 +96,23 @@ check("sort by name", byName)
 t.onSort("level", false)
 f.nav[6]:GetScript("OnClick")(f.nav[6])
 check("completed group", #t.items == #g.completed and t.items[1].id == 783, t.items[1] and t.items[1].id)
--- A holiday quest's level of -1 shows as the player's
+-- A holiday quest's level of -1 shows as "Any", sorted as 0, never as a negative level
 st.level = 30
 local scaled
 for id, q in pairs(NS.Data.quests) do
-    if q[2] == -1 and not scaled then scaled = id end
+    if q[2] == -1 and not scaled and q[NS.Q.ZONES] and NS.ZoneQuests.GroupOf(st, id) then scaled = id end
 end
 local zone = NS.Data.quests[scaled][NS.Q.ZONES][1]
 ZF.SetZone(0, zone)
-local allScaled = true
+local allScaled, sawAny = true, false
 for i in ipairs(NS.ZoneQuests.GROUPS) do
     f.nav[i]:GetScript("OnClick")(f.nav[i])
     for _, item in ipairs(t.items) do
         allScaled = allScaled and item.level >= 0
+        sawAny = sawAny or (item.id == scaled and item.levelText == "Any" and item.level == 0)
     end
 end
-check("scaled level", allScaled)
+check("scaled level", allScaled and sawAny)
 st.level = 1
 -- Another zone from the menu
 ZF.SetZone(0, WESTFALL)
