@@ -148,6 +148,9 @@ function P.FillObjective(tip, pin)
         end
         tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
     end
+    if pin.kind == OK.AREA then
+        tip:AddLine(NS.Router.AREA_ONLY, 0.6, 0.6, 0.6)
+    end
 end
 
 local function ShowObjectiveTooltip(self)

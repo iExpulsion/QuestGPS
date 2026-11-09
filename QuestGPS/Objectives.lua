@@ -91,6 +91,17 @@ function O.Targets(qid)
     return targets
 end
 
+-- Whether Blizzard's objective area numbered `slot` belongs to one of the targets: one with that number, or one
+-- with no number and nothing to place it by. Frostmaw's 11 and The Sacred Flame's 10 belong to none.
+function O.AreaCounts(targets, slot)
+    for _, t in ipairs(targets) do
+        if t.slot == slot or (t.slot == nil and not t.point) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
 -- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides)
 local NONE = {}
@@ -358,11 +369,19 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
             -- Blizzard's objective areas, for objectives nothing above could place (summoned or scripted targets)
             for _, poi in ipairs(q[Q.POI] or {}) do
                 local slot = poi[1]
-                if slot >= 0 and not covered[slot] and poi[2] == area[1] and poi[3] == mapKey - 1 then
+                if slot >= 0 and not covered[slot] and O.AreaCounts(targets, slot) and poi[2] == area[1]
+                    and poi[3] == mapKey - 1 then
                     local wx, wy = Centroid(poi[5])
                     local x, y = NS.Spawns.ToZone(area, wx, wy)
+                    local text = DEFAULT_TEXT[K.AREA]
+                    for i, t in ipairs(targets) do
+                        if t.slot == slot then
+                            local line = O.Line(state, qid, targets, i)
+                            text = line and line.text or DEFAULT_TEXT[t.kind]:format(t.name)
+                        end
+                    end
                     if x then
-                        Add(x, y, K.AREA, qid, DEFAULT_TEXT[K.AREA], nil)
+                        Add(x, y, K.AREA, qid, text, nil)
                     end
                 end
             end

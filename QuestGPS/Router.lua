@@ -111,6 +111,8 @@ end
 -- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
 -- Yards from an objective area within which one of the objective's own creatures or objects is what's there
 RT.AREA_TARGET = 40
+-- Said under a target that's only Blizzard's objective area, the creature or object having no known spawn
+RT.AREA_ONLY = "Quest Area, Exact Spot Unknown"
 
 -- What stands at an objective area (x, y on continent map): the name of the objective's creature or object
 -- spawned there, such as the Ancient Brazier just across the Barrens' border by the terrain's count, with the
@@ -211,7 +213,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
                     after = after, label = label, place = place, slot = slot,
-                    note = place and place:find("^Use ") and place or nil }
+                    note = place and place:find("^Use ") and place
+                        or (label == "Objective Area" and RT.AREA_ONLY) or nil }
                 keys[#keys + 1] = key
             end
         end

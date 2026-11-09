@@ -118,3 +118,19 @@ check("other instance empty", #O.InInstance(Char({ [900200] = S.INCOMPLETE }), 3
 local turnin = O.InInstance(Char({ [900200] = S.COMPLETE }), 189)
 check("instance turn-in", #turnin == 1 and turnin[1].kind == "turnin" and turnin[1].points[1] == 50
     and turnin[1].text == "Turn In Vault Test" and turnin[1].id == "900200:0" and turnin[1].heights[1] == 0)
+
+-- Frostmaw has no spawn: one objective area, in Growless Cave; its area 11 belongs to no objective and stays off
+local alterac = NS.Spawns.MapArea(16)
+local frost = Char({ [1136] = S.INCOMPLETE }, { [1136] = { { text = "Frostmaw's Mane: 0/1", type = "item", done = false } } })
+local areas, ring = 0, nil
+for _, mark in ipairs(O.Collect(frost, alterac, 16, {})) do
+    if mark.qid == 1136 and mark.kind == K.AREA then
+        areas, ring = areas + 1, mark
+    end
+end
+check("frostmaw one area", areas == 1, areas)
+check("frostmaw area in growless cave", ring and math.abs(ring.x - 0.375) < 0.03 and math.abs(ring.y - 0.67) < 0.03,
+    ring and (ring.x .. "," .. ring.y))
+-- ...named for its objective, and the tracker and arrow know it's only an area
+check("frostmaw area text", ring and ring.entries[1].text == "Frostmaw's Mane: 0/1")
+check("frostmaw area only", NS.Tracker.AreaOnly(frost, 1136, 0) and #NS.Tracker.Points(frost, 1136, 0) == 2)

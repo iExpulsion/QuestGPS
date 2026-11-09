@@ -41,8 +41,9 @@ local function FocusTarget(state, x, y, map)
     end
     if bx then
         local entry = state.entries[qid]
-        t = Found(bx, by, 10, entry and entry.title or "", state.log[qid] == STATUS.COMPLETE and "Turn-In" or nil,
-            nil, nil, nil)
+        local place = state.log[qid] == STATUS.COMPLETE and "Turn-In"
+            or (pts.areaOnly and RT.AREA_ONLY) or nil
+        t = Found(bx, by, 10, entry and entry.title or "", place, nil, nil, nil)
     end
     return t
 end

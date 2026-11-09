@@ -107,10 +107,11 @@ local function ObjectivePoints(state, qid, q, map)
             end
         end
         for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
-            if poi[1] >= 0 and poi[2] == map then
+            if poi[1] >= 0 and poi[2] == map and NS.Objectives.AreaCounts(targets, poi[1]) then
                 local x, y = Centroid(poi[5])
                 out[#out + 1] = x
                 out[#out + 1] = y
+                out.areaOnly = true
             end
         end
         pointCache[key] = out
@@ -146,9 +147,11 @@ function T.Points(state, qid, map)
                 AddSpawns(out, "o", obj, map, state.events)
             end
         elseif q and status == STATUS.INCOMPLETE then
-            for _, v in ipairs(ObjectivePoints(state, qid, q, map)) do
+            local objective = ObjectivePoints(state, qid, q, map)
+            for _, v in ipairs(objective) do
                 out[#out + 1] = v
             end
+            out.areaOnly = objective.areaOnly
             -- Objectives placed nowhere at all go by where the quest is turned in; ones on another continent
             -- leave this one with nothing
             if #out == 0 and not PlacedElsewhere(state, qid, q, map) then
@@ -160,6 +163,11 @@ function T.Points(state, qid, map)
         pointCache[key] = out
     end
     return out
+end
+
+-- Whether the quest's points on `map` are only Blizzard's objective areas, its targets' spots not being known
+function T.AreaOnly(state, qid, map)
+    return T.Points(state, qid, map).areaOnly == true
 end
 
 -- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there
