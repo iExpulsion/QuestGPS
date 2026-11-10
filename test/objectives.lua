@@ -233,3 +233,18 @@ for _, s in ipairs(NS.Router.Build(areaChar, elwynn, KEY, -9460, 60, {})) do
 end
 check("area stop named", areaStop and areaStop.label == "Mystery Target slain: 0/1"
     and areaStop.note == NS.Router.AREA_ONLY, areaStop and areaStop.label)
+
+-- Zapper Fuel: the giver hands over the Unloaded Zapper, which the log lists no line for, so it's no target; the
+-- zapper in the bags never marks the Atal'ai Haze line done, and Un'Goro's route has no early turn-in at Larion
+local zapper = Char({ [4146] = S.INCOMPLETE }, { [4146] = { { text = "Atal'ai Haze: 0/5", type = "item", done = false } } })
+ITEM_COUNTS[11319] = 1
+local zapperTargets = O.Targets(4146)
+local hazeLine = O.Line(zapper, 4146, zapperTargets, 1)
+check("source item no target", #zapperTargets == 1 and zapperTargets[1].item == 11318, #zapperTargets)
+check("haze not done", hazeLine and not hazeLine.done)
+local zapperTurnIn = false
+for _, s in ipairs(NS.Router.Build(zapper, ungoro, 202, -6100, -1100, {})) do
+    zapperTurnIn = zapperTurnIn or (s.qid == 4146 and s.kind == "turnin")
+end
+check("no early turn-in", not zapperTurnIn)
+ITEM_COUNTS[11319] = nil

@@ -81,13 +81,17 @@ function O.Targets(qid)
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
         end
+        -- the item the giver hands over is no objective of its own: the log lists no line for it (Zapper Fuel's
+        -- Unloaded Zapper)
         for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do
-            local item = NS.Data.items[o[1]]
-            local sources = ItemSources(item)
-            targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
-                name = item and item[ITEM.NAME] or "?",
-                sources = sources, made = #sources == 0 and MadeFrom(item) or nil,
-                rewardedBy = item and item[ITEM.REWARDED_BY] }
+            if o[1] ~= q[Q.SOURCE_ITEM] then
+                local item = NS.Data.items[o[1]]
+                local sources = ItemSources(item)
+                targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
+                    name = item and item[ITEM.NAME] or "?",
+                    sources = sources, made = #sources == 0 and MadeFrom(item) or nil,
+                    rewardedBy = item and item[ITEM.REWARDED_BY] }
+            end
         end
         for _, t in ipairs(q[Q.TRIGGERS] or {}) do
             local trigger = NS.Data.triggers[t]
@@ -248,7 +252,7 @@ function O.Line(state, qid, targets, index)
     local lines = state.objectives and state.objectives[qid]
     local target = targets[index]
     local wanted = LineType(target)
-    local found
+    local found, byName
     if lines and wanted then
         local name = target.name:lower()
         for _, line in ipairs(lines) do
@@ -256,6 +260,7 @@ function O.Line(state, qid, targets, index)
                 found = line
             end
         end
+        byName = found ~= nil
         if not found then
             local nth = 0
             for i = 1, index do
@@ -274,8 +279,9 @@ function O.Line(state, qid, targets, index)
         end
     end
     -- the log can still read "0/1" for an item already in the bags (bought or looted before it caught up), so an
-    -- item objective the bags already hold counts as done
-    if found and not found.done and target.item and GetItemCount(target.item) >= (target.count or 1) then
+    -- item objective the bags already hold counts as done. Only a line found by name: one matched by order may be
+    -- another item's.
+    if byName and not found.done and target.item and GetItemCount(target.item) >= (target.count or 1) then
         found.done = true
     end
     return found
