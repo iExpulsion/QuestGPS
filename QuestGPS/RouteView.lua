@@ -62,7 +62,7 @@ function RV.FocusTravel(state, x, y, map, playerKey)
     local stop
     if qid and x then
         local zoneKey, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
-        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, zoneKey ~= playerKey) or nil
+        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, zoneKey ~= playerKey, zoneKey) or nil
     end
     return stop
 end

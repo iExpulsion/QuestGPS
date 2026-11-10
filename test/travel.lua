@@ -328,3 +328,18 @@ local crater = TR.Plan(1, wfx, wfy, 1, gx, gy, across)
 check("across the crater flies", crater and crater.kind == "flight" and crater.from == 40 and crater.to == 79,
     crater and crater.to)
 table.remove(TR.flightTimeHooks)
+
+-- Standing where Un'Goro's warp lands, with the target across the border in Tanaris (the Gaping Chasm's egg
+-- mounds): riding on from the landing is reckoned across zones too, so the warp never looks quicker than riding
+-- from where it puts you. A hasted 6-second cast, short enough that reckoning the landing within the zone made it
+-- look 30 seconds quicker.
+local landX, landY, eggX, eggY = -7497, -1700, -7935, -2780
+TR.AddTeleports(function()
+    return { { key = "warp30", label = "Warp to Un'Goro Crater", seconds = 6, map = 1, x = landX, y = landY,
+        cast = function() end } }
+end)
+local onLanding = { speed = TR.RideSpeed(80), across = true, zone = 440, known = {} }
+check("no warp to where you stand", TR.Plan(1, landX, landY, 1, eggX, eggY, onLanding) == nil)
+-- From Marshal's Refuge, far from the landing, the warp still saves the trip
+check("warp from afar", (TR.Plan(1, -6100, -1100, 1, eggX, eggY, onLanding) or {}).kind == "teleport")
+table.remove(TR.teleportHooks)
