@@ -463,9 +463,23 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
     return stops
 end
 
--- An item objective of a quest not in the log whose items are already in the bags
+-- Counts of items a server keeps for the character outside the bags and counts toward quests (module hook)
+local heldCounts = {}
+function RT.AddHeldCount(fn)
+    heldCounts[#heldCounts + 1] = fn
+end
+
+function RT.HeldCount(item)
+    local count = GetItemCount(item) or 0
+    for i = 1, #heldCounts do
+        count = count + (heldCounts[i](item) or 0)
+    end
+    return count
+end
+
+-- An item objective of a quest not in the log whose items the character already has
 function RT.Held(state, qid, t)
-    return state.log[qid] == nil and t.item ~= nil and GetItemCount(t.item) >= t.count
+    return state.log[qid] == nil and t.item ~= nil and RT.HeldCount(t.item) >= t.count
 end
 
 -- Whether the character has done a stop
