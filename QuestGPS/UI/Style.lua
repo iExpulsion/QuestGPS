@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.2.0-5-g87cf440. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.3.0-2-gdbcf12c. Change it there, then run tools/sync_style.py.
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
 -- as NS.Style from its addon table; font objects are named after the addon, so copies never clash.
@@ -1104,11 +1104,17 @@ local function newRow(self, i)
 	row.headerText:SetPoint("RIGHT", -6 - BAR_SPACE, 0)
 	row.headerText:Hide()
 
+	-- the row's item, or nil for an empty row or a group heading, which get no tooltip and no clicks
+	local function itemOf(r)
+		local item = r.item
+		return item and not (self.header and self.header(item)) and item or nil
+	end
 	row:SetScript("OnEnter", function(r)
 		r.hoverTex:Show()
-		if r.item and self.tooltip then
+		local item = itemOf(r)
+		if item and self.tooltip then
 			GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
-			self.tooltip(GameTooltip, r.item)
+			self.tooltip(GameTooltip, item)
 			GameTooltip:Show()
 		end
 	end)
@@ -1117,8 +1123,9 @@ local function newRow(self, i)
 		GameTooltip:Hide()
 	end)
 	row:SetScript("OnClick", function(r, button)
+		local item = itemOf(r)
 		-- the release that ends a drag isn't a click
-		if r.item and self.onClick and not (self.reorder and self.reorder:Busy()) then self.onClick(r.item, button) end
+		if item and self.onClick and not (self.reorder and self.reorder:Busy()) then self.onClick(item, button) end
 	end)
 	if self.reorder then
 		self.reorder:Attach(row, function(r) return r.item and self.cell(r.item, self.columns[1].key) end)
