@@ -288,6 +288,18 @@ NS.Fire("QGPS_FOCUS_CHANGED")
 local flyTarget = RV.Target(st, ifx, ify, 0, KEY)
 check("shortcut beside flight", flyTarget.title == "Fly to Sentinel Hill" and RV.Shortcut()
     and RV.Shortcut().label == "Warp to Westfall", flyTarget.title)
+-- When the arrow's own way is a teleport to click (a quicker warp landing in another zone), the button doesn't
+-- offer a different one beside it
+RV.FocusTravel = function()
+    return { key = "warp7", kind = "travel", label = "Warp to Elwynn Forest", x = ifx, y = ify, radius = math.huge,
+        cast = function() end }
+end
+RV.TravelChanged()
+RV.Target(st, ifx, ify, 0, KEY)
+check("no shortcut beside a warp", RV.Shortcut() == nil)
+RV.FocusTravel = realFocusTravel
+RV.TravelChanged()
+RV.Target(st, ifx, ify, 0, KEY)
 -- In Westfall itself there's no shortcut, and none once unfocused
 check("no shortcut in its own zone", RV.ShortcutFor(st, ifx, ify, 0, WESTFALL) == nil)
 NS.Tracker.focus = nil

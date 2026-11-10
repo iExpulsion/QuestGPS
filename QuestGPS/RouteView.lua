@@ -68,14 +68,16 @@ function RV.FocusTravel(state, x, y, map, playerKey)
 end
 
 -- A server module's way into the zone the arrow leads to (a warp to click beside the arrow), when that's another
--- zone than the player's: the focused quest's zone, or a route's. Nil when the arrow's own stop is that way.
+-- zone than the player's: the focused quest's zone, or a route's. Nil when the arrow's own stop is a teleport to
+-- click already (that way, or a quicker one landing elsewhere, such as Un'Goro's warp to Tanaris's Gaping Chasm),
+-- so the two never offer different ones.
 local shortcut
 function RV.ShortcutFor(state, x, y, map, playerKey)
     local qid = NS.Tracker.focus
     local zoneKey = qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey) or nil
     local s = zoneKey and zoneKey ~= playerKey and NS.Travel.Shortcut(zoneKey) or nil
     local own = qid and focusTravel or (RT.active and RT.Next()) or nil
-    return s and not (own and own.key == s.key) and s or nil
+    return s and not (own and (own.key == s.key or own.cast)) and s or nil
 end
 
 local function TravelFor(state, x, y, map, playerKey)
