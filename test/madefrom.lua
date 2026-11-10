@@ -40,9 +40,26 @@ end
 local get = Stop(RT.Build(st, ashenvale, ASHENVALE, cx, cy, {}))
 check("route gets it", get and get.label == "Get Etched Phial" and get.phase == "get", get and get.label)
 
--- Looting it is noticed once, and the route then uses it at the moonwell
+-- Looting it is noticed once, and the route then uses it at the moonwell. The log here is made by hand, so reading
+-- the game's log again is only counted.
+local reads, realReadLog = 0, NS.Player.ReadLog
+NS.Player.ReadLog = function() reads = reads + 1 end
+O.CheckMakers(st)
+reads = 0
 ITEM_COUNTS[ETCHED_PHIAL] = 1
 check("loot noticed", O.CheckMakers(st) == true and O.CheckMakers(st) == false)
+check("maker loot doesn't reread the log", reads == 0, reads)
+-- A change in the objective item's own count reads the log again once, since the log can lag behind the bags
+ITEM_COUNTS[t.item] = 1
+check("objective item rereads the log", O.CheckMakers(st) == true and reads == 1 and O.CheckMakers(st) == false,
+    reads)
+-- With the item in the bags, its objective counts as done even while the log still reads "0/1"
+local targets = O.Targets(SACRED_FLAME)
+check("bags beat a lagging log", O.Line(st, SACRED_FLAME, targets, 1).done == true)
+st.objectives[SACRED_FLAME][1].done = false
+ITEM_COUNTS[t.item] = nil
+O.CheckMakers(st)
+NS.Player.ReadLog = realReadLog
 check("then use it", Has(O.Sources(t), "o", MOONWELL) and not Has(O.Sources(t), "n", LAUGHING_SISTER))
 local use = Stop(RT.Build(st, ashenvale, ASHENVALE, cx, cy, {}))
 local well = NS.Data.objects[MOONWELL]

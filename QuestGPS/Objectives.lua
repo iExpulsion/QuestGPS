@@ -210,10 +210,11 @@ function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
 
 -- Looting or using an item another objective item is made from changes where to go: the markers, the tracker's
 -- distances and the route are worked out again. Bag updates come often, so only the counts of those items in the
--- log's quests are compared.
-local makerCounts = {}
+-- log's quests are compared. A change in an objective item's own count reads the log again first: its
+-- QUEST_LOG_UPDATE can come before the count does, leaving the log read at "0/1" with no event after.
+local makerCounts, itemCounts = {}, {}
 function O.CheckMakers(state)
-    local changed = false
+    local changed, reread = false, false
     for qid in pairs(state.log) do
         for _, t in ipairs(NS.Data.quests[qid] and O.Targets(qid) or NONE) do
             local made = t.made
@@ -222,7 +223,15 @@ function O.CheckMakers(state)
                 makerCounts[made.item] = count > 0
                 changed = true
             end
+            local held = t.item and GetItemCount(t.item) or nil
+            if held and held ~= itemCounts[t.item] then
+                itemCounts[t.item] = held
+                changed, reread = true, true
+            end
         end
+    end
+    if reread and state == NS.Player.state then
+        NS.Player.ReadLog()
     end
     if changed then
         NS.Tracker.InvalidatePoints()
@@ -263,6 +272,11 @@ function O.Line(state, qid, targets, index)
                 end
             end
         end
+    end
+    -- the log can still read "0/1" for an item already in the bags (bought or looted before it caught up), so an
+    -- item objective the bags already hold counts as done
+    if found and not found.done and target.item and GetItemCount(target.item) >= (target.count or 1) then
+        found.done = true
     end
     return found
 end
