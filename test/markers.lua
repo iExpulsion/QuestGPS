@@ -77,6 +77,16 @@ for id, q in pairs(NS.Data.quests) do
 end
 check("profession by sort", M.Type(384, K.AVAILABLE) == "Profession")
 check("profession by skill", bySkillOnly > 0 and allProfession, bySkillOnly)
+-- PvP quests: every quest with the PvP flag or quest type that isn't a world event's falls in PvP
+local pvpCount, allPvP = 0, true
+for id, q in pairs(NS.Data.quests) do
+    local pvp = bit.band(q[Q.FLAGS] or 0, NS.QF.PVP) ~= 0 or q[Q.TYPE] == NS.QUEST_TYPE.PVP
+    if pvp and M.Type(id, K.AVAILABLE) ~= "Event" then
+        pvpCount = pvpCount + 1
+        allPvP = allPvP and M.Type(id, K.AVAILABLE) == "PvP"
+    end
+end
+check("pvp quests", pvpCount > 0 and allPvP, pvpCount)
 NS.Player.state.log = {}
 NS.db.markers.miniAvailable = false
 check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.AVAILABLE, "mini"))

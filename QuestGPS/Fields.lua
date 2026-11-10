@@ -10,8 +10,9 @@ NS.Q = {
     SOURCE_ITEM = 29, POI = 30, TYPE = 31, ZONES = 32, SCRIPTED = 33,
 }
 
--- Quest types (QuestInfoID) that make a quest a dungeon or raid quest, and the world event type
-NS.QUEST_TYPE = { DUNGEON = { [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }, WORLD_EVENT = 82 }
+-- Quest types (QuestInfoID) that make a quest a dungeon or raid quest, and the world event and PvP types
+NS.QUEST_TYPE = { DUNGEON = { [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }, WORLD_EVENT = 82,
+    PVP = 41 }
 -- Quest sorts (field 5, negative: QuestSort.dbc) of holidays and world events
 NS.EVENT_SORTS = { [-22] = true, [-41] = true, [-364] = true, [-366] = true, [-369] = true, [-370] = true,
     [-374] = true, [-375] = true, [-376] = true }

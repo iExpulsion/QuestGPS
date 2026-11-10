@@ -55,6 +55,10 @@ local realType = NS.Markers.Type
 NS.Markers.Type = function(qid, kind) return qid == 783 and "Profession" or realType(qid, kind) end
 check("profession left out", Picks({ completionist = true, pickProfession = false }).p783 == nil)
 check("profession picked up", Picks({ completionist = true, pickProfession = true }).p783 ~= nil)
+-- The same quest taken for a PvP quest follows PvP Quests
+NS.Markers.Type = function(qid, kind) return qid == 783 and "PvP" or realType(qid, kind) end
+check("pvp left out", Picks({ completionist = true, pickPvP = false }).p783 == nil)
+check("pvp picked up", Picks({ completionist = true, pickPvP = true }).p783 ~= nil)
 NS.Markers.Type = realType
 -- At level 20 Northshire's quests are low-level, and Low-Level Quests off leaves them out
 st.level = 20

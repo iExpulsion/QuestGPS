@@ -14,7 +14,8 @@ local K = M.KIND
 
 -- What each marker shows as on the world map ("map") and minimap ("mini"): kinds of quest givers and turn-ins,
 -- and objectives; lowRange is how many levels below the character low-level quests still get markers (0 none)
-M.TYPES = { "Available", "Repeatable", "Event", "Dungeon", "Profession", "TurnIn", "Unfinished", "Objectives" }
+M.TYPES = { "Available", "Repeatable", "Event", "PvP", "Dungeon", "Profession", "TurnIn", "Unfinished",
+    "Objectives" }
 M.defaults = { enabled = true, minimap = true, zoomedOut = true, lowRange = 100, upcomingLevels = 2, scale = 1,
     minimapScale = 1, pinnedOnly = false }
 -- the settings field for each type and where: TYPE_FIELD.map.TurnIn is "mapTurnIn"
@@ -75,14 +76,16 @@ end
 
 local KIND_TYPE = { [K.COMPLETE] = "TurnIn", [K.UNFINISHED] = "Unfinished" }
 
--- Which of M.TYPES a classified quest shows as: turn-ins by their kind, then world event, dungeon and raid,
--- profession (by its sort or a profession skill it requires), repeatable, and the rest available
+-- Which of M.TYPES a classified quest shows as: turn-ins by their kind, then world event, PvP (battlegrounds and
+-- world PvP, by its flag or quest type), dungeon and raid, profession (by its sort or a profession skill it
+-- requires), repeatable, and the rest available
 function M.Type(qid, kind)
     local q = NS.Data.quests[qid]
     local qtype = q[Q.TYPE] or 0
     local event = (q[Q.EVENT] or 0) ~= 0 or qtype == NS.QUEST_TYPE.WORLD_EVENT or NS.EVENT_SORTS[q[Q.SORT]]
+    local pvp = bit.band(q[Q.FLAGS] or 0, NS.QF.PVP) ~= 0 or qtype == NS.QUEST_TYPE.PVP
     local profession = NS.PROFESSION_SORTS[q[Q.SORT]] or NS.PROFESSION_SKILLS[q[Q.SKILL] or 0]
-    return KIND_TYPE[kind] or event and "Event" or NS.QUEST_TYPE.DUNGEON[qtype] and "Dungeon"
+    return KIND_TYPE[kind] or event and "Event" or pvp and "PvP" or NS.QUEST_TYPE.DUNGEON[qtype] and "Dungeon"
         or profession and "Profession" or kind == K.REPEATABLE and "Repeatable" or "Available"
 end
 

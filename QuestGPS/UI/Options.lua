@@ -216,6 +216,8 @@ O.PAGES = {
                 "miniRepeatable", MarkersChanged, MarkersOn),
             Grid("World Event Quests", "Givers of holiday and world event quests.", Markers, "mapEvent", "miniEvent",
                 MarkersChanged, MarkersOn),
+            Grid("PvP Quests", "Givers of battleground and world PvP quests.", Markers, "mapPvP", "miniPvP",
+                MarkersChanged, MarkersOn),
             Grid("Dungeon and Raid Quests", "Givers of quests that send you into an instance.", Markers,
                 "mapDungeon", "miniDungeon", MarkersChanged, MarkersOn),
             Grid("Profession Quests", "Givers of quests for a profession, such as Cooking or Blacksmithing.",
@@ -365,6 +367,8 @@ O.PAGES = {
                 RouteChanged, Completionist)),
             Indent(Check("World Event Quests", "Holiday and world event quests are picked up too.", Route,
                 "pickEvent", RouteChanged, Completionist)),
+            Indent(Check("PvP Quests", "Battleground and world PvP quests are picked up too.", Route, "pickPvP",
+                RouteChanged, Completionist)),
             Indent(Check("Dungeon and Raid Quests", "Quests that send you into an instance are picked up too.",
                 Route, "pickDungeon", RouteChanged, Completionist)),
             Indent(Check("Profession Quests", "Quests for a profession, such as Cooking or Blacksmithing, are "

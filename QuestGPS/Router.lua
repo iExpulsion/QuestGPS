@@ -14,8 +14,8 @@ local NONE = {}
 local RT = {}
 NS.Router = RT
 
-RT.defaults = { completionist = true, flights = true, pickLow = true, pickEvent = true, pickDungeon = true,
-    pickProfession = true }
+RT.defaults = { completionist = true, flights = true, pickLow = true, pickEvent = true, pickPvP = true,
+    pickDungeon = true, pickProfession = true }
 
 -- Objective spawns closer than this (yards) count as one camp; the densest camp is where the stop goes
 RT.CELL = 80
@@ -345,7 +345,7 @@ function RT.AddPickupFilter(fn)
 end
 
 -- The Routes page's say: which quest types (NS.Markers.Type) Completionist Assist picks up, by their opts field
-local PICK_FIELD = { Event = "pickEvent", Dungeon = "pickDungeon", Profession = "pickProfession" }
+local PICK_FIELD = { Event = "pickEvent", PvP = "pickPvP", Dungeon = "pickDungeon", Profession = "pickProfession" }
 
 local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
