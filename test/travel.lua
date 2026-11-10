@@ -71,6 +71,19 @@ check("teleport across", warp and warp.kind == "teleport" and warp.teleport.key 
     warp and warp.seconds)
 check("teleports listed", #TR.Teleports(1, 0, 0) == 1 and #TR.Teleports(0, 0, 0) == 0)
 table.remove(TR.teleportHooks)
+-- A warp landing by a flight master counts the flight on from there: from Kalimdor to Sentinel Hill, a warp to
+-- Stormwind's flight master is priced with the flight to Westfall (instant here), not the ride
+TR.AddTeleports(function(map)
+    return map == 0 and { { key = "warpSW", label = "Warp to Stormwind", seconds = 12, map = 0, x = sw[2] + 5,
+        y = sw[3], cast = function() end } } or nil
+end)
+TR.AddFlightTime(function() return 0 end)
+local rideOn = NS.Route.Distance(sw[2], sw[3], sh[2], sh[3]) * TR.RIDE_DETOUR / 7
+local markWarp = TR.Plan(1, -1197, 26, 0, sh[2], sh[3], Opts(2, 7, known))
+check("warp then fly", markWarp and markWarp.teleport.key == "warpSW" and markWarp.seconds < 12 + rideOn / 2,
+    markWarp and (markWarp.seconds .. " vs ride " .. (12 + rideOn)))
+table.remove(TR.flightTimeHooks)
+table.remove(TR.teleportHooks)
 -- A Horde rider at Marshal's Refuge bound for Thunder Bluff flies from there, not from Freewind Post 1.5k yards
 -- away across Un'Goro's walls, even though that line plus Freewind's direct flight looks quicker
 local horde = {}

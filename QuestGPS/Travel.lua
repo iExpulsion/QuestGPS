@@ -193,8 +193,10 @@ local function Flight(map, px, py, tx, ty, side, speed, known, best)
 end
 
 -- The quickest way from (px, py) on continent `map` to (tx, ty) on continent `tmap` that isn't riding all the way:
--- a flight (`flights` on, same continent) or a teleport the server modules offer, whichever beats riding.
--- With opts.across (the target is in another zone) riding straight there is reckoned at TR.RIDE_ACROSS.
+-- a flight (`flights` on, same continent) or a teleport the server modules offer, whichever beats riding. A
+-- teleport counts the quicker of riding and flying on from where it lands (a warp set by a flight master, then a
+-- flight); the flight itself is planned after landing. With opts.across (the target is in another zone) riding
+-- straight there is reckoned at TR.RIDE_ACROSS.
 -- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
 function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local ride = TR.RIDE_DETOUR / opts.speed
@@ -204,7 +206,10 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
     best = plan and plan.seconds or best
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
-        local total = t.seconds + R.Distance(t.x, t.y, tx, ty) * ride
+        local onward = R.Distance(t.x, t.y, tx, ty) * ride
+        local fly = opts.flights and t.map == tmap
+            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward) or nil
+        local total = t.seconds + (fly and fly.seconds or onward)
         if t.map == tmap and total + TR.TELEPORT_SAVING < best then
             best, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
