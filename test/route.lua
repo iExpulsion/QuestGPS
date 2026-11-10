@@ -67,6 +67,19 @@ check("low left out", Picks({ completionist = true, pickLow = false }).p783 == n
 check("low picked up", Picks({ completionist = true }).p783 ~= nil)
 st.level = 1
 NS.MapPins.Invalidate()
+-- A quest only an item starts is picked up by looting the item from the nearest creature that drops it often
+-- (Kobold Vermin, 100%, not Kobold Workers at 5%); none while the item is already in the bags
+NS.Data.quests[990500] = { "Claw of the Test", 1, 1, 0, 12, 0, 0, 0, nil, nil, { 990501 } }
+NS.Data.items[990501] = { "Test Claw", { 6, 100, 257, 5 } }
+NS.MapPins.Invalidate()
+local loot = Picks({ completionist = true }).p990500
+check("item quest loot stop", loot and loot.label == "Loot Test Claw" and loot.place == "Kobold Vermin"
+    and loot.note == "Use it to start Claw of the Test", loot and (loot.label .. " / " .. tostring(loot.place)))
+ITEM_COUNTS[990501] = 1
+check("item in bags, no stop", Picks({ completionist = true }).p990500 == nil)
+ITEM_COUNTS[990501] = nil
+NS.Data.quests[990500], NS.Data.items[990501] = nil, nil
+NS.MapPins.Invalidate()
 
 -- The order keeps every rule
 t = os.clock()

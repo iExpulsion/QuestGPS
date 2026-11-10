@@ -289,6 +289,40 @@ local function PickupStop(stops, qid, area, events, px, py, after)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
             label = "Pick Up " .. q[Q.NAME], place = name }
+    else
+        key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+    end
+    return key
+end
+
+-- A quest only an item starts is picked up by looting the item: the nearest creature or object here that drops it
+-- as often as the item-starter markers ask (NS.Markers.ITEM_DROP_MIN). None while the item is already in the bags.
+function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+    local best, bx, by, bitem, bname
+    for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+        local rec = NS.Data.items[item]
+        if rec and (GetItemCount(item) or 0) == 0 then
+            for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
+                for i = 1, #list, 2 do
+                    if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
+                        local pts = GiverPoints(gkind, list[i], area, events, {})
+                        local x, y = Nearest(pts, px, py)
+                        local d = x and (x - px) ^ 2 + (y - py) ^ 2
+                        if d and (not best or d < best) then
+                            local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
+                            best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local key
+    if best then
+        key = "p" .. qid
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = 30, stay = 0,
+            after = after, label = "Loot " .. bitem[NS.ITEM.NAME], place = bname,
+            note = "Use it to start " .. q[Q.NAME] }
     end
     return key
 end
