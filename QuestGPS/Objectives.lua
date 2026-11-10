@@ -215,7 +215,8 @@ function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
 -- Looting or using an item another objective item is made from changes where to go: the markers, the tracker's
 -- distances and the route are worked out again. Bag updates come often, so only the counts of those items in the
 -- log's quests are compared. A change in an objective item's own count reads the log again first: its
--- QUEST_LOG_UPDATE can come before the count does, leaving the log read at "0/1" with no event after.
+-- QUEST_LOG_UPDATE can come before the count does, leaving the log read at "0/1" with no event after. That count
+-- takes in what a module says the server keeps outside the bags; a module calls this when that store changes.
 local makerCounts, itemCounts = {}, {}
 function O.CheckMakers(state)
     local changed, reread = false, false
@@ -227,7 +228,7 @@ function O.CheckMakers(state)
                 makerCounts[made.item] = count > 0
                 changed = true
             end
-            local held = t.item and GetItemCount(t.item) or nil
+            local held = t.item and NS.Router.HeldCount(t.item) or nil
             if held and held ~= itemCounts[t.item] then
                 itemCounts[t.item] = held
                 changed, reread = true, true
@@ -279,9 +280,9 @@ function O.Line(state, qid, targets, index)
         end
     end
     -- the log can still read "0/1" for an item already in the bags (bought or looted before it caught up), so an
-    -- item objective the bags already hold counts as done. Only a line found by name: one matched by order may be
-    -- another item's.
-    if byName and not found.done and target.item and GetItemCount(target.item) >= (target.count or 1) then
+    -- item objective already held (in the bags, or where a module says the server keeps it) counts as done. Only a
+    -- line found by name: one matched by order may be another item's.
+    if byName and not found.done and target.item and NS.Router.HeldCount(target.item) >= (target.count or 1) then
         found.done = true
     end
     return found

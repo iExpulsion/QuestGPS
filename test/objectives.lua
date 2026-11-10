@@ -248,3 +248,13 @@ for _, s in ipairs(NS.Router.Build(zapper, ungoro, 202, -6100, -1100, {})) do
 end
 check("no early turn-in", not zapperTurnIn)
 ITEM_COUNTS[11319] = nil
+
+-- An item a module says the server holds for the character (a bank of its own) counts for a log line that lags
+-- behind, as items in the bags do
+local held = {}
+NS.Router.AddHeldCount(function(item) return held[item] end)
+local banked = Char({ [768] = S.INCOMPLETE }, { [768] = { { text = "Light Leather: 0/12", type = "item", done = false } } })
+check("lagging line open", not O.Line(banked, 768, O.Targets(768), 1).done)
+held[2318] = 12
+check("held elsewhere counts", O.Line(banked, 768, O.Targets(768), 1).done)
+held[2318] = nil
