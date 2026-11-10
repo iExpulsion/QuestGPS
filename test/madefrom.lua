@@ -160,4 +160,6 @@ end
 check("route gets eggs", eggStop and eggStop.label == "Get Silithid Egg", eggStop and eggStop.label)
 ITEM_COUNTS[EGG] = 1
 check("egg to use", NS.Tracker.SourceItem(st, POACHED) == EGG)
+-- An egg is used anywhere, so holding one still leads to the mounds for more, never to the hatchling's turn-in
+check("eggs in bags still lead to mounds", Has(O.Sources(feed), "o", EGG_MOUND))
 ITEM_COUNTS[EGG] = nil

@@ -79,8 +79,13 @@ function O.Targets(qid)
                 -- a credit bunny an item's use credits (Silithid Eggs fed to a Venomhide Hatchling): get the item,
                 -- then use it
                 local credit = NS.Data.creditItems and NS.Data.creditItems[id]
+                local made = credit and MadeFrom(credit) or nil
+                if made and not made.use then
+                    -- used anywhere: nowhere to go but for more of it, used from the tracker's item button
+                    made.anywhere = true
+                end
                 targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources,
-                    made = credit and MadeFrom(credit) or nil }
+                    made = made }
             else
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
@@ -126,13 +131,14 @@ function O.AreaCounts(targets, slot)
 end
 
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
--- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides)
+-- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides).
+-- An item used anywhere keeps leading to where more of it comes from.
 local NONE = {}
 function O.Sources(t)
     local made = t.made
     local sources = t.sources or NONE
     if made then
-        sources = GetItemCount(made.item) > 0 and (made.use or NONE) or made.get
+        sources = (not made.anywhere and GetItemCount(made.item) > 0) and (made.use or NONE) or made.get
     end
     return sources
 end
