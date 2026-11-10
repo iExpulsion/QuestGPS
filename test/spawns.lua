@@ -22,3 +22,20 @@ for _, npc in pairs(NS.Data.npcs) do
     end
 end
 check("spawn strings whole", broken == 0, broken)
+
+-- An instance with several wings puts each spawn in the wing it's in, by the wings' own teleporters: Dire Maul's
+-- Eldreth Spirits haunt the West wing, Alzzin the Wildshaper is in the East, King Gordok in the North
+local function Wing(id)
+    local w = NS.Spawns.InstanceWing("n", id)
+    return w and w[2]
+end
+check("dire maul wings", Wing(11472) == "Dire Maul - West" and Wing(11492) == "Dire Maul - East"
+    and Wing(11501) == "Dire Maul - North", tostring(Wing(11472)) .. " / " .. tostring(Wing(11492)) .. " / "
+    .. tostring(Wing(11501)))
+-- And each wing has its own door outside
+local dm = NS.Data.wings[429]
+check("dire maul doors", dm and dm[1][6] ~= dm[2][6] and dm[2][6] ~= dm[3][6])
+-- Wings with no teleporter of their own stand on a boss: Princess Theradras is in Maraudon's Pristine Waters,
+-- Emperor Dagran Thaurissan in Blackrock Depths' Upper City, High Interrogator Gerstahn in its Prison
+check("stand-in wings", Wing(12201) == "Maraudon - Pristine Waters" and Wing(9019) == "Blackrock Depths - Upper City"
+    and Wing(9018) == "Blackrock Depths - Prison", tostring(Wing(12201)) .. " / " .. tostring(Wing(9019)))

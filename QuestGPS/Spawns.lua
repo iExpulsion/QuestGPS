@@ -86,16 +86,19 @@ end
 S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = true }
 
 -- The wing of instance map `m` that a spawn there is in: the Dungeon Finder entry { id, name, inside x, inside y,
--- door map, door x, door y } whose inside point is nearest the spawn (the only one for most instances), or nil
+-- door map, door x, door y } whose inside point is nearest the spawn (the only one for most instances), or nil.
+-- A wing with no inside point (0, 0) doesn't compete.
 function S.WingOf(m, packed)
     local wings = NS.Data.wings and NS.Data.wings[m]
     local pts = wings and packed and S.Unpack(packed) or {}
     local best, wing = nil, wings and wings[1]
     for _, w in ipairs(#pts > 0 and wings or {}) do
-        local dx, dy = w[3] - pts[1], w[4] - pts[2]
-        local d = dx * dx + dy * dy
-        if not best or d < best then
-            best, wing = d, w
+        if w[3] ~= 0 or w[4] ~= 0 then
+            local dx, dy = w[3] - pts[1], w[4] - pts[2]
+            local d = dx * dx + dy * dy
+            if not best or d < best then
+                best, wing = d, w
+            end
         end
     end
     return wing

@@ -772,12 +772,18 @@ def main():
     by_map = collections.Counter(r[2] for r in entries)
     out_wings = collections.defaultdict(list)
     for lid, name, m, _, _, _ in entries:
+        own = overrides.WING_TELEPORT.get(lid)
         tps = [t for t in teleports if t[tpc["target_map"]] == m
-               and (t[tpc["Name"]].split(" (")[0] == name or by_map[m] == 1)]
+               and (t[tpc["ID"]] == own[0] if own else (t[tpc["Name"]].split(" (")[0] == name or by_map[m] == 1))]
         tp = tps[0] if tps else None
         door = trigger_at.get(tp[tpc["ID"]]) if tp else None
         outside = (door[1], door[2], door[3]) if door and door[1] in areas.MAPS else tuple(out_instances[m][:3])
         inside = (round(tp[tpc["target_position_x"]]), round(tp[tpc["target_position_y"]])) if tp else (0, 0)
+        point = overrides.WING_POINT.get(lid)
+        stand_in = point and next((r for r in cr if r[crc["map"]] == m and point[0] in
+                                   (r[crc["id1"]], r[crc["id2"]], r[crc["id3"]])), None)
+        if stand_in:
+            inside = (round(stand_in[crc["position_x"]]), round(stand_in[crc["position_y"]]))
         out_wings[m].append([lid, name, inside[0], inside[1], outside[0], round(outside[1]), round(outside[2])])
     report.append("dungeon finder entries: %d, in %d instances" % (len(entries), len(out_wings)))
 
