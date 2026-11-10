@@ -46,8 +46,8 @@ end
 
 -- An objective item nothing drops or sells, made by using another item: made = { item, name, get = where that
 -- item comes from, use = the objects it's used at, or nil }
-local function MadeFrom(item)
-    local made = item and item[ITEM.MADE_FROM]
+-- made: {maker item, object, ...}, an objective item's MADE_FROM or a credit bunny's NS.Data.creditItems entry
+local function MadeFrom(made)
     local out
     if made then
         local maker = NS.Data.items[made[1]]
@@ -76,7 +76,11 @@ function O.Targets(qid)
                 for i = 4, #o do
                     sources[#sources + 1] = { "n", o[i] }
                 end
-                targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources }
+                -- a credit bunny an item's use credits (Silithid Eggs fed to a Venomhide Hatchling): get the item,
+                -- then use it
+                local credit = NS.Data.creditItems and NS.Data.creditItems[id]
+                targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources,
+                    made = credit and MadeFrom(credit) or nil }
             else
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
@@ -89,7 +93,7 @@ function O.Targets(qid)
                 local sources = ItemSources(item)
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
                     name = item and item[ITEM.NAME] or "?",
-                    sources = sources, made = #sources == 0 and MadeFrom(item) or nil,
+                    sources = sources, made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil,
                     rewardedBy = item and item[ITEM.REWARDED_BY] }
             end
         end

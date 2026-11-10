@@ -331,8 +331,9 @@ def main():
     spell_fmt = ["x"] * 234
     for i in (0, 18, 71, 72, 73, 107, 108, 109):
         spell_fmt[i] = "i"
-    creates, spell_focus = {}, {}
+    creates, spell_focus, focus_of = {}, {}, {}
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(spell_fmt)):
+        focus_of[r[0]] = r[1]
         made = {r[5 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[5 + k]}
         if made:
             creates[r[0]], spell_focus[r[0]] = made, r[1]
@@ -346,6 +347,20 @@ def main():
                     if made != maker and made not in made_from:
                         made_from[made] = (maker, spell_focus[spell])
     need_items.update(maker for maker, _ in made_from.values())
+    # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling): the objective
+    # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
+    # anywhere when it has none
+    npc_objectives = {o[0] for rec in out_quests.values() for o in (rec[23] or []) if o[0] > 0}
+    credit_from_item = {}
+    for maker in sorted(items_all):
+        r = items_all[maker]
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                for target in (credited.get(spell, set()) & npc_objectives) - spawned_creatures:
+                    if target not in credit_from_item:
+                        credit_from_item[target] = (maker, focus_of.get(spell, 0))
+    need_items.update(maker for maker, _ in credit_from_item.values())
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -365,6 +380,12 @@ def main():
         made_with[made] = [maker] + objs
     report.append("objective items made from another item: %d (%d used at an object)" % (
         len(made_with), sum(1 for v in made_with.values() if len(v) > 1)))
+    out_credit_items = {}
+    for target, (maker, focus) in sorted(credit_from_item.items()):
+        objs = focus_objects.get(focus, []) if focus else []
+        need_objects.update(objs)
+        out_credit_items[target] = [maker] + objs
+    report.append("objective creatures credited by using an item: %d" % len(out_credit_items))
     loot_objects = collections.defaultdict(list)
     for oid, r in object_tpl.items():
         if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
@@ -841,7 +862,7 @@ def main():
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
-                                "caves": out_caves})
+                                "caves": out_caves, "creditItems": out_credit_items})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

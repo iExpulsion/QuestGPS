@@ -141,3 +141,23 @@ check("queued", table.concat(calls, ",") == "clear,set 165,join", table.concat(c
 calls, LFGLockList = {}, { [165] = 1 }
 check("locked", NS.Travel.Queue(door.wing) == false and #calls == 0)
 LFGLockList = nil
+
+-- A credit bunny an item's use credits: Poached, Scrambled, Or Raw? counts Silithid Eggs fed to a Venomhide
+-- Hatchling, credited by using the egg looted from the egg mounds in Tanaris's Gaping Chasm. The route gets eggs at
+-- the mounds first, and with
+-- eggs in the bags the tracker shows the egg to use
+local POACHED, EGG, EGG_MOUND, TANARIS = 13904, 46382, 195037, 162
+local tanaris = NS.Spawns.MapArea(TANARIS)
+st.level, st.log = 52, { [POACHED] = S.INCOMPLETE }
+st.objectives = { [POACHED] = { { text = "Silithid Eggs fed to Venomhide Hatchling: 0/12", type = "monster",
+    done = false } } }
+local feed = O.Targets(POACHED)[1]
+check("credit made from egg", feed.made and feed.made.item == EGG and Has(O.Sources(feed), "o", EGG_MOUND))
+local eggStop
+for _, s in ipairs(RT.Build(st, tanaris, TANARIS, -7500, -3500, {})) do
+    eggStop = s.qid == POACHED and s.kind == "objective" and s or eggStop
+end
+check("route gets eggs", eggStop and eggStop.label == "Get Silithid Egg", eggStop and eggStop.label)
+ITEM_COUNTS[EGG] = 1
+check("egg to use", NS.Tracker.SourceItem(st, POACHED) == EGG)
+ITEM_COUNTS[EGG] = nil
