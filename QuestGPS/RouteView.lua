@@ -306,7 +306,7 @@ local function MapParts()
         mapPath = R.NewMapPath(WorldMapButton)
         mapStops = R.NewMapStops(WorldMapButton, {
             onEnter = RingOnEnter,
-            onLeave = function() NS.MapPins.Tooltip():Hide() end,
+            onLeave = NS.MapPins.HideTooltip,
             onClick = RingOnClick,
         })
         RV.mapStops = mapStops

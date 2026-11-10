@@ -108,9 +108,17 @@ local function ShowTooltip(self)
     tip:Show()
 end
 
-local function HideTooltip()
-    P.Tooltip():Hide()
+-- Hides whichever map tooltip the frame owns: UIParent can show or hide between showing and hiding it, as when
+-- the full-screen map closes
+function P.HideTooltip(owner)
+    if GameTooltip:IsOwned(owner) then
+        GameTooltip:Hide()
+    end
+    if WorldMapTooltip:IsOwned(owner) then
+        WorldMapTooltip:Hide()
+    end
 end
+local HideTooltip = P.HideTooltip
 
 local OK, MEDIA = NS.Objectives.KIND, "Interface\\AddOns\\QuestGPS\\Media\\"
 -- Objective markers take their quest's color (NS.QuestColor) and a shape for what to do there: texture, size
@@ -225,7 +233,8 @@ function P.PinUnderMouse()
 end
 
 -- Shows the tooltip of the pin under the mouse as it moves over the map, and hides it when it leaves; runs while
--- the map is open and makes no garbage
+-- the map is open and makes no garbage. Pins take no mouse, so the game never sends them OnLeave when the map
+-- closes: the watcher's OnHide does.
 local hovered
 local HOVER_EVERY = 0.05
 local sinceHover = 0
@@ -249,6 +258,9 @@ end
 local hoverWatch = CreateFrame("Frame", nil, WorldMapButton)
 hoverWatch:SetScript("OnUpdate", P.Hover)
 hoverWatch:SetScript("OnHide", function()
+    if hovered then
+        HideTooltip(hovered)
+    end
     hovered = nil
 end)
 

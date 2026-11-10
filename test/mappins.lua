@@ -106,6 +106,20 @@ check("topmost under mouse", NS.MapPins.PinUnderMouse() == mcbridePin)
 lines = {}
 NS.MapPins.Hover(nil, 1)
 check("hover shows tooltip", #lines > 0, table.concat(lines, " | "))
+-- Closing the map while a marker is hovered hides its tooltip, which the game never sends OnLeave for
+local watcher
+for _, f in ipairs(CREATED_FRAMES) do
+    if f.scripts.OnUpdate == NS.MapPins.Hover then watcher = f end
+end
+local gameOwner
+GameTooltip = CreateFrame()
+GameTooltip.SetOwner = function(_, f) gameOwner = f end
+GameTooltip.IsOwned = function(_, f) return f == gameOwner end
+UIParent:Show()
+mcbridePin:GetScript("OnEnter")(mcbridePin)
+GameTooltip:Show()
+watcher:GetScript("OnHide")(watcher)
+check("map close hides tooltip", gameOwner == mcbridePin and not GameTooltip.shown)
 kobold.IsMouseOver, mcbridePin.IsMouseOver = nil, nil
 NS.MapPins.Hover(nil, 1)
 
