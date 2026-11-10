@@ -81,6 +81,18 @@ local function Tooltip(tip, item)
             tip:AddLine("Given by " .. rec[1], unpack(C.muted))
         end
     end
+    -- an item that starts it, and what drops it most often (drop lists are highest chance first)
+    for _, starter in ipairs(q[Q.START_ITEMS] or {}) do
+        local rec = NS.Data.items[starter]
+        if rec then
+            local drops, objects = rec[NS.ITEM.DROPS], rec[NS.ITEM.OBJECTS]
+            local npc = drops and drops[1] and NS.Data.npcs[drops[1]]
+            local obj = not npc and objects and objects[1] and NS.Data.objects[objects[1]]
+            local from = npc and (", dropped by %s (%g%%)"):format(npc[1], drops[2])
+                or obj and (", found in %s (%g%%)"):format(obj[1], objects[2]) or ""
+            tip:AddLine("Starts from " .. rec[1] .. from, unpack(C.muted))
+        end
+    end
     local _, reason = NS.Availability.CanTake(NS.Player.state, item.id)
     if item.group == "unavailable" and reason then
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)

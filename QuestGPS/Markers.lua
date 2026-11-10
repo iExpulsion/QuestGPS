@@ -2,8 +2,9 @@ local _, NS = ...
 
 -- Works out which quest givers and turn-ins to mark on a zone map. Drawing is in MapPins.lua.
 
-local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
+local Q, QF, NPC, OBJ, STATUS, ITEM = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS, NS.ITEM
 local band = bit.band
+local NONE = {}
 
 local M = {}
 NS.Markers = M
@@ -26,6 +27,11 @@ for _, t in ipairs(M.TYPES) do
         M.defaults[where .. t] = true
     end
 end
+-- Creatures and objects that drop an item starting a quest get that quest's marker too ("mapFromItem",
+-- "miniFromItem"), when they drop it at least this often (percent), so rare world drops stay off the map
+M.FROM_ITEM_FIELD = { map = "mapFromItem", mini = "miniFromItem" }
+M.defaults.mapFromItem, M.defaults.miniFromItem = true, true
+M.ITEM_DROP_MIN = 10
 
 local function QuestLevel(q, level)
     local ql = q[Q.LEVEL] or 0
@@ -181,18 +187,31 @@ function M.Collect(classified, area, mapKey, events, where)
     local pins = {}
     if HasBounds(area) then
         local byGiver = {}
-        local function Add(gkind, gid, qid, kind)
+        -- `item`: the quest comes from an item this creature or object drops, rather than from talking to it
+        local function Add(gkind, gid, qid, kind, item)
             local key = gkind .. gid
             local turnIn = kind == K.COMPLETE or kind == K.UNFINISHED
-            if turnIn or OffersQuests(gkind, gid) then
+            if turnIn or item or OffersQuests(gkind, gid) then
                 local entry = byGiver[key]
                 if not entry then
                     entry = { gkind = gkind, gid = gid, quests = {}, kind = kind }
                     byGiver[key] = entry
                 end
                 entry.quests[qid] = kind
+                if item then
+                    entry.items = entry.items or {}
+                    entry.items[qid] = item
+                end
                 if kind < entry.kind then
                     entry.kind = kind
+                end
+            end
+        end
+        local fromItems = not where or NS.db.markers[M.FROM_ITEM_FIELD[where]] ~= false
+        local function AddDroppers(list, gkind, qid, kind, item)
+            for i = 1, #(list or NONE), 2 do
+                if list[i + 1] >= M.ITEM_DROP_MIN then
+                    Add(gkind, list[i], qid, kind, item)
                 end
             end
         end
@@ -213,13 +232,22 @@ function M.Collect(classified, area, mapKey, events, where)
                     Add("o", gid, qid, kind)
                 end
             end
+            if wanted and not turnIn and fromItems then
+                for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+                    local rec = NS.Data.items[item]
+                    if rec then
+                        AddDroppers(rec[ITEM.DROPS], "n", qid, kind, item)
+                        AddDroppers(rec[ITEM.OBJECTS], "o", qid, kind, item)
+                    end
+                end
+            end
         end
         for _, entry in pairs(byGiver) do
             local pos = Positions(entry.gkind, entry.gid, area, mapKey, events)
             for i = 1, #pos, 2 do
                 pins[#pins + 1] = {
                     x = pos[i], y = pos[i + 1], kind = entry.kind,
-                    giverKind = entry.gkind, giverId = entry.gid, quests = entry.quests,
+                    giverKind = entry.gkind, giverId = entry.gid, quests = entry.quests, items = entry.items,
                 }
             end
         end

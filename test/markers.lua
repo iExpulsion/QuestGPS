@@ -153,3 +153,24 @@ check("no zones keeps all", #M.Positions("n", 990010, elwynn, ELWYNN_KEY, {}) ==
 local tanaris, ungoro = NS.Spawns.MapArea(162), NS.Spawns.MapArea(202)
 check("collie off tanaris", #M.Positions("n", 9117, tanaris, 162, {}) == 0
     and #M.Positions("n", 9117, ungoro, 202, {}) == 2)
+
+-- A quest only an item starts gets its marker on the creatures that drop the item often (Kobold Vermin, 100%),
+-- not on rare droppers (Kobold Workers, 5%); the pin says which item, and Quests from Items off hides it
+NS.Data.quests[990500] = { "Claw of the Test", 1, 1, 0, 12, 0, 0, 0, nil, nil, { 990501 } }
+NS.Data.items[990501] = { "Test Claw", { 6, 100, 257, 5 } }
+M.ClearCache()
+local itemPins = M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map")
+local vermin, worker = FindPin(itemPins, 6), FindPin(itemPins, 257)
+check("item quest on its dropper", vermin and vermin.quests[990500] == K.AVAILABLE and vermin.items[990500] == 990501)
+check("rare dropper left out", worker == nil or worker.quests[990500] == nil)
+local lines = {}
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+NS.MapPins.FillGiver({ AddLine = function(_, t) lines[#lines + 1] = t end }, vermin)
+check("pin names the item", table.concat(lines, "\n"):find("Drops Test Claw, which starts it", 1, true) ~= nil)
+NS.db.markers.mapFromItem = false
+M.ClearCache()
+check("quests from items off", FindPin(M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map"), 6)
+    == nil)
+NS.db.markers.mapFromItem = true
+NS.Data.quests[990500], NS.Data.items[990501] = nil, nil
+M.ClearCache()

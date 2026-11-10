@@ -222,6 +222,8 @@ O.PAGES = {
                 MarkersChanged, MarkersOn),
             Grid("World Event Quests", "Givers of holiday and world event quests.", Markers, "mapEvent", "miniEvent",
                 MarkersChanged, MarkersOn),
+            Grid("Quests from Items", "Creatures and objects that often drop an item starting a quest for you.",
+                Markers, "mapFromItem", "miniFromItem", MarkersChanged, MarkersOn),
             Section("Quest Progress", { "Map", "Minimap" }),
             Grid("Objectives", "Where the quests in your log send you: creatures, objects, loot.", Markers,
                 "mapObjectives", "miniObjectives", MarkersChanged, MarkersOn),

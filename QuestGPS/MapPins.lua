@@ -76,6 +76,11 @@ function P.FillGiver(tip, pin)
         local note = kind == K.UPCOMING and ("Level " .. q[Q.MIN_LEVEL]) or NOTE[kind]
         tip:AddLine(("|cff%s[%d]|r |cff%s%s|r"):format(Hex(d.r, d.g, d.b), ql, colors[1], q[Q.NAME])
             .. (note and (" |cff%s(%s)|r"):format(colors[2], note) or "") .. NS.QuestBadge(id))
+        local item = pin.items and pin.items[id]
+        local itemRec = item and NS.Data.items[item]
+        if itemRec then
+            tip:AddLine("  Drops " .. itemRec[1] .. ", which starts it", 0.85, 0.85, 0.85)
+        end
     end
 end
 
