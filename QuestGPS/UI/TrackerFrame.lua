@@ -1113,7 +1113,8 @@ function TF.NeedsTick()
         needed = needed or entry.timeLeft ~= nil
     end
     local now, fade = GetTime(), Settings().fade + 1
-    for _, at in pairs(doneAt) do
+    -- lines kept for good never fade, so they need no tick
+    for _, at in pairs(fade <= NS.Tracker.KEEP_DONE and doneAt or NONE) do
         needed = needed or now - at < fade
     end
     return needed

@@ -209,9 +209,12 @@ local function TurnInName(q)
     return (npc and npc[NPC.NAME]) or (obj and obj[OBJ.NAME])
 end
 
+-- The fade setting's top step: finished lines stay until the quest is turned in
+T.KEEP_DONE = 11
+
 -- The quest's lines under its title. doneAt remembers when each objective was first seen done, so a done
--- line stays (grayed) for `fade` seconds and then goes. A quest ready to turn in gets its turn-in line unless
--- `finished` says its title alone.
+-- line stays (grayed) for `fade` seconds and then goes, or for good at T.KEEP_DONE. A quest ready to turn in
+-- gets its turn-in line unless `finished` says its title alone.
 local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     local status = state.log[qid]
     local q = NS.Data.quests[qid]
@@ -238,7 +241,7 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
             local show = true
             if line.done then
                 doneAt[key] = doneAt[key] or now
-                show = now - doneAt[key] < fade
+                show = fade >= T.KEEP_DONE or now - doneAt[key] < fade
             else
                 doneAt[key] = nil
             end

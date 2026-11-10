@@ -293,8 +293,10 @@ O.PAGES = {
                 { value = "distance", text = "Nearest First" },
             }, "log", TrackerChanged, TrackerOn),
             Section("Finished"),
-            Slider("Finished Lines Stay", "Seconds a finished objective stays, grayed out. 0 drops it at once.",
-                Tracker, "fade", 0, 10, 1, function(v) return v .. "s" end, TrackerChanged, TrackerOn),
+            Slider("Finished Lines Stay",
+                "Seconds a finished objective stays, grayed out. 0 drops it at once; Always keeps it until the quest is turned in.",
+                Tracker, "fade", 0, NS.Tracker.KEEP_DONE, 1,
+                function(v) return v >= NS.Tracker.KEEP_DONE and "Always" or (v .. "s") end, TrackerChanged, TrackerOn),
             Dropdown("Quests Ready to Turn In", "What a quest you can turn in shows.", Tracker, "finished", {
                 { value = "full", text = "Title and Turn-In" },
                 { value = "title", text = "Title Only" },

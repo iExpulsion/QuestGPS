@@ -85,6 +85,16 @@ local function HasMeatLine(now)
 end
 check("done line shown", HasMeatLine(10) == true and HasMeatLine(13) == true)
 check("done line gone", HasMeatLine(14.5) == nil)
+-- At Always, a done objective stays for good
+local function KeptLine(now)
+    for _, r in ipairs(T.Rows(st, Opts({ now = now, doneAt = doneAt, fade = T.KEEP_DONE }))) do
+        if r.qid == 33 and r.kind == "objective" then
+            return r.done
+        end
+    end
+    return nil
+end
+check("done line kept", KeptLine(1000) == true)
 
 -- Distances: the bandana-dropping Defias are a short walk from Goldshire; McBride is in Northshire
 local gx, gy = NS.Position.ToWorld(NS.Spawns.MapArea(31), 0.42, 0.65)
