@@ -421,6 +421,8 @@ check("armor kit crafted", kit ~= nil and kit.craft ~= nil and NS.Data.skills[ki
 -- she has a spot in the Pit of Saron
 local jaina = NS.Data.npcs[36993]
 check("jaina in the pit", jaina[NS.NPC.SPAWNS] ~= nil and jaina[NS.NPC.SPAWNS][658] ~= nil)
+-- Icecrown Citadel names its instance script with a #define: Uther, who takes The Lightbringer's Redemption, is placed
+check("uther in icecrown", NS.Data.npcs[38608][NS.NPC.SPAWNS] ~= nil and NS.Data.npcs[38608][NS.NPC.SPAWNS][631] ~= nil)
 
 -- Battleground code's own spawn tables: Alterac Valley's Stormpike Quartermaster and Wintergrasp's Siege Master
 -- Stouthandle have spots no database table gives

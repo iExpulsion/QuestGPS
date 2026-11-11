@@ -99,6 +99,7 @@ def instance_folders(folder):
         for where, text in texts.items():
             names = dict(re.findall(r"(?:constexpr|const)\s+(?:auto|char\s+const\s*\*|const\s+char\s*\*|char\s*\*)\s*"
                                     r"(?:const\s+)?(\w+)\s*(?:\[\])?\s*=\s*\"(\w+)\"", text))
+            names.update(STRING_CONST.findall(text))
             for m in re.finditer(r"(?:InstanceMapScript|RegisterInstanceScript)\(\s*(?:\"(\w+)\"|(\w+))", text):
                 name = m.group(1) or names.get(m.group(2), m.group(2))
                 if name in _instance_scripts:

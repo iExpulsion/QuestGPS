@@ -4527,7 +4527,7 @@ t[187849]={"Beryl Force Shield",8,{[571]="FthGYx"},nil,{[571]="Fvx"}}
 t[187851]={"Cultist Shrine",2,{[571]="FbhGKl"},nil,{[571]="Fvx"}}
 t[187852]={"Bonfire",8,{[571]="FWcGSmFWMGV8FVlGTZFVnGUCFWPGUk",[631]="EwTFbV"},nil,{[571]="FvxFvxFvxFvxFvx"},{[631]="FA7"}}
 t[187875]={"Salrand's Lockbox",3}
-t[187882]={"Ice Stone",2,{[530]="E3aE1+"},{[1]={[547]="E3aE1+"}},{[530]="Fu7"}}
+t[187882]={"Ice Stone",2,{[547]="E3aE1+"},{[1]={[547]="E3aE1+"}},nil,{[547]="E4e"}}
 t[187885]={"Gurgleboggle's Bauble",3,{[571]="F0BF3h"},nil,{[571]="Fvx"},nil,{{0,34962}}}
 t[187886]={"Burblegobble's Bauble",3,{[571]="FsyGAt"},nil,{[571]="Fvx"},nil,{{0,34961}}}
 t[187892]={"Ice Chest",3}
