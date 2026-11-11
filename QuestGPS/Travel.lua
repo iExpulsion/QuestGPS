@@ -263,9 +263,10 @@ end
 -- the game's own TaxiButton for that node
 local mark
 
--- The node the route flies to next, or nil
+-- The node the arrow's plan flies to next (the focused quest's, else the route's), or nil
 function TR.NextFlight()
-    local s = NS.Router.active and NS.Router.Next()
+    local plan = NS.RouteView.ShownPlan()
+    local s = plan and NS.Router.NextOf(plan)
     return s and s.kind == "travel" and s.toNode or nil
 end
 

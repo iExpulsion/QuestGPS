@@ -232,6 +232,8 @@ NS.Fire("QGPS_FOCUS_CHANGED")
 local ft = RV.Target(st, ifx, ify, 0)
 check("focus flies", ft and ft.stop and ft.title == "Fly to Sentinel Hill" and ft.place == "Ironforge",
     ft and ft.title)
+-- ...and the flight map rings Sentinel Hill for it, as it does for a route
+check("focus flight ringed", TR.NextFlight() == SENTINEL_HILL and TR.MarkTaxi() == TaxiButton3)
 -- Once in the air the flight drops out and the arrow leads to the quest itself
 function UnitOnTaxi() return 1 end
 NS.Fire("PLAYER_CONTROL_LOST")
