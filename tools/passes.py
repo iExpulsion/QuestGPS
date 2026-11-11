@@ -262,7 +262,7 @@ def _sample(group):
 
 def passes(mmaps, mid, report=None, cache=None, doors=(), lifts=()):
     """[(zoneA, zoneB, x, y, area)] for continent `mid`, zoneA < zoneB; `area` is the subzone at the point. `doors`:
-    locked gates as (x, y, z), cut out of the navmesh; `lifts`: elevators as (x, y, bottom z, top z), each a pass
+    locked gates as (x, y, z), cut out of the navmesh; `lifts`: elevators and gondolas as (bottom x, y, z, top x, y, z), each a pass
     between the zones at its stops. With `cache` (a folder), kept there until this file, the terrain zones, the
     continent's tiles, the doors or the lifts change."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
@@ -291,34 +291,41 @@ def passes(mmaps, mid, report=None, cache=None, doors=(), lifts=()):
 
 
 def lift_passes(c, lifts):
-    """Elevators the navmesh has no way across (Thunder Bluff's, up the mesas): a pass at the shaft between the zone
-    of the ground at its bottom stop and the one at its top, when they differ."""
+    """Elevators and gondolas the navmesh has no way across (the Great Lift, Howling Fjord's gondola): between the
+    zone of the ground at the bottom stop and the one at the top, when they differ, a pass at each stop, so the way
+    boards at the near end whichever side it comes from. `lifts`: (bottom x, y, z, top x, y, z)."""
     cell = LIFT_REACH
     grid = {}
-    for x, y, _, _ in lifts:
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                grid[(int(x // cell) + dx, int(y // cell) + dy)] = []
+    for lift in lifts:
+        for x, y in ((lift[0], lift[1]), (lift[3], lift[4])):
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    grid[(int(x // cell) + dx, int(y // cell) + dy)] = []
     for i in range(len(c.x)):
         key = (int(c.x[i] // cell), int(c.y[i] // cell))
         if key in grid:
             grid[key].append(i)
     out = []
-    for x, y, low, high in lifts:
+    for lift in lifts:
+        stops = ((lift[0], lift[1], lift[2]), (lift[3], lift[4], lift[5]))
         zones = []
-        for stop in (low, high):
+        for x, y, z in stops:
             found = collections.Counter()
             cx, cy = int(x // cell), int(y // cell)
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     for i in grid.get((cx + dx, cy + dy), ()):
-                        if math.hypot(c.x[i] - x, c.y[i] - y) < LIFT_REACH and abs(c.z[i] - stop) < LIFT_HEIGHT \
+                        if math.hypot(c.x[i] - x, c.y[i] - y) < LIFT_REACH and abs(c.z[i] - z) < LIFT_HEIGHT \
                                 and c.zone[i]:
                             found[c.zone[i]] += 1
             zones.append(found.most_common(1)[0][0] if found else 0)
         za, zb = zones
-        if za and zb and za != zb:
-            out.append((min(za, zb), max(za, zb), round(x), round(y), areas.area_at(c.mid, x, y)))
+        c.lift_zones = getattr(c, "lift_zones", []) + [zones]
+        for x, y, _ in stops if za and zb and za != zb else ():
+            p = (min(za, zb), max(za, zb), round(x), round(y), areas.area_at(c.mid, x, y))
+            # a lift straight up has both stops at one spot, and two cars share a shaft
+            if p not in out:
+                out.append(p)
     return out
 
 
