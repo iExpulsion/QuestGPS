@@ -37,11 +37,83 @@ def constants(text):
     return consts
 
 
+AI_CLASS = re.compile(r"(?:struct|class)\s+(\w+)\s*(?:final\s*)?:\s*public\s+\w+")
+AI_REGISTERED = re.compile(r"Register\w*?(Creature|GameObject)AI\w*\(\s*(\w+)")
+
+
+def script_owners(text):
+    """[(offset, "Creature" or "GameObject", ScriptName)] of a file's scripts in order: CreatureScript("name") and
+    GameObjectScript("name") classes, and AI classes registered under their own name (RegisterCreatureAI(name),
+    RegisterGameObjectAI(name), their WithFactory forms and dungeons' own, RegisterMoltenCoreCreatureAI(name))."""
+    registered = {name: kind for kind, name in AI_REGISTERED.findall(text)}
+    owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+    owners += [(m.start(), registered[m.group(1)], m.group(1)) for m in AI_CLASS.finditer(text)
+               if m.group(1) in registered]
+    return sorted(owners)
+
+
+POSITION = re.compile(r"Position\s+(?:const\s+)?(\w+)\s*(?:=\s*)?[({]\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM)
+_headers = {}
+
+
+def folder_constants(path):
+    """The constants and named positions ({name: (x, y, z)}) of the headers beside a script (a dungeon's enums of
+    creature IDs, molten_core.h's NPC_RAGNAROS), cached per folder."""
+    folder = os.path.dirname(path)
+    if folder not in _headers:
+        consts, positions = {}, {}
+        for h in glob.glob(os.path.join(folder, "*.h")):
+            text = open(h, encoding="utf8", errors="replace").read()
+            for k, v in constants(text).items():
+                consts.setdefault(k, v)
+            for p in POSITION.finditer(text):
+                positions.setdefault(p.group(1), (float(p.group(2)), float(p.group(3)), float(p.group(4))))
+        _headers[folder] = (consts, positions)
+    return _headers[folder]
+
+
+# instance_template's script names by map, set by the build (use_instance_template), for instance scripts' maps
+_instance_scripts = {}
+_instance_folders = None
+
+
+def use_instance_template(script_maps):
+    """Tell the scan instance_template's {script name: map}, so a dungeon's scripts get its map."""
+    global _instance_folders
+    _instance_scripts.clear()
+    _instance_scripts.update(script_maps)
+    _instance_folders = None
+
+
+def instance_folders(folder):
+    """{folder: map} for each folder whose files register an instance script (InstanceMapScript("name", ...), the
+    name written out or a constexpr string, or RegisterInstanceScript(name, ...)), by instance_template's map for
+    that name."""
+    global _instance_folders
+    if _instance_folders is None:
+        _instance_folders = {}
+        texts = collections.defaultdict(str)
+        for path in glob.glob(os.path.join(folder, "**", "*.*"), recursive=True):
+            if path.endswith((".cpp", ".h")):
+                texts[os.path.dirname(path)] += open(path, encoding="utf8", errors="replace").read()
+        for where, text in texts.items():
+            names = dict(re.findall(r"(?:constexpr|const)\s+(?:auto|char\s+const\s*\*|const\s+char\s*\*|char\s*\*)\s*"
+                                    r"(?:const\s+)?(\w+)\s*(?:\[\])?\s*=\s*\"(\w+)\"", text))
+            for m in re.finditer(r"(?:InstanceMapScript|RegisterInstanceScript)\(\s*(?:\"(\w+)\"|(\w+))", text):
+                name = m.group(1) or names.get(m.group(2), m.group(2))
+                if name in _instance_scripts:
+                    _instance_folders[where] = _instance_scripts[name]
+    return _instance_folders
+
+
 def map_at(path, folder, x, y):
-    """The continent a script's spot is on: its zone folder's, else the one continent with a zone there."""
+    """The map a script's spot is on: its dungeon's, for a folder of instance scripts, else its zone folder's
+    continent, else the one continent with a zone there."""
     top = os.path.relpath(path, folder).split(os.sep)[0]
-    maps = [] if top in FOLDER_MAP else [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
-    return FOLDER_MAP.get(top, maps[0] if len(maps) == 1 else None)
+    dungeon = instance_folders(folder).get(os.path.dirname(path))
+    maps = [] if top in FOLDER_MAP or dungeon is not None else \
+        [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
+    return dungeon if dungeon is not None else FOLDER_MAP.get(top, maps[0] if len(maps) == 1 else None)
 
 
 def summons(folder=None):
@@ -109,9 +181,10 @@ def gossips(option_text, folder=None):
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         text = open(path, encoding="utf8", errors="replace").read()
         if "OnGossipHello" in text and "AddGossipItemFor" in text:
-            consts = constants(text)
+            consts = dict(folder_constants(path)[0])
+            consts.update(constants(text))
             strings = dict(STRING_CONST.findall(text))
-            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            owners = script_owners(text)
             lines = text.split("\n")
             starts = [0]
             for line in lines:
@@ -188,8 +261,9 @@ def emotes(folder=None):
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         text = open(path, encoding="utf8", errors="replace").read()
         if "ReceiveEmote" in text and "TEXT_EMOTE_" in text and "UNIT_NPC_FLAG_QUESTGIVER" in text:
-            consts = constants(text)
-            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            consts = dict(folder_constants(path)[0])
+            consts.update(constants(text))
+            owners = script_owners(text)
             lines = text.split("\n")
             starts = [0]
             for line in lines:
@@ -212,41 +286,50 @@ def emotes(folder=None):
 # What a creature or object script does, read from its whole span (the script class and its AI): kind ("n" or
 # "o"), ScriptName, credits (creatures it gives kill credit for), summons ([(creature, (map, x, y, z) or None when
 # beside the owner)]), spells (those it casts), needs ([(item, count)] it checks the player holds), stores (items it
-# hands over), where ("file:line").
-Act = collections.namedtuple("Act", "kind script credits summons spells needs stores where")
+# hands over), places (objects it summons, like summons), where ("file:line").
+Act = collections.namedtuple("Act", "kind script credits summons spells needs stores places where")
 KILL_CREDIT = re.compile(r"(?:KilledMonsterCredit|RewardPlayerAndGroupAtEvent)\(\s*(\w+)")
 SUMMON_ANY = re.compile(r"SummonCreature\(\s*(\w+)\s*,([^;]*)")
+PLACE_ANY = re.compile(r"SummonGameObject\(\s*(\w+)\s*,([^;]*)")
 HOLDS = re.compile(r"(!?)\s*\w+->HasItemCount\(\s*(\w+)\s*(?:,\s*(\w+))?")
 STORES = re.compile(r"(?:AddItem|StoreNewItem\([^;]*?,[^;]*?,[^;]*?,)\s*\(?\s*(\w+)")
 
 
 def acts(folder=None):
-    """Every open-world creature and object script's span, as Acts (instance and boss scripts left out)."""
+    """Every creature and object script's span, as Acts; a dungeon's scripts place things on its map."""
     folder = folder or scripts_dir()
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         rel = os.path.relpath(path, folder)
-        text = open(path, encoding="utf8", errors="replace").read() if "Instance" not in rel else ""
-        owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
-        consts = constants(text) if owners else {}
+        text = open(path, encoding="utf8", errors="replace").read()
+        owners = script_owners(text)
+        shared, named = folder_constants(path) if owners else ({}, {})
+        consts = dict(shared)
+        consts.update(constants(text) if owners else {})
+        positions = dict(named)
+        positions.update({p.group(1): (float(p.group(2)), float(p.group(3)), float(p.group(4)))
+                          for p in POSITION.finditer(text)} if owners else {})
         value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
         for n, (start, kind, script) in enumerate(owners):
             span = text[start:owners[n + 1][0] if n + 1 < len(owners) else len(text)]
-            summons = []
-            for s in SUMMON_ANY.finditer(span):
-                coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, s.group(2))
-                x, y = (float(coords.group(1)), float(coords.group(2))) if coords else (0, 0)
-                where = map_at(path, folder, x, y) if coords and (x or y) else None
-                fixed = (where, x, y, float(coords.group(3))) if where is not None else None
-                if value(s.group(1)):
-                    summons.append((value(s.group(1)), fixed))
+            summons, places = [], []
+            for pattern, out_list in ((SUMMON_ANY, summons), (PLACE_ANY, places)):
+                for s in pattern.finditer(span):
+                    coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, s.group(2))
+                    named_at = positions.get(s.group(2).split(",")[0].strip())
+                    x, y, z = (float(coords.group(1)), float(coords.group(2)), float(coords.group(3))) if coords \
+                        else named_at or (0, 0, 0)
+                    where = map_at(path, folder, x, y) if x or y else None
+                    fixed = (where, x, y, z) if where is not None else None
+                    if value(s.group(1)):
+                        out_list.append((value(s.group(1)), fixed))
             needs = [(value(h.group(2)), value(h.group(3) or "1")) for h in HOLDS.finditer(span)
                      if not h.group(1) and value(h.group(2)) and value(h.group(3) or "1")]
             spells = [value(w) for c in CAST.findall(span) for w in re.findall(r"\bSPELL_\w+", c)]
             out.append(Act("n" if kind == "Creature" else "o", script,
                            [c for c in (value(k) for k in KILL_CREDIT.findall(span)) if c],
                            summons, [s for s in spells if s], list(dict.fromkeys(needs)),
-                           [i for i in (value(k) for k in STORES.findall(span)) if i],
+                           [i for i in (value(k) for k in STORES.findall(span)) if i], places,
                            "%s:%d" % (rel, text.count("\n", 0, start) + 1)))
     return out
 
@@ -256,8 +339,9 @@ def _progress_emotes(folder):
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         text = open(path, encoding="utf8", errors="replace").read()
         if "ReceiveEmote" in text and "TEXT_EMOTE_" in text:
-            consts = constants(text)
-            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            consts = dict(folder_constants(path)[0])
+            consts.update(constants(text))
+            owners = script_owners(text)
             lines = text.split("\n")
             starts = [0]
             for line in lines:

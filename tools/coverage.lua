@@ -90,7 +90,9 @@ for qid, q in pairs(NS.Data.quests) do
                 C.byArea = C.byArea + 1
             else
                 C.nowhere, row.nowhere, full = C.nowhere + 1, row.nowhere + 1, false
-                C.unplaced[#C.unplaced + 1] = { cat, qid, q[Q.NAME], t.name or "?", t.item or 0 }
+                local first = t.sources and t.sources[1]
+                C.unplaced[#C.unplaced + 1] = { cat, qid, q[Q.NAME], t.name or "?", t.item or 0,
+                    first and first[1] or "-", first and first[2] or 0 }
             end
         end
         C.full, row.full = C.full + (full and 1 or 0), row.full + (full and 1 or 0)

@@ -144,6 +144,8 @@ def main():
     for r in got:
         if r[goc["ScriptName"]]:
             script_entries["o"][r[goc["ScriptName"]]].append(r[goc["entry"]])
+    itp, itc = T("instance_template")
+    scripts_scan.use_instance_template({r[itc["script"]]: r[itc["map"]] for r in itp if r[itc["script"]]})
     script_acts = scripts_scan.acts() if scripts_scan.scripts_dir() else []
     objective_npcs = {r[qc["RequiredNpcOrGo%d" % i]] for r in quests.values() for i in range(1, 5)}
     for act in script_acts:
@@ -542,6 +544,9 @@ def main():
         needs_fmt[i] = "i"
     SUMMON_EFFECTS = {28, 41, 42, 56, 74, 75, 76, 87, 112}
     spell_needs, spell_summoned, spell_sends = {}, collections.defaultdict(set), collections.defaultdict(set)
+    # effects that summon an object: Trans Door, Summon Object Wild and the four slot summons
+    OBJECT_SUMMON_EFFECTS = {50, 76, 104, 105, 106, 107}
+    spell_places = collections.defaultdict(set)
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(needs_fmt)):
         needs = [[r[3 + k], r[11 + k] or 1] for k in range(8) if r[3 + k] > 0] + [[t, 0] for t in r[1:3] if t > 0]
         if needs:
@@ -549,6 +554,8 @@ def main():
         for k in range(3):
             if r[19 + k] in SUMMON_EFFECTS and r[22 + k] > 0:
                 spell_summoned[r[0]].add(r[22 + k])
+            if r[19 + k] in OBJECT_SUMMON_EFFECTS and r[22 + k] > 0:
+                spell_places[r[0]].add(r[22 + k])
             if r[19 + k] == 61 and r[22 + k] > 0:
                 spell_sends[r[0]].add(r[22 + k])
     # a spell that sends an event summons what the event's script does (Summon Terokk's event 15014)
@@ -766,7 +773,7 @@ def main():
             reward_only += bool(only_rewarded)
             spell, skill, rank = craft_of.get(iid, (0, 0, 0))
             focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
-            craft = [skill, rank, spell_needs.get(spell) or [], focus] if spell and not elsewhere else None
+            craft = [skill, rank, spell_needs.get(spell) or [], focus] if spell else None
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
                               only_rewarded or None, use_needs(iid), craft]
     report.append("objective items only quests reward: %d" % reward_only)
@@ -789,6 +796,14 @@ def main():
     cr, crc = T("creature")
     # the disguises the server's code turns into a needed creature (tools/overrides.py BECOMES), for their spawns
     need_npcs.update(was for cid, (was, _, _) in overrides.BECOMES.items() if cid in need_npcs)
+    # a heroic or battleground-bracket copy (creature_template.difficulty_entry_N, "Murmur (1)") never spawns itself:
+    # it's the normal creature's spawn in that mode, so it takes that one's spawns
+    base_of = {}
+    for cid, r in creature_tpl.items():
+        for k in ("difficulty_entry_1", "difficulty_entry_2", "difficulty_entry_3"):
+            if r[cc[k]]:
+                base_of.setdefault(r[cc[k]], cid)
+    need_npcs.update(base_of[cid] for cid in list(need_npcs) if cid in base_of)
     npc_spawns, npc_event_spawns, npc_heights = nested(), collections.defaultdict(nested), nested()
     for r in cr:
         for k in ("id1", "id2", "id3"):
@@ -799,6 +814,18 @@ def main():
                 target[r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
                 if not ev:
                     npc_heights[cid][r[crc["map"]]].append(r[crc["position_z"]])
+    copies = 0
+    for cid, base in base_of.items():
+        if cid in need_npcs and not npc_spawns.get(cid) and not npc_event_spawns.get(cid) \
+                and (npc_spawns.get(base) or npc_event_spawns.get(base)):
+            copies += 1
+            for m, pts in list(npc_spawns.get(base, {}).items()):
+                npc_spawns[cid][m] = list(pts)
+                npc_heights[cid][m] = list(npc_heights.get(base, {}).get(m, []))
+            for ev, by_map in list(npc_event_spawns.get(base, {}).items()):
+                for m, pts in by_map.items():
+                    npc_event_spawns[cid][ev][m] = list(pts)
+    report.append("heroic and bracket copies placed at their normal creature's spawns: %d" % copies)
     gr, grc = T("gameobject")
     obj_spawns, obj_event_spawns, obj_heights = nested(), collections.defaultdict(nested), nested()
     for r in gr:
@@ -976,6 +1003,61 @@ def main():
                 npc_heights[cid][m].append(z)
         npc_bait[cid] = npc_bait.get(cid) or sorted({object_tpl[o][goc["name"]] for o in owner_ids}) or None
     report.append("creatures placed where an object's script summons them: %d" % object_placed)
+
+    # Whatever is still without a spawn that something placed summons: a smart_scripts summon (action 12 a creature,
+    # 50 an object) or spell cast (11, 85, 86, 134) whose spell summons it, directly or through an event's script; or
+    # a creature or object script's SummonCreature, SummonGameObject or spell (tools/scripts_scan.py, a dungeon's
+    # scripts on its map: Majordomo Executus calls Ragnaros). It comes at the summon's written-out spot, else the
+    # target position smart_scripts gives, else where the summoner stands; a summoner placed this way places what it
+    # summons in turn. An action list (source type 9, numbered owner * 100 + n) is a creature's or an object's.
+    SAI_SUMMON_OBJECT, SAI_CASTS = 50, {11, 85, 86, 134}
+    edges = collections.defaultdict(list)
+    for r in ss_rows:
+        src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
+                                     r[ssc_["action_param1"]])
+        listed = entry // 100 if src == 9 else 0
+        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("n", listed) if src == 9 and listed in creature_tpl else ("o", listed) if src == 9 else None
+        tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
+        at = (tx, ty, tz) if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) else None
+        made = [("n", param)] if action == SAI_SUMMON else [("o", param)] if action == SAI_SUMMON_OBJECT else \
+            [("n", c) for c in spell_summoned.get(param, ())] + [("o", o) for o in spell_places.get(param, ())] \
+            if action in SAI_CASTS else []
+        for thing in made if owner else []:
+            edges[thing].append((owner, None, at))
+    for act in script_acts:
+        for eid in script_entries[act.kind].get(act.script, []):
+            made = [(("n", c), fixed) for c, fixed in act.summons] + [(("o", o), fixed) for o, fixed in act.places]
+            made += [(("n", c), None) for s in act.spells for c in spell_summoned.get(s, ())]
+            made += [(("o", o), None) for s in act.spells for o in spell_places.get(s, ())]
+            for thing, fixed in made:
+                edges[thing].append(((act.kind, eid), fixed, None))
+
+    def stands_of(kind, eid):
+        spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
+        out = []
+        for m, pts in spawns.get(eid, {}).items():
+            hs = heights.get(eid, {}).get(m, [])
+            out += [(m, x, y, hs[i] if i < len(hs) else 0) for i, (x, y) in enumerate(pts[:10])]
+        return out
+    chained = 0
+    for _ in range(3):
+        for (kind, eid), ways in edges.items():
+            spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
+            wanted = eid in (need_npcs if kind == "n" else need_objects)
+            if wanted and not any(spawns.get(eid, {}).values()):
+                spots = []
+                for owner, fixed, at in ways:
+                    stands = stands_of(*owner)
+                    spots += [fixed] if fixed else [(stands[0][0],) + at] if at and stands else stands
+                for m, x, y, z in spots[:20]:
+                    spawns[eid][m].append((x, y))
+                    heights[eid][m].append(z)
+                chained += 1 if spots else 0
+                owner_objects = [o for (k, o), _, _ in ways if k == "o"]
+                if kind == "n" and spots and owner_objects and not npc_bait.get(eid):
+                    npc_bait[eid] = sorted({object_tpl[o][goc["name"]] for o in owner_objects if o in object_tpl})
+    report.append("creatures and objects placed where whatever summons them stands: %d" % chained)
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}

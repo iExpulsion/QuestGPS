@@ -1,7 +1,8 @@
 """How much of every quest QuestGPS can place, measured by the addon's own objective code on the built data: givers,
 each objective (from data, or only from Blizzard's objective areas) and turn-ins, for every quest anyone can do.
 build.py runs it after writing the data and puts the summary in its report, with the change since the last build;
-the objectives it can't place are listed in cache/coverage_unplaced.txt.
+the objectives it can't place are listed in cache/coverage_unplaced.txt (kind of quest, quest, title, objective, item,
+and its first source's kind and id).
 
     py -I -X utf8 tools/coverage.py
 """
@@ -30,7 +31,7 @@ def measure():
                              "nowhere")}
     out["categories"] = {name: {k: row[k] for k in ("quests", "full", "objectives", "nowhere")}
                          for name, row in c["categories"].items()}
-    out["unplaced"] = [[u[i] for i in range(1, 6)] for u in c["unplaced"].values()]
+    out["unplaced"] = [[u[i] for i in range(1, 8)] for u in c["unplaced"].values()]
     return out
 
 
@@ -69,7 +70,7 @@ def report():
     os.makedirs(os.path.dirname(LAST), exist_ok=True)
     with open(UNPLACED, "w", encoding="utf8") as f:
         for u in sorted(now.pop("unplaced"), key=lambda u: (u[0], u[1])):
-            f.write("%s\t%d\t%s\t%s\t%d\n" % tuple(u))
+            f.write("%s\t%d\t%s\t%s\t%d\t%s\t%d\n" % tuple(u))
     json.dump(now, open(LAST, "w", encoding="utf8"), indent=1)
     return out
 

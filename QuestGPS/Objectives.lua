@@ -61,6 +61,17 @@ local function MadeFrom(made)
     return out
 end
 
+-- Whether any of these sources has a spawn, usual or for an event
+local function AnySpawned(sources)
+    local found = false
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]] or s[1] == "o" and NS.Data.objects[s[2]] or nil
+        found = found or (rec ~= nil and (rec[s[1] == "n" and NPC.SPAWNS or OBJ.SPAWNS] ~= nil
+            or rec[s[1] == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] ~= nil))
+    end
+    return found
+end
+
 -- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y}, made }.
 -- O.Sources gives where to go for one now.
 local targetCache = {}
@@ -97,11 +108,15 @@ function O.Targets(qid)
                 local item = NS.Data.items[o[1]]
                 local sources = ItemSources(item)
                 local made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
-                -- made by a profession: crafted at its spell focus (an anvil), or anywhere when it has none
-                local craft = #sources == 0 and not made and item and item[ITEM.CRAFT] or nil
-                local stations = craft and NS.Data.spellFocus and NS.Data.spellFocus[craft[4]]
-                for _, focus in ipairs(stations or {}) do
-                    sources[#sources + 1] = { "o", focus }
+                -- made by a profession, when nothing that gives it is ever placed (Rugged Armor Kit's droppers never
+                -- spawn): crafted at its spell focus (an anvil), or anywhere when it has none
+                local craft = not made and not AnySpawned(sources) and item and item[ITEM.CRAFT] or nil
+                if craft then
+                    sources = {}
+                    local stations = NS.Data.spellFocus and NS.Data.spellFocus[craft[4]]
+                    for _, focus in ipairs(stations or {}) do
+                        sources[#sources + 1] = { "o", focus }
+                    end
                 end
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
                     name = item and item[ITEM.NAME] or "?", sources = sources, made = made, craft = craft,

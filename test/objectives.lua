@@ -405,6 +405,18 @@ for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t
 check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
     and NS.Data.objects[bracers.sources[1][2]] ~= nil)
 
+-- Never-spawned sources: Murmur's heroic copy (difficulty_entry_1) takes his spawns in the Shadow Labyrinth;
+-- Majordomo Executus's script calls Ragnaros at a named spot in Molten Core (its header's NPC_RAGNAROS, the dungeon's
+-- map from its instance script); the Rugged Armor Kit, whose droppers never spawn, is crafted instead
+local murmur = NS.Data.npcs[20657]
+check("heroic murmur placed", murmur[NS.NPC.SPAWNS] ~= nil and murmur[NS.NPC.SPAWNS][555] ~= nil)
+local rag = NS.Data.npcs[11502]
+check("ragnaros in molten core", rag[NS.NPC.SPAWNS] ~= nil and rag[NS.NPC.SPAWNS][409] ~= nil)
+local kit
+for _, t in ipairs(O.Targets(9185)) do kit = kit or t end
+check("armor kit crafted", kit ~= nil and kit.craft ~= nil and NS.Data.skills[kit.craft[1]] == "Leatherworking",
+    kit and kit.craft and NS.Data.skills[kit.craft[1]])
+
 -- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then talks; Innkeeper
 -- Firebrew's candy comes from the database's script for a /chicken; Shattered Salute's /salute credits the quest
 check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } }) == '/beckon at "Plucky" Johnson, Then Talk to Them',
