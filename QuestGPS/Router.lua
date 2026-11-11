@@ -283,9 +283,18 @@ local function TurnInStop(stops, qid, area, events, near, after)
         local x, y = Nearest(pts, near[1], near[2])
         key = "t" .. qid
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Turn In " .. q[Q.NAME], place = name }
+            label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
     end
     return key
+end
+
+-- What a pickup or turn-in stop says when its giver is seen only by the dead: "At Gaeriyan, Seen Only by the Dead ·
+-- Use Videre Elixir"; nil for any other
+function RT.DeadNote(qid, name)
+    local item = NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    local rec = item and item ~= 0 and NS.Data.items[item]
+    return item and (("At %s, Seen Only by the Dead"):format(name or "?")
+        .. (rec and ("  ·  Use " .. rec[NS.ITEM.NAME]) or "")) or nil
 end
 
 local function PickupStop(stops, qid, area, events, px, py, after)
@@ -306,7 +315,7 @@ local function PickupStop(stops, qid, area, events, px, py, after)
         local x, y = Nearest(pts, px, py)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Pick Up " .. q[Q.NAME], place = name }
+            label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
     else
         key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
     end
@@ -450,7 +459,16 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
                     TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), objectives)
                 end
             elseif status == STATUS.COMPLETE then
-                TurnInStop(stops, qid, area, state.events, { px, py }, nil)
+                -- a turn-in only the dead see waits for the item that lets the character see it, got by its quest
+                -- first when it isn't held (Meet at the Grave: another Videre Elixir from Gregan)
+                local _, helper = NS.Objectives.DeadOnly(state, qid)
+                local helperKeys, placed
+                if helper then
+                    helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, nil)
+                end
+                if not helper or placed then
+                    TurnInStop(stops, qid, area, state.events, { px, py }, helperKeys)
+                end
             end
         end
     end

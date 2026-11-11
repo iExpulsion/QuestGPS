@@ -198,3 +198,27 @@ local near = NS.Tracker.Points(st, VIDERE, 1)
 check("points at gregan", #near >= 2 and NS.Route.Distance(near[1], near[2], gx, gy) < 5)
 ITEM_COUNTS[11242] = nil
 st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}
+
+-- Meet at the Grave (3912) is turned in to Gaeriyan, whom only the dead see: drinking a Videre Elixir lets the
+-- character see him. Without one, its turn-in waits for Gregan's hand-in first; with one, the turn-in says so and
+-- the tracker's button uses it.
+local GRAVE, ELIXIR, GAERIYAN = 3912, 11243, 9299
+check("dead only data", NS.Data.deadOnly[GRAVE] == ELIXIR)
+st.level, st.rewarded = 52, { [3908] = true, [3909] = true }
+st.log, st.objectives, st.readAt = { [GRAVE] = S.COMPLETE }, { [GRAVE] = {} }, 950
+local _, needHelper = O.DeadOnly(st, GRAVE)
+check("elixir first", needHelper == HELPER)
+local gp = NS.Tracker.Points(st, GRAVE, 1)
+local evo2 = NS.Spawns.Unpack(NS.Data.objects[164798][NS.OBJ.SPAWNS][1])
+check("leads to evoroot first", #gp >= 2 and gp[1] == evo2[1] and gp[2] == evo2[2])
+ITEM_COUNTS[ELIXIR], st.readAt = 1, 951
+check("elixir held", select(2, O.DeadOnly(st, GRAVE)) == nil and NS.Tracker.SourceItem(st, GRAVE) == ELIXIR)
+local gaer = NS.Spawns.Unpack(NS.Data.npcs[GAERIYAN][NS.NPC.SPAWNS][1])
+local tanaris162 = NS.Spawns.MapArea(162)
+local turn
+for _, s in ipairs(RT.Build(st, tanaris162, 162, gaer[1] + 100, gaer[2], {}, GRAVE)) do
+    turn = s.kind == "turnin" and s or turn
+end
+check("dead note", turn and turn.note == "At Gaeriyan, Seen Only by the Dead  ·  Use Videre Elixir", turn and turn.note)
+ITEM_COUNTS[ELIXIR] = nil
+st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}

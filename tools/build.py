@@ -31,6 +31,9 @@ UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
 # Spell effects that create an item (SPELL_EFFECT_CREATE_ITEM, _CREATE_ITEM_2), the item spell trigger for "on use",
 # and the gameobject type a spell focus is
 SPELL_CREATE_ITEM = {24, 157}
+# Spell effect 1 kills the target outright (the Videre Elixir's Quest Suicide); flags_extra 0x400 makes a creature
+# seen only by the dead (Gaeriyan)
+SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
 ITEM_SPELL_ON_USE = 0
 GO_SPELL_FOCUS = 8
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
@@ -332,8 +335,11 @@ def main():
     for i in (0, 18, 71, 72, 73, 107, 108, 109):
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
+    suicide_spells = set()
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(spell_fmt)):
         focus_of[r[0]] = r[1]
+        if SPELL_INSTAKILL in r[2:5]:
+            suicide_spells.add(r[0])
         made = {r[5 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[5 + k]}
         if made:
             creates[r[0]], spell_focus[r[0]] = made, r[1]
@@ -386,6 +392,32 @@ def main():
         need_objects.update(objs)
         out_credit_items[target] = [maker] + objs
     report.append("objective creatures credited by using an item: %d" % len(out_credit_items))
+
+    # Quest givers and turn-ins only the dead can see (creature_template.flags_extra's ghost visibility): the quest
+    # names them in deadOnly, with the item that kills the character for it (an on-use spell with the instakill
+    # effect) among the items of the quest or of the quests before it, 0 when there's none
+    ghosts = {cid for cid, r in creature_tpl.items() if (r[cc["flags_extra"]] or 0) & FLAG_EXTRA_GHOST_VISIBILITY}
+    suicide_items = set()
+    for iid, r in items_all.items():
+        for k in range(1, 6):
+            if r[ic["spellid_%d" % k]] in suicide_spells and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                suicide_items.add(iid)
+
+    def quest_items(qid, depth):
+        rec = out_quests.get(qid)
+        found = set()
+        if rec and depth >= 0:
+            found |= {o[0] for o in rec[24] or []} | ({rec[28]} if rec[28] else set())
+            for p in rec[13] or []:
+                found |= quest_items(abs(p), depth - 1)
+        return found
+    out_dead_only = {}
+    for qid, rec in out_quests.items():
+        if ghosts & set((rec[8] or []) + (rec[11] or [])):
+            items = sorted(quest_items(qid, 3) & suicide_items)
+            out_dead_only[qid] = items[0] if items else 0
+            need_items.update(items[:1])
+    report.append("quests with a giver or turn-in only the dead see: %d" % len(out_dead_only))
     loot_objects = collections.defaultdict(list)
     for oid, r in object_tpl.items():
         if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
@@ -874,7 +906,8 @@ def main():
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
-                                "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes})
+                                "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
+                                "deadOnly": out_dead_only})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

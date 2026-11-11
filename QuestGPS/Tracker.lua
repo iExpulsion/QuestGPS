@@ -22,7 +22,8 @@ T.defaults = {
 local pointCache, pointsReadAt = {}, nil
 
 -- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
--- moonwell), for a quest the log gives no item button of its own; nil when there's none
+-- moonwell), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
+-- (Meet at the Grave's Videre Elixir), for a quest the log gives no item button of its own; nil when there's none
 function T.SourceItem(state, qid)
     local found
     local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
@@ -31,6 +32,10 @@ function T.SourceItem(state, qid)
         if not found and t.made and not (line and line.done) and GetItemCount(t.made.item) > 0 then
             found = t.made.item
         end
+    end
+    local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    if dead and dead ~= 0 and GetItemCount(dead) > 0 then
+        found = dead
     end
     return found
 end
@@ -94,6 +99,34 @@ local function Continents()
     return continents
 end
 
+-- Where a quest done for another's item leads (NS.Objectives.Helper): its points while it's in the log; one handed
+-- in straight away (Gregan's elixir for an Evoroot) to the items it takes first, then its giver; else its giver
+local function HelperPoints(out, state, helper, map)
+    if state.log[helper] then
+        for _, v in ipairs(T.Points(state, helper, map)) do
+            out[#out + 1] = v
+        end
+    else
+        local hq = NS.Data.quests[helper]
+        local handIn = bit.band(hq[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0
+        local needed = false
+        for _, ht in ipairs(handIn and NS.Objectives.Targets(helper) or {}) do
+            if not (ht.item and NS.Router.HeldCount(ht.item) >= (ht.count or 1)) then
+                needed = true
+                for _, s in ipairs(NS.Objectives.Sources(ht)) do
+                    AddSpawns(out, s[1], s[2], map, state.events)
+                end
+            end
+        end
+        for _, npc in ipairs(not needed and hq[Q.START_NPCS] or {}) do
+            AddSpawns(out, "n", npc, map, state.events)
+        end
+        for _, obj in ipairs(not needed and hq[Q.START_OBJECTS] or {}) do
+            AddSpawns(out, "o", obj, map, state.events)
+        end
+    end
+end
+
 -- An unfinished quest's objective points on `map`, or Blizzard's objective areas there for objectives with
 -- nothing to place (escorts, scripted events). Cached with the rest.
 local function ObjectivePoints(state, qid, q, map)
@@ -112,31 +145,7 @@ local function ObjectivePoints(state, qid, q, map)
             local helper = not (line and line.done) and NS.Objectives.Helper(state, t)
             if helper then
                 other = other + 1
-                if state.log[helper] then
-                    for _, v in ipairs(T.Points(state, helper, map)) do
-                        out[#out + 1] = v
-                    end
-                else
-                    -- one handed in straight away (Gregan's elixir for an Evoroot) leads to the items it takes
-                    -- first, then to its giver
-                    local hq = NS.Data.quests[helper]
-                    local handIn = bit.band(hq[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0
-                    local needed = false
-                    for _, ht in ipairs(handIn and NS.Objectives.Targets(helper) or {}) do
-                        if not (ht.item and NS.Router.HeldCount(ht.item) >= (ht.count or 1)) then
-                            needed = true
-                            for _, s in ipairs(NS.Objectives.Sources(ht)) do
-                                AddSpawns(out, s[1], s[2], map, state.events)
-                            end
-                        end
-                    end
-                    for _, npc in ipairs(not needed and hq[Q.START_NPCS] or {}) do
-                        AddSpawns(out, "n", npc, map, state.events)
-                    end
-                    for _, obj in ipairs(not needed and hq[Q.START_OBJECTS] or {}) do
-                        AddSpawns(out, "o", obj, map, state.events)
-                    end
-                end
+                HelperPoints(out, state, helper, map)
             elseif not (line and line.done) then
                 rewarded, other = rewarded + (t.rewardedBy and 1 or 0), other + (t.rewardedBy and 0 or 1)
                 if t.point and t.point[1] == map then
@@ -184,7 +193,14 @@ function T.Points(state, qid, map)
         out = {}
         local q = NS.Data.quests[qid]
         local status = state.log[qid]
+        -- a turn-in only the dead see, without the item to see it, leads to that item's quest first
+        local deadHelper
         if q and status == STATUS.COMPLETE then
+            deadHelper = select(2, NS.Objectives.DeadOnly(state, qid))
+        end
+        if deadHelper then
+            HelperPoints(out, state, deadHelper, map)
+        elseif q and status == STATUS.COMPLETE then
             for _, npc in ipairs(q[Q.END_NPCS] or {}) do
                 AddSpawns(out, "n", npc, map, state.events)
             end

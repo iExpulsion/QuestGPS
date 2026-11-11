@@ -173,6 +173,26 @@ function O.Helper(state, t)
     return ok and id or nil
 end
 
+-- A quest whose giver or turn-in only the dead see (Meet at the Grave's Gaeriyan): the item that kills the character
+-- to see them (the Videre Elixir), or nil when the data names none; and, while that item isn't held, the quest that
+-- gives it (O.Helper), to be done first
+local itemTargets = {}
+function O.DeadOnly(state, qid)
+    local item = NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    item = item ~= 0 and item or nil
+    local helper
+    if item and NS.Router.HeldCount(item) < 1 then
+        local t = itemTargets[item]
+        if not t then
+            local rec = NS.Data.items[item]
+            t = { item = item, count = 1, rewardedBy = rec and rec[ITEM.REWARDED_BY] }
+            itemTargets[item] = t
+        end
+        helper = O.Helper(state, t)
+    end
+    return item, helper
+end
+
 -- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
 function O.FromText(state, t)
     local list = O.RewardQuests(state, t)
