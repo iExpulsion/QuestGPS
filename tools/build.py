@@ -434,6 +434,27 @@ def main():
             quest_objects.update(chest_of.get(r[0], []))
     for oid in quest_objects:
         need_items.update(way[1] for way in object_lock(oid) or [] if way[0] == 0)
+    # What using an item takes besides the item (its on-use spell's reagents and tools, Spell.dbc): {item, count}, a
+    # tool's count 0 since it's kept. They come into the data with their own sources, so a route gets them first.
+    needs_fmt = ["x"] * 234
+    for i in [0, 50, 51] + list(range(52, 68)):
+        needs_fmt[i] = "i"
+    spell_needs = {}
+    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(needs_fmt)):
+        needs = [[r[3 + k], r[11 + k] or 1] for k in range(8) if r[3 + k] > 0] + [[t, 0] for t in r[1:3] if t > 0]
+        if needs:
+            spell_needs[r[0]] = needs
+
+    def use_needs(iid):
+        r = items_all.get(iid)
+        needs = []
+        for k in range(1, 6):
+            spell = r and r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                needs += [n for n in spell_needs.get(spell, []) if n[0] != iid and n not in needs]
+        return needs or None
+    for iid in list(need_items):
+        need_items.update(n[0] for n in use_needs(iid) or [])
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -549,7 +570,7 @@ def main():
                              and rewarded_by.get(iid))
             reward_only += bool(only_rewarded)
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
-                              only_rewarded or None]
+                              only_rewarded or None, use_needs(iid)]
     report.append("objective items only quests reward: %d" % reward_only)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
     report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (

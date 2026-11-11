@@ -154,8 +154,9 @@ end
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
 
--- Getting the key an objective's objects need (NS.Objectives.LockNeed): a "key" stop at the nearest place in the zone
--- it comes from, done once it's held. Its key, or nil when it comes from nowhere in this zone.
+-- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
+-- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
+-- comes from nowhere in this zone.
 function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
     local pts = {}
     for _, s in ipairs(keyTarget.sources) do
@@ -165,8 +166,9 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
     if #pts > 0 then
         local x, y = RT.Camp(pts, px, py)
         key = "k" .. qid .. ":" .. i
-        stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, x = x, y = y, radius = 40,
-            stay = 0, after = after, label = "Get " .. keyTarget.name, points = pts }
+        stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, count = keyTarget.count,
+            x = x, y = y, radius = 40, stay = 0, after = after, points = pts,
+            label = "Get " .. (keyTarget.count > 1 and (keyTarget.count .. " ") or "") .. keyTarget.name }
     end
     return key
 end
@@ -601,7 +603,7 @@ function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
     if stop.kind == "key" then
-        done = RT.HeldCount(stop.item) > 0 or state.rewarded[stop.qid] == true
+        done = RT.HeldCount(stop.item) >= (stop.count or 1) or state.rewarded[stop.qid] == true
     elseif stop.kind == "use" then
         done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
     elseif stop.kind == "travel" and stop.toZone then

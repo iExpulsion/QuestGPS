@@ -1456,6 +1456,10 @@ t[142151]={"Sealed Barrel",2,{[0]="EGfEpo"},nil,{[0]="E4r"}}
 t[142179]={"Solarsal Gazebo",2,{[1]="DtoFw9"},nil,{[1]="E+F"}}
 t[142181]={"Stolen Cargo",3,{[1]="C7CDnRC7EDnTC7IDnVC7JDnTC7GDnS"},nil,{[1]="E/YE/YE/YE/YE/Y"}}
 t[142184]={"Captain's Chest",3,{[1]="C71Dip"},nil,{[1]="E/Y"},nil,{{0,9249}}}
+t[142185]={"Flame of Byltan",3,{[1]="EIGFju"},nil,{[1]="E+F"}}
+t[142186]={"Flame of Lahassa",3,{[1]="EKtFki"},nil,{[1]="E+F"}}
+t[142187]={"Flame of Imbel",3,{[1]="EMsFiL"},nil,{[1]="E+F"}}
+t[142188]={"Flame of Samha",3,{[1]="EKXFhg"},nil,{[1]="E+F"}}
 t[142191]={"Horde Supply Crate",3,{[0]="E+YD7zE/7D9HE+8D9cE+AD9UE9xD93E+6D70E+7EEfFADEEVE/PEDhFAOEDY"},nil,{[0]="E5PE5PE5PE5PE5PE5PE5PE5PE5PE5P"}}
 t[142194]={"Pirate's Treasure!",2}
 t[142195]={"Woodpaw Battle Map",2,{[1]="DrCE/v"},nil,{[1]="E+F"}}
@@ -1606,12 +1610,12 @@ t[148501]={"Corrupted Moonwell Spell Focus (DND)",8,{[1]="GAGE1H"},nil,{[1]="E+J
 t[148504]={"A Conspicuous Gravestone",2,{[1]="DH0D7E"},nil,{[1]="E/Y"}}
 t[148506]={"Twilight Artifact",3,{[0]="DTLEpT"},nil,{[0]="E5T"}}
 t[148507]={"Circle of Aquementas",8,{[1]="C42DpK"},nil,{[1]="E/Y"}}
+end f() end
+do local function f()
 t[148511]={"Cauldron",8,{[0]="CL7EDm"},nil,{[0]="E4k"}}
 t[148512]={"Essence Font",2,{[109]="EumE3s"},nil,nil,{[109]="E3F"}}
 t[148513]={"Tablet of Jin'yael",3,{[1]="FvaDobFrHDokFr7DnpFp0Dj1FvwDm8"},nil,{[1]="E4wE4wE4wE4wE4w"}}
 t[148514]={"Tablet of Markri",3,{[1]="FzuDlvFyvDnQFqDDlnFulDp2FuHDpB"},nil,{[1]="E4wE4wE4wE4wE4w"}}
-end f() end
-do local function f()
 t[148515]={"Tablet of Sael'hai",3,{[1]="FykDnwFpnDkaFsADn3FvHDmvFvtDo3"},nil,{[1]="E4wE4wE4wE4wE4w"}}
 t[148516]={"Tablet of Beth'Amara",3,{[1]="Fp/Dl+FvuDmeFyiDl7FwkDn7FtUDpa"},nil,{[1]="E4wE4wE4wE4wE4w"}}
 t[148836]={"Altar of Hakkar",2,{[109]="Ex7E5/"},nil,nil,{[109]="E1y"}}
@@ -2008,12 +2012,12 @@ t[173108]={"Meat Rack",8,{[1]="FR7D1U"},nil,{[1]="FSF"}}
 t[173109]={"Meat Rack",8,{[1]="FRsD1S"},nil,{[1]="FSF"}}
 t[173110]={"Mighty Blaze",8,{[1]="FR+D1S"},nil,{[1]="FSF"}}
 t[173111]={"Mighty Blaze",8,{[1]="FRwD1G"},nil,{[1]="FSF"}}
+end f() end
+do local function f()
 t[173112]={"Mighty Blaze",8,{[1]="FQND0j"},nil,{[1]="FSF"}}
 t[173113]={"Mighty Blaze",8,{[1]="FRND1Z"},nil,{[1]="FSF"}}
 t[173114]={"Mighty Blaze",8,{[1]="FSEDy9"},nil,{[1]="FSF"}}
 t[173115]={"Mighty Blaze",8,{[1]="FSIDzK"},nil,{[1]="FSF"}}
-end f() end
-do local function f()
 t[173116]={"Mighty Blaze",8,{[1]="FTuD1F"},nil,{[1]="FSF"}}
 t[173117]={"Mighty Blaze",8,{[1]="FTHD12"},nil,{[1]="FSF"}}
 t[173118]={"Mighty Blaze",8,{[1]="FXpDtd"},nil,{[1]="FSF"}}
@@ -2410,12 +2414,12 @@ t[176491]={"Brazier",8,{[0]="B25E8U"},nil,{[0]="E5B"}}
 t[176492]={"Brazier",8,{[0]="B4GE7L"},nil,{[0]="E5B"}}
 t[176493]={"Brazier",8,{[0]="B4CE7d"},nil,{[0]="E5B"}}
 t[176496]={"Brazier",8,{[0]="B2oE7u"},nil,{[0]="E5B"}}
+end f() end
+do local function f()
 t[176504]={"Campfire",8,{[0]="B2eE6t"},nil,{[0]="E5B"}}
 t[176506]={"Campfire",8,{[1]="FFRFHQ"},nil,{[1]="E+2"}}
 t[176507]={"Campfire",8,{[1]="FINFIG"},nil,{[1]="E+2"}}
 t[176509]={"Forge",8,{[1]="FH8FIN"},nil,{[1]="E+2"}}
-end f() end
-do local function f()
 t[176544]={"Remains of Eva Sarkhoff",10,{[289]="E7lE3W"},nil,nil,{[289]="E51"}}
 t[176545]={"Remains of Lucien Sarkhoff",10,{[289]="E7FE3P"},nil,nil,{[289]="E51"}}
 t[176549]={"Brazier",8,{[0]="B+xEo1"},nil,{[0]="E5B"}}
@@ -2812,12 +2816,12 @@ t[181151]={"Glistening Mud",3,{[530]="GyaDADGyCC/9GyRC/8Gx0DAGGxiDAbGxMDAGGyDDBH
 t[181153]={"Wanted Poster: Kel'gash the Wicked",2,{[530]="Gu9DAt"},nil,{[530]="FuJ"}}
 t[181220]={"Potbelly Stove",8,{[532]="CLYEaa"},nil,nil,{[532]="E5r"}}
 t[181238]={"Dented Chest",3,{[530]="GpSDUR"},nil,{[530]="FuJ"}}
+end f() end
+do local function f()
 t[181239]={"Worn Chest",3,{[530]="GokDRI"},nil,{[530]="FuJ"}}
 t[181248]={"Copper Vein",3,{[530]="GntDXHGmXDWkGqUDXAGnBDX4GoXDWmGpmDYFGpjDV1GnJDWo"},nil,{[530]="FuJFuJFuJFuJFuJFuJFuJFuJ"},nil,{{186,0}}}
 t[181249]={"Tin Vein",3,{[530]="GnMDXcGm5DW9Gl1DWy"},nil,{[530]="FuJFuJFuJ"},nil,{{186,65}}}
 t[181250]={"Raw Meat Rack",10,{[530]="GiuDEY"},nil,{[530]="FuJ"},nil,{{0,22796}}}
-end f() end
-do local function f()
 t[181251]={"Smoked Meat Rack",10,{[530]="Gf5DFd"},nil,{[530]="FuJ"},nil,{{0,22796}}}
 t[181252]={"Fresh Fish Rack",10,{[530]="GlzDCx"},nil,{[530]="FuJ"},nil,{{0,22796}}}
 t[181271]={"Dreaming Glory",3,{[530]="EnCHEPEQPF6NEKhFxbFvxGmmFs0GnqFALFgVFD5Fl2EnUFt3EqnF0IEk0F5yEpXF92Ev3GBkFlaF87FkzFzNFodFTIF2AFmYF5wFrsGCMFr8F+CFr3GBPFdGGFWFzlGEnFyrF07F3HF2vFZkET1FoeEQoGGfEEnGZAEAmGQtECSF5XEKWF7iEY2GHoD/1Fz5D5BFoZD/2FpuFUDGX5FbkGY6FVdGgdFi8GNSFopGMhFszGLiFtWGijFtZGp0FZrGqsFWqGrJF2MGOMFy0GYQFRVGO3FQdGPeFphGIRFsWGHRFWPGI2FR6GBOENRGbzEJWGd+EOSGvnEM3Gt1EKGGvlEK0G8YEglGxjEX3GmtETlGeDEnXG1eEuLGpMEhqHFpEaUHJEEinHR4EjhHQHEhCHPDEllHH0D3+FY+DvoFN+Dl8FBCDrOFBcD9AFHBEjJGURFocGkeFeiGm/Fb8FlLFoBFlrF3uF0yF2bFn1ELlFzqD7mF53ENmF/vEt8Gu2ELCGn3EhVGwMEUHGF5EupG6eESjGNxEgsGFeEbRF40E+UFwkEsDG4sEkGGIjETBHAPEPrG+nEZHFq2FUyGkAFmLGIyF4lGL+F1pGQ5FaMGn0F6WF5kFWeGXrFVjGUTE7IF+9EmOF2IEo9GucEjJHNlEagGh4EPwGgiFX0GUwFUFGIfEvCFUjEkOGC5FlrF24FW5GGJF9zFvXF/kFhtEuTF9jFwqFl4FqvFj2Ft4FmVFybFjRFbsFeUFdtFezFdpFb4FcEFY/FpEFvFFvUFpIF0hFUwGCbFhiFlRFqAFtbFw2FxDFniGGDFmvGDbFstFwyFp7EM7HBGEMPGyDEL/GiuEPXGjQEWkGqbEiJHOGEW1G2bEKhG/OEPnGYxEN5GatEaKGpsFkNGNkFyZGjtFvZGe4FgLGM2FSRGrMEYGFu/EX6F6AEGLF2fEclF1LEW3GHMEIeFxfEUqF/7D8eGO3EWDFpNEJqGTeD7tGKhEA/F2gD6tFzDEAmFw2EgjF/gEbMGAqEfZGCzEUbGOJEPlFqEEJVFvgD+XF55D6cGDuD7GGGvD9xGN+EUOGCcEcPFzFD88GTdEAAGZpEDOGQzET0F9EECmFu8D63GArEOPGCSD6DFPZEBqFTfD9iFE9EEWFGpD1hFUaD/3FK+DnGE4ADz0FH4D9uFMpDn/FEADlWE7tDmUE5mDsGE6iE5DFxVDmgE+8DrBE/LDoaE6NDp8E54EhhHTQEV8HByEi5G5cEgZGaQEm+G48FwpGkgFt7GEaEvxFWlFYrGSJFTtGQQFyCFZMFs7FteGCPFp5EOwHCaF44FNbF/gFtyEpEFaHEA/F4OFVXGoXF3EGIqFrwGAVFoNGQ4FqmGNBFtGF10ELaFt0FrZFdIEP0HA+FbDFa2EexF+MEEVFMlEXFGbmEYTGusEbkGe5EcOF70EzoFXxEsPGB9EhhFv4EgOF8bFYDGFTDtCFAADp6E+0EVQGYcEfsGdDE2CFinEvbFxzEptF0tEo0F78FbVGJxFTbGViEsMFwqEq/FXiEkDGM/Er1F6+FlsGRxEuHHBrF0xFgPF9MFoKFqNGPNEr9F+REMjGc2EnuFXMEZgGbWEKuGbKEYpG2tEOQGkxEpvFR0EooFoUEo6FwgE8TF0KE4sFYREo4FZbEkYFuYE4tF9RE9HF4KFACFwjEqBGxQElWG2fEPBG0fEnHHAGFi+GpXD/PFVuELuFSuD1lE9n",[553]="E4hE7GE67E+6E4KFAX"},nil,{[530]="FveFvfFvfFviFviFu7Fu7Fu7Fu7Fu7Fu7Fu7FvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFveFveFveFveFveFveFveFveFveFveFveFveFveFveFveFveFveFvgFvgFvgFvgFvgFvfFviFviFvjFvjFvjFvjFvfFvfFvfFveFveFveFvfFveFvfFvfFvfFu7FveFvfFveFveFvfFviFviFviFviFviFvjFviFviFu7Fu7FveFveFveFveFviFviFu7FvfFvjFviFvjFvjFu7FvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFveFveFveFveFveFveFveFveFveFveFveFviFviFviFviFviFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFu7FvgFvgFvgFvgFveFveFveFveFveFviFviFu7FviFviFvjFvjFvjFveFvjFvjFu7FvfFviFviFviFviFviFvjFvfFvjFveFvjFvfFvgFveFveFveFvfFu7Fu7Fu7FvfFviFvgFvgFveFveFu7Fu7Fu7Fu7FviFviFu7Fu7FvfFu7FviFveFvjFvjFviFu7FveFu7FveFveFveFveFu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7FveFveFveFveFviFvgFvgFvg"},{[553]="E4cE4cE4b"},{{182,315}}}
@@ -3214,12 +3218,12 @@ t[183168]={"Smoker",8,{[530]="EPiF8x"},nil,{[530]="Fvf"}}
 t[183180]={"Cookpot",8,{[530]="EgbG1A"},nil,{[530]="Fve"}}
 t[183189]={"Burning Brazier",8,{[530]="EZqGfI"},nil,{[530]="Fve"}}
 t[183190]={"Burning Brazier",8,{[530]="EZVGfe"},nil,{[530]="Fve"}}
+end f() end
+do local function f()
 t[183191]={"Burning Brazier",8,{[530]="EZcGe8"},nil,{[530]="Fve"}}
 t[183192]={"Burning Brazier",8,{[530]="EZGGfT"},nil,{[530]="Fve"}}
 t[183193]={"Burning Brazier",8,{[530]="EX3Gh3"},nil,{[530]="Fve"}}
 t[183194]={"Burning Brazier",8,{[530]="EX1GhY"},nil,{[530]="Fve"}}
-end f() end
-do local function f()
 t[183195]={"Burning Brazier",8,{[530]="EYLGhq"},nil,{[530]="Fve"}}
 t[183196]={"Burning Brazier",8,{[530]="EXpGhn"},nil,{[530]="Fve"}}
 t[183197]={"Bonfire",8,{[530]="EXlGfL"},nil,{[530]="Fve"}}
@@ -3616,12 +3620,12 @@ t[184633]={"Forge",8}
 t[184644]={"Bonfire",8,{[530]="EZ0Gfu"},nil,{[530]="Fve"}}
 t[184645]={"Bonfire",8,{[530]="EYoGh6"},nil,{[530]="Fve"}}
 t[184646]={"Bonfire",8,{[530]="EYjGe/"},nil,{[530]="Fve"}}
+end f() end
+do local function f()
 t[184647]={"Bonfire",8,{[530]="EXXGhO"},nil,{[530]="Fve"}}
 t[184648]={"Bonfire",8}
 t[184649]={"Bonfire",8}
 t[184650]={"Bonfire",8}
-end f() end
-do local function f()
 t[184651]={"Bonfire",8}
 t[184660]={"Wanted Poster",2,{[530]="FcvGWs"},nil,{[530]="Fvi"}}
 t[184666]={"Arcane Brazier",8,{[530]="FmaF6NFeSFkRFmlFaDF3yF3M"},nil,{[530]="FvjFvjFvjFvj"}}
@@ -4018,12 +4022,12 @@ t[186103]={"Brazier",8,{[530]="Ec9GS3"},nil,{[530]="FyX"}}
 t[186104]={"Brazier",8,{[530]="EdhGTA"},nil,{[530]="FyX"}}
 t[186105]={"Brazier",8,{[530]="EdEGTK"},nil,{[530]="FyX"}}
 t[186106]={"Brazier",8,{[530]="EeSGR1"},nil,{[530]="FyX"}}
+end f() end
+do local function f()
 t[186107]={"Brazier",8,{[530]="EeIGRe"},nil,{[530]="FyX"}}
 t[186108]={"Brazier",8,{[530]="EbpGST"},nil,{[530]="FyX"}}
 t[186109]={"Brazier",8,{[530]="EbvGSr"},nil,{[530]="FyX"}}
 t[186110]={"Brazier",8,{[530]="EZjGRl"},nil,{[530]="FyX"}}
-end f() end
-do local function f()
 t[186111]={"Brazier",8,{[530]="EZtGRP"},nil,{[530]="FyX"}}
 t[186112]={"Brazier",8,{[530]="EauGSA"},nil,{[530]="FyX"}}
 t[186113]={"Brazier",8,{[530]="EahGSR"},nil,{[530]="FyX"}}
@@ -4420,12 +4424,12 @@ t[188627]={"Brazier",8,{[571]="FzeFRp"},nil,{[571]="E5h"}}
 t[188628]={"Brazier",8,{[571]="F00FRQ"},nil,{[571]="E5h"}}
 t[188629]={"Brazier",8,{[571]="F0vFQ7"},nil,{[571]="E5h"}}
 t[188630]={"Brazier",8,{[571]="F0uFQc"},nil,{[571]="E5h"}}
+end f() end
+do local function f()
 t[188631]={"Brazier",8,{[571]="Fz9FRe"},nil,{[571]="E5h"}}
 t[188632]={"Brazier",8,{[571]="F0RFQv"},nil,{[571]="E5h"}}
 t[188633]={"Brazier",8,{[571]="Fz+FQ5"},nil,{[571]="E5h"}}
 t[188634]={"Brazier",8,{[571]="Fz4FRJ"},nil,{[571]="E5h"}}
-end f() end
-do local function f()
 t[188635]={"Brazier",8,{[571]="FzaFQV"},nil,{[571]="E5h"}}
 t[188636]={"Brazier",8,{[571]="FzJFQn"},nil,{[571]="E5h"}}
 t[188637]={"Brazier",8,{[571]="FzXFQd"},nil,{[571]="E5h"}}
@@ -4822,12 +4826,12 @@ t[191235]={"Bonfire",8,{[571]="F4DDz+"},nil,{[571]="E+q"}}
 t[191236]={"Bonfire",8,{[571]="F3jD0+"},nil,{[571]="E+q"}}
 t[191237]={"Forge",8,{[609]="Fb2DlV"},nil,{[609]="F7q"}}
 t[191239]={"Campfire",8,{[609]="FbyDlF"},nil,{[609]="F7q"}}
+end f() end
+do local function f()
 t[191240]={"Campfire",8,{[609]="FcfDlq"},nil,{[609]="F7q"}}
 t[191241]={"Bonfire",8,{[571]="FqgEZo"},nil,{[571]="E+q"}}
 t[191253]={"Bonfire",8,{[571]="F0qDxp"},nil,{[571]="E+q"}}
 t[191254]={"Bonfire",8,{[571]="FxaDwf"},nil,{[571]="E+q"}}
-end f() end
-do local function f()
 t[191255]={"Bonfire",8,{[571]="Fw1Dx+"},nil,{[571]="E+q"}}
 t[191256]={"Bonfire",8,{[571]="FvNDyV"},nil,{[571]="E+q"}}
 t[191257]={"Bonfire",8,{[571]="FvWDwx"},nil,{[571]="E+q"}}
@@ -5224,12 +5228,12 @@ t[194060]={"Candy Bucket",2,nil,{[12]={[571]="F5vGK+"}}}
 t[194061]={"Candy Bucket",2,nil,{[12]={[571]="FuxFXz"}}}
 t[194062]={"Candy Bucket",2,nil,{[12]={[571]="FxpEtR"}}}
 t[194063]={"Candy Bucket",2,nil,{[12]={[571]="Gg0E1X"}}}
+end f() end
+do local function f()
 t[194064]={"Candy Bucket",2,nil,{[12]={[571]="GR1FDd"}}}
 t[194065]={"Candy Bucket",2,nil,{[12]={[571]="FDhEKo"}}}
 t[194066]={"Candy Bucket",2,nil,{[12]={[571]="FwYE8e"}}}
 t[194067]={"Candy Bucket",2,nil,{[12]={[571]="Fj/FHB"}}}
-end f() end
-do local function f()
 t[194068]={"Candy Bucket",2,nil,{[12]={[571]="FngF3w"}}}
 t[194069]={"Candy Bucket",2,nil,{[12]={[571]="GYPEnp"}}}
 t[194070]={"Candy Bucket",2,nil,{[12]={[571]="G8UEy6"}}}

@@ -200,15 +200,33 @@ end
 -- "Needs Lockpicking 175"), and the key to get first when a key is one way in and the data knows where it comes
 -- from, as a target of its own ({ item, count, name, sources }). Nil when nothing's missing.
 local keyTargets = {}
-local function KeyTarget(item)
-    local t = keyTargets[item]
+local function KeyTarget(item, count)
+    local key = item .. ":" .. (count or 1)
+    local t = keyTargets[key]
     if t == nil then
         local rec = NS.Data.items[item]
         local sources = rec and ItemSources(rec) or NONE
-        t = #sources > 0 and { item = item, count = 1, name = rec[ITEM.NAME], sources = sources } or false
-        keyTargets[item] = t
+        t = #sources > 0 and { item = item, count = count or 1, name = rec[ITEM.NAME], sources = sources } or false
+        keyTargets[key] = t
     end
     return t or nil
+end
+
+-- What using an item takes that the character lacks (its spell's reagents and tools, ITEM.USE_NEEDS): what to say
+-- ("Needs 5 Intact Elemental Bracer", "Needs Blacksmith Hammer"), and the first missing one to get, as a target of
+-- its own when the data knows where it comes from. Nil when nothing's missing.
+function O.UseNeed(item)
+    local rec = NS.Data.items[item]
+    local text, fetch
+    for _, n in ipairs(rec and rec[ITEM.USE_NEEDS] or NONE) do
+        local want = math.max(n[2], 1)
+        if not text and NS.Router.HeldCount(n[1]) < want then
+            local need = NS.Data.items[n[1]]
+            text = "Needs " .. (n[2] > 1 and (n[2] .. " ") or "") .. (need and need[ITEM.NAME] or "an Item")
+            fetch = KeyTarget(n[1], want)
+        end
+    end
+    return text, fetch
 end
 
 local function Missing(state, ways)
@@ -227,6 +245,11 @@ local function Missing(state, ways)
 end
 
 function O.LockNeed(state, t)
+    -- an item made by using another, with that one held: what using it takes (O.UseNeed)
+    local made = t.made
+    if made and NS.Router.HeldCount(made.item) > 0 then
+        return O.UseNeed(made.item)
+    end
     local sources = O.Sources(t)
     local locked, key, skill = #sources > 0, nil, nil
     for _, s in ipairs(sources) do

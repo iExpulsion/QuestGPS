@@ -289,3 +289,18 @@ check("needs mining", O.LockNeed(chestChar, ore) == "Needs Mining 65", (O.LockNe
 chestChar.skills = { [186] = 70 }
 check("miner opens it", O.LockNeed(chestChar, ore) == nil)
 NS.Data.items[990801], NS.Data.items[990802], NS.Data.quests[990800], NS.Data.quests[990803] = nil, nil, nil, nil
+
+-- An item made by using another takes what that use takes: the Shredder Operating Manual's first chapter is made
+-- from its first page, which needs the next pages too. Holding the first page, the use says it needs the second and
+-- gets it first; holding them all, nothing's missing.
+NS.Data.quests[990804] = { "Test Manual", 25, 1, 0, 17, 0, 0, 0, nil, nil, nil, nil, nil, nil, nil, 0, 0, 0, 0, 0, 0,
+    0, nil, nil, { { 16642, 1, 4 } } }
+local manual = O.Targets(990804)[1]
+ITEM_COUNTS[16645] = 1
+local pageNeed, page = O.LockNeed(chestChar, manual)
+check("needs the second page", pageNeed == "Needs Shredder Operating Manual - Page 2"
+    and (page == nil or page.item == 16646), pageNeed)
+for _, n in ipairs(NS.Data.items[16645][NS.ITEM.USE_NEEDS]) do ITEM_COUNTS[n[1]] = n[2] end
+check("pages held", O.LockNeed(chestChar, manual) == nil)
+for _, n in ipairs(NS.Data.items[16645][NS.ITEM.USE_NEEDS]) do ITEM_COUNTS[n[1]] = nil end
+ITEM_COUNTS[16645], NS.Data.quests[990804] = nil, nil
