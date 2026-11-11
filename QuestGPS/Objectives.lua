@@ -124,7 +124,9 @@ function O.Targets(qid)
             if o[1] ~= q[Q.SOURCE_ITEM] then
                 local item = NS.Data.items[o[1]]
                 local sources = ItemSources(item)
-                local made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
+                -- made from another item when nothing that gives it is placed (a Morrowgrain plant grows only from
+                -- a used Evergreen Pouch)
+                local made = not AnySpawned(sources) and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
                 -- made by a profession, when nothing that gives it is ever placed (Rugged Armor Kit's droppers never
                 -- spawn): crafted at its spell focus (an anvil), or anywhere when it has none
                 local placed = AnySpawned(sources)

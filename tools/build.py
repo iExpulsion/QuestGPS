@@ -643,6 +643,57 @@ def main():
     for items in summoned_by.values():
         need_items.update(items)
     report.append("creatures an item summons, with no spawn: %d" % len(summoned_by))
+    # Objective items whose every source is a creature or object no one spawns that using an item calls up (the
+    # Evergreen Pouch grows a Morrowgrain plant): made from that item, like an item another's use makes, used at its
+    # spell focus or anywhere
+    use_spells = collections.defaultdict(set)
+    for iid, r in items_all.items():
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                use_spells[iid] |= {spell} | triggers.get(spell, set())
+    calls_up = collections.defaultdict(list)
+    for iid, spells in use_spells.items():
+        for s in spells:
+            for thing in [("n", c) for c in spell_summoned.get(s, ())] + [("o", o) for o in spell_places.get(s, ())]:
+                calls_up[thing].append((iid, focus_of.get(s, 0)))
+    gw, gwc = T("gameobject")
+    spawned_objects = {r[gwc["id"]] for r in gw}
+    lootid_creatures, chest_objects = collections.defaultdict(list), collections.defaultdict(list)
+    for cid, r in creature_tpl.items():
+        if r[cc["lootid"]]:
+            lootid_creatures[r[cc["lootid"]]].append(("n", cid))
+    for oid, r in object_tpl.items():
+        if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
+            chest_objects[r[goc["Data1"]]].append(("o", oid))
+    sources_of = collections.defaultdict(set)
+    for table, holders in (("creature_loot_template", lootid_creatures), ("gameobject_loot_template", chest_objects)):
+        for r in sqlparse.rows(table, a.cache):
+            if r[1] in objective_items:
+                sources_of[r[1]].update(holders.get(r[0], []))
+    made_by_call = {}
+    for item, srcs in sorted(sources_of.items()):
+        unplaced = not any(t[1] in (spawned_ids if t[0] == "n" else spawned_objects) for t in srcs)
+        for thing in sorted(srcs) if unplaced and item not in made_from else []:
+            for maker, focus in calls_up.get(thing, []):
+                made_by_call.setdefault(item, (maker, focus))
+    # and those found only in a container another item's use creates (Morrowgrain in the Evergreen Herb Casing an
+    # Evergreen Pouch makes): made from that first item
+    made_by_use = collections.defaultdict(list)
+    for maker, spells in use_spells.items():
+        for s in spells:
+            for created in creates.get(s, set()):
+                made_by_use[created].append((maker, focus_of.get(s, 0)))
+    in_containers = collections.defaultdict(set)
+    for r in sqlparse.rows("item_loot_template", a.cache):
+        if r[1] in objective_items:
+            in_containers[r[1]].add(r[0])
+    for item, boxes in sorted(in_containers.items()):
+        for box in sorted(boxes) if item not in made_from and not sources_of.get(item) else []:
+            for maker, focus in made_by_use.get(box, []):
+                made_by_call.setdefault(item, (maker, focus))
+    need_items.update(maker for maker, _ in made_by_call.values())
+    report.append("objective items from what an item's use calls up or creates: %d" % len(made_by_call))
 
     # Objective items a profession makes (Strong Troll's Blood Elixir, Alchemy): a spell creating the item that a
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
@@ -686,6 +737,10 @@ def main():
             focus_objects[r[goc["Data0"]]].append(oid)
     made_with = {}
     for made, (maker, focus) in made_from.items():
+        objs = focus_objects.get(focus, []) if focus else []
+        need_objects.update(objs)
+        made_with[made] = [maker] + objs
+    for made, (maker, focus) in made_by_call.items():
         objs = focus_objects.get(focus, []) if focus else []
         need_objects.update(objs)
         made_with[made] = [maker] + objs
@@ -1158,6 +1213,29 @@ def main():
     by_guid.update({("go", r[grc["guid"]]): (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]],
                                              r[grc["position_z"]]) for r in gr})
 
+    # the continents of the zones the quests needing a creature or object are filed under (QuestSortID > 0, an
+    # AreaTable zone), through its own objective or an objective item it drops or holds
+    area_table_map = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "ii" + "x" * 34)}
+    item_holders = collections.defaultdict(set)
+    for item, pairs in drops.items():
+        for _, cid in pairs:
+            item_holders[("n", cid)].add(item)
+    for item, pairs in obj_drops.items():
+        for _, oid in pairs:
+            item_holders[("o", oid)].add(item)
+
+    def quest_maps_of(thing):
+        found = set()
+        for qid, rec in out_quests.items():
+            wants = {o[0] for o in rec[23] or []} if thing[0] == "n" else {-o[0] for o in rec[23] or []}
+            wants_item = {o[0] for o in rec[24] or []} & item_holders.get(thing, set())
+            if (thing[1] in wants or wants_item) and rec[4] > 0 and rec[4] in area_table_map:
+                found.add(area_table_map[rec[4]])
+            # filed under no zone (the Argent Tournament's quests): the continents its givers stand on
+            if (thing[1] in wants or wants_item) and rec[4] <= 0:
+                found.update(m for g in rec[8] or [] for m in npc_spawns.get(g, {}) if m in areas.MAPS)
+        return found
+
     def stands_of(kind, eid):
         spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
         out = [by_guid[(kind, eid)]] if (kind, eid) in by_guid else \
@@ -1175,7 +1253,14 @@ def main():
                 spots = []
                 for owner, fixed, at in ways:
                     stands = stands_of(*owner)
-                    spots += [fixed] if fixed else [(stands[0][0],) + at] if at and stands else stands
+                    # a target position with no placed owner to give its map: the one continent with a zone there
+                    # (the Blade of Drak'Mar, set out by a Maiden no one spawns)
+                    lone = [m for m in areas.MAPS if m != 609 and areas.zone_at(m, at[0], at[1])] \
+                        if at and not stands and not fixed else []
+                    # several continents have a zone there: the one the quests needing it are filed under
+                    lone = [m for m in lone if m in quest_maps_of((kind, eid))] if len(lone) > 1 else lone
+                    spots += [fixed] if fixed else [(stands[0][0],) + at] if at and stands else \
+                        [(lone[0],) + at] if len(lone) == 1 else stands
                 for m, x, y, z in spots[:20]:
                     spawns[eid][m].append((x, y))
                     heights[eid][m].append(z)

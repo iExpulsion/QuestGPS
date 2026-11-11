@@ -451,6 +451,12 @@ local shard = TargetNamed(7483, "Large Brilliant Shard")
 check("disenchanted shard", shard and shard.verb == "Disenchant for"
     and O.LockNeed({ skills = {} }, shard) == "Needs Enchanting", shard and (O.LockNeed({ skills = {} }, shard)))
 
+-- Chains with nothing spawned at the start: the Blade of Drak'Mar is set out at a written-out spot by a Maiden no one
+-- spawns, its continent the one its quest's giver stands on; Morrowgrain is only in the casing an Evergreen Pouch makes
+check("blade in northrend", NS.Data.objects[194238][NS.OBJ.SPAWNS] ~= nil and NS.Data.objects[194238][NS.OBJ.SPAWNS][571] ~= nil)
+local grain = TargetNamed(3791, "Morrowgrain")
+check("morrowgrain from the pouch", grain and grain.made and grain.made.item == 11020, grain and grain.made and grain.made.item)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

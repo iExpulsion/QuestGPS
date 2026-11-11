@@ -3369,7 +3369,7 @@ t[6380]={"Thunderhead Consort","",52,54,{[1]="F+fDRqF9BDGzF76DLBF+FDIzGBLDMjFduD
 t[6382]={"Jubahl Corpseseeker","",60,60,{[0]="DwnEm2"},1,nil,{[0]="FQh"},2}
 t[6388]={"Zanzil Skeleton","",46,46,nil,0}
 t[6389]={"Deathguard Podrig","",25,25,{[0]="FAUFR6"},1,nil,{[0]="E6i"},1}
-t[6390]={"Ulag the Cleaver","",11,11,nil,0}
+t[6390]={"Ulag the Cleaver","",11,11,{[0]="Fd2E9w"},0,nil,{[0]="E51"},nil,nil,{"Mausoleum Trigger"}}
 t[6391]={"Holdout Warrior","",26,27,{[0]="DobEeB",[90]="Ev6E7KEwME7wEwRE7qEwAE7HEwsE7/EwoE79EwfE7R"},0,nil,{[0]="E4h"},2,{[90]="E1eE1eE1eE1eE1eE1eE1e"}}
 t[6392]={"Holdout Medic","",26,27,{[90]="EvsE7YEwbE7SEvqE7WEwqE7+"},0,nil,nil,2,{[90]="E1eE1eE1eE1e"}}
 t[6394]={"Ruga Ragetotem","",30,30,{[1]="ES+Eaw"},1,nil,{[1]="E4x"},1}
@@ -3952,7 +3952,7 @@ t[8419]={"Twilight Idolater","",45,46,{[0]="DS/EpTDTKEpHDTFEpcDTSEpe"},0,nil,{[0
 t[8420]={"Kim'jael","",46,46,{[1]="GAcDa8"},1,nil,{[1]="E4w"}}
 t[8436]={"Zamael Lunthistle","",50,50,{[0]="DTFEpJ"},1,nil,{[0]="E5T"}}
 t[8437]={"Hakkari Minion","",45,46,nil,0}
-t[8438]={"Hakkari Bloodkeeper","",49,49,nil,0}
+t[8438]={"Hakkari Bloodkeeper","",49,49,{[1]="ExuE9AEwlE8p"},0,nil,{[1]="E73E73"}}
 t[8439]={"Nilith Lokrav","",48,48,{[0]="DHxElL"},1,nil,{[0]="E5T"}}
 t[8442]={"Shadowsilk Poacher","The Undermarket",47,50,{[0]="DTUEerDTTEeuDTQEepDTYEesDTWEen"},0,nil,{[0]="E5TE5TE5TE5TE5T"}}
 t[8443]={"Avatar of Hakkar","",49,50,{[109]="ExNE8w"},0,nil,nil,nil,{[109]="E3F"},{"Egg of Hakkar","Yeh'kinya's Scroll"}}
@@ -3961,7 +3961,7 @@ t[8447]={"Clunk","The Undermarket",44,44,{[0]="DNIEnX"},0,nil,{[0]="E5T"}}
 t[8479]={"Kalaran Windblade","",55,55,{[0]="DQIEl2"},1,nil,{[0]="E5T"}}
 t[8480]={"Kalaran the Deceiver","",55,55,{[0]="DQIEl2"},0,nil,{[0]="E5T"}}
 t[8496]={"Liv Rizzlefix","Workshop Assistant",17,17,{[1]="Eo0D+n"},1,nil,{[1]="E4x"}}
-t[8497]={"Nightmare Suppressor","",49,49,nil,0}
+t[8497]={"Nightmare Suppressor","",49,49,{[1]="EwiE8/Ex6E8s"},0,nil,{[1]="E73E73"}}
 t[8503]={"Gibblewilt","",11,11,{[0]="DpWE/mDlxFBk"},0,nil,{[0]="E4hE4h"}}
 t[8504]={"Dark Iron Sentry","",48,48,nil,0}
 t[8507]={"Tymor","",35,35,{[0]="DwtEpi"},1,nil,{[0]="FQh"},2}
@@ -4013,7 +4013,7 @@ t[8565]={"Pathstrider","",57,58,{[0]="FsSD13FtlD1yFtUD17FsWD11FrVD3N"},0,nil,{[0
 t[8566]={"Dark Iron Lookout","",47,48,{[0]="DKiEkgDKpEkkDKkEkkDQ0ElODMDEhZDMZEheDLkEgyDLgEg/DMwEn5DMcEoIDKwEnNDLEEmhDLjEhXDMTEhyDMlEnaDLNEmnDMMEiUDMSEoFDNIEntDL1EhP"},0,nil,{[0]="E5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5TE5T"}}
 t[8567]={"Glutton","",37,37,{[129]="FfFFIP"},0,nil,nil,nil,{[129]="E44"}}
 t[8576]={"Ag'tor Bloodfist","",45,45,{[1]="FwxDzq"},1,nil,{[1]="E4w"},1}
-t[8578]={"Magus Rimtori","",55,55,nil,0}
+t[8578]={"Magus Rimtori","",55,55,{[1]="F7XDWI"},0,nil,{[1]="E4w"}}
 t[8579]={"Yeh'kinya","",41,41,{[1]="DMpDs3"},1,nil,{[1]="E/Y"}}
 t[8580]={"Atal'alarion","Guardian of the Idol",49,49,{[109]="ExAE6B"},0,nil,nil,nil,{[109]="E1i"}}
 t[8582]={"Kadrak","",31,31,{[1]="FL+EVT"},1,nil,{[1]="E4x"},1}
@@ -4503,7 +4503,7 @@ t[10580]={"Fetid Zombie","",54,56,{[0]="FOjEbAFP6EbkFO0Ebw"},0,nil,{[0]="E48E48E
 t[10581]={"Young Arikara","",20,20,nil,0}
 t[10584]={"Urok Doomhowl","",60,60,nil,0}
 t[10596]={"Mother Smolderweb","",59,59,{[229]="E2YEvq"},0,nil,nil,nil,{[229]="E4q"}}
-t[10601]={"Urok Enforcer","",54,55,nil,0}
+t[10601]={"Urok Enforcer","",54,55,{[1]="E4MEyrE4AEyeE4SEybE3yEynE4FEyr"},0,nil,{[1]="E+2E+2E+2E+2E+2"},nil,nil,{"Challenge to Urok"}}
 t[10602]={"Urok Ogre Magus","",54,55,nil,0}
 t[10605]={"Scarlet Medic","",52,54,{[0]="FWFEjyFVvEj9FUDElCFV2EjmFWJEfPFZCEcCFZIEcJFZCEcPFOvEhrFV3Ejc"},0,nil,{[0]="E48E48E48E48E48E48E48E48E48E48"}}
 t[10608]={"Scarlet Priest","",55,57,{[0]="Fj9EhpFmmEfjFkHEiNFkDEh9"},0,nil,{[0]="E48E48E48E48"}}
@@ -4546,7 +4546,7 @@ t[10737]={"Shy-Rotam","",60,60,nil,0}
 t[10738]={"High Chief Winterfall","",59,59,{[1]="GhlDmC"},0,nil,{[1]="FCK"}}
 t[10739]={"Mulgris Deepriver","",55,55,{[0]="FQJEa6"},1,nil,{[0]="E48"}}
 t[10740]={"Awbee","",57,57,{[229]="E5nEx8"},1,nil,nil,nil,{[229]="E6P"}}
-t[10741]={"Sian-Rotam","",60,60,nil,0}
+t[10741]={"Sian-Rotam","",60,60,{[1]="G2rD8g"},0,nil,{[1]="FCK"}}
 t[10742]={"Blackhand Dragon Handler","Blackhand Legion",59,60,nil,0}
 t[10756]={"Scalding Elemental","",28,29,{[1]="DokEYiDqFEZaDqkEZjDrKEZsDpQEX7"},0,nil,{[1]="E+wE+wE+wE+wE+w"}}
 t[10757]={"Boiling Elemental","",27,28,{[1]="DqpEZDDomEX+DrKEapDqqEbLDpiEYaDpIEYZDrKEaADrnEaoDqpEYhDqMEZG"},0,nil,{[1]="E+wE+wE+wE+wE+wE+wE+wE+wE+wE+w"}}
@@ -4603,7 +4603,7 @@ t[10924]={"Ivy Leafrunner","Emerald Circle",63,63,{[1]="F3GEkY"},1,nil,{[1]="E+J
 t[10926]={"Pamela Redpath","",1,1,{[0]="FPQEAU"},1,nil,{[0]="E6r"}}
 t[10927]={"Marlene Redpath","",10,10,{[0]="FJ6Ed/"},1,nil,{[0]="E48"}}
 t[10929]={"Haleh","",62,62,{[1]="GX+D3D"},1,nil,{[1]="FCK"}}
-t[10936]={"Joseph Redpath","",60,60,nil,0}
+t[10936]={"Joseph Redpath","",60,60,{[0]="FPDD+p"},0,nil,{[0]="E6r"}}
 t[10941]={"Wizlo Bearingshiner","",31,31,{[1]="DrmEjA"},1,nil,{[1]="E+w"},1}
 t[10946]={"Horgus the Ravager","",60,60,nil,0}
 t[10976]={"Jeziba","",58,58,{[0]="FPMEkk"},1,nil,{[0]="E48"}}
@@ -5064,7 +5064,7 @@ t[12354]={"Brown Riding Kodo","",11,12,{[1]="EU4EyQ"},0,nil,{[1]="E73"}}
 t[12355]={"Gray Riding Kodo","",11,12,{[1]="EU4EyK"},0,nil,{[1]="E73"}}
 t[12356]={"Green Riding Kodo","",12,12,nil,0}
 t[12357]={"Teal Riding Kodo","",12,12,nil,0}
-t[12369]={"Lord Kragaru","",38,38,nil,0}
+t[12369]={"Lord Kragaru","",38,38,{[1]="E8dFm0E8eFm3"},0,nil,{[1]="E+1E+1"},nil,nil,{"Naga Beam","Serpent Statue"}}
 t[12372]={"Brown Ram","",1,2,{[0]="DiLEjW"},0,{[25]={[0]="DiaEj0"}},{[0]="E4h"}}
 t[12373]={"Gray Ram","",1,2,{[0]="DiBEjb"},0,{[25]={[0]="DifEj4"}},{[0]="E4h"}}
 t[12374]={"White Riding Ram Mount","",1,2,{[0]="DiKEjM"},0,{[25]={[0]="DikEj2"}},{[0]="E4h"}}
@@ -6453,7 +6453,7 @@ t[16978]={"Lieutenant Commander Thalvos","",61,61,{[530]="EimFi0"},0,nil,{[530]=
 t[16991]={"Thiah Redmane","",60,60,{[530]="EzoGCZ"},1,nil,{[530]="Fu7"}}
 t[16992]={"Dreadtusk","",61,62,{[530]="EmbFsKEmhFsaEnEFsdElhFsREloFstEk9FrTEkVFsNErsF50Er6F56EuXF79"},0,nil,{[530]="Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7"}}
 t[16993]={"Wounded Blood Elf Pilgrim","",63,64,{[530]="EmuF7Q"},1,nil,{[530]="Fu7"},1}
-t[16994]={"Draenei Anchorite","",62,62,nil,0,nil,nil,2}
+t[16994]={"Draenei Anchorite","",62,62,{[530]="E54FwC"},0,nil,{[530]="Fu7"},2,nil,{"Signaling Gem"}}
 t[17000]={"Aggonis","",63,63,{[530]="E/KFul"},0,nil,{[530]="Fu7"},nil,nil,{"Cleansing Vial"},nil,{23361}}
 t[17006]={"Elsaana","",58,58,{[530]="E77F8V"},1,nil,{[530]="Fu7"},2}
 t[17014]={"Collapsing Voidwalker","",61,62,{[530]="EtwFRPEsnFRPEsxFROErtFRREsUFQwEsQFRwErxFQNEsOFPoErrFPLErNFPpErJFOtEqMFPtEqJFPvEpqFPMEqrFRQEqLFQtEolFPHEpHFPpEoeFQIEoNFP5EoHFQrEnzFO6EnIFPLEm7FQFEnHFOXEl5FP9ElXFOJ"},0,nil,{[530]="Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7Fu7"}}
@@ -8104,7 +8104,7 @@ t[21496]={"Dertrok","",62,62,{[530]="FaSGDC"},1,nil,{[530]="Fvi"},1}
 t[21499]={"Overseer Ripsaw","",69,69,{[530]="EGFFmO"},0,nil,{[530]="Fvg"}}
 t[21500]={"Morgroron","",68,69,{[530]="EERFmf"},0,nil,{[530]="Fvg"}}
 t[21501]={"Makazradon","",68,69,{[530]="EEaFk2"},0,nil,{[530]="Fvg"}}
-t[21502]={"Image of Warbringer Razuun","",69,69,nil,0}
+t[21502]={"Image of Warbringer Razuun","",69,69,{[530]="EE7FmP"},0,nil,{[530]="Fvg"}}
 t[21503]={"Sunfury Warlock","",70,70,{[530]="D8gE+0D8vE+jD8fE+jD8hE+bD8sE+aD8IE9PD8vE9dD9HE8eD97E8Z"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[21505]={"Sunfury Summoner","",70,70,{[530]="D+TE/AD+SE+lD+SE+ED7RE+uD93E8uD+cE8x"},0,nil,{[530]="FvgFvgFvgFvgFvgFvg"}}
 t[21511]={"[DND]Kaliri Aura Dispel","",1,1,nil,0}
@@ -8650,11 +8650,11 @@ t[22891]={"Second Fragment Guardian","",70,70,{[545]="E4tEzs"},0,nil,nil,nil,{[5
 t[22892]={"Third Fragment Guardian","",70,70,{[552]="E9ZE4N"},0,nil,nil,nil,{[552]="E42"}}
 t[22893]={"Wodin the Troll-Servant","",64,64,{[530]="EtQG0c"},1,nil,{[530]="Fve"}}
 t[22899]={"Protectorate Advisor Rahim","The Protectorate",70,70,{[530]="F4rFmS"},1,nil,{[530]="Fvj"}}
-t[22910]={"Skulloc Soulgrinder","Son of Gruul",70,70,nil,0}
+t[22910]={"Skulloc Soulgrinder","Son of Gruul",70,70,{[530]="Fu3GPP"},0,nil,{[530]="Fvi"}}
 t[22916]={"Clintar Dreamwalker's Spirit","",70,70,{[1]="GtEEHu"},0,nil,{[1]="FAN"}}
 t[22917]={"Illidan Stormrage","The Betrayer",73,73,{[564]="FDiE9R"},0,nil,nil,nil,{[564]="E+C"}}
 t[22919]={"Image of Commander Ameer","The Protectorate",70,70,{[530]="F07GV7"},1,nil,{[530]="Fvi"}}
-t[22920]={"Thuk the Defiant","",72,72,nil,0}
+t[22920]={"Thuk the Defiant","",72,72,{[530]="F21GXX"},0,nil,{[530]="Fvi"},nil,nil,{"Stasis Chamber Alpha"}}
 t[22924]={"Arthorn Windsong","",70,70,{[530]="FnwGOn"},1,nil,{[530]="Fvi"}}
 t[22932]={"Sai'kkal the Elder","",70,70,{[530]="Fd1Gos"},0,nil,{[530]="Fvi"}}
 t[22940]={"Grok","",65,65,{[530]="EYNGLH"},1,nil,{[530]="FyX"}}
@@ -10194,7 +10194,7 @@ t[27208]={"[PH] New Hearthglen Scarlet Commander","",72,72,nil,0}
 t[27209]={"Torturer LeCraft","",72,72,{[571]="FljE0A"},0,nil,{[571]="E5h"}}
 t[27210]={"High General Abbendis","",72,72,{[571]="FiHEy4"},0,nil,{[571]="E5h"}}
 t[27211]={"Onslaught Executioner","",72,72,{[571]="FlgEyd"},0,nil,{[571]="E5h"}}
-t[27212]={"Image of Loken","",83,83,nil,0}
+t[27212]={"Image of Loken","",83,83,{[571]="FttDkN"},0,nil,{[571]="E+q"},nil,nil,{"Loken's Pedestal"}}
 t[27215]={"Boxey Boltspinner","",65,65,nil,1,{[24]={[0]="DnfEwF"}},nil,2}
 t[27216]={"Bizzle Quicklift","",65,65,nil,1,{[24]={[1]="FLND0d"}}}
 t[27218]={"[PH] New Hearthglen Scarlet Scout","",71,72,nil,0}
@@ -10212,7 +10212,7 @@ t[27234]={"Blacksmith Goodman","",73,73,{[571]="FmbEzS"},0,nil,{[571]="E5h"}}
 t[27235]={"Lead Cannoneer Zierhut","",73,73,{[571]="FiTEw4"},0,nil,{[571]="E5h"}}
 t[27236]={"Stable Master Mercer","",72,72,{[571]="FjZE1m"},0,nil,{[571]="E5h"}}
 t[27237]={"Commander Jordan","",73,73,{[571]="FlrE0I"},0,nil,{[571]="E5h"}}
-t[27238]={"Foreman Kaleiki","",72,72,nil,0}
+t[27238]={"Foreman Kaleiki","",72,72,{[571]="FkSE1Y"},0,nil,{[571]="E5h"}}
 t[27243]={"High Executor Wroth","",80,80,{[571]="FqpEt5"},1,nil,{[571]="E5h"},1}
 t[27244]={"Emerald Skytalon","",73,74,{[571]="FkHE4aFkjE4zFltE3QFkSE4nFkmE46FkuE5uFjwE7KFlGE7iFi9E5jFijE6KFlKE5KFlWE5QFlmE53"},0,nil,{[571]="E5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5hE5h"}}
 t[27245]={"High Abbot Landgren","",73,73,{[571]="FkNEwx"},0,nil,{[571]="E5h"}}
@@ -10739,7 +10739,7 @@ t[28610]={"Scarlet Marksman","",54,55,{[609]="FTmDeIFSfDenFOPDdVFOODdWFQkDdcFQcD
 t[28611]={"Scarlet Captain","",54,55,{[609]="FaiDehFaODcgFcTDdoFZJDeVFaDDeXFb1DcmFZyDeFFeWDc7Fd7DdH"},0,nil,{[609]="F7qF7qF7qF7qF7qF7qF7qF7qF7q"}}
 t[28622]={"Scalps! Kill Credit Bunny","",1,1,nil,0}
 t[28631]={"Drakuru KC Bunny 01","",60,60,nil,0}
-t[28636]={"Heb'Jin","",77,77,nil,0}
+t[28636]={"Heb'Jin","",77,77,{[571]="GWFD76"},0,nil,{[571]="E5i"},nil,nil,{"Heb'Jin's Drum"}}
 t[28641]={"Blighted Corpse","",76,77,{[571]="GR4FwHGT4FxuGR8FyQGT5FysGTuFwoGSXFzIGR8F0jGS8FyeGSKFxOGS6FxCGSdFwKGTmFw7GPjFzX"},0,nil,{[571]="FyfFyfFyfFyfFyfFyfFyfFyfFyfFyfFyfFyfFyf"}}
 t[28644]={"Mosswalker Kill Credit","",77,78,nil,0}
 t[28647]={"Orithos the Sky Darkener","",80,80,{[609]="FcyDes"},1,nil,{[609]="F7q"}}
@@ -11306,7 +11306,7 @@ t[30294]={"Frostworg Denmother","",80,80,{[571]="GrmEOu"},1,nil,{[571]="E5j"}}
 t[30295]={"Thorim","",83,83,{[571]="GxxEWv"},1,nil,{[571]="E5j"}}
 t[30296]={"Iron Sentinel Credit","Servant of Loken",80,80,nil,0}
 t[30297]={"Iron Dwarf Assailant Credit","",78,79,nil,0}
-t[30299]={"Overseer Narvir","",78,79,nil,0}
+t[30299]={"Overseer Narvir","",78,79,{[571]="GqxEtY"},0,nil,{[571]="E5j"},nil,nil,{"The Heart of the Storm"}}
 t[30300]={"Iron Colossus","",80,80,{[571]="G1wE2h"},0,nil,{[571]="E5j"}}
 t[30311]={"Mangled","Trade Supplies",80,80,{[571]="G6wFkc"},0,nil,{[571]="E7y"}}
 t[30315]={"Temple of Invention Bunny","",80,80,{[571]="GzaEir"},0,nil,{[571]="E5j"}}
