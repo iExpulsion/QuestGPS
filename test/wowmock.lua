@@ -96,6 +96,8 @@ function NumTaxiNodes() return 0 end
 -- the bags hold what ITEM_COUNTS says
 ITEM_COUNTS = {}
 function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
+-- the character is alive unless a test says otherwise (1 or nil, as the client returns)
+function UnitIsDeadOrGhost() return nil end
 -- no quest gives an item of its own unless a test says so
 function GetQuestLogSpecialItemInfo() return nil end
 function GetItemIcon() return nil end

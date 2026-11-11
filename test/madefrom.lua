@@ -200,10 +200,11 @@ ITEM_COUNTS[11242] = nil
 st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}
 
 -- Meet at the Grave (3912) is turned in to Gaeriyan, whom only the dead see: drinking a Videre Elixir lets the
--- character see him. Without one, its turn-in waits for Gregan's hand-in first; with one, the turn-in says so and
--- the tracker's button uses it.
-local GRAVE, ELIXIR, GAERIYAN = 3912, 11243, 9299
-check("dead only data", NS.Data.deadOnly[GRAVE] == ELIXIR)
+-- character see him, drunk at its spell focus in the Tanaris graveyard. Without one, its turn-in waits for Gregan's
+-- hand-in first; with one, the route drinks it at the graveyard (the tracker's button uses it), then turns in to
+-- him, and once dead it's just the turn-in.
+local GRAVE, ELIXIR, GAERIYAN, FOCUS = 3912, 11243, 9299, 164799
+check("dead only data", NS.Data.deadOnly[GRAVE][1] == ELIXIR and NS.Data.deadOnly[GRAVE][2] == FOCUS)
 st.level, st.rewarded = 52, { [3908] = true, [3909] = true }
 st.log, st.objectives, st.readAt = { [GRAVE] = S.COMPLETE }, { [GRAVE] = {} }, 950
 local _, needHelper = O.DeadOnly(st, GRAVE)
@@ -215,10 +216,26 @@ ITEM_COUNTS[ELIXIR], st.readAt = 1, 951
 check("elixir held", select(2, O.DeadOnly(st, GRAVE)) == nil and NS.Tracker.SourceItem(st, GRAVE) == ELIXIR)
 local gaer = NS.Spawns.Unpack(NS.Data.npcs[GAERIYAN][NS.NPC.SPAWNS][1])
 local tanaris162 = NS.Spawns.MapArea(162)
-local turn
-for _, s in ipairs(RT.Build(st, tanaris162, 162, gaer[1] + 100, gaer[2], {}, GRAVE)) do
-    turn = s.kind == "turnin" and s or turn
+local function GravePlan()
+    local kinds, use, turn = {}, nil, nil
+    for _, s in ipairs(RT.Build(st, tanaris162, 162, gaer[1] + 100, gaer[2], {}, GRAVE)) do
+        kinds[#kinds + 1] = s.kind
+        use = s.kind == "use" and s or use
+        turn = s.kind == "turnin" and s or turn
+    end
+    return table.concat(kinds, " "), use, turn
 end
-check("dead note", turn and turn.note == "At Gaeriyan, Seen Only by the Dead  ·  Use Videre Elixir", turn and turn.note)
+local kinds, use, turn = GravePlan()
+local focus = NS.Spawns.Unpack(NS.Data.objects[FOCUS][NS.OBJ.SPAWNS][1])
+check("drink then turn in", kinds == "use turnin" and use.label == "Use Videre Elixir" and use.x == focus[1]
+    and turn.after[1] == use.key, kinds)
+check("dead note", turn and turn.note == "At Gaeriyan, Seen Only by the Dead", turn and turn.note)
+st.readAt = 952
+local fp = NS.Tracker.Points(st, GRAVE, 1)
+check("points at the graveyard", fp[1] == focus[1] and fp[2] == focus[2])
+-- Dead: the drink is done, and the way leads to Gaeriyan
+function UnitIsDeadOrGhost() return 1 end
+check("dead: just the turn-in", GravePlan() == "turnin" and RT.IsDone(use, st), (GravePlan()))
+function UnitIsDeadOrGhost() return nil end
 ITEM_COUNTS[ELIXIR] = nil
 st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}

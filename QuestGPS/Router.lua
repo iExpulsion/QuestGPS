@@ -288,13 +288,32 @@ local function TurnInStop(stops, qid, area, events, near, after)
     return key
 end
 
--- What a pickup or turn-in stop says when its giver is seen only by the dead: "At Gaeriyan, Seen Only by the Dead ·
--- Use Videre Elixir"; nil for any other
+-- What a pickup or turn-in stop says when its giver is seen only by the dead: "At Gaeriyan, Seen Only by the Dead",
+-- with the item to use when it can be used anywhere (one with a place of its own gets a stop there, RT.DeadUseStop);
+-- nil for any other
 function RT.DeadNote(qid, name)
-    local item = NS.Data.deadOnly and NS.Data.deadOnly[qid]
-    local rec = item and item ~= 0 and NS.Data.items[item]
-    return item and (("At %s, Seen Only by the Dead"):format(name or "?")
+    local entry = NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    local rec = entry and entry[1] ~= 0 and #entry == 1 and NS.Data.items[entry[1]]
+    return entry and (("At %s, Seen Only by the Dead"):format(name or "?")
         .. (rec and ("  ·  Use " .. rec[NS.ITEM.NAME]) or "")) or nil
+end
+
+-- Before a turn-in only the dead see, using the item that kills the character where it has to be used (the Videre
+-- Elixir at the Tanaris graveyard): a "use" stop, done once the character is dead. Its key, or nil when there's
+-- none here or the character is dead already.
+function RT.DeadUseStop(stops, qid, state, area, px, py)
+    local item, _, at = NS.Objectives.DeadOnly(state, qid)
+    local pts, key = {}, nil
+    for i = 2, at and not UnitIsDeadOrGhost("player") and #at or 0 do
+        GiverPoints("o", at[i], area, state.events, pts)
+    end
+    if #pts > 0 then
+        local x, y = Nearest(pts, px, py)
+        key = "u" .. qid
+        stops[#stops + 1] = { key = key, kind = "use", qid = qid, x = x, y = y, radius = 30, stay = 0,
+            label = "Use " .. NS.Data.items[item][NS.ITEM.NAME], place = "Then Turn In " .. NS.Data.quests[qid][Q.NAME] }
+    end
+    return key
 end
 
 local function PickupStop(stops, qid, area, events, px, py, after)
@@ -466,8 +485,9 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
                 if helper then
                     helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, nil)
                 end
+                local use = not helper and RT.DeadUseStop(stops, qid, state, area, px, py)
                 if not helper or placed then
-                    TurnInStop(stops, qid, area, state.events, { px, py }, helperKeys)
+                    TurnInStop(stops, qid, area, state.events, { px, py }, use and { use } or helperKeys)
                 end
             end
         end
@@ -558,7 +578,9 @@ end
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
-    if stop.kind == "travel" and stop.toZone then
+    if stop.kind == "use" then
+        done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
+    elseif stop.kind == "travel" and stop.toZone then
         local _, _, _, key = NS.Position.Player()
         local area = key and NS.Spawns.MapArea(key)
         done = area ~= nil and area[2] == stop.toZone

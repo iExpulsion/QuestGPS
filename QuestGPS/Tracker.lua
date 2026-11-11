@@ -34,8 +34,8 @@ function T.SourceItem(state, qid)
         end
     end
     local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
-    if dead and dead ~= 0 and GetItemCount(dead) > 0 then
-        found = dead
+    if dead and dead[1] ~= 0 and GetItemCount(dead[1]) > 0 then
+        found = dead[1]
     end
     return found
 end
@@ -194,12 +194,18 @@ function T.Points(state, qid, map)
         local q = NS.Data.quests[qid]
         local status = state.log[qid]
         -- a turn-in only the dead see, without the item to see it, leads to that item's quest first
-        local deadHelper
+        -- with the item in the bags, to where it has to be used, until the character is dead
+        local deadHelper, deadAt
         if q and status == STATUS.COMPLETE then
-            deadHelper = select(2, NS.Objectives.DeadOnly(state, qid))
+            _, deadHelper, deadAt = NS.Objectives.DeadOnly(state, qid)
+            deadAt = not deadHelper and not UnitIsDeadOrGhost("player") and deadAt or nil
         end
         if deadHelper then
             HelperPoints(out, state, deadHelper, map)
+        elseif deadAt then
+            for i = 2, #deadAt do
+                AddSpawns(out, "o", deadAt[i], map, state.events)
+            end
         elseif q and status == STATUS.COMPLETE then
             for _, npc in ipairs(q[Q.END_NPCS] or {}) do
                 AddSpawns(out, "n", npc, map, state.events)

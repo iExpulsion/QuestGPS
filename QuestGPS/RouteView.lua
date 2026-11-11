@@ -512,6 +512,14 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         sincePosition, travelStale = 1, true
     end)
 end
+-- Dying or coming back changes where a turn-in only the dead see leads (RT.DeadUseStop)
+for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+    NS.On(event, function()
+        NS.Tracker.InvalidatePoints()
+        RV.TravelChanged()
+        RT.Soon(nil, true)
+    end)
+end
 for _, event in ipairs({ "QGPS_STATE_CHANGED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
     NS.On(event, RV.TravelChanged)
 end

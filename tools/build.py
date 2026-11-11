@@ -411,12 +411,18 @@ def main():
             for p in rec[13] or []:
                 found |= quest_items(abs(p), depth - 1)
         return found
+    def use_focus(iid):
+        r = items_all[iid]
+        spells = [r[ic["spellid_%d" % k]] for k in range(1, 6) if r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE]
+        return sorted({o for s in spells for o in focus_objects.get(focus_of.get(s, 0), [])})
     out_dead_only = {}
     for qid, rec in out_quests.items():
         if ghosts & set((rec[8] or []) + (rec[11] or [])):
             items = sorted(quest_items(qid, 3) & suicide_items)
-            out_dead_only[qid] = items[0] if items else 0
+            # the item, then the objects it has to be used at (the Videre Elixir: at the Tanaris graveyard)
+            out_dead_only[qid] = [items[0]] + use_focus(items[0]) if items else [0]
             need_items.update(items[:1])
+            need_objects.update(out_dead_only[qid][1:])
     report.append("quests with a giver or turn-in only the dead see: %d" % len(out_dead_only))
     loot_objects = collections.defaultdict(list)
     for oid, r in object_tpl.items():
