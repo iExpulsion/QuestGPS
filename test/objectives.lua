@@ -428,6 +428,13 @@ check("av quartermaster placed", NS.Data.npcs[12096][NS.NPC.SPAWNS] ~= nil and N
 check("wintergrasp siege master placed", NS.Data.npcs[31108][NS.NPC.SPAWNS] ~= nil
     and NS.Data.npcs[31108][NS.NPC.SPAWNS][571] ~= nil)
 
+-- Pilgrim's Bounty's Spice Bread Stuffing proxy is credited for learning the recipe: the recipe stands in, learned
+-- anywhere
+local stuffing
+for _, t in ipairs(O.Targets(14023)) do stuffing = stuffing or t end
+check("stuffing by its recipe", stuffing and stuffing.made and stuffing.made.item == 44860 and stuffing.made.anywhere,
+    stuffing and stuffing.made and stuffing.made.item)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

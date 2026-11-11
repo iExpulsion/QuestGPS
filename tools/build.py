@@ -44,7 +44,7 @@ GO_DOOR, GO_TRANSPORT, GO_FLAG_LOCKED, LIFT_MIN_CLIMB = 0, 11, 0x2, 10.0
 LOCK_KEY_ITEM, LOCK_KEY_SKILL = 1, 2
 LOCK_SKILL_LINE = {1: 633, 2: 182, 3: 186, 19: 356, 20: 773}
 LOCK_FIELD = {0: "Data1", 1: "Data1", 2: "Data0", 3: "Data0", 10: "Data0", 25: "Data4"}
-ITEM_SPELL_ON_USE = 0
+ITEM_SPELL_ON_USE, ITEM_SPELL_LEARN = 0, 6
 GO_SPELL_FOCUS = 8
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
 LFG_HOLIDAY = 4
@@ -489,7 +489,8 @@ def main():
                         made_from[o[0]] = (maker, focus_of[spell])
                         used_at_place.append((qid, o[0], maker))
     need_items.update(maker for maker, _ in made_from.values())
-    # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling): the objective
+    # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling), or the spell a
+    # recipe teaches (Pilgrim's Bounty's Spice Bread Stuffing proxy, credited for learning the recipe): the objective
     # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
     # anywhere when it has none
     npc_objectives = {o[0] for rec in out_quests.values() for o in (rec[23] or []) if o[0] > 0}
@@ -498,10 +499,12 @@ def main():
         r = items_all[maker]
         for k in range(1, 6):
             spell = r[ic["spellid_%d" % k]]
-            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+            if spell and r[ic["spelltrigger_%d" % k]] in (ITEM_SPELL_ON_USE, ITEM_SPELL_LEARN):
                 for target in (credited.get(spell, set()) & npc_objectives) - spawned_creatures:
                     if target not in credit_from_item:
-                        credit_from_item[target] = (maker, focus_of.get(spell, 0))
+                        # learning a recipe happens anywhere, whatever the recipe's own spell needs to be cast at
+                        learned = r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_LEARN
+                        credit_from_item[target] = (maker, 0 if learned else focus_of.get(spell, 0))
     need_items.update(maker for maker, _ in credit_from_item.values())
 
     object_tpl = {r[goc["entry"]]: r for r in got}
@@ -645,7 +648,6 @@ def main():
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
     # the recipe's required skill and rank), the lowest rank first. Its reagents and tools (Spell.dbc) come into the
     # data with their sources, and its spell focus (an anvil, a forge) says where it's made.
-    ITEM_SPELL_LEARN = 6
     recipe_skill = {}
     trn, trc = T("npc_trainer")
     for r in trn:

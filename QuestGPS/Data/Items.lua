@@ -5178,6 +5178,11 @@ t[44840]={"Cranberry Chutney",nil,nil,nil,nil,0,nil,nil,nil,{185,160,{{44854,1},
 t[44853]={"Honey",nil,nil,nil,{34645,34681,34682,34683,34684,34685,34783,34787,35337,35338,35340,35341,35342,35343},0}
 t[44854]={"Tangy Wetland Cranberries",nil,nil,nil,{34645,35340},0}
 t[44855]={"Teldrassil Sweet Potato",nil,nil,nil,{34681,35338},0}
+t[44858]={"Recipe: Cranberry Chutney",nil,nil,{46809,100},nil,0}
+t[44859]={"Recipe: Candied Sweet Potato",nil,nil,{46809,100},nil,0}
+t[44860]={"Recipe: Spice Bread Stuffing",nil,nil,{46809,100},nil,0}
+t[44861]={"Recipe: Slow-Roasted Turkey",nil,nil,{46809,100},nil,0}
+t[44862]={"Recipe: Pumpkin Pie",nil,nil,{46809,100},nil,0}
 t[44890]={"To'kini's Blowgun",nil,nil,nil,nil,0}
 t[44921]={"Gundrak Raptor Egg",{26852,38},{194126,100},nil,nil,0}
 t[44950]={"Raelorasz' Spark",nil,nil,nil,nil,0}
@@ -5223,13 +5228,13 @@ t[45855]={"Sigils of the Watchers",nil,nil,nil,nil,0}
 t[45857]={"Archivum Data Disc",{33692,100,33693,100},nil,nil,nil,13817}
 t[45896]={"Unbound Fragments of Val'anyr",nil,nil,nil,nil,0}
 t[45897]={"Reforged Hammer of Ancient Kings",{33955,100},nil,nil,nil,0}
+end f() end
+do local function f()
 t[45902]={"Phantom Ghostfish",nil,nil,nil,nil,0}
 t[45903]={"Corroded Jewelry",nil,nil,nil,nil,0}
 t[45904]={"Terrorfish",nil,nil,nil,nil,0}
 t[45905]={"Bloodtooth Frenzy",nil,{194479,100},nil,nil,0}
 t[46004]={"Sealed Vial of Poison",nil,nil,{46007,2},nil,13845}
-end f() end
-do local function f()
 t[46005]={"Sealed Vial of Poison",nil,nil,nil,nil,0}
 t[46052]={"Reply-Code Alpha",nil,{194821,100},nil,nil,13631}
 t[46053]={"Reply-Code Alpha",nil,{194822,100},nil,nil,13819}
