@@ -5394,7 +5394,7 @@ t[195573]={"Bonfire",8,{[571]="HbEFHL"},nil,{[571]="GCm"}}
 t[195574]={"Bonfire",8,{[571]="HWsFLI"},nil,{[571]="GCm"}}
 t[196417]={"Bonfire",8,{[1]="EtREnx"},nil,{[1]="E4x"}}
 t[201367]={"Heart of the Mists",3,{[571]="HXqFK+"},nil,{[571]="GCm"}}
-t[201384]={"Clean Laundry",3}
+t[201384]={"Clean Laundry",3,{[571]="GTHFDV"},nil,{[571]="F9L"}}
 t[201590]={"Forgemaster's Anvil",8,{[658]="FCeE1OFD2E0y"},nil,nil,{[658]="FA1FA2"}}
 t[201592]={"Infused Saronite Bars",3,{[658]="FD0E2UFFoE51FBKE8pE/0E7NFFmE6uE/fE8nE/5E6pFFPE6qFDAE2sFCYE9HFCwE2WFBUE7TFCWE8tFEUE2oFBZE7hFDvE6eFGAE6EFBnE7lFDOE7QFF9E6rFGeE6YFGXE6RFFyE4JFFsE59FEME60"},nil,nil,{[658]="FAhFAeFAdFAxFAeFAxFAyFAdFAhFAcFAhFAeFAbFAhFAeFAWFAeFAfFAcFAeFAdFAdFAdFAeFAf"}}
 t[201742]={"Runeforge",2,{[631]="E3lFaN"},nil,nil,{[631]="E4/"}}

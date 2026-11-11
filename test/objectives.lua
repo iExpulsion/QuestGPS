@@ -353,3 +353,36 @@ check("script gossip note", NS.Router.GossipNote(10439, { { "n", 20985 } })
     == [[Choose "I am that fleshling, Saeed. Let's go!"]], NS.Router.GossipNote(10439, { { "n", 20985 } }))
 local long = NS.Router.GossipNote(3627, { { "n", 7572 } })
 check("long note cut", long and #long <= NS.Router.GOSSIP_NOTE_LENGTH + 10 and long:find('%.%.%."$') ~= nil, long)
+
+-- A script's quest-gated option that credits the quest makes its owner the step: Making Peace is done at Shaman
+-- Vekjik, with his option as the note
+local function SourcedAt(targets, kind, id)
+    for _, t in ipairs(targets) do
+        for _, s in ipairs(t.sources or {}) do
+            if s[1] == kind and s[2] == id then return t end
+        end
+    end
+end
+local vekjik = SourcedAt(O.Targets(12573), "n", 28315)
+check("peace offered at vekjik", vekjik and vekjik.scripted)
+check("vekjik note", (NS.Router.GossipNote(12573, { { "n", 28315 } }) or ""):find('^Choose "Shaman Vekjik') ~= nil,
+    NS.Router.GossipNote(12573, { { "n", 28315 } }))
+
+-- Adversarial Blood's descendants come from the Skull Piles' options: each stands at the piles, says which option
+-- calls it, and needs the 10 Time-Lost Scrolls the summon takes
+local gezzarak = NS.Data.npcs[23163]
+check("gezzarak at the piles", gezzarak[NS.NPC.SPAWNS] and gezzarak[NS.NPC.SPAWNS][530] ~= nil)
+check("gezzarak note", NS.Router.GossipNote(11885, { { "n", 23163 } }) == 'Choose "<Call forth Gezzarak the Huntress.>"',
+    NS.Router.GossipNote(11885, { { "n", 23163 } }))
+local descendant = SourcedAt(O.Targets(11885), "n", 23165)
+check("karrog needs scrolls", descendant and O.LockNeed(chestChar, descendant) == "Needs 10 Time-Lost Scroll",
+    descendant and O.LockNeed(chestChar, descendant))
+
+-- A Suitable Disguise's tabard is in the Clean Laundry Shandy Glossgleam's script sets out: it's placed in Dalaran,
+-- and each faction's quest names its own option
+check("laundry placed", NS.Data.objects[201384][NS.OBJ.SPAWNS] and NS.Data.objects[201384][NS.OBJ.SPAWNS][571] ~= nil)
+check("horde laundry note", NS.Router.GossipNote(24556, { { "o", 201384 } })
+    == 'Talk to Shandy Glossgleam, Choose "Magister Hathorel said you might be able to lend me a..."',
+    NS.Router.GossipNote(24556, { { "o", 201384 } }))
+check("alliance laundry note", (NS.Router.GossipNote(20438, { { "o", 201384 } }) or ""):find("Arcanist Tybalin") ~= nil,
+    NS.Router.GossipNote(20438, { { "o", 201384 } }))

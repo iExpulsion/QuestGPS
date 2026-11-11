@@ -248,6 +248,34 @@ def main():
         target = [oid if kind == "n" else -oid, 0]
         if target not in scripted_for[qid]:
             scripted_for[qid].append(target)
+    # Gossip options the server's C++ offers only while a quest is in progress (tools/scripts_scan.py), offered to
+    # the quest's faction, and the creatures and objects whose scripts offer them. An owner whose script credits the
+    # quest itself is where its event is done: Shaman Vekjik's peace offering, Varian's call to the Undercity.
+    import scripts_scan
+    gmo, gmoc = T("gossip_menu_option")
+    option_texts = {(r[gmoc["MenuID"]], r[gmoc["OptionID"]]): (r[gmoc["OptionText"]] or "").replace("''", "'")
+                    for r in gmo}
+    got, goc = T("gameobject_template")
+    script_entries = {"n": collections.defaultdict(list), "o": collections.defaultdict(list)}
+    for cid, r in creature_tpl.items():
+        if r[cc["ScriptName"]]:
+            script_entries["n"][r[cc["ScriptName"]]].append(cid)
+    for r in got:
+        if r[goc["ScriptName"]]:
+            script_entries["o"][r[goc["ScriptName"]]].append(r[goc["entry"]])
+    ALLIANCE_RACES, HORDE_RACES = 1101, 690
+
+    def offered(step):
+        races = (quests[step.quest][qc["AllowableRaces"]] or 0) if step.quest in quests else None
+        side = {"A": ALLIANCE_RACES, "H": HORDE_RACES}.get(step.side)
+        return races is not None and (not side or not races or bool(races & side))
+    gossip_steps = [s for s in scripts_scan.gossips(lambda m, o: option_texts.get((m, o))) if offered(s)] \
+        if scripts_scan.scripts_dir() else []
+    for step in gossip_steps:
+        for eid in script_entries[step.kind].get(step.script, []) if step.completes else []:
+            target = [eid if step.kind == "n" else -eid, 0]
+            if target not in scripted_for[step.quest]:
+                scripted_for[step.quest].append(target)
 
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
@@ -405,7 +433,6 @@ def main():
                         credit_from_item[target] = (maker, focus_of.get(spell, 0))
     need_items.update(maker for maker, _ in credit_from_item.values())
 
-    got, goc = T("gameobject_template")
     object_tpl = {r[goc["entry"]]: r for r in got}
     # What opening an object takes, from its lock (Lock.dbc): any one of a key item {0, item} or a profession at a
     # skill level {skill line, value}. Nil when anyone can open it, which is also so when one of its ways needs
@@ -442,13 +469,17 @@ def main():
     # What using an item takes besides the item (its on-use spell's reagents and tools, Spell.dbc): {item, count}, a
     # tool's count 0 since it's kept. They come into the data with their own sources, so a route gets them first.
     needs_fmt = ["x"] * 234
-    for i in [0, 50, 51] + list(range(52, 68)):
+    for i in [0, 50, 51] + list(range(52, 68)) + [71, 72, 73, 110, 111, 112]:
         needs_fmt[i] = "i"
-    spell_needs = {}
+    SUMMON_EFFECTS = {28, 41, 42, 56, 74, 75, 76, 87, 112}
+    spell_needs, spell_summoned = {}, collections.defaultdict(set)
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(needs_fmt)):
         needs = [[r[3 + k], r[11 + k] or 1] for k in range(8) if r[3 + k] > 0] + [[t, 0] for t in r[1:3] if t > 0]
         if needs:
             spell_needs[r[0]] = needs
+        for k in range(3):
+            if r[19 + k] in SUMMON_EFFECTS and r[22 + k] > 0:
+                spell_summoned[r[0]].add(r[22 + k])
 
     def use_needs(iid):
         r = items_all.get(iid)
@@ -468,6 +499,18 @@ def main():
         if kind in out_script_needs:
             out_script_needs[kind][oid] = [list(n) for n in needs]
             need_items.update(n[0] for n in needs)
+    # Objective creatures a gossip option's spell summons (the Skull Pile's descendants for Adversarial Blood): they
+    # appear where the option's owner is, and need what the spell takes
+    gossip_summons = {}
+    for step in gossip_steps:
+        kills = {o[0] for o in out_quests[step.quest][23] or []} if step.quest in out_quests else set()
+        for spell in step.spells:
+            for cid in spell_summoned.get(spell, set()) & kills:
+                gossip_summons.setdefault(cid, (step, spell))
+    for cid, (_, spell) in gossip_summons.items():
+        if spell in spell_needs and cid not in out_script_needs["n"]:
+            out_script_needs["n"][cid] = spell_needs[spell]
+            need_items.update(n[0] for n in spell_needs[spell])
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -746,7 +789,6 @@ def main():
     report.append("summoned creatures placed by a spell focus or a script's summon: %d" % (summoned + script_summoned))
     # Creatures the server's C++ scripts summon at fixed coordinates (tools/scripts_scan.py: the Twilight Corrupter at
     # Twilight Grove), for those still without a spawn
-    import scripts_scan
     code_summoned = set()
     if scripts_scan.scripts_dir():
         still = {cid for cid in unspawned if not any(npc_spawns.get(cid, {}).values())}
@@ -756,14 +798,34 @@ def main():
                 npc_heights[cid][m].append(z)
                 code_summoned.add(cid)
         report.append("creatures placed where a server script summons them: %d" % len(code_summoned))
+    else:
+        report.append("creatures placed where a server script summons them: none, no scripts folder found")
     # creatures the C++ turns another into take that one's spawns (tools/overrides.py BECOMES: the Stave's demons)
     for cid, (was, _, _) in overrides.BECOMES.items():
         if cid in unspawned and not any(npc_spawns.get(cid, {}).values()):
             for m, pts in list(npc_spawns.get(was, {}).items()):
                 npc_spawns[cid][m] = list(pts)
                 npc_heights[cid][m] = list(npc_heights.get(was, {}).get(m, [0] * len(pts)))
-    else:
-        report.append("creatures placed where a server script summons them: none, no scripts folder found")
+    # creatures a gossip option's spell summons stand at the option's owner (the Skull Piles of Skettis), and objects
+    # an option's script places at written-out coordinates are spawns there (Shandy Glossgleam's Clean Laundry)
+    gossip_placed = 0
+    for cid, (step, _) in gossip_summons.items():
+        owner_ids = set(script_entries[step.kind].get(step.script, []))
+        rows = [(r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]], r[crc["position_z"]])
+                for r in cr if r[crc["id1"]] in owner_ids] if step.kind == "n" else \
+            [(r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]])
+             for r in gr if r[grc["id"]] in owner_ids]
+        if rows and cid in unspawned and not any(npc_spawns.get(cid, {}).values()):
+            gossip_placed += 1
+            for m, x, y, z in rows:
+                npc_spawns[cid][m].append((x, y))
+                npc_heights[cid][m].append(z)
+    for oid, m, x, y, z in {o for step in gossip_steps for o in step.objects}:
+        if oid in need_objects and not any(obj_spawns.get(oid, {}).values()):
+            obj_spawns[oid][m].append((x, y))
+            obj_heights[oid][m].append(z)
+            gossip_placed += 1
+    report.append("creatures and objects placed where a quest's gossip summons them: %d" % gossip_placed)
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
@@ -1077,9 +1139,6 @@ def main():
     # (type 9, quest taken; type 47, quest state with "incomplete" in its mask) on the creature's gossip menu, and the
     # server's C++ (tools/scripts_scan.py: options added under a GetQuestStatus(...) == QUEST_STATUS_INCOMPLETE test).
     QUEST_TAKEN, QUEST_STATE, STATE_INCOMPLETE = 9, 47, 8
-    gmo, gmoc = T("gossip_menu_option")
-    option_texts = {(r[gmoc["MenuID"]], r[gmoc["OptionID"]]): (r[gmoc["OptionText"]] or "").replace("''", "'")
-                    for r in gmo}
     menu_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
         if r[cc["gossip_menu_id"]] and cid in out_npcs:
@@ -1093,17 +1152,27 @@ def main():
                 and text and value in out_quests:
             for cid in menu_creatures.get(r[condc["SourceGroup"]], []):
                 out_gossip[value]["n"][cid] = text
-    if scripts_scan.scripts_dir():
-        by_script = {"n": collections.defaultdict(list), "o": collections.defaultdict(list)}
-        for cid, r in creature_tpl.items():
-            if r[cc["ScriptName"]] and cid in out_npcs:
-                by_script["n"][r[cc["ScriptName"]]].append(cid)
-        for oid, r in object_tpl.items():
-            if r[goc["ScriptName"]] and oid in out_objects:
-                by_script["o"][r[goc["ScriptName"]]].append(oid)
-        for qid, kind, script, text, _ in scripts_scan.gossips(lambda m, o: option_texts.get((m, o))):
-            for eid in by_script[kind].get(script, []) if qid in out_quests else []:
-                out_gossip[qid][kind][eid] = text
+    # A creature an option summons takes the option naming it (or the only one); an object an option's script places
+    # takes it with whom to ask, as {text, name}
+    options_of = collections.defaultdict(list)
+    for step in gossip_steps:
+        options_of[(step.quest, step.script)].append(step.text)
+    for step in gossip_steps:
+        owned = {"n": out_npcs, "o": out_objects}[step.kind]
+        for eid in script_entries[step.kind].get(step.script, []) if step.quest in out_quests else []:
+            if eid in owned:
+                out_gossip[step.quest][step.kind].setdefault(eid, step.text)
+        owner_name = next((creature_tpl[e][cc["name"]] if step.kind == "n" else object_tpl[e][goc["name"]]
+                           for e in script_entries[step.kind].get(step.script, [])), None)
+        for oid in {o[0] for o in step.objects} if step.quest in out_quests and owner_name else set():
+            if oid in out_objects:
+                out_gossip[step.quest]["o"].setdefault(oid, [step.text, owner_name])
+    for cid, (step, _) in gossip_summons.items():
+        name = creature_tpl[cid][cc["name"]].lower()
+        options = options_of[(step.quest, step.script)]
+        text = next((t for t in options if name in t.lower()), options[0] if len(options) == 1 else None)
+        if text and cid in out_npcs and step.quest in out_quests:
+            out_gossip[step.quest]["n"].setdefault(cid, text)
     report.append("quests with a gossip option to choose: %d" % len(out_gossip))
 
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)

@@ -145,14 +145,17 @@ end
 RT.GOSSIP_NOTE_LENGTH = 60
 function RT.GossipNote(qid, sources)
     local byKind = NS.Data.gossipNotes and NS.Data.gossipNotes[qid]
-    local text
+    local text, who
     for _, s in ipairs(byKind and sources or NONE) do
         text = text or (byKind[s[1]] and byKind[s[1]][s[2]])
+    end
+    if type(text) == "table" then
+        text, who = text[1], text[2]
     end
     if text and #text > RT.GOSSIP_NOTE_LENGTH then
         text = text:sub(1, RT.GOSSIP_NOTE_LENGTH - 3):gsub("%s+%S*$", "") .. "..."
     end
-    return text and ('Choose "' .. text .. '"') or nil
+    return text and ((who and ("Talk to " .. who .. ', Choose "') or 'Choose "') .. text .. '"') or nil
 end
 
 local function BaitNote(sources)

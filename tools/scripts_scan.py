@@ -9,7 +9,7 @@ zone at the spot.
 
     py -I -X utf8 tools/scripts_scan.py      lists what it finds
 """
-import glob, os, re, sys
+import collections, glob, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import areas, paths
@@ -29,28 +29,37 @@ def scripts_dir():
     return found if found and os.path.isdir(found) else None
 
 
+def constants(text):
+    consts = {}
+    for c in CONSTANT.finditer(text):
+        name, value = (c.group(1), c.group(2)) if c.group(1) else (c.group(3), c.group(4))
+        consts.setdefault(name, int(value))
+    return consts
+
+
+def map_at(path, folder, x, y):
+    """The continent a script's spot is on: its zone folder's, else the one continent with a zone there."""
+    top = os.path.relpath(path, folder).split(os.sep)[0]
+    maps = [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
+    return FOLDER_MAP.get(top, maps[0] if len(maps) == 1 else None)
+
+
 def summons(folder=None):
     """[(creature, map, x, y, z, "file:line")] for every fixed-coordinate summon found."""
     folder = folder or scripts_dir()
     files = []
-    for name, m in FOLDER_MAP.items():
-        files += [(f, m) for f in glob.glob(os.path.join(folder, name, "zone_*.cpp"))]
-    files += [(f, None) for f in glob.glob(os.path.join(folder, "World", "*.cpp"))]
+    for name in FOLDER_MAP:
+        files += glob.glob(os.path.join(folder, name, "zone_*.cpp"))
+    files += glob.glob(os.path.join(folder, "World", "*.cpp"))
     out = []
-    for path, m in sorted(files):
+    for path in sorted(files):
         text = open(path, encoding="utf8", errors="replace").read()
-        consts = {}
-        for c in CONSTANT.finditer(text):
-            name, value = (c.group(1), c.group(2)) if c.group(1) else (c.group(3), c.group(4))
-            consts.setdefault(name, int(value))
+        consts = constants(text)
         for s in SUMMON.finditer(text):
             who = s.group(1)
             cid = int(who) if who.isdigit() else consts.get(who)
             x, y, z = float(s.group(2)), float(s.group(3)), float(s.group(4))
-            where = m
-            if where is None:
-                maps = [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
-                where = maps[0] if len(maps) == 1 else None
+            where = map_at(path, folder, x, y)
             if cid and where is not None:
                 line = text.count("\n", 0, s.start()) + 1
                 out.append((cid, where, x, y, z, "%s:%d" % (os.path.relpath(path, folder), line)))
@@ -61,47 +70,92 @@ GOSSIP_GATE = re.compile(r"GetQuestStatus\(\s*(\w+)\s*\)\s*==\s*QUEST_STATUS_INC
 GOSSIP_ADD = re.compile(r"AddGossipItemFor\(\s*\w+\s*,\s*(\w+)\s*,\s*(\w+|\"[^\"]*\")")
 SCRIPT_OWNER = re.compile(r"(Creature|GameObject)Script\(\s*\"(\w+)\"")
 STRING_CONST = re.compile(r"#define\s+(\w+)\s+\"([^\"]*)\"")
+QUEST_CREDIT = re.compile(r"(?:CompleteQuest|AreaExploredOrEventHappens|GroupEventHappens)\(\s*(\w+)")
+CAST = re.compile(r"(?:CastSpell|DoCast\w*)\(([^;]*)")
+SUMMON_OBJECT = re.compile(r"SummonGameObject\(\s*(\w+)\s*,\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM)
+
+
+# One quest-gated option: quest, kind ("n" or "o"), ScriptName, option text, side ("A" or "H" when it's offered to
+# one faction only), where ("file:line"), and what the owner's script does: completes (it credits the quest itself),
+# spells (those it casts), objects ([(object, map, x, y, z)] it places at written-out coordinates).
+Gossip = collections.namedtuple("Gossip", "quest kind script text side where completes spells objects")
+
+
+def gate_block(lines, i):
+    """What an if statement starting at line i covers: (index of its last condition line, [(index, line)] of its
+    body: a braced block, else the one statement after it)."""
+    j = i
+    while j < len(lines) - 1 and j < i + 4 and not lines[j].rstrip().endswith((")", "{")) \
+            and "AddGossipItemFor" not in lines[j]:
+        j += 1
+    braced = lines[j].rstrip().endswith("{") or (j + 1 < len(lines) and lines[j + 1].strip() == "{")
+    first = j if "AddGossipItemFor" in lines[j] or lines[j].rstrip().endswith("{") else j + 1
+    body, depth = [], 0
+    for n in range(first, len(lines)):
+        body.append((n, lines[n]))
+        depth += lines[n].count("{") - lines[n].count("}")
+        if (braced and depth <= 0) or (not braced and lines[n].rstrip().endswith(";")):
+            break
+    return j, body
 
 
 def gossips(option_text, folder=None):
-    """Gossip options a script offers only while a quest is in progress, the step the quest has players take there:
-    [(quest, "n" or "o", ScriptName, option text, "file:line")]. `option_text(menu, option)` gives a database option's
-    text, for calls naming a menu and an option; others give the text (or a #define of it) themselves. The owner is
-    the creature or object script the call sits under."""
+    """Gossip options a script offers only while a quest is in progress, the step the quest has players take there,
+    as Gossips. `option_text(menu, option)` gives a database option's text, for calls naming a menu and an option;
+    others give the text (or a #define of it) themselves. The owner is the creature or object script the call sits
+    under; its script reaches to the next one."""
     folder = folder or scripts_dir()
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         text = open(path, encoding="utf8", errors="replace").read()
         if "OnGossipHello" in text and "AddGossipItemFor" in text:
-            consts = {}
-            for c in CONSTANT.finditer(text):
-                name, value = (c.group(1), c.group(2)) if c.group(1) else (c.group(3), c.group(4))
-                consts.setdefault(name, int(value))
+            consts = constants(text)
             strings = dict(STRING_CONST.findall(text))
             owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
             lines = text.split("\n")
             starts = [0]
             for line in lines:
                 starts.append(starts[-1] + len(line) + 1)
-            for i, line in enumerate(lines):
-                gate = GOSSIP_GATE.search(line)
-                add = gate and GOSSIP_ADD.search("\n".join(lines[i:i + 4]))
-                quest = gate and (consts.get(gate.group(1)) or (int(gate.group(1)) if gate.group(1).isdigit() else None))
-                owner = [o for o in owners if o[0] < starts[i]][-1:] if add else []
-                if quest and add and owner:
-                    first, second = add.group(1), add.group(2)
-                    if second.startswith('"'):
-                        option = second.strip('"')
-                    elif second in strings:
-                        option = strings[second]
-                    else:
-                        menu, index = consts.get(first, first), consts.get(second, second)
-                        option = option_text(int(menu), int(index)) if str(menu).isdigit() and str(index).isdigit() \
-                            else None
-                    if option:
-                        kind = "n" if owner[0][1] == "Creature" else "o"
-                        out.append((quest, kind, owner[0][2], option,
-                                    "%s:%d" % (os.path.relpath(path, folder), i + 1)))
+            value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+            i = 0
+            while i < len(lines):
+                gate = GOSSIP_GATE.search(lines[i])
+                last, body = gate_block(lines, i) if gate else (i, [])
+                quests = [value(g.group(1)) for n in range(i, last + 1) for g in GOSSIP_GATE.finditer(lines[n])]
+                at = [o for o in owners if o[0] < starts[i]][-1:]
+                end = min([o[0] for o in owners if o[0] > starts[i]] or [len(text)])
+                span = text[at[0][0]:end] if at else ""
+                credited = {value(c) for c in QUEST_CREDIT.findall(span)}
+                spells = [value(w) for c in CAST.findall(span) for w in re.findall(r"\bSPELL_\w+", c)]
+                objects = []
+                for s in SUMMON_OBJECT.finditer(span):
+                    x, y, z = float(s.group(2)), float(s.group(3)), float(s.group(4))
+                    oid, where = value(s.group(1)), map_at(path, folder, x, y)
+                    if oid and where is not None:
+                        objects.append((oid, where, x, y, z))
+                side = None
+                for n, line in body if at else []:
+                    stripped = line.strip()
+                    side = "A" if "TEAM_ALLIANCE" in line else "H" if "TEAM_HORDE" in line else \
+                        {"A": "H", "H": "A"}.get(side, side) if stripped.startswith("else") else side
+                    add = GOSSIP_ADD.search(line)
+                    option = None
+                    if add:
+                        first, second = add.group(1), add.group(2)
+                        if second.startswith('"'):
+                            option = second.strip('"')
+                        elif second in strings:
+                            option = strings[second]
+                        else:
+                            menu, index = consts.get(first, first), consts.get(second, second)
+                            option = option_text(int(menu), int(index)) \
+                                if str(menu).isdigit() and str(index).isdigit() else None
+                    for quest in [q for q in quests if q] if option else []:
+                        kind = "n" if at[0][1] == "Creature" else "o"
+                        out.append(Gossip(quest, kind, at[0][2], option, side,
+                                          "%s:%d" % (os.path.relpath(path, folder), n + 1),
+                                          quest in credited, [s for s in spells if s], objects))
+                i = last + 1
     return out
 
 
