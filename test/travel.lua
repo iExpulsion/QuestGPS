@@ -236,7 +236,7 @@ check("focus flies", ft and ft.stop and ft.title == "Fly to Sentinel Hill" and f
 function UnitOnTaxi() return 1 end
 NS.Fire("PLAYER_CONTROL_LOST")
 ft = RV.Target(st, ifx, ify, 0)
-check("focus in the air", ft and ft.stop == nil, ft and ft.title)
+check("focus in the air", ft and not (ft.stop and ft.stop.kind == "travel"), ft and ft.title)
 function UnitOnTaxi() return nil end
 -- A quest on another continent is reached by a warp, clicked from the arrow
 TR.AddTeleports(Warps)
@@ -247,23 +247,23 @@ ft = RV.Target(st, ifx, ify, 0)
 check("focus warps", ft and ft.stop and ft.title == "Warp to Thunder Bluff" and ft.stop.cast ~= nil, ft and ft.title)
 -- It isn't worked out again on every look, only once the player has moved on (here, landed 100+ yards away)
 local plans = 0
-local realFocusTravel = RV.FocusTravel
-RV.FocusTravel = function(...) plans = plans + 1 return realFocusTravel(...) end
+local realFocusPlan = RV.FocusPlan
+RV.FocusPlan = function(...) plans = plans + 1 return realFocusPlan(...) end
 RV.Target(st, ifx + 5, ify, 0)
 check("not planned on every look", plans == 0, plans)
 table.remove(TR.teleportHooks)
 RV.Target(st, ifx + 500, ify, 0)
 check("planned again after moving", plans == 1, plans)
-RV.FocusTravel = realFocusTravel
+RV.FocusPlan = realFocusPlan
 -- Unfocused, the arrow has nothing to travel to
 NS.Tracker.focus = nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 check("unfocused", RV.Target(st, ifx, ify, 0) == nil)
--- A focused quest's arrow points down at the player within 40 yards of an objective spawn, and at the spawn
--- from further off; never for a turn-in, which is one NPC
+-- With nothing its plan can place, a focused quest's arrow points down at the player within 40 yards of an
+-- objective spawn, and at the spawn from further off; never for a turn-in, which is one NPC
 local realPoints = NS.Tracker.Points
 NS.Tracker.Points = function() return { ifx + 30, ify } end
-RV.FocusTravel = function() return nil end
+RV.FocusPlan = function() return nil end
 st.log[12] = S.INCOMPLETE
 NS.Tracker.focus = 12
 NS.Fire("QGPS_FOCUS_CHANGED")
@@ -272,7 +272,7 @@ check("focus outside the area", RV.Target(st, ifx - 30, ify, 0).here == false)
 st.log[12] = S.COMPLETE
 check("focus turn-in points", RV.Target(st, ifx, ify, 0).here == false)
 st.log[12] = S.INCOMPLETE
-NS.Tracker.Points, RV.FocusTravel, NS.Tracker.focus = realPoints, realFocusTravel, nil
+NS.Tracker.Points, RV.FocusPlan, NS.Tracker.focus = realPoints, realFocusPlan, nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 
 -- A server module's warp into the arrow's zone is offered beside the arrow, even while the arrow leads to a
@@ -292,14 +292,14 @@ check("shortcut beside flight", flyTarget.title == "Fly to Sentinel Hill" and RV
     and RV.Shortcut().label == "Warp to Westfall", flyTarget.title)
 -- When the arrow's own way is a teleport to click (a quicker warp landing in another zone), the button doesn't
 -- offer a different one beside it
-RV.FocusTravel = function()
-    return { key = "warp7", kind = "travel", label = "Warp to Elwynn Forest", x = ifx, y = ify, radius = math.huge,
-        cast = function() end }
-end
+local warpPlan = RT.NewPlan(12)
+warpPlan.route = { { key = "warp7", kind = "travel", label = "Warp to Elwynn Forest", x = ifx, y = ify,
+    radius = math.huge, cast = function() end } }
+RV.FocusPlan = function() return warpPlan end
 RV.TravelChanged()
 RV.Target(st, ifx, ify, 0, KEY)
 check("no shortcut beside a warp", RV.Shortcut() == nil)
-RV.FocusTravel = realFocusTravel
+RV.FocusPlan = realFocusPlan
 RV.TravelChanged()
 RV.Target(st, ifx, ify, 0, KEY)
 -- In Westfall itself there's no shortcut, and none once unfocused

@@ -535,10 +535,10 @@ RT.active = false
 RT.route = {}
 RT.skipped = {}
 
-local function KeySet(stops, state)
+local function KeySet(stops, state, skipped)
     local keys = {}
     for _, s in ipairs(stops) do
-        if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+        if not skipped[s.key] and not RT.IsDone(s, state) then
             keys[#keys + 1] = s.key
         end
     end
@@ -551,8 +551,10 @@ end
 -- the player stands, by clicking the arrow (stop.cast). Nil in flight. `across`: the target is in another zone,
 -- the one with map key `zoneKey`; the player is in the one with `playerKey`. Riding there goes through the passes
 -- between zones (NS.Passes): when riding is quickest, the first pass on the way is the stop ("To Winterspring",
--- "Through Timbermaw Hold"), done once the player is in the zone past it.
-function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey)
+-- "Through Timbermaw Hold"), done once the player is in the zone past it. `owner`: the plan it's for (RT.NewPlan),
+-- the route by default.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner)
+    owner = owner or RT
     local TR = NS.Travel
     local area = zoneKey and NS.Spawns.MapArea(zoneKey)
     local zone = area and area[2] or nil
@@ -569,66 +571,78 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local stop
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
-        stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = RT.quest, x = from[2],
+        stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = owner.quest, x = from[2],
             y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from),
             landX = to[2], landY = to[3], landMap = map, toNode = plan.to }
     elseif plan then
         local t = plan.teleport
-        stop = { key = t.key, kind = "travel", qid = RT.quest, x = x, y = y, radius = math.huge, label = t.label,
+        stop = { key = t.key, kind = "travel", qid = owner.quest, x = x, y = y, radius = math.huge, label = t.label,
             hint = t.hint, cast = t.cast, landX = t.x, landY = t.y, landMap = t.map }
     elseif pass then
         local p = NS.Data.passes[map][pass]
         local label, place, toZone = NS.Passes.Label(map, pass, pzone)
-        stop = { key = "pass" .. map .. ":" .. pass, kind = "travel", qid = RT.quest, x = p[3], y = p[4], radius = 30,
-            label = label, place = place, toZone = toZone, landX = p[3], landY = p[4], landMap = map }
+        stop = { key = "pass" .. map .. ":" .. pass, kind = "travel", qid = owner.quest, x = p[3], y = p[4],
+            radius = 30, label = label, place = place, toZone = toZone, landX = p[3], landY = p[4], landMap = map }
     end
-    return stop and not RT.skipped[stop.key] and stop or nil
+    return stop and not owner.skipped[stop.key] and stop or nil
 end
 
--- Plans again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
--- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks
-function RT.Update(force)
+-- A plan of its own for one quest, planned as Route to Quest plans it: the focused quest's (RouteView). The route
+-- is a plan too, RT itself: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
+function RT.NewPlan(qid)
+    return { quest = qid, skipped = {}, route = {} }
+end
+
+-- Plans `plan` again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
+-- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks.
+-- Returns whether it did. Plans from the player's position, or from (x, y) on `map` in zone `playerKey` when given.
+function RT.Replan(plan, force, x, y, map, playerKey)
     local changed = false
-    if RT.active then
-        local x, y, map, playerKey = NS.Position.Player()
-        local state = NS.Player.state
-        -- a quest's route follows it: the zone it leads to now, so it moves on once a zone's part is done
-        local mapKey, tx, ty, tmap
-        if RT.quest then
-            mapKey, _, tx, ty, tmap = RT.QuestZone(state, RT.quest, map, x, y)
-        end
-        mapKey = mapKey or RT.zoneKey or playerKey
-        local area = mapKey and NS.Spawns.MapArea(mapKey)
-        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey,
-            playerKey)
-        -- the stops are ordered from where the trip lands
-        local ox, oy, omap = x, y, map
-        if travel then
-            ox, oy, omap = travel.landX, travel.landY, travel.landMap
-        end
-        if ox and area and area[1] == omap then
-            local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, RT.quest)
-            local keys = KeySet(stops, state) .. (travel and ("," .. travel.key) or "")
-            if force or keys ~= RT.keys or mapKey ~= RT.mapKey then
-                local todo = {}
-                for _, s in ipairs(stops) do
-                    if not RT.skipped[s.key] and not RT.IsDone(s, state) then
-                        todo[#todo + 1] = s
-                    end
+    if not x then
+        x, y, map, playerKey = NS.Position.Player()
+    end
+    local state = NS.Player.state
+    -- a quest's route follows it: the zone it leads to now, so it moves on once a zone's part is done
+    local mapKey, tx, ty, tmap
+    if plan.quest then
+        mapKey, _, tx, ty, tmap = RT.QuestZone(state, plan.quest, map, x, y)
+    end
+    mapKey = mapKey or plan.zoneKey or playerKey
+    local area = mapKey and NS.Spawns.MapArea(mapKey)
+    local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey,
+        playerKey, plan)
+    -- the stops are ordered from where the trip lands
+    local ox, oy, omap = x, y, map
+    if travel then
+        ox, oy, omap = travel.landX, travel.landY, travel.landMap
+    end
+    if ox and area and area[1] == omap then
+        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest)
+        local keys = KeySet(stops, state, plan.skipped) .. (travel and ("," .. travel.key) or "")
+        if force or keys ~= plan.keys or mapKey ~= plan.mapKey then
+            local todo = {}
+            for _, s in ipairs(stops) do
+                if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+                    todo[#todo + 1] = s
                 end
-                local route = RT.Order(todo, ox, oy)
-                -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
-                travel = travel or (not RT.quest and route[1]
-                    and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y, mapKey ~= playerKey, mapKey,
-                        playerKey))
-                if travel then
-                    table.insert(route, 1, travel)
-                end
-                RT.route, RT.keys, RT.mapKey, RT.area = route, keys, mapKey, area
-                changed = true
             end
+            local route = RT.Order(todo, ox, oy)
+            -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
+            travel = travel or (not plan.quest and route[1]
+                and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y, mapKey ~= playerKey, mapKey,
+                    playerKey, plan))
+            if travel then
+                table.insert(route, 1, travel)
+            end
+            plan.route, plan.keys, plan.mapKey, plan.area = route, keys, mapKey, area
+            changed = true
         end
     end
+    return changed
+end
+
+function RT.Update(force)
+    local changed = RT.active and RT.Replan(RT, force)
     if changed then
         NS.Fire("QGPS_ROUTE_CHANGED")
     end
@@ -707,17 +721,21 @@ end
 -- The next stop not done yet, and how many are left
 -- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do), and how
 -- many are left
-function RT.Next()
+function RT.NextOf(plan)
     local state = NS.Player.state
     local left, first, picked = 0, nil, nil
-    for _, s in ipairs(RT.route) do
-        if not RT.skipped[s.key] and not RT.IsDone(s, state) then
+    for _, s in ipairs(plan.route) do
+        if not plan.skipped[s.key] and not RT.IsDone(s, state) then
             left = left + 1
             first = first or s
-            picked = picked or (s.key == RT.picked and s) or nil
+            picked = picked or (s.key == plan.picked and s) or nil
         end
     end
     return picked or first, left
+end
+
+function RT.Next()
+    return RT.NextOf(RT)
 end
 
 -- Whether the active route still means to pick this quest up; makes no garbage, for hooks called on a timer
@@ -733,8 +751,8 @@ function RT.IsPlannedPickup(qid)
 end
 
 -- Takes the route to this stop next, then on in its order
-function RT.GoNext(stop)
-    RT.picked = stop.key
+function RT.GoNext(stop, plan)
+    (plan or RT).picked = stop.key
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 

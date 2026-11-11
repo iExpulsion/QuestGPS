@@ -70,6 +70,9 @@ local minimap = Garbage(function() NS.Minimap.Tick(nil, FRAME) end, 3600)
 check("minimap makes none", minimap < 1, ("%.1f KB/min"):format(minimap))
 -- The arrow pointing at the focused quest, and with a route on, the route's minimap dots
 NS.Tracker.SetFocus(7)
+-- focusing plans the quest once, on the next tick; that's planning, not idling, so it's done before measuring
+NS.RouteView.Tick(nil, 1)
+collectgarbage("collect")
 local arrow = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
 check("arrow makes none", arrow < 1, ("%.1f KB/min"):format(arrow))
 RT.Start()

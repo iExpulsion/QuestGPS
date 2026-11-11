@@ -51,20 +51,32 @@ local function FocusTarget(state, x, y, map)
     return t
 end
 
--- The focused quest's way there when riding isn't quickest, as Route to Quest travels: a flight, or a server
--- module's warp, toward the quest's next point, even on another continent. Worked out when it may have changed (a
--- new focus, the quest's progress, a flight taken or ended, a zone entered, or the player 100 yards from where it
--- was last worked out, as after a warp), not on every look.
+-- The focused quest is planned as Route to Quest plans it, in a plan of its own (RT.NewPlan): its travel (a flight,
+-- a warp, the passes into its zone), then its objectives by camp in route order, then its turn-in. Planned again
+-- when it may have changed (a new focus, the quest's progress, a flight taken or ended, a zone entered, or the
+-- player 100 yards from where it was last planned, as after a warp), not on every look; the order only changes
+-- when the stops still to do do.
 RV.TRAVEL_RECHECK = 100
-local focusTravel, travelStale, travelX, travelY
-function RV.FocusTravel(state, x, y, map, playerKey)
+local focusPlan, travelStale, travelX, travelY
+function RV.FocusPlan(_, x, y, map, playerKey)
     local qid = NS.Tracker.focus
-    local stop
     if qid and x then
-        local zoneKey, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
-        stop = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, zoneKey ~= playerKey, zoneKey, playerKey) or nil
+        if not focusPlan or focusPlan.quest ~= qid then
+            focusPlan = RT.NewPlan(qid)
+        end
+        if RT.Replan(focusPlan, false, x, y, map, playerKey) and WorldMapFrame:IsShown() and mapPath then
+            RV.DrawMap()
+        end
+    elseif not qid then
+        focusPlan = nil
     end
-    return stop
+    return focusPlan
+end
+
+-- The plan the arrow, the minimap dots and the map line show: the focused quest's, else the route's, or nil
+local planned
+function RV.ShownPlan()
+    return NS.Tracker.focus and planned or (RT.active and RT) or nil
 end
 
 -- A server module's way into the zone the arrow leads to (a warp to click beside the arrow), when that's another
@@ -76,17 +88,27 @@ function RV.ShortcutFor(state, x, y, map, playerKey)
     local qid = NS.Tracker.focus
     local zoneKey = qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey) or nil
     local s = zoneKey and zoneKey ~= playerKey and NS.Travel.Shortcut(zoneKey) or nil
-    local own = qid and focusTravel or (RT.active and RT.Next()) or nil
+    local plan = RV.ShownPlan()
+    local own = plan and RT.NextOf(plan) or nil
     return s and not (own and (own.key == s.key or own.cast)) and s or nil
 end
 
-local function TravelFor(state, x, y, map, playerKey)
+local lastShown
+local function PlanFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
         travelStale, travelX, travelY = false, x, y
-        focusTravel = RV.FocusTravel(state, x, y, map, playerKey)
+        planned = RV.FocusPlan(state, x, y, map, playerKey)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
-    return NS.Tracker.focus and focusTravel or nil
+    local shown = RV.ShownPlan()
+    -- focusing or unfocusing swaps the map line for the other plan's
+    if shown ~= lastShown then
+        lastShown = shown
+        if WorldMapFrame:IsShown() and mapPath then
+            RV.DrawMap()
+        end
+    end
+    return shown
 end
 
 function RV.Shortcut()
@@ -98,14 +120,19 @@ function RV.TravelChanged()
 end
 
 -- What the arrow points at now: { x, y, radius, title, place, left, stop, done } or nil. The table is reused.
--- A focused quest takes the arrow (its travel first), a route's next stop otherwise; unfocusing hands it back to
--- the route.
+-- A focused quest takes the arrow with its own plan's next stop, a route's next stop otherwise; unfocusing hands it
+-- back to the route. A focused quest its plan has no stop for (an objective in another zone it can't place) points
+-- at its nearest point.
 function RV.Target(state, x, y, map, playerKey)
-    local travel = TravelFor(state, x, y, map, playerKey)
-    local t = travel and Found(travel.x, travel.y, travel.radius, travel.label, travel.place, nil, travel, nil)
-        or FocusTarget(state, x, y, map)
-    if not t and RT.active then
-        local s, left = RT.Next()
+    local plan = PlanFor(state, x, y, map, playerKey)
+    local s, left
+    if plan then
+        s, left = RT.NextOf(plan)
+    end
+    local t
+    if not s and NS.Tracker.focus then
+        t = FocusTarget(state, x, y, map)
+    elseif plan then
         if s then
             local tx, ty = s.x, s.y
             -- inside a camp, or with one of its targets close by on the way there, point at the nearest target
@@ -212,11 +239,12 @@ local function Tick(_, elapsed)
     if sinceMinimap >= 0.1 then
         sinceMinimap = 0
         local count, changed = 0, false
-        if RT.active and px and NS.db.markers.minimap then
+        local plan = RV.ShownPlan()
+        if plan and px and NS.db.markers.minimap then
             count = 2
             local state, shown = NS.Player.state, 0
-            for _, s in ipairs(RT.route) do
-                if shown < MINIMAP_STOPS and not RT.skipped[s.key] and not RT.IsDone(s, state) then
+            for _, s in ipairs(plan.route) do
+                if shown < MINIMAP_STOPS and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                     shown = shown + 1
                     changed = changed or pts[count + 1] ~= s.x or pts[count + 2] ~= s.y
                     pts[count + 1], pts[count + 2], count = s.x, s.y, count + 2
@@ -267,8 +295,9 @@ end
 
 -- Clicking a ring takes the arrow to its first stop next
 local function RingOnClick(self, button)
-    if button == "LeftButton" and self.state == "stop" then
-        RT.GoNext(self.stops[1])
+    local plan = RV.ShownPlan()
+    if button == "LeftButton" and self.state == "stop" and plan then
+        RT.GoNext(self.stops[1], plan)
     end
 end
 
@@ -320,16 +349,17 @@ function RV.DrawMap()
     local key = GetCurrentMapAreaID()
     local floor = GetCurrentMapDungeonLevel()
     mapStops:Begin()
-    if RT.active and RT.area and NS.Spawns.ZoneKey(key) == RT.mapKey and NS.Spawns.Placeable(key, floor) then
+    local plan = RV.ShownPlan()
+    if plan and plan.area and NS.Spawns.ZoneKey(key) == plan.mapKey and NS.Spawns.Placeable(key, floor) then
         -- the shown floor's bounds, for a map drawn in floors such as Dalaran's
-        local area, state = NS.Spawns.MapArea(key, floor) or RT.area, NS.Player.state
+        local area, state = NS.Spawns.MapArea(key, floor) or plan.area, NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
-        local nextStop = RT.Next()
+        local nextStop = RT.NextOf(plan)
         if nextStop and nextStop.cast then
             nextStop = nil
-            for _, s in ipairs(RT.route) do
-                if not nextStop and not s.cast and not RT.skipped[s.key] and not RT.IsDone(s, state) then
+            for _, s in ipairs(plan.route) do
+                if not nextStop and not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                     nextStop = s
                 end
             end
@@ -352,8 +382,8 @@ function RV.DrawMap()
         end
         local order = 0
         local groups = {}
-        for _, s in ipairs(RT.route) do
-            if not s.cast and not RT.skipped[s.key] and not RT.IsDone(s, state) then
+        for _, s in ipairs(plan.route) do
+            if not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                 order = order + 1
                 local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
                 if zx then
@@ -399,7 +429,9 @@ NS.On("PLAYER_LOGIN", function()
             end
         end,
         onMenu = function()
-            if RT.active and target and not target.done then
+            if NS.Tracker.focus then
+                NS.Tracker.SetFocus(nil)
+            elseif RT.active and target and not target.done then
                 RT.Skip()
             elseif RT.active then
                 RT.Stop()
@@ -415,7 +447,8 @@ NS.On("PLAYER_LOGIN", function()
             elseif target and target.stop and target.stop.wing then
                 tip:AddLine("Click: Queue for " .. target.stop.wing[2], unpack(hint))
             end
-            tip:AddLine(RT.active and "Right-Click: Skip This Stop" or "Right-Click: Stop Pointing Here", unpack(hint))
+            tip:AddLine((RT.active and not NS.Tracker.focus) and "Right-Click: Skip This Stop"
+                or "Right-Click: Stop Pointing Here", unpack(hint))
             if not NS.db.tracker.locked then
                 tip:AddLine("Drag: Move", unpack(hint))
             end

@@ -131,14 +131,21 @@ check("route done", NS.RouteView.Target(st, wx, wy, 0).done == true)
 RT.Stop()
 check("stopped", not RT.active and NS.RouteView.Target(st, wx, wy, 0) == nil)
 
--- With no route, the arrow follows the focused quest
+-- With no route, the arrow follows the focused quest, planned as Route to Quest plans it: its stop is the kobold
+-- camp, named for the log line, then the turn-in
 st.log[7] = S.INCOMPLETE
 st.objectives[7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } }
 st.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" } }
 st.readAt = 99
 NS.Tracker.SetFocus(7)
 local focused = NS.RouteView.Target(st, wx, wy, 0)
-check("focus target", focused and focused.title == "Kobold Camp Cleanup" and focused.x ~= nil)
+check("focus target", focused and focused.title == "Kobold Vermin slain: 2/8" and focused.x ~= nil
+    and focused.left == 2, focused and focused.title)
+-- The map line and rings show the focused quest's plan
+check("focus plan shown", NS.RouteView.ShownPlan() and NS.RouteView.ShownPlan().quest == 7)
+NS.Tracker.SetFocus(nil)
+NS.RouteView.Target(st, wx, wy, 0)
+check("unfocused plan gone", NS.RouteView.ShownPlan() == nil)
 
 -- Logging in builds the arrow, minimap path and map layer; a tick points the arrow, and the map shows the route
 function UnitRace() return "Human", "Human" end
@@ -343,10 +350,14 @@ RT.route, RT.skipped = {}, {}
 -- The arrow points at an objective's camp from afar, at its nearest target once one is within 120 yards even
 -- outside the camp, and at the nearest target inside the camp
 local RV = NS.RouteView
-local next = RT.Next
+local next = RT.NextOf
 local camp = { key = "o99:1", kind = "objective", x = 0, y = 0, radius = 40, label = "Camp",
     points = { 0, 0, 10, 10, 300, 0 } }
-RT.Next = function() return camp, 3 end
+local function CampNext(plan)
+    if plan == RT then return camp, 3 end
+    return next(plan)
+end
+RT.NextOf = CampNext
 RT.active = true
 NS.Tracker.focus = nil
 local far = RV.Target(st, 1000, 1000, 0)
@@ -365,21 +376,23 @@ check("near but not there: pointing", RV.Target(st, 380, 0, 0).here == false
 camp.kind = "pickup"
 check("pickup never in the area", RV.Target(st, 12, 12, 0).here == false)
 camp.kind = "objective"
-RT.Next, RT.active = next, false
+RT.NextOf, RT.active = next, false
 
--- Focusing a quest during a route takes the arrow to it; unfocusing hands it back to the route's next stop
-RT.Next = function() return camp, 3 end
+-- Focusing a quest during a route takes the arrow to its own plan; unfocusing hands it back to the route's next stop
+RT.NextOf = CampNext
 RT.active = true
 st.log[7], st.readAt = S.INCOMPLETE, (st.readAt or 0) + 1
 st.objectives[7] = { { text = "Kobold Vermin slain: 0/8", type = "monster", done = false } }
 st.entries[7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" }
 NS.Tracker.focus = 7
+RV.TravelChanged()
 local focused = RV.Target(st, -8900, -150, 0)
-check("focus takes the arrow", focused.title == "Kobold Camp Cleanup" and focused.stop == nil, focused.title)
+check("focus takes the arrow", focused.title == "Kobold Vermin slain: 0/8" and focused.stop ~= camp, focused.title)
 NS.Tracker.focus = nil
+RV.TravelChanged()
 local back = RV.Target(st, -8900, -150, 0)
 check("route back after unfocus", back.stop == camp)
-RT.Next, RT.active = next, false
+RT.NextOf, RT.active = next, false
 st.log[7], st.objectives[7], st.entries[7] = nil, nil, nil
 
 -- A quest the server hands in without taking it (The Super Egg-O-Matic in Tanaris) gets no pickup. Its Hippogryph

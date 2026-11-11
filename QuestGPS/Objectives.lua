@@ -265,9 +265,13 @@ function O.Line(state, qid, targets, index)
     local wanted = LineType(target)
     local found, byName
     if lines and wanted then
-        local name = target.name:lower()
+        -- lowercased once per target and log line: the arrow asks five times a second, and new strings are garbage
+        local name = target.lower or target.name:lower()
+        target.lower = name
         for _, line in ipairs(lines) do
-            if not found and line.type == wanted and line.text:lower():find(name, 1, true) == 1 then
+            local text = line.lower or line.text:lower()
+            line.lower = text
+            if not found and line.type == wanted and text:find(name, 1, true) == 1 then
                 found = line
             end
         end
