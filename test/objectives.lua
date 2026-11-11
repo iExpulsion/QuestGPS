@@ -304,3 +304,15 @@ for _, n in ipairs(NS.Data.items[16645][NS.ITEM.USE_NEEDS]) do ITEM_COUNTS[n[1]]
 check("pages held", O.LockNeed(chestChar, manual) == nil)
 for _, n in ipairs(NS.Data.items[16645][NS.ITEM.USE_NEEDS]) do ITEM_COUNTS[n[1]] = nil end
 ITEM_COUNTS[16645], NS.Data.quests[990804] = nil, nil
+
+-- What the server's scripts need (tools/overrides.py SCRIPT_NEEDS, scripts_scan.py): Terokk's Downfall's Terokk comes
+-- only for a Time-Lost Offering at the Ancient Skull Pile; the Book of Aquor needs the claws and the heart held; the
+-- Twilight Corrupter, summoned by Twilight Grove's script, has a spot in Duskwood
+local terokk = O.Targets(11073)[1]
+check("terokk needs an offering", O.LockNeed(chestChar, terokk) == "Needs Time-Lost Offering",
+    (O.LockNeed(chestChar, terokk)))
+ITEM_COUNTS[32720] = 1
+check("offering held", O.LockNeed(chestChar, terokk) == nil)
+ITEM_COUNTS[32720] = nil
+check("book needs the claws", O.UseNeed(11169) == "Needs 11 Silvery Claws", (O.UseNeed(11169)))
+check("corrupter placed", NS.Data.npcs[15625][NS.NPC.SPAWNS] and NS.Data.npcs[15625][NS.NPC.SPAWNS][0] ~= nil)

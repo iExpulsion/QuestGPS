@@ -49,6 +49,21 @@ CREDIT_FROM = {
 SUMMONED_AT = {
     # The First Trial: go_gilded_brazier (scripts/World/go_scripts.cpp) summons Sangrias Stillblade when used
     17716: (181956, "Sangrias Stillblade: summoned at the Gilded Brazier"),
+    # Terokk's Downfall: go_ancient_skull_pile (Outland/zone_terokkar_forest.cpp:596) casts Summon Terokk (41004) on the
+    # player at the Ancient Skull Pile; a spell, not a SummonCreature tools/scripts_scan.py could read
+    21838: (185928, "Terokk: summoned at the Ancient Skull Pile"),
+}
+
+# SCRIPT_NEEDS: items the server's C++ checks for before something a quest needs happens, which no table says (the
+# 2026-11-11 audit, hub plans/questgps-script-requirements.md): ("i", item) for using an item, ("n", creature) or
+# ("o", object) for a target -> ([(item, count)], why). They join the reagents and lock keys: the stop says what's
+# missing and the route gets it first.
+SCRIPT_NEEDS = {
+    # Kalimdor/zone_tanaris.cpp:72: Aquementas hands over the totem only to a player holding the Book of Aquor, 11
+    # Silvery Claws and the Irontree Heart
+    ("i", 11169): ([(11172, 11), (11173, 1)], "Book of Aquor: Aquementas checks for the claws and the heart"),
+    # Outland/zone_terokkar_forest.cpp:596: the Ancient Skull Pile summons Terokk for a Time-Lost Offering
+    ("n", 21838): ([(32720, 1)], "Terokk: summoned for a Time-Lost Offering"),
 }
 
 # PASS_BLOCKED: zone borders tools/passes.py finds in the navmesh that players can't cross: (map, zone, zone) ->

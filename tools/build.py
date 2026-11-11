@@ -452,9 +452,17 @@ def main():
             spell = r and r[ic["spellid_%d" % k]]
             if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
                 needs += [n for n in spell_needs.get(spell, []) if n[0] != iid and n not in needs]
+        # and what the server's code checks for when it's used (tools/overrides.py SCRIPT_NEEDS)
+        needs += [list(n) for n in overrides.SCRIPT_NEEDS.get(("i", iid), ([], ""))[0] if list(n) not in needs]
         return needs or None
     for iid in list(need_items):
         need_items.update(n[0] for n in use_needs(iid) or [])
+    # what targets need held before the server's code lets them happen: {n = {[creature] = needs}, o = {...}}
+    out_script_needs = {"n": {}, "o": {}}
+    for (kind, oid), (needs, _) in overrides.SCRIPT_NEEDS.items():
+        if kind in out_script_needs:
+            out_script_needs[kind][oid] = [list(n) for n in needs]
+            need_items.update(n[0] for n in needs)
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -720,6 +728,20 @@ def main():
                 npc_bait[cid] = [go_names.get(oid, "?")]
                 script_summoned += 1
     report.append("summoned creatures placed by a spell focus or a script's summon: %d" % (summoned + script_summoned))
+    # Creatures the server's C++ scripts summon at fixed coordinates (tools/scripts_scan.py: the Twilight Corrupter at
+    # Twilight Grove), for those still without a spawn
+    import scripts_scan
+    code_summoned = set()
+    if scripts_scan.scripts_dir():
+        still = {cid for cid in unspawned if not any(npc_spawns.get(cid, {}).values())}
+        for cid, m, x, y, z, _ in scripts_scan.summons():
+            if cid in still and (x, y) not in npc_spawns[cid][m]:
+                npc_spawns[cid][m].append((x, y))
+                npc_heights[cid][m].append(z)
+                code_summoned.add(cid)
+        report.append("creatures placed where a server script summons them: %d" % len(code_summoned))
+    else:
+        report.append("creatures placed where a server script summons them: none, no scripts folder found")
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
@@ -1036,7 +1058,7 @@ def main():
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
-                                "deadOnly": out_dead_only})
+                                "deadOnly": out_dead_only, "scriptNeeds": out_script_needs})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

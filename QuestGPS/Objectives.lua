@@ -212,13 +212,12 @@ local function KeyTarget(item, count)
     return t or nil
 end
 
--- What using an item takes that the character lacks (its spell's reagents and tools, ITEM.USE_NEEDS): what to say
--- ("Needs 5 Intact Elemental Bracer", "Needs Blacksmith Hammer"), and the first missing one to get, as a target of
--- its own when the data knows where it comes from. Nil when nothing's missing.
-function O.UseNeed(item)
-    local rec = NS.Data.items[item]
+-- What a list of {item, count} needs the character lacks: what to say ("Needs 5 Intact Elemental Bracer", "Needs
+-- Blacksmith Hammer"), and the first missing one to get, as a target of its own when the data knows where it comes
+-- from. Nil when nothing's missing.
+local function NeedsOf(list)
     local text, fetch
-    for _, n in ipairs(rec and rec[ITEM.USE_NEEDS] or NONE) do
+    for _, n in ipairs(list or NONE) do
         local want = math.max(n[2], 1)
         if not text and NS.Router.HeldCount(n[1]) < want then
             local need = NS.Data.items[n[1]]
@@ -227,6 +226,13 @@ function O.UseNeed(item)
         end
     end
     return text, fetch
+end
+
+-- What using an item takes that the character lacks: its spell's reagents and tools, and what the server's code
+-- checks for (ITEM.USE_NEEDS)
+function O.UseNeed(item)
+    local rec = NS.Data.items[item]
+    return NeedsOf(rec and rec[ITEM.USE_NEEDS])
 end
 
 local function Missing(state, ways)
@@ -251,6 +257,14 @@ function O.LockNeed(state, t)
         return O.UseNeed(made.item)
     end
     local sources = O.Sources(t)
+    -- a target the server's code lets happen only for items held (Terokk, summoned for a Time-Lost Offering)
+    for _, s in ipairs(sources) do
+        local byKind = NS.Data.scriptNeeds and NS.Data.scriptNeeds[s[1]]
+        local text, fetch = NeedsOf(byKind and byKind[s[2]])
+        if text then
+            return text, fetch
+        end
+    end
     local locked, key, skill = #sources > 0, nil, nil
     for _, s in ipairs(sources) do
         local rec = s[1] == "o" and NS.Data.objects[s[2]]
