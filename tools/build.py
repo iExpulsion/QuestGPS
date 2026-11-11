@@ -190,6 +190,11 @@ def main():
                 triggered_by[r[7 + k]].add(r[0])
             if r[1 + k] in (SPELL_QUEST_COMPLETE, SPELL_QUEST_START) and r[4 + k]:
                 spell_quests.add(r[4 + k])
+    # and the server's own links (spell_linked_spell: casting one spell casts another, as a Lunar Fireworks rocket
+    # casts its kill credit), counted as triggering it
+    for r in sqlparse.rows("spell_linked_spell", a.cache):
+        if r[0] > 0 and r[1] > 0:
+            triggered_by[r[1]].add(r[0])
     credited = collections.defaultdict(set)
     for spell, targets in list(credit_spell_for.items()):
         todo, seen = [spell], {spell}
@@ -705,6 +710,10 @@ def main():
         for box in sorted(boxes) if item not in made_from and not sources_of.get(item) else []:
             for maker, focus in made_by_use.get(box, []):
                 made_by_call.setdefault(item, (maker, focus))
+    # the containers an objective item comes in join the data, so it can be got by opening one (the Extraordinary
+    # Egg, in the Egg Crate a quest rewards)
+    objective_boxes = {box for boxes in in_containers.values() for box in boxes}
+    need_items.update(objective_boxes)
     need_items.update(maker for maker, _ in made_by_call.values())
     report.append("objective items from what an item's use calls up or creates: %d" % len(made_by_call))
     # a quest-starting item another item's use makes (a Darkmoon deck, from its cards): that item comes into the data
@@ -839,13 +848,24 @@ def main():
     # casting such a spell (tools/scripts_scan.py: Cairne's Hoofprint). A smart_scripts row run by a gossip option
     # (event 62) gives that option for the quest's stop there.
     SAI_ADD_ITEM, SAI_GOSSIP_SELECT, SAI_CASTS = 56, 62, {11, 85, 86, 134}
-    made_by = collections.defaultdict(set)
+    made_by, obj_givers_early = collections.defaultdict(set), collections.defaultdict(set)
     for spell, items in creates.items():
-        for item in items & need_items:
-            made_by[spell].add(item)
-            for t in triggered_by.get(spell, ()):
-                made_by[t].add(item)
-    npc_givers, obj_givers = collections.defaultdict(set), collections.defaultdict(set)
+        todo, seen = [spell], {spell}
+        while todo and items & need_items:
+            s = todo.pop()
+            made_by[s] |= items & need_items
+            for p in triggered_by.get(s, set()) - seen:
+                seen.add(p)
+                todo.append(p)
+    # an object whose click casts such a spell gives the item (a Midsummer bonfire's flame): a goober's spell
+    # (type 10, Data10) or a spell caster's (type 22, Data0)
+    GO_GOOBER, GO_SPELLCASTER = 10, 22
+    for oid, r in object_tpl.items():
+        click = r[goc["Data10"]] if r[goc["type"]] == GO_GOOBER else r[goc["Data0"]] \
+            if r[goc["type"]] == GO_SPELLCASTER else 0
+        for item in made_by.get(click, set()) if click else set():
+            obj_givers_early[item].add(oid)
+    npc_givers, obj_givers = collections.defaultdict(set), obj_givers_early
     gossip_gives = []
     for r in ss_rows:
         src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
@@ -911,6 +931,9 @@ def main():
     def top(sources, kind_set):
         # Chance 0 is a grouped drop with an equal share in its group: keep those
         keep = sorted((s for s in sources if s[0] >= MIN_DROP_CHANCE or s[0] == 0), key=lambda s: -s[0])
+        # an item only ever a rare drop (a libram, 0.003% to 3% from world mobs) keeps its likeliest few sources
+        # rather than none
+        keep = keep or sorted(sources, key=lambda s: -s[0])[:20]
         cut = len(keep) > MAX_ITEM_SOURCES
         keep = keep[:MAX_ITEM_SOURCES]
         flat = []
@@ -924,14 +947,19 @@ def main():
     rewarded_by = collections.defaultdict(list)
     for qid in sorted(out_quests):
         r = quests[qid]
-        for k in ["RewardItem%d" % n for n in range(1, 5)] + ["RewardChoiceItemID%d" % n for n in range(1, 7)]:
+        # and the item a quest hands over when it's taken (the Library Scrip, from Stormwind Library's giver)
+        for k in ["RewardItem%d" % n for n in range(1, 5)] + ["RewardChoiceItemID%d" % n for n in range(1, 7)] \
+                + ["StartItem"]:
             if r[qc[k]] and qid not in rewarded_by[r[qc[k]]]:
                 rewarded_by[r[qc[k]]].append(qid)
     out_items, capped, reward_only = {}, 0, 0
     for iid in sorted(need_items):
         r = items_all.get(iid)
         if r is not None:
-            d, c1 = top(drops.get(iid, []), need_npcs)
+            # drops all under the usual cut lose to a craft or a gathering way (the Rugged Armor Kit is made)
+            rare = drops.get(iid) and all(0 < s[0] < MIN_DROP_CHANCE for s in drops[iid])
+            d, c1 = top([] if rare and (iid in craft_of or skins.get(iid) or iid in gather_skill) else
+                        drops.get(iid, []), need_npcs)
             o, c2 = top(obj_drops.get(iid, []), need_objects)
             c, _ = top(containers.get(iid, []), set())
             capped += c1 or c2
@@ -940,8 +968,8 @@ def main():
             made = made_with.get(iid, []) or ([start_made[iid]] if iid in start_made and not (d or o or c or v)
                                               else [])
             elsewhere = d or o or c or v or made or iid in made_from
-            only_rewarded = ((iid in objective_items or iid in start_item_set or iid in start_boxes) and not elsewhere
-                             and rewarded_by.get(iid))
+            only_rewarded = ((iid in objective_items or iid in start_item_set or iid in start_boxes
+                              or iid in objective_boxes) and not elsewhere and rewarded_by.get(iid))
             reward_only += bool(only_rewarded)
             spell, skill, rank = craft_of.get(iid, (0, 0, 0))
             focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
@@ -1199,15 +1227,33 @@ def main():
     # target position smart_scripts gives, else where the summoner stands; a summoner placed this way places what it
     # summons in turn. An action list (source type 9, numbered owner * 100 + n) is a creature's or an object's.
     SAI_SUMMON_OBJECT = 50
+    SAI_CALL_LISTS = {80, 87, 88}
     edges = collections.defaultdict(list)
+
+    def row_owner(r):
+        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
+        # a row for one spawn (a negative entryorguid, the spawn's guid) is that spawn's
+        return ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("gn", -entry) if src == 0 else ("go", -entry) if src == 1 else None
+    # an action list (source type 9) belongs to whatever calls it (action 80, or 87/88 naming lists), else the
+    # creature or object its number names (owner * 100 + n)
+    list_owner = collections.defaultdict(set)
+    for r in ss_rows:
+        caller = row_owner(r)
+        if r[ssc_["action_type"]] in SAI_CALL_LISTS and caller:
+            lists = [r[ssc_["action_param%d" % k]] for k in range(1, 7)] if r[ssc_["action_type"]] != 80 \
+                else [r[ssc_["action_param1"]]]
+            for lid in lists:
+                if lid:
+                    list_owner[lid].add(caller)
     for r in ss_rows:
         src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
                                      r[ssc_["action_param1"]])
         listed = entry // 100 if src == 9 else 0
-        # a row for one spawn (a negative entryorguid, the spawn's guid) is that spawn's
-        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
-            else ("gn", -entry) if src == 0 else ("go", -entry) if src == 1 \
-            else ("n", listed) if src == 9 and listed in creature_tpl else ("o", listed) if src == 9 else None
+        owners = sorted(list_owner[entry]) if src == 9 and list_owner.get(entry) else \
+            [("n", listed)] if src == 9 and listed in creature_tpl else [("o", listed)] if src == 9 else \
+            [row_owner(r)] if row_owner(r) else []
+        owner = owners[0] if owners else None
         tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
         at = (tx, ty, tz) if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) else None
         # update entry (36) turns the owner into the creature: it stands where the owner does (Vaelan)
@@ -1215,8 +1261,18 @@ def main():
             if action == SAI_SUMMON_OBJECT else \
             [("n", c) for c in spell_summoned.get(param, ())] + [("o", o) for o in spell_places.get(param, ())] \
             if action in SAI_CASTS else []
-        for thing in made if owner else []:
-            edges[thing].append((owner, None, at))
+        for thing in made:
+            edges[thing] += [(o, None, at) for o in owners]
+    # fixed summon positions (creature_summon_groups): a creature's, an object's or a map's own (Hyjal's waves)
+    for r in sqlparse.rows("creature_summon_groups", a.cache):
+        summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
+        owner = ("n", summoner) if kind == 0 else ("o", summoner) if kind == 1 else ("map", summoner)
+        edges[("n", entry)].append((owner, (summoner, x, y, z) if kind == 2 else None, (x, y, z)))
+    # a creature's own spells (creature_template_spell) that summon something put it where the creature is
+    for r in sqlparse.rows("creature_template_spell", a.cache):
+        cid, spell = r[0], r[2] or 0
+        for thing in [("n", c) for c in spell_summoned.get(spell, ())] + [("o", o) for o in spell_places.get(spell, ())]:
+            edges[thing].append((("n", cid), None, None))
     for act in script_acts:
         for eid in script_entries[act.kind].get(act.script, []):
             made = [(("n", c), fixed) for c, fixed in act.summons] + [(("o", o), fixed) for o, fixed in act.places]
@@ -1225,6 +1281,10 @@ def main():
             made += [(("n", c), None) for c in act.becomes if act.kind == "n"]
             for thing, fixed in made:
                 edges[thing].append(((act.kind, eid), fixed, None))
+    # a vehicle's passengers (vehicle_template_accessory) ride where the vehicle is, spawned or summoned (Warlord
+    # Tartek on Zeptek)
+    for r in sqlparse.rows("vehicle_template_accessory", a.cache):
+        edges[("n", r[1])].append((("n", r[0]), None, None))
     # a dungeon's scripts summoning or turning a creature into it with no owner to stand by (the instance script
     # calls Jaina in the Frozen Halls): on the dungeon's map, at the written-out spot, else where its entrance lands
     for kind, entry, m, spot, _ in scripts_scan.instance_summons() if scripts_scan.scripts_dir() else []:

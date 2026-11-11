@@ -127,6 +127,11 @@ function O.Targets(qid)
                 -- made from another item when nothing that gives it is placed (a Morrowgrain plant grows only from
                 -- a used Evergreen Pouch)
                 local made = not AnySpawned(sources) and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
+                -- unless what it's made from comes from nowhere placed while a profession can make or gather it
+                -- (Lesser Nether Essence, from a Greater one only disenchanting gives)
+                if made and not AnySpawned(made.get) and (item[ITEM.CRAFT] or item[ITEM.GATHER]) then
+                    made = nil
+                end
                 -- made by a profession, when nothing that gives it is ever placed (Rugged Armor Kit's droppers never
                 -- spawn): crafted at its spell focus (an anvil), or anywhere when it has none
                 local placed = AnySpawned(sources)
@@ -151,9 +156,17 @@ function O.Targets(qid)
                 if gather and not point and (gather[3] or 0) > 0 then
                     craft, verb = { gather[3], 0, {}, 0 }, GATHER_VERB[gather[3]]
                 end
+                -- found only in a container: get the container and open it (the Extraordinary Egg, in an Egg Crate),
+                -- the container's quest when a quest gives it
+                local boxes = item and item[ITEM.CONTAINERS]
+                local box = not (made or craft or point or placed) and boxes and NS.Data.items[boxes[1]] or nil
+                if box then
+                    made = MadeFrom({ boxes[1] })
+                end
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
                     name = item and item[ITEM.NAME] or "?", sources = sources, made = made, craft = craft,
-                    verb = verb, point = point, gather = gatherNote, rewardedBy = item and item[ITEM.REWARDED_BY] }
+                    verb = verb, point = point, gather = gatherNote,
+                    rewardedBy = item and item[ITEM.REWARDED_BY] or box and box[ITEM.REWARDED_BY] }
             end
         end
         for _, t in ipairs(q[Q.TRIGGERS] or {}) do
