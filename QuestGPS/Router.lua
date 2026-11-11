@@ -282,7 +282,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
                     note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
-                        or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather
+                        or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
                     inside = instance,
                     wing = wing,

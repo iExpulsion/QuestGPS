@@ -467,6 +467,17 @@ check("mount exchange hidden", bit.band(NS.Data.quests[7674][NS.Q.FLAGS], UNAVAI
 check("gift voucher hidden", bit.band(NS.Data.quests[5805][NS.Q.FLAGS], UNAVAILABLE) ~= 0)
 check("adept stays", bit.band(NS.Data.quests[9692][NS.Q.FLAGS], UNAVAILABLE) == 0)
 
+-- C++ spell scripts count: Brann's Communicator's script casts Contact Brann, so Brann is summoned by the communicator.
+-- Research fills what nothing else says: the Lunar Fireworks credit marker has a note on what to do, Ahune's Ice Chest
+-- a spot in the Slave Pens, and Alterac Valley's Begin the Attack!, whose commander AzerothCore never spawns, is hidden
+local brann = NS.Data.npcs[29579]
+check("brann by his communicator", brann[NS.NPC.SUMMONED_BY] ~= nil and brann[NS.NPC.SUMMONED_BY][1] == 40971)
+local rocketMarker
+for _, t in ipairs(O.Targets(8867)) do rocketMarker = rocketMarker or (t.hint and t) end
+check("fireworks note", rocketMarker ~= nil and rocketMarker.hint:find("Rockets") ~= nil, rocketMarker and rocketMarker.hint)
+check("ahune chest placed", NS.Data.objects[188192][NS.OBJ.SPAWNS] ~= nil and NS.Data.objects[188192][NS.OBJ.SPAWNS][547] ~= nil)
+check("unspawned commander hidden", bit.band(NS.Data.quests[6846][NS.Q.FLAGS], NS.QF.UNAVAILABLE) ~= 0)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

@@ -22,8 +22,9 @@ end
 -- (a riding pamphlet), or made from an item that can be (a Darkmoon deck from its cards)
 local function ItemPlaced(item, depth)
     local rec = NS.Data.items[item]
-    local found = rec ~= nil and (rec[ITEM.REWARDED_BY] ~= nil or rec[ITEM.MAILED] ~= nil)
-    for _, f in ipairs(rec and depth < 3 and { ITEM.DROPS, ITEM.OBJECTS, ITEM.CONTAINERS, ITEM.VENDORS } or {}) do
+    local found = rec ~= nil and (rec[ITEM.REWARDED_BY] ~= nil or rec[ITEM.MAILED] ~= nil or rec[ITEM.CRAFT] ~= nil
+        or rec[ITEM.GATHER] ~= nil)
+    for _, f in ipairs(rec and depth < 4 and { ITEM.DROPS, ITEM.OBJECTS, ITEM.CONTAINERS, ITEM.VENDORS } or {}) do
         local list = rec[f] or {}
         local step = f == ITEM.VENDORS and 1 or 2
         for i = 1, #list, step do
@@ -31,7 +32,7 @@ local function ItemPlaced(item, depth)
                 or (f ~= ITEM.CONTAINERS and Spawned(f == ITEM.OBJECTS and "o" or "n", list[i]))
         end
     end
-    local made = rec and depth < 3 and rec[ITEM.MADE_FROM]
+    local made = rec and depth < 4 and rec[ITEM.MADE_FROM]
     return found or (made and ItemPlaced(made[1], depth + 1)) or false
 end
 
@@ -83,7 +84,7 @@ local function Placed(t, q)
 end
 
 local C = { quests = 0, full = 0, giverMissing = 0, turnInMissing = 0, objectives = 0, byData = 0, byArea = 0,
-    nowhere = 0, categories = {}, unplaced = {} }
+    noted = 0, nowhere = 0, categories = {}, unplaced = {} }
 for qid, q in pairs(NS.Data.quests) do
     if bit.band(q[Q.FLAGS] or 0, NS.QF.UNAVAILABLE) == 0 then
         local cat = Category(q)
@@ -96,7 +97,9 @@ for qid, q in pairs(NS.Data.quests) do
             giver = giver or ItemPlaced(item, 0)
         end
         giver = giver or not hasGiver or Summonable(q, q[Q.START_NPCS])
+        -- a quest with no one to turn it in to completes itself (a Candy Bucket, a hidden flag quest)
         local turnIn = AnySpawned(Ends(q, Q.END_NPCS, Q.END_OBJECTS)) or Summonable(q, q[Q.END_NPCS])
+            or not (q[Q.END_NPCS] or q[Q.END_OBJECTS])
         C.giverMissing = C.giverMissing + (giver and 0 or 1)
         C.turnInMissing = C.turnInMissing + (turnIn and 0 or 1)
         local firstGiver = (q[Q.START_NPCS] and { "n", q[Q.START_NPCS][1] }) or (q[Q.START_OBJECTS]
@@ -115,6 +118,9 @@ for qid, q in pairs(NS.Data.quests) do
                 C.byData = C.byData + 1
             elseif HasArea(q, t.slot) then
                 C.byArea = C.byArea + 1
+            elseif t.hint then
+                -- no place, but it says what to do ("Win Arathi Basin")
+                C.noted = C.noted + 1
             else
                 C.nowhere, row.nowhere, full = C.nowhere + 1, row.nowhere + 1, false
                 local first = t.sources and t.sources[1]

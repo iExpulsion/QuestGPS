@@ -28,7 +28,7 @@ def measure():
     L.execute(open(os.path.join(HERE, "coverage.lua"), encoding="utf8").read())
     c = L.globals().COVERAGE
     out = {k: c[k] for k in ("quests", "full", "giverMissing", "turnInMissing", "objectives", "byData", "byArea",
-                             "nowhere")}
+                             "noted", "nowhere")}
     out["categories"] = {name: {k: row[k] for k in ("quests", "full", "objectives", "nowhere")}
                          for name, row in c["categories"].items()}
     out["unplaced"] = [[u[i] for i in range(1, 8)] for u in c["unplaced"].values()]
@@ -46,9 +46,10 @@ def lines(now, before):
     out = [
         "coverage: %d quests anyone can do, %d fully placed (%s)%s" % (
             now["quests"], now["full"], pct(now["full"], now["quests"]), delta("full")),
-        "coverage: objectives %d, from data %d (%s)%s, only from Blizzard's areas %d%s, nowhere %d%s" % (
+        "coverage: objectives %d, from data %d (%s)%s, only from Blizzard's areas %d%s, only a note %d%s, "
+        "nowhere %d%s" % (
             now["objectives"], now["byData"], pct(now["byData"], now["objectives"]), delta("byData"),
-            now["byArea"], delta("byArea"), now["nowhere"], delta("nowhere")),
+            now["byArea"], delta("byArea"), now["noted"], delta("noted"), now["nowhere"], delta("nowhere")),
         "coverage: givers unplaced %d%s, turn-ins unplaced %d%s" % (
             now["giverMissing"], delta("giverMissing"), now["turnInMissing"], delta("turnInMissing")),
     ]

@@ -8,7 +8,7 @@ Player::CanTakeQuest), so the addon can decide availability the way the server d
 """
 import argparse, collections, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths, sqlparse, dbc, luawrite, overrides, areas
+import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas
 
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
@@ -145,6 +145,10 @@ def main():
                 credit_from[target].append(cid)
     for target, (sources, _) in overrides.CREDIT_FROM.items():
         credit_from[target].extend(s for s in sources if s not in credit_from[target])
+    # and where research found a credit bunny is earned (tools/overrides_found.py CREDIT_AT): at creatures here,
+    # at objects once their spawns are read
+    for target, ways in overrides_found.CREDIT_AT.items():
+        credit_from[target].extend(eid for (kind, eid), _ in ways if kind == "n" and eid not in credit_from[target])
     # and creatures whose server script gives an objective's credit (tools/scripts_scan.py, KilledMonsterCredit or
     # RewardPlayerAndGroupAtEvent in the script: a dying Webbed Creature can free an Expedition Researcher)
     import scripts_scan
@@ -195,6 +199,19 @@ def main():
     for r in sqlparse.rows("spell_linked_spell", a.cache):
         if r[0] > 0 and r[1] > 0:
             triggered_by[r[1]].add(r[0])
+    # and the C++ spell scripts attached to spells (spell_script_names, tools/scripts_scan.py): the spells they cast
+    # count as triggered, their kill credit as the spell's, and the items they hand over and creatures they summon as
+    # made by it (Brann's Communicator casts Contact Brann, which summons him)
+    import scripts_scan
+    by_script = scripts_scan.spell_scripts() if scripts_scan.scripts_dir() else {}
+    script_creates, script_summons = collections.defaultdict(set), collections.defaultdict(set)
+    for r in sqlparse.rows("spell_script_names", a.cache):
+        spell, s = abs(r[0]), by_script.get(r[1])
+        for cast in s.casts if s else []:
+            triggered_by[cast].add(spell)
+        credit_spell_for[spell].update(s.credits if s else [])
+        script_creates[spell].update(s.items if s else [])
+        script_summons[spell].update(s.summons if s else [])
     credited = collections.defaultdict(set)
     for spell, targets in list(credit_spell_for.items()):
         todo, seen = [spell], {spell}
@@ -475,7 +492,15 @@ def main():
         made = {r[5 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[5 + k]}
         if made:
             creates[r[0]], spell_focus[r[0]] = made, r[1]
-    objective_items = {o[0] for rec in out_quests.values() for o in rec[24]}
+    # what a spell's own loot gives (spell_loot_template: an Inscription tarot spell's Darkmoon cards) is made by it
+    for r in sqlparse.rows("spell_loot_template", a.cache):
+        if r[1]:
+            script_creates[r[0]].add(r[1])
+    for spell, items in script_creates.items():
+        if items:
+            creates[spell] = creates.get(spell, set()) | items
+            spell_focus.setdefault(spell, focus_of.get(spell, 0))
+    objective_items ={o[0] for rec in out_quests.values() for o in rec[24]}
     made_from = {}
     for maker, r in items_all.items():
         for k in range(1, 6):
@@ -588,6 +613,8 @@ def main():
     for spell, events in spell_sends.items():
         for e in events:
             spell_summoned[spell] |= event_summons.get(e, set())
+    for spell, cids in script_summons.items():
+        spell_summoned[spell] |= cids
 
     def use_needs(iid):
         r = items_all.get(iid)
@@ -721,7 +748,15 @@ def main():
     start_made = {i: made_by_use[i][0][0] for i in start_item_set if made_by_use.get(i)}
     need_items.update(start_made.values())
     # and the containers one comes in (a Combat Task Briefing in its war effort crate), with their own sources
-    start_boxes = {r[0] for r in sqlparse.rows("item_loot_template", a.cache) if r[1] in start_item_set}
+    # (and the containers those come in, three deep: a Combat Task Briefing is in a Hive Dossier, which is in the
+    # Combat Assignment a quest rewards)
+    # (a container's reference loot counts as its own: the Dalaran fishing bag's recipes are in a reference)
+    box_rows = list(sqlparse.rows("item_loot_template", a.cache)) + list(sqlparse.rows("reference_loot_template",
+                                                                                         a.cache))
+    start_boxes, inner = set(), set(start_item_set) | set(start_made.values())
+    for _ in range(3):
+        inner = {r[0] for r in box_rows if r[1] in inner or r[2] in inner} - start_boxes
+        start_boxes |= inner
     need_items.update(start_boxes)
     # items that simply arrive: by mail (a riding pamphlet at level 20) or in a new character's bags (a gift voucher)
     mailed_items = {r[1] for r in sqlparse.rows("mail_loot_template", a.cache)}
@@ -750,7 +785,10 @@ def main():
             recipe_skill.setdefault(r[2], (r[1], 0))
     craft_of = {}
     for spell, made in creates.items():
-        for item in made & objective_items if spell in recipe_skill else set():
+        # objective items, and what a quest-starting item is made from or comes in (a Darkmoon deck's cards, the
+        # Mysterious Tarot an Inscription spell makes)
+        for item in made & (objective_items | set(start_made.values()) | start_boxes) if spell in recipe_skill \
+                else set():
             skill, rank = recipe_skill[spell]
             if item not in craft_of or rank < craft_of[item][2]:
                 craft_of[item] = (spell, skill, rank)
@@ -927,6 +965,13 @@ def main():
                 or item in made_from):
             drops[item] = [(100, cid) for cid in sorted(npc_givers.get(item, ()))]
             obj_drops[item] = [(100, oid) for oid in sorted(obj_givers.get(item, ()))]
+    # who research found hands an item over (tools/overrides_found.py GIVEN_BY), ahead of anything else: the Scourge
+    # Invasion letters drop from minions only the event's Minion Finders call up
+    for item, ways in overrides_found.GIVEN_BY.items():
+        for (kind, eid), _ in ways:
+            pairs = drops[item] if kind == "n" else obj_drops[item]
+            if (100, eid) not in pairs:
+                pairs.insert(0, (100, eid))
 
     def top(sources, kind_set):
         # Chance 0 is a grouped drop with an equal share in its group: keep those
@@ -1364,6 +1409,22 @@ def main():
                 npc_spawns[cid][m] = list(pts)
                 npc_heights[cid][m] = list(npc_heights.get(base, {}).get(m, []))
     report.append("heroic copies of summoned creatures placed: %d" % late_copies)
+    # Last, what research found for things still without a spot (tools/overrides_found.py): PLACED_AT's spots, and a
+    # credit bunny earned at objects (CREDIT_AT) standing where those objects are
+    found_placed = 0
+    for (kind, eid), (spots, _) in overrides_found.PLACED_AT.items():
+        spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
+        if eid in (need_npcs if kind == "n" else need_objects) and not any(spawns.get(eid, {}).values()):
+            found_placed += 1
+            for m, x, y in spots:
+                spawns[eid][m].append((x, y))
+                heights[eid][m].append(0)
+    for target, ways in overrides_found.CREDIT_AT.items():
+        for (kind, eid), _ in ways if target in need_npcs and not any(npc_spawns.get(target, {}).values()) else []:
+            for m, pts in (obj_spawns.get(eid, {}) if kind == "o" else {}).items():
+                npc_spawns[target][m] += list(pts)
+                npc_heights[target][m] += list(obj_heights.get(eid, {}).get(m, [0] * len(pts)))
+    report.append("creatures and objects placed from research (tools/overrides_found.py): %d" % found_placed)
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
@@ -1774,6 +1835,14 @@ def main():
                 print("unobtainable", qid, rec[0], "|", ", ".join(items_all[i][ic["name"]] if i in items_all else str(i)
                                                                   for i in missing))
     report.append("quests needing an item nothing gives, marked unavailable: %d" % unobtainable)
+    # and those research found AzerothCore can't complete (tools/overrides_found.py NOT_ON_AZEROTHCORE: an Alterac
+    # Valley commander it never spawns, the old Naxxramas runes)
+    not_on_ac = [q for q in overrides_found.NOT_ON_AZEROTHCORE if q in out_quests]
+    for qid in not_on_ac:
+        out_quests[qid][7] |= F["UNAVAILABLE"]
+    report.append("quests AzerothCore can't complete, from research: %d" % len(not_on_ac))
+    # what to do, for what research found no place for (TARGET_NOTES): {["n123"] = note}, by kind and ID
+    out_notes = {"%s%d" % key: note for key, (note, _) in overrides_found.TARGET_NOTES.items()}
 
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
@@ -1786,7 +1855,7 @@ def main():
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
-                                "spellFocus": out_spell_focus})
+                                "spellFocus": out_spell_focus, "targetNotes": out_notes})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     import coverage

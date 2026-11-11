@@ -181,6 +181,13 @@ function O.Targets(qid)
             targets[#targets + 1] = { kind = s[2] == 1 and K.KILL or K.OBJECT, slot = SCRIPTED_SLOT,
                 name = Name(gkind, id), sources = { { gkind, id } }, scripted = true }
         end
+        -- what to do where no place is known (NS.Data.targetNotes: "Win Arathi Basin"), by the target's item, its
+        -- creature or object, or its first source
+        local notes = NS.Data.targetNotes or {}
+        for _, t in ipairs(targets) do
+            local first = t.sources and t.sources[1]
+            t.hint = (t.item and notes["i" .. t.item]) or (first and notes[first[1] .. first[2]]) or nil
+        end
         targetCache[qid] = targets
     end
     return targets

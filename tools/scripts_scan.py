@@ -400,6 +400,38 @@ def battle_spawns(folder=None):
     return out
 
 
+SPELL_CLASS = re.compile(r"class\s+(\w+)\s*(?:final\s*)?:\s*public\s+(?:SpellScript|AuraScript)\b")
+SPELL_LOADER = re.compile(r"SpellScriptLoader\(\s*\"(\w+)\"")
+# what a C++ spell script does (its class, from spell_script_names): casts (spells it casts), credits (creatures it
+# gives kill credit for), items (items it hands over), summons (creatures it summons), where ("file:line")
+SpellScript = collections.namedtuple("SpellScript", "name casts credits items summons where")
+
+
+def spell_scripts(folder=None):
+    """{script name: SpellScript} for every C++ spell or aura script, both the class style and the older
+    SpellScriptLoader("name") style (Brann's Communicator, spell_item_branns_communicator, casts Contact Brann)."""
+    folder = folder or scripts_dir()
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        starts = sorted([(m.start(), m.group(1)) for m in SPELL_CLASS.finditer(text)]
+                        + [(m.start(), m.group(1)) for m in SPELL_LOADER.finditer(text)])
+        consts = dict(folder_constants(path)[0]) if starts else {}
+        consts.update(constants(text) if starts else {})
+        value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+        bounds = sorted(set([s for s, _ in starts] + [o[0] for o in script_owners(text)] + [len(text)]))
+        for start, name in starts:
+            end = min(b for b in bounds if b > start)
+            span = text[start:end]
+            casts = [value(w) for c in CAST.findall(span) for w in re.findall(r"\bSPELL_\w+|\b\d{4,6}\b", c)]
+            out.setdefault(name, SpellScript(
+                name, [c for c in casts if c], [c for c in (value(k) for k in KILL_CREDIT.findall(span)) if c],
+                [i for i in (value(k) for k in STORES.findall(span)) if i],
+                [c for c in (value(s.group(1)) for s in SUMMON_ANY.finditer(span)) if c],
+                "%s:%d" % (os.path.relpath(path, folder), text.count("\n", 0, start) + 1)))
+    return out
+
+
 def mentioned_numbers(folder=None):
     """Every number the scripts name, written out or as a constant's value: a wide net, for telling what no
     script could possibly touch."""
