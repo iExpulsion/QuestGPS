@@ -33,29 +33,25 @@ WING_POINT = {
     # yards apart across), so a flat nearest point can't tell them apart; they share the one door anyway
 }
 
+# (the build finds most from the scripts itself: a creature that turns its quest giver flag on for an emote, like
+# CLUCK!'s chicken, tools/scripts_scan.py)
 NO_GIVER_MARKER = {
-    3861: "CLUCK!: npc_chicken_cluck (scripts/World/npcs_special.cpp) offers it only after /chicken at a chicken",
 }
 
 CREDIT_FROM = {
     # Toxic Tolerance: the Venomhide Poison aura (spell 14792, kill credit for 34157) lands while fighting Venomhide
     # Ravasaurs; no table says who applies it (SpellEffects.cpp special-cases it)
     34157: ([6508], "Toxic Tolerance Kill Credit Bunny: splashed with blood fighting Venomhide Ravasaurs"),
-    # They're Alive! Maybe...: npc_webbed_creature (scripts/Kalimdor/zone_bloodmyst_isle.cpp) frees a researcher
-    # one time in three when a Webbed Creature dies, and credits it
-    17681: ([17680], "Expedition Researcher: freed from Webbed Creatures"),
     # On Nethery Wings: the Protectorate Nether Drake's flight (World/npc_taxi.cpp:86) credits the Void Conduit
     20899: ([20903], "Void Conduit: credited by the Nether Drake's flight"),
 }
 
+# (an object's script summoning a creature itself, by spell or SummonCreature, is read by tools/scripts_scan.py:
+# Terokk at the Ancient Skull Pile, Sangrias Stillblade from the Gilded Brazier)
 SUMMONED_AT = {
-    # The First Trial: go_gilded_brazier (scripts/World/go_scripts.cpp) summons Sangrias Stillblade when used
-    17716: (181956, "Sangrias Stillblade: summoned at the Gilded Brazier"),
-    # Terokk's Downfall: go_ancient_skull_pile (Outland/zone_terokkar_forest.cpp:596) casts Summon Terokk (41004) on the
-    # player at the Ancient Skull Pile; a spell, not a SummonCreature tools/scripts_scan.py could read
-    21838: (185928, "Terokk: summoned at the Ancient Skull Pile"),
     # Guardian of the Monument: go_apexis_relic (Outland/zone_blades_edge_mountains.cpp:1042) starts the monument's
-    # game for 35 Apexis Shards, and the game summons the Apexis Guardian there
+    # game for 35 Apexis Shards, and the game's bunny (npc_simon_bunny) summons the Apexis Guardian there; the
+    # relic and the monument share the script, which picks by entry, so the scan can't tell them apart
     22275: (185944, "Apexis Guardian: summoned at an Apexis Monument"),
 }
 
@@ -97,13 +93,11 @@ NPC_NOTES = {
 # 2026-11-11 audit, hub plans/questgps-script-requirements.md): ("i", item) for using an item, ("n", creature) or
 # ("o", object) for a target -> ([(item, count)], why). They join the reagents and lock keys: the stop says what's
 # missing and the route gets it first.
+# The scripts' own HasItemCount checks are read where the build can tie them to a step (tools/scripts_scan.py:
+# Terokk's offering, the claws and heart Aquementas wants with the Book of Aquor); these are the rest.
 SCRIPT_NEEDS = {
-    # Kalimdor/zone_tanaris.cpp:72: Aquementas hands over the totem only to a player holding the Book of Aquor, 11
-    # Silvery Claws and the Irontree Heart
-    ("i", 11169): ([(11172, 11), (11173, 1)], "Book of Aquor: Aquementas checks for the claws and the heart"),
-    # Outland/zone_terokkar_forest.cpp:596: the Ancient Skull Pile summons Terokk for a Time-Lost Offering
-    ("n", 21838): ([(32720, 1)], "Terokk: summoned for a Time-Lost Offering"),
-    # Outland/zone_blades_edge_mountains.cpp:1042: a relic's game takes 1 Apexis Shard, a monument's 35
+    # Outland/zone_blades_edge_mountains.cpp:1042: a relic's game takes 1 Apexis Shard, a monument's 35 (one count
+    # picked by entry: `large ? 35 : 1`)
     ("o", 185890): ([(32569, 1)], "Apexis Relic: its game takes a shard"),
     ("n", 22275): ([(32569, 35)], "Apexis Guardian: the monument's game takes 35 shards"),
 }

@@ -40,7 +40,7 @@ def constants(text):
 def map_at(path, folder, x, y):
     """The continent a script's spot is on: its zone folder's, else the one continent with a zone there."""
     top = os.path.relpath(path, folder).split(os.sep)[0]
-    maps = [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
+    maps = [] if top in FOLDER_MAP else [c for c in areas.MAPS if c != 609 and areas.zone_at(c, x, y)]
     return FOLDER_MAP.get(top, maps[0] if len(maps) == 1 else None)
 
 
@@ -170,16 +170,88 @@ def text_emotes(folder=None):
 
 TEXT_EMOTE = re.compile(r"\bTEXT_EMOTE_(\w+)")
 GOSSIP_ON = re.compile(r"SetNpcFlag\(\s*UNIT_NPC_FLAG_GOSSIP")
-# One emote a creature's script answers while a quest is in progress: quest, ScriptName, emote command, talk (it
-# then offers its gossip), credits (it credits the quest itself), where ("file:line").
-Emote = collections.namedtuple("Emote", "quest script emote talk credits where")
+GIVER_ON = re.compile(r"SetNpcFlag\(\s*UNIT_NPC_FLAG_QUESTGIVER")
+NOT_TAKEN = re.compile(r"GetQuestStatus\(\s*(\w+)\s*\)\s*==\s*QUEST_STATUS_NONE")
+# One emote a creature's script answers for a quest: quest, ScriptName, emote command, talk (it then offers its
+# gossip), credits (it credits the quest itself), offers (it only then offers the quest, to a player without it),
+# where ("file:line").
+Emote = collections.namedtuple("Emote", "quest script emote talk credits offers where")
 
 
 def emotes(folder=None):
-    """Emotes creature scripts react to for a quest in progress, as Emotes: a ReceiveEmote handler with an emote
-    compared in, or under, a GetQuestStatus(...) == QUEST_STATUS_INCOMPLETE test ("Plucky" Johnson turns back into
-    a gnome for a /beckon)."""
+    """Emotes creature scripts react to for a quest, as Emotes: a ReceiveEmote handler with an emote compared in, or
+    under, a GetQuestStatus(...) == QUEST_STATUS_INCOMPLETE test ("Plucky" Johnson turns back into a gnome for a
+    /beckon), or in, or just above, a QUEST_STATUS_NONE test that turns its quest giver flag on (a chicken offers
+    CLUCK! after a /chicken)."""
+    out = []
     folder = folder or scripts_dir()
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        if "ReceiveEmote" in text and "TEXT_EMOTE_" in text and "UNIT_NPC_FLAG_QUESTGIVER" in text:
+            consts = constants(text)
+            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            lines = text.split("\n")
+            starts = [0]
+            for line in lines:
+                starts.append(starts[-1] + len(line) + 1)
+            handler = None
+            for i, line in enumerate(lines):
+                handler = i if "ReceiveEmote(" in line else handler
+                gate = handler is not None and i - handler < 40 and NOT_TAKEN.search(line)
+                at = [o for o in owners if o[0] < starts[i] and o[1] == "Creature"][-1:] if gate else []
+                last, body = gate_block(lines, i) if at else (i, [])
+                covered = lines[max(i - 2, handler or 0):last + 1] + [b for _, b in body]
+                quest = at and (consts.get(gate.group(1)) or (int(gate.group(1)) if gate.group(1).isdigit() else None))
+                if quest and any(GIVER_ON.search(c) for c in covered):
+                    for emote in dict.fromkeys(e.lower() for c in covered for e in TEXT_EMOTE.findall(c)):
+                        out.append(Emote(quest, at[0][2], emote, False, False, True,
+                                         "%s:%d" % (os.path.relpath(path, folder), i + 1)))
+    return out + _progress_emotes(folder)
+
+
+# What a creature or object script does, read from its whole span (the script class and its AI): kind ("n" or
+# "o"), ScriptName, credits (creatures it gives kill credit for), summons ([(creature, (map, x, y, z) or None when
+# beside the owner)]), spells (those it casts), needs ([(item, count)] it checks the player holds), stores (items it
+# hands over), where ("file:line").
+Act = collections.namedtuple("Act", "kind script credits summons spells needs stores where")
+KILL_CREDIT = re.compile(r"(?:KilledMonsterCredit|RewardPlayerAndGroupAtEvent)\(\s*(\w+)")
+SUMMON_ANY = re.compile(r"SummonCreature\(\s*(\w+)\s*,([^;]*)")
+HOLDS = re.compile(r"(!?)\s*\w+->HasItemCount\(\s*(\w+)\s*(?:,\s*(\w+))?")
+STORES = re.compile(r"(?:AddItem|StoreNewItem\([^;]*?,[^;]*?,[^;]*?,)\s*\(?\s*(\w+)")
+
+
+def acts(folder=None):
+    """Every open-world creature and object script's span, as Acts (instance and boss scripts left out)."""
+    folder = folder or scripts_dir()
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        rel = os.path.relpath(path, folder)
+        text = open(path, encoding="utf8", errors="replace").read() if "Instance" not in rel else ""
+        owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+        consts = constants(text) if owners else {}
+        value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+        for n, (start, kind, script) in enumerate(owners):
+            span = text[start:owners[n + 1][0] if n + 1 < len(owners) else len(text)]
+            summons = []
+            for s in SUMMON_ANY.finditer(span):
+                coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, s.group(2))
+                x, y = (float(coords.group(1)), float(coords.group(2))) if coords else (0, 0)
+                where = map_at(path, folder, x, y) if coords and (x or y) else None
+                fixed = (where, x, y, float(coords.group(3))) if where is not None else None
+                if value(s.group(1)):
+                    summons.append((value(s.group(1)), fixed))
+            needs = [(value(h.group(2)), value(h.group(3) or "1")) for h in HOLDS.finditer(span)
+                     if not h.group(1) and value(h.group(2)) and value(h.group(3) or "1")]
+            spells = [value(w) for c in CAST.findall(span) for w in re.findall(r"\bSPELL_\w+", c)]
+            out.append(Act("n" if kind == "Creature" else "o", script,
+                           [c for c in (value(k) for k in KILL_CREDIT.findall(span)) if c],
+                           summons, [s for s in spells if s], list(dict.fromkeys(needs)),
+                           [i for i in (value(k) for k in STORES.findall(span)) if i],
+                           "%s:%d" % (rel, text.count("\n", 0, start) + 1)))
+    return out
+
+
+def _progress_emotes(folder):
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
         text = open(path, encoding="utf8", errors="replace").read()
@@ -204,7 +276,7 @@ def emotes(folder=None):
                     talk = any(GOSSIP_ON.search(c) for c in covered)
                     credits = any(value(q) == quest for c in covered for q in QUEST_CREDIT.findall(c))
                     for emote in dict.fromkeys(found) if quest else []:
-                        out.append(Emote(quest, at[0][2], emote, talk, credits,
+                        out.append(Emote(quest, at[0][2], emote, talk, credits, False,
                                          "%s:%d" % (os.path.relpath(path, folder), i + 1)))
     return out
 

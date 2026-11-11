@@ -133,6 +133,24 @@ def main():
                 credit_from[target].append(cid)
     for target, (sources, _) in overrides.CREDIT_FROM.items():
         credit_from[target].extend(s for s in sources if s not in credit_from[target])
+    # and creatures whose server script gives an objective's credit (tools/scripts_scan.py, KilledMonsterCredit or
+    # RewardPlayerAndGroupAtEvent in the script: a dying Webbed Creature can free an Expedition Researcher)
+    import scripts_scan
+    got, goc = T("gameobject_template")
+    script_entries = {"n": collections.defaultdict(list), "o": collections.defaultdict(list)}
+    for cid, r in creature_tpl.items():
+        if r[cc["ScriptName"]]:
+            script_entries["n"][r[cc["ScriptName"]]].append(cid)
+    for r in got:
+        if r[goc["ScriptName"]]:
+            script_entries["o"][r[goc["ScriptName"]]].append(r[goc["entry"]])
+    script_acts = scripts_scan.acts() if scripts_scan.scripts_dir() else []
+    objective_npcs = {r[qc["RequiredNpcOrGo%d" % i]] for r in quests.values() for i in range(1, 5)}
+    for act in script_acts:
+        for target in act.credits if act.kind == "n" else []:
+            for cid in script_entries["n"].get(act.script, []) if target in objective_npcs else []:
+                if cid != target and cid not in credit_from[target]:
+                    credit_from[target].append(cid)
     # Credit a creature's script gives: smart_scripts action 33 ("killed monster") for the objective, or a spell
     # whose kill credit effect (90, 134) names it, cast by the script or hitting the creature (event 8), counting the
     # spells that trigger it. The script's creature is where to go; an action list (source type 9) is its owner's,
@@ -251,18 +269,9 @@ def main():
     # Gossip options the server's C++ offers only while a quest is in progress (tools/scripts_scan.py), offered to
     # the quest's faction, and the creatures and objects whose scripts offer them. An owner whose script credits the
     # quest itself is where its event is done: Shaman Vekjik's peace offering, Varian's call to the Undercity.
-    import scripts_scan
     gmo, gmoc = T("gossip_menu_option")
     option_texts = {(r[gmoc["MenuID"]], r[gmoc["OptionID"]]): (r[gmoc["OptionText"]] or "").replace("''", "'")
                     for r in gmo}
-    got, goc = T("gameobject_template")
-    script_entries = {"n": collections.defaultdict(list), "o": collections.defaultdict(list)}
-    for cid, r in creature_tpl.items():
-        if r[cc["ScriptName"]]:
-            script_entries["n"][r[cc["ScriptName"]]].append(cid)
-    for r in got:
-        if r[goc["ScriptName"]]:
-            script_entries["o"][r[goc["ScriptName"]]].append(r[goc["entry"]])
     ALLIANCE_RACES, HORDE_RACES = 1101, 690
 
     def offered(step):
@@ -310,7 +319,10 @@ def main():
                     target = [entry, 0]
                     if action in SMART_COMPLETE and target not in scripted_for[qid]:
                         scripted_for[qid].append(target)
-    for e in scripts_scan.emotes() if scripts_scan.scripts_dir() else []:
+    # a quest a creature only offers after an emote (a chicken's CLUCK! after a /chicken) gets no giver marker
+    script_emotes = scripts_scan.emotes() if scripts_scan.scripts_dir() else []
+    offered_by_emote = {e.quest for e in script_emotes if e.offers}
+    for e in [e for e in script_emotes if not e.offers]:
         for eid in script_entries["n"].get(e.script, []) if e.quest in quests else []:
             emote_steps[e.quest][eid] = [e.emote, 1 if e.talk else 0]
             if e.credits and [eid, 0] not in scripted_for[e.quest]:
@@ -333,7 +345,7 @@ def main():
                           (qflags & QF_UNAVAILABLE, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
                           (sflags & QSF_EXPLORE, "EXPLORE"), (qflags & QF_PVP, "PVP"), (sflags & QSF_CAST, "CAST"),
                           (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT"),
-                          (qid in overrides.NO_GIVER_MARKER, "NO_GIVER_MARKER")):
+                          (qid in overrides.NO_GIVER_MARKER or qid in offered_by_emote, "NO_GIVER_MARKER")):
             if cond:
                 flags |= F[bit]
         npc_obj = []
@@ -511,7 +523,7 @@ def main():
     for i in [0, 50, 51] + list(range(52, 68)) + [71, 72, 73, 110, 111, 112]:
         needs_fmt[i] = "i"
     SUMMON_EFFECTS = {28, 41, 42, 56, 74, 75, 76, 87, 112}
-    spell_needs, spell_summoned = {}, collections.defaultdict(set)
+    spell_needs, spell_summoned, spell_sends = {}, collections.defaultdict(set), collections.defaultdict(set)
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(needs_fmt)):
         needs = [[r[3 + k], r[11 + k] or 1] for k in range(8) if r[3 + k] > 0] + [[t, 0] for t in r[1:3] if t > 0]
         if needs:
@@ -519,6 +531,17 @@ def main():
         for k in range(3):
             if r[19 + k] in SUMMON_EFFECTS and r[22 + k] > 0:
                 spell_summoned[r[0]].add(r[22 + k])
+            if r[19 + k] == 61 and r[22 + k] > 0:
+                spell_sends[r[0]].add(r[22 + k])
+    # a spell that sends an event summons what the event's script does (Summon Terokk's event 15014)
+    ers, ersc = T("event_scripts")
+    event_summons = collections.defaultdict(set)
+    for r in ers:
+        if r[ersc["command"]] == 10:
+            event_summons[r[ersc["id"]]].add(r[ersc["datalong"]])
+    for spell, events in spell_sends.items():
+        for e in events:
+            spell_summoned[spell] |= event_summons.get(e, set())
 
     def use_needs(iid):
         r = items_all.get(iid)
@@ -527,9 +550,17 @@ def main():
             spell = r and r[ic["spellid_%d" % k]]
             if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
                 needs += [n for n in spell_needs.get(spell, []) if n[0] != iid and n not in needs]
-        # and what the server's code checks for when it's used (tools/overrides.py SCRIPT_NEEDS)
+        # and what the server's code checks for when it's used (tools/overrides.py SCRIPT_NEEDS), or what the
+        # creature script handing over the item it makes checks the player holds (Aquementas gives the totem the
+        # Book of Aquor makes only with the claws and the heart, tools/scripts_scan.py)
         needs += [list(n) for n in overrides.SCRIPT_NEEDS.get(("i", iid), ([], ""))[0] if list(n) not in needs]
+        needs += [list(n) for n in hands_over_needs.get(iid, []) if list(n) not in needs]
         return needs or None
+    hands_over_needs = collections.defaultdict(list)
+    for act in script_acts:
+        for made in act.stores if act.kind == "n" else []:
+            maker = made_from.get(made, (None,))[0]
+            hands_over_needs[maker] += [n for n in act.needs if n[0] not in (maker, made)] if maker else []
     for iid in list(need_items):
         need_items.update(n[0] for n in use_needs(iid) or [])
     # what targets need held before the server's code lets them happen: {n = {[creature] = needs}, o = {...}}
@@ -550,6 +581,21 @@ def main():
         if spell in spell_needs and cid not in out_script_needs["n"]:
             out_script_needs["n"][cid] = spell_needs[spell]
             need_items.update(n[0] for n in spell_needs[spell])
+    # Creatures with no spawn an object's script summons, by spell or SummonCreature (Terokk at the Ancient Skull
+    # Pile, Sangrias Stillblade from the Gilded Brazier): they come at the object, or at the summon's written-out
+    # spot, using the object is their bait, and what the script checks the player holds is their need
+    crr, crrc = T("creature")
+    spawned_ids = {r[crrc[k]] for r in crr for k in ("id1", "id2", "id3")}
+    object_summons = {}
+    for act in script_acts:
+        made = act.summons + [(c, None) for s in act.spells for c in spell_summoned.get(s, ())]
+        for cid, fixed in made if act.kind == "o" else []:
+            if cid in need_npcs and cid not in spawned_ids:
+                object_summons.setdefault(cid, (act, fixed))
+    for cid, (act, _) in object_summons.items():
+        if act.needs and cid not in out_script_needs["n"]:
+            out_script_needs["n"][cid] = [list(n) for n in act.needs]
+            need_items.update(n[0] for n in act.needs)
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -865,6 +911,18 @@ def main():
             obj_heights[oid][m].append(z)
             gossip_placed += 1
     report.append("creatures and objects placed where a quest's gossip summons them: %d" % gossip_placed)
+    object_placed = 0
+    for cid, (act, fixed) in object_summons.items():
+        owner_ids = set(script_entries["o"].get(act.script, []))
+        rows = [fixed] if fixed else [(r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]],
+                                       r[grc["position_z"]]) for r in gr if r[grc["id"]] in owner_ids]
+        if rows and not any(npc_spawns.get(cid, {}).values()):
+            object_placed += 1
+            for m, x, y, z in rows:
+                npc_spawns[cid][m].append((x, y))
+                npc_heights[cid][m].append(z)
+        npc_bait[cid] = npc_bait.get(cid) or sorted({object_tpl[o][goc["name"]] for o in owner_ids}) or None
+    report.append("creatures placed where an object's script summons them: %d" % object_placed)
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}

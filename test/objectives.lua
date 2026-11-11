@@ -317,6 +317,21 @@ ITEM_COUNTS[32720] = nil
 check("book needs the claws", O.UseNeed(11169) == "Needs 11 Silvery Claws", (O.UseNeed(11169)))
 check("corrupter placed", NS.Data.npcs[15625][NS.NPC.SPAWNS] and NS.Data.npcs[15625][NS.NPC.SPAWNS][0] ~= nil)
 
+-- Read from the scripts rather than hand lists: a dying Webbed Creature's script credits the Expedition
+-- Researcher, and the Gilded Brazier's script summons Sangrias Stillblade at its written-out spot, the brazier its bait
+local function SourcedAt(targets, kind, id)
+    for _, t in ipairs(targets) do
+        for _, s in ipairs(t.sources or {}) do
+            if s[1] == kind and s[2] == id then return t end
+        end
+    end
+end
+local researcher = SourcedAt(O.Targets(9670), "n", 17680)
+check("researcher from webbed creatures", researcher ~= nil)
+local sangrias = NS.Data.npcs[17716]
+check("sangrias by the brazier", sangrias[NS.NPC.SPAWNS] and sangrias[NS.NPC.SPAWNS][530] ~= nil
+    and sangrias[NS.NPC.BAIT] and sangrias[NS.NPC.BAIT][1] == "Gilded Brazier")
+
 -- The Apexis games and the frog kiss (tools/overrides.py, from Blade's Edge's and Grizzly Hills' scripts): An Apexis
 -- Relic is done at a relic for one shard, Guardian of the Monument's head comes from a guardian summoned for 35, and A
 -- Blade Fit For A Champion's Ashwood Brand from a quest Lake Frog, with the lip balm and /kiss
@@ -356,13 +371,6 @@ check("long note cut", long and #long <= NS.Router.GOSSIP_NOTE_LENGTH + 10 and l
 
 -- A script's quest-gated option that credits the quest makes its owner the step: Making Peace is done at Shaman
 -- Vekjik, with his option as the note
-local function SourcedAt(targets, kind, id)
-    for _, t in ipairs(targets) do
-        for _, s in ipairs(t.sources or {}) do
-            if s[1] == kind and s[2] == id then return t end
-        end
-    end
-end
 local vekjik = SourcedAt(O.Targets(12573), "n", 28315)
 check("peace offered at vekjik", vekjik and vekjik.scripted)
 check("vekjik note", (NS.Router.GossipNote(12573, { { "n", 28315 } }) or ""):find('^Choose "Shaman Vekjik') ~= nil,
