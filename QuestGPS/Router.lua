@@ -917,9 +917,11 @@ function RT.Soon(delay, force)
 end
 
 -- An objective stop's label is its quest log line ("Kobold Vermin slain: 3/8"), read again as the count goes up;
--- the route itself is only planned again once a stop is done
-function RT.RefreshLabels(state)
-    for _, stop in ipairs(RT.active and RT.route or {}) do
+-- the route itself is only planned again once a stop is done. `plan`: a focused quest's (RT.NewPlan), else the
+-- route's.
+function RT.RefreshLabels(state, plan)
+    local route = plan and plan.route or (RT.active and RT.route) or NONE
+    for _, stop in ipairs(route) do
         local targets = stop.kind == "objective" and stop.target and not stop.phase and not stop.inside
             and state.log[stop.qid]
             and NS.Objectives.Targets(stop.qid)
@@ -928,7 +930,14 @@ function RT.RefreshLabels(state)
     end
 end
 
-NS.On("QGPS_STATE_CHANGED", function() RT.RefreshLabels(NS.Player.state) end)
+NS.On("QGPS_STATE_CHANGED", function()
+    RT.RefreshLabels(NS.Player.state)
+    -- the focused quest's own plan shows its counts on the arrow just the same
+    local shown = NS.RouteView and NS.RouteView.ShownPlan()
+    if shown and shown ~= RT then
+        RT.RefreshLabels(NS.Player.state, shown)
+    end
+end)
 NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
 NS.On("BAG_UPDATE", function()

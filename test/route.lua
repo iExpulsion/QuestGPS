@@ -143,6 +143,11 @@ check("focus target", focused and focused.title == "Kobold Vermin slain: 2/8" an
     and focused.left == 2, focused and focused.title)
 -- The map line and rings show the focused quest's plan
 check("focus plan shown", NS.RouteView.ShownPlan() and NS.RouteView.ShownPlan().quest == 7)
+-- As the count goes up, the focused arrow says so, as a route's does
+st.objectives[7][1].text = "Kobold Vermin slain: 3/8"
+NS.Fire("QGPS_STATE_CHANGED")
+local counted = NS.RouteView.Target(st, wx, wy, 0)
+check("focus count follows", counted and counted.title == "Kobold Vermin slain: 3/8", counted and counted.title)
 -- Its stops are skipped as a route's are: the camp, then the turn-in, after which it's done
 RT.Skip(NS.RouteView.ShownPlan())
 local afterSkip = NS.RouteView.Target(st, wx, wy, 0)
