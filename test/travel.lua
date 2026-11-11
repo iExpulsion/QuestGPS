@@ -234,6 +234,14 @@ check("focus flies", ft and ft.stop and ft.title == "Fly to Sentinel Hill" and f
     ft and ft.title)
 -- ...and the flight map rings Sentinel Hill for it, as it does for a route
 check("focus flight ringed", TR.NextFlight() == SENTINEL_HILL and TR.MarkTaxi() == TaxiButton3)
+-- The world map of the player's own zone, Dun Morogh, shows the flight master's stop though the quest is in Westfall
+WorldMapFrame:Show()
+NS.RouteView.DrawMap()
+local flightRing
+for _, p in ipairs(NS.RouteView.mapStops.rings) do
+    if p.shown and p.stops[1].kind == "travel" then flightRing = p end
+end
+check("flight on own zone map", flightRing ~= nil and flightRing.state == "next")
 -- Once in the air the flight drops out and the arrow leads to the quest itself
 function UnitOnTaxi() return 1 end
 NS.Fire("PLAYER_CONTROL_LOST")

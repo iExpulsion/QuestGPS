@@ -351,9 +351,13 @@ function RV.DrawMap()
     local floor = GetCurrentMapDungeonLevel()
     mapStops:Begin()
     local plan = RV.ShownPlan()
-    if plan and plan.area and NS.Spawns.ZoneKey(key) == plan.mapKey and NS.Spawns.Placeable(key, floor) then
+    -- any zone map on the plan's continent shows the stops inside it, as the minimap does: the flight out of
+    -- Tanaris on Tanaris's map, though the quest is in Un'Goro
+    local shown = NS.Spawns.MapArea(key, floor)
+    if plan and plan.area and shown and shown[1] == plan.area[1] and shown[2] ~= 0
+        and NS.Spawns.Placeable(key, floor) then
         -- the shown floor's bounds, for a map drawn in floors such as Dalaran's
-        local area, state = NS.Spawns.MapArea(key, floor) or plan.area, NS.Player.state
+        local area, state = shown, NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
         local nextStop = RT.NextOf(plan)
