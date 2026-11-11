@@ -52,10 +52,8 @@ SUMMONED_AT = {
 }
 
 # PASS_BLOCKED: zone borders tools/passes.py finds in the navmesh that players can't cross: (map, zone, zone) ->
-# why. The navmesh is built for creatures and has no doors in it.
+# why. The navmesh is built for creatures; locked gates are cut out of it from the game object data already.
 PASS_BLOCKED = {
     # Dun Morogh to Searing Gorge: the navmesh climbs the mountains between them, too steep for players
     (0, 1, 51): "mountains between Dun Morogh and Searing Gorge",
-    # Loch Modan to Searing Gorge: the Searing Gorge gate is locked in 3.3.5 (opened in Cataclysm)
-    (0, 38, 51): "the locked Searing Gorge gate",
 }

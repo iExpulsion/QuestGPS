@@ -41,12 +41,16 @@ PASS_GAP, PASS_SPACING = 150.0, 400.0
 MIN_CROSSINGS = 1
 # Points kept per zone pair, biggest passes first
 MAX_PER_PAIR = 8
+# Yards around a locked gate (across, and up or down) within which the navmesh is cut
+DOOR_REACH, DOOR_HEIGHT = 15.0, 12.0
+# Yards around an elevator's shaft, and up or down from its stops, where its landings are looked for
+LIFT_REACH, LIFT_HEIGHT = 25.0, 6.0
 
 
 class Continent:
     """A continent's walkable polygons: their middles (WoW x, y, height), zones, and the links between them."""
 
-    def __init__(self, mmaps, mid):
+    def __init__(self, mmaps, mid, doors=()):
         self.mid = mid
         self.x, self.y, self.z, self.zone, self.water = [], [], [], [], []
         self.links = []          # (a, b, portal middle x, y)
@@ -59,6 +63,22 @@ class Continent:
         x, y, z = self.x, self.y, self.z
         self.links = [link for link in self.links
                       if abs(z[link[0]] - z[link[1]]) <= steep * math.hypot(x[link[0]] - x[link[1]], y[link[0]] - y[link[1]])]
+        # The navmesh is built without game objects, so a gate the server keeps locked is open ground to it: the
+        # ground is cut there
+        if doors:
+            cell = DOOR_REACH
+            near = collections.defaultdict(list)
+            for d in doors:
+                near[(int(d[0] // cell), int(d[1] // cell))].append(d)
+
+            def shut(link):
+                lx, ly, lz = link[2], link[3], z[link[0]]
+                cx, cy = int(lx // cell), int(ly // cell)
+                return any(math.hypot(lx - d[0], ly - d[1]) < DOOR_REACH and abs(lz - d[2]) < DOOR_HEIGHT
+                           for dx in (-1, 0, 1) for dy in (-1, 0, 1) for d in near.get((cx + dx, cy + dy), ()))
+            kept = [link for link in self.links if not shut(link)]
+            self.cut = len(self.links) - len(kept)
+            self.links = kept
         self._fill_zoneless()
 
     def _fill_zoneless(self):
@@ -240,27 +260,65 @@ def _sample(group):
     return kept
 
 
-def passes(mmaps, mid, report=None, cache=None):
-    """[(zoneA, zoneB, x, y, area)] for continent `mid`, zoneA < zoneB; `area` is the subzone at the point. With
-    `cache` (a folder), kept there until this file, the terrain zones or the continent's tiles change."""
+def passes(mmaps, mid, report=None, cache=None, doors=(), lifts=()):
+    """[(zoneA, zoneB, x, y, area)] for continent `mid`, zoneA < zoneB; `area` is the subzone at the point. `doors`:
+    locked gates as (x, y, z), cut out of the navmesh; `lifts`: elevators as (x, y, bottom z, top z), each a pass
+    between the zones at its stops. With `cache` (a folder), kept there until this file, the terrain zones, the
+    continent's tiles, the doors or the lifts change."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
     stamp = [os.path.getmtime(__file__), os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0,
-             len(files), max((os.path.getmtime(f) for f in files), default=0)]
+             len(files), max((os.path.getmtime(f) for f in files), default=0),
+             [list(d) for d in doors], [list(f) for f in lifts]]
     path = cache and os.path.join(cache, "passes_%03d.json" % mid)
     kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else None
-    if kept and kept["stamp"] == stamp:
+    if kept and kept["stamp"] == json.loads(json.dumps(stamp)):
         out, note = [tuple(p) for p in kept["passes"]], kept["note"]
     else:
-        c = Continent(mmaps, mid)
+        c = Continent(mmaps, mid, doors)
         c.absorb_enclaves()
         out = passes_of(c, c.main_ground())
-        note = "%d polygons, %d links" % (len(c.x), len(c.links))
+        added = lift_passes(c, lifts)
+        out += added
+        note = "%d polygons, %d links, %d cut at %d locked gates, %d elevator passes" % (
+            len(c.x), len(c.links), getattr(c, "cut", 0), len(doors), len(added))
         if path:
             os.makedirs(cache, exist_ok=True)
             json.dump({"stamp": stamp, "passes": out, "note": note}, open(path, "w", encoding="utf8"))
     if report is not None:
         report.append("zone passes on map %d: %d points between %d zone pairs (%s)" % (
             mid, len(out), len({(p[0], p[1]) for p in out}), note))
+    return out
+
+
+def lift_passes(c, lifts):
+    """Elevators the navmesh has no way across (Thunder Bluff's, up the mesas): a pass at the shaft between the zone
+    of the ground at its bottom stop and the one at its top, when they differ."""
+    cell = LIFT_REACH
+    grid = {}
+    for x, y, _, _ in lifts:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                grid[(int(x // cell) + dx, int(y // cell) + dy)] = []
+    for i in range(len(c.x)):
+        key = (int(c.x[i] // cell), int(c.y[i] // cell))
+        if key in grid:
+            grid[key].append(i)
+    out = []
+    for x, y, low, high in lifts:
+        zones = []
+        for stop in (low, high):
+            found = collections.Counter()
+            cx, cy = int(x // cell), int(y // cell)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for i in grid.get((cx + dx, cy + dy), ()):
+                        if math.hypot(c.x[i] - x, c.y[i] - y) < LIFT_REACH and abs(c.z[i] - stop) < LIFT_HEIGHT \
+                                and c.zone[i]:
+                            found[c.zone[i]] += 1
+            zones.append(found.most_common(1)[0][0] if found else 0)
+        za, zb = zones
+        if za and zb and za != zb:
+            out.append((min(za, zb), max(za, zb), round(x), round(y), areas.area_at(c.mid, x, y)))
     return out
 
 

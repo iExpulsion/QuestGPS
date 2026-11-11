@@ -34,6 +34,9 @@ SPELL_CREATE_ITEM = {24, 157}
 # Spell effect 1 kills the target outright (the Videre Elixir's Quest Suicide); flags_extra 0x400 makes a creature
 # seen only by the dead (Gaeriyan)
 SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
+# Game object types and the locked flag, for the gates and elevators the navmesh doesn't know; an elevator climbs at
+# least this many yards
+GO_DOOR, GO_TRANSPORT, GO_FLAG_LOCKED, LIFT_MIN_CLIMB = 0, 11, 0x2, 10.0
 ITEM_SPELL_ON_USE = 0
 GO_SPELL_FOCUS = 8
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
@@ -807,9 +810,29 @@ def main():
     out_passes = {}
     if paths.AC_MMAPS:
         import passes as zone_passes
+        # The navmesh is built without game objects. Gates the server keeps shut (spawned closed, with the locked
+        # flag: Loch Modan's into Searing Gorge) are cut out of it; elevators (transports whose animation climbs,
+        # Thunder Bluff's) join the ground at their bottom and top stops.
+        gat, gatc = T("gameobject_template_addon")
+        locked = {r[gatc["entry"]] for r in gat if (r[gatc["flags"]] or 0) & GO_FLAG_LOCKED}
+        climb = collections.defaultdict(list)
+        for r in dbc.load(os.path.join(a.dbc, "TransportAnimation.dbc"), "xiixxfx"):
+            climb[r[0]].append(r[2])
+        gos, gosc = T("gameobject")
+        doors, lifts = collections.defaultdict(list), collections.defaultdict(list)
+        for r in gos:
+            oid, mid = r[gosc["id"]], r[gosc["map"]]
+            tpl, x, y, z = object_tpl.get(oid), r[gosc["position_x"]], r[gosc["position_y"]], r[gosc["position_z"]]
+            if tpl and tpl[goc["type"]] == GO_DOOR and r[gosc["state"]] == 1 and oid in locked:
+                doors[mid].append((round(x, 1), round(y, 1), round(z, 1)))
+            elif tpl and tpl[goc["type"]] == GO_TRANSPORT and climb.get(oid) \
+                    and max(climb[oid]) - min(climb[oid]) > LIFT_MIN_CLIMB:
+                lifts[mid].append((round(x, 1), round(y, 1), round(z + min(climb[oid]), 1),
+                                   round(z + max(climb[oid]), 1)))
         for mid in (0, 1, 530, 571):
             out_passes[mid] = [[za, zb, x, y, zone_names.get(area, "")]
-                               for za, zb, x, y, area in zone_passes.passes(paths.AC_MMAPS, mid, report, a.cache)
+                               for za, zb, x, y, area in zone_passes.passes(
+                                   paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), sorted(lifts[mid]))
                                if (mid, za, zb) not in overrides.PASS_BLOCKED]
         report.append("zone passes blocked by hand: %d zone pairs" % len(overrides.PASS_BLOCKED))
     else:
