@@ -154,6 +154,23 @@ end
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
 
+-- Getting the key an objective's objects need (NS.Objectives.LockNeed): a "key" stop at the nearest place in the zone
+-- it comes from, done once it's held. Its key, or nil when it comes from nowhere in this zone.
+function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+    local pts = {}
+    for _, s in ipairs(keyTarget.sources) do
+        GiverPoints(s[1], s[2], area, state.events, pts)
+    end
+    local key
+    if #pts > 0 then
+        local x, y = RT.Camp(pts, px, py)
+        key = "k" .. qid .. ":" .. i
+        stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, x = x, y = y, radius = 40,
+            stay = 0, after = after, label = "Get " .. keyTarget.name, points = pts }
+    end
+    return key
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -199,6 +216,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     end
                 end
             end
+            -- objects the character can't open yet: say what they take, and get their key first when it's known
+            -- where the key comes from
+            local lockText, keyTarget = NS.Objectives.LockNeed(state, t)
+            local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             if #pts > 0 then
                 local x, y = RT.Camp(pts, px, py)
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
@@ -214,8 +235,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
-                    stay = stay, after = after, label = label, place = t.name, points = pts, phase = phase,
-                    note = instance and ("Inside: " .. (line and line.text or t.name)) or BaitNote(sources),
+                    stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
+                    phase = phase,
+                    note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText or BaitNote(sources),
                     inside = instance,
                     wing = wing,
                 }
@@ -578,7 +600,9 @@ end
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
-    if stop.kind == "use" then
+    if stop.kind == "key" then
+        done = RT.HeldCount(stop.item) > 0 or state.rewarded[stop.qid] == true
+    elseif stop.kind == "use" then
         done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
     elseif stop.kind == "travel" and stop.toZone then
         local _, _, _, key = NS.Position.Player()

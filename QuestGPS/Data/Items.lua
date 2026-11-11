@@ -416,6 +416,7 @@ t[3718]={"Foreboding Plans",nil,nil,nil,nil,0}
 t[3719]={"Hillman's Cloak",nil,nil,nil,nil,0}
 t[3720]={"Yeti Fur",{2248,80,2249,80,2250,80,2251,80,2452,80,4504,80},nil,nil,nil,0}
 t[3721]={"Farren's Report",nil,nil,nil,nil,0}
+t[3745]={"Rune of Opening",{2358,80},nil,nil,nil,0}
 t[3820]={"Stranglekelp",{4977,12,6250,5,2173,3,12219,2,12220,2,13022,2,12223,2,5354,2,13141,2,12224,2,13142,1,5881,1,7149,1,7104,1,11462,1,5485,1,11461,1,11464,1,14448,1,5481,1},{2045,100,180582,0,180655,0,180656,0,180658,0,180664,0,180662,0,180657,0,180661,0,180663,0,180685,0,180684,0,184845,0,184956,0,180682,0,180683,0,180751,0,180901,0,180750,0,180900,0,180752,0,180902,0,180712,0},{20767,2,20768,2,15102,0,15103,0},nil,0}
 t[3823]={"Lesser Invisibility Potion",nil,nil,nil,nil,0}
 t[3825]={"Elixir of Fortitude",nil,nil,nil,nil,0,nil,{1222,1270}}
@@ -649,6 +650,7 @@ t[4904]={"Venomtail Antidote",nil,nil,nil,nil,0,nil,{813}}
 t[4905]={"Sarkoth's Mangled Claw",{3281,100},nil,nil,nil,0}
 t[4918]={"Sack of Supplies",nil,{3290,100},nil,nil,0}
 t[4926]={"Chen's Empty Keg",nil,{3238,100},nil,nil,819}
+t[4986]={"Flawed Power Stone",nil,nil,nil,nil,0}
 t[4992]={"Recruitment Letter",nil,nil,nil,nil,0}
 t[4995]={"Signed Recruitment Letter",nil,nil,nil,nil,0}
 t[5006]={"Khazgorm's Journal",{3392,100},nil,nil,nil,0}
@@ -656,6 +658,7 @@ t[5012]={"Fungal Spores",nil,{3640,100},nil,nil,0}
 t[5017]={"Nitroglycerin",{3377,29,3376,28,3378,28,6668,7},nil,nil,nil,0}
 t[5018]={"Wood Pulp",{3377,29,3376,28,3378,28,6668,7},nil,nil,nil,0}
 t[5019]={"Sodium Nitrate",{3377,29,3376,28,3378,27,6668,7},nil,nil,nil,0}
+t[5020]={"Kolkar Booty Key",{3273,3,3272,3,3394,1},nil,nil,nil,0}
 t[5021]={"Explosive Stick of Gann",nil,nil,nil,nil,0}
 t[5022]={"Barak's Head",{3394,100},nil,nil,nil,0}
 t[5023]={"Verog's Head",{3395,100},nil,nil,nil,0}
@@ -803,11 +806,11 @@ t[5582]={"Stonetalon Sap",{4020,80},nil,nil,nil,0}
 t[5583]={"Fey Dragon Scale",{4016,80,4017,80,4066,80},nil,nil,nil,0}
 t[5584]={"Twilight Whisker",{4067,80},nil,nil,nil,0}
 t[5585]={"Courser Eye",{4018,80,4019,80},nil,nil,nil,0}
+end f() end
+do local function f()
 t[5588]={"Lydon's Toxin",nil,nil,nil,nil,0}
 t[5594]={"Letter to Jin'Zil",nil,nil,nil,nil,0}
 t[5619]={"Jade Phial",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[5620]={"Vial of Innocent Blood",{2244,80},nil,nil,nil,0}
 t[5621]={"Tourmaline Phial",nil,nil,nil,nil,0}
 t[5623]={"Amethyst Phial",nil,nil,nil,nil,0}
@@ -1205,11 +1208,11 @@ t[8050]={"Tallonkai's Jewel",nil,nil,{8049,100},nil,0}
 t[8051]={"Flare Gun",nil,nil,nil,nil,0}
 t[8052]={"An'Alleum Power Stone",{4844,55,4845,55,4846,55,4847,55,4848,55,4849,55,7030,55,7091,55,7290,55},nil,nil,nil,0}
 t[8053]={"Obsidian Power Source",{7023,100},nil,nil,nil,0}
+end f() end
+do local function f()
 t[8070]={"Reward Voucher",nil,nil,nil,nil,0}
 t[8072]={"Silixiz's Tower Key",nil,nil,nil,nil,0}
 t[8073]={"Cache of Zanzil's Altered Mixture",nil,{129127,100},nil,nil,0}
-end f() end
-do local function f()
 t[8074]={"Gallywix's Head",{7288,100},nil,nil,nil,0}
 t[8087]={"Sample of Zanzil's Altered Mixture",nil,nil,nil,nil,0}
 t[8136]={"Gargantuan Tumor",{2166,100},nil,nil,nil,0}
@@ -1302,6 +1305,7 @@ t[9245]={"Stoley's Bottle",nil,nil,nil,nil,0}
 t[9246]={"Firebeard's Head",{7883,100},nil,nil,nil,0}
 t[9247]={"Hatecrest Naga Scale",{5331,70,5332,70,5333,70,5334,70,5335,70,5336,70,5337,70,5343,70,8136,70},nil,nil,nil,0}
 t[9248]={"Mysterious Relic",{8136,100},nil,nil,nil,0}
+t[9249]={"Captain's Key",nil,nil,{9276,10},nil,0}
 t[9250]={"Ship Schedule",nil,nil,{9276,15},nil,2876}
 t[9254]={"Cuergo's Treasure Map",nil,nil,nil,nil,2882}
 t[9259]={"Troll Tribal Necklace",{2639,20,2640,20,2641,20,2642,20,2643,20,2644,20,2645,20,2646,20,2647,20,2648,20,2649,20,2650,20,2651,20,2652,20,2653,20,2654,20,4465,20,4466,20,4467,20,7809,20,7995,20,7996,20,8216,20,8217,20,8218,20,8219,20,8636,20,10802,20,17235,20},nil,nil,nil,0}
@@ -1606,12 +1610,12 @@ t[11478]={"Un'Goro Gorilla Pelt",{6514,100},nil,nil,nil,0}
 t[11479]={"Un'Goro Stomper Pelt",{6513,100},nil,nil,nil,0}
 t[11480]={"Un'Goro Thunderer Pelt",{6516,100},nil,nil,nil,0}
 t[11503]={"Blood Amber",{7100,80,7101,80,7104,80},nil,nil,nil,0}
+end f() end
+do local function f()
 t[11504]={"Piece of Threshadon Carcass",nil,{166863,100},nil,nil,0}
 t[11509]={"Ravasaur Pheromone Gland",{9683,100},nil,nil,nil,0}
 t[11510]={"Lar'korwi's Head",{9684,100},nil,nil,nil,0,{11569,172619}}
 t[11512]={"Patch of Tainted Skin",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[11513]={"Tainted Vitriol",nil,{176643,50,181108,50,176645,25},nil,nil,0}
 t[11514]={"Fel Creep",nil,{176636,50,176637,50,176638,50,176639,50,176642,50,176641,50,176640,10},nil,nil,0}
 t[11515]={"Corrupted Soul Shard",{7086,35,7092,35,7093,35,7097,35,7098,35,7099,35,7100,35,7101,35,7104,35,7105,35,7106,35,7107,35,7108,35,7109,35,7110,35,7111,35,7112,35,7113,35,7114,35,7115,35,7118,35,7120,35,7125,35,7126,35,7132,35,7135,35,7136,35,7137,35,7138,35,7139,35,7149,35,7153,35,7154,35,7155,35,7156,35,7157,35,7158,35,8956,35,8957,35,8958,35,8959,35,8960,35,8961,35,9454,35,9462,35,9464,35,9516,35,9517,35,9518,35,9601,35,9860,35,9861,35,9862,35,9877,35,10648,35,14339,35,14340,35,14342,35,14343,35,14344,35,14345,35,14523,35},nil,nil,nil,0}
@@ -2008,12 +2012,12 @@ t[15874]={"Soft-shelled Clam",{12347,35},{177784,100},nil,nil,0}
 t[15875]={"Rotten Apple",nil,nil,{15876,100},nil,0}
 t[15876]={"Nathanos' Chest",nil,nil,nil,nil,0}
 t[15877]={"Shrine Bauble",nil,{177785,100},nil,nil,0}
+end f() end
+do local function f()
 t[15878]={"Rackmore's Silver Key",{11562,15,11563,15},nil,nil,nil,0}
 t[15879]={"Overlord Ror's Claw",{9464,100},nil,nil,nil,0}
 t[15880]={"Head of Ramstein the Gorger",{10439,100},nil,nil,nil,0}
 t[15881]={"Rackmore's Golden Key",{4711,55,4712,55,4713,55,4714,55,4715,55,4716,55,4718,55,4719,55},nil,nil,nil,0}
-end f() end
-do local function f()
 t[15882]={"Half Pendant of Aquatic Endurance",nil,{177790,100,177844,100},nil,nil,0}
 t[15883]={"Half Pendant of Aquatic Agility",nil,{177792,100,177794,100},nil,nil,0}
 t[15884]={"Augustus' Receipt Book",nil,{177789,100},nil,nil,0}
@@ -2410,12 +2414,12 @@ t[19602]={"Kezan's Taint",nil,nil,nil,nil,0,nil,{8106}}
 t[19603]={"Kezan's Taint",nil,nil,nil,nil,0,nil,{8107}}
 t[19604]={"Kezan's Taint",nil,nil,nil,nil,0,nil,{8108}}
 t[19606]={"Vision of Voodress",nil,nil,nil,nil,0,nil,{8116}}
+end f() end
+do local function f()
 t[19607]={"Vision of Voodress",nil,nil,nil,nil,0,nil,{8117}}
 t[19608]={"Vision of Voodress",nil,nil,nil,nil,0,nil,{8118}}
 t[19610]={"Enchanted South Seas Kelp",nil,nil,nil,nil,0,nil,{8110}}
 t[19611]={"Enchanted South Seas Kelp",nil,nil,nil,nil,0,nil,{8111}}
-end f() end
-do local function f()
 t[19612]={"Enchanted South Seas Kelp",nil,nil,nil,nil,0,nil,{8112}}
 t[19614]={"Zandalarian Shadow Talisman",nil,nil,nil,nil,0,nil,{8141}}
 t[19615]={"Zandalarian Shadow Talisman",nil,nil,nil,nil,0,nil,{8142}}
@@ -2812,12 +2816,12 @@ t[22603]={"Craftsman's Writ - Huge Thorium Battleaxe",nil,nil,{22568,0},nil,9182
 t[22604]={"Craftsman's Writ - Radiant Circlet",nil,nil,{22568,0},nil,9183}
 t[22605]={"Craftsman's Writ - Wicked Leather Headband",nil,nil,{22568,0},nil,9184}
 t[22606]={"Craftsman's Writ - Rugged Armor Kit",nil,nil,{22568,0},nil,9185}
+end f() end
+do local function f()
 t[22607]={"Craftsman's Writ - Wicked Leather Belt",nil,nil,{22568,0},nil,9186}
 t[22608]={"Craftsman's Writ - Runic Leather Pants",nil,nil,{22568,0},nil,9187}
 t[22609]={"Craftsman's Writ - Brightcloth Pants",nil,nil,{22568,0},nil,9188}
 t[22610]={"Craftsman's Writ - Runecloth Boots",nil,nil,{22568,0},nil,9190}
-end f() end
-do local function f()
 t[22611]={"Craftsman's Writ - Runecloth Bag",nil,nil,{22568,0},nil,9191}
 t[22612]={"Craftsman's Writ - Runecloth Robe",nil,nil,{22568,0},nil,9194}
 t[22613]={"Craftsman's Writ - Goblin Sapper Charge",nil,nil,{22568,0},nil,9195}
@@ -2895,6 +2899,7 @@ t[22975]={"A Smudged Document",{16141,2,16298,2,16299,2,16383,2},nil,nil,nil,930
 t[22977]={"A Torn Letter",{16141,2,16298,2,16299,2,16383,2},nil,nil,nil,9295}
 t[22978]={"Emitter Spare Part",nil,{181283,100},nil,nil,0}
 t[23024]={"Prepared Field Duty Papers",nil,nil,nil,nil,0,{21143}}
+t[23055]={"Word of Thawing",nil,nil,nil,nil,0}
 t[23165]={"Headhunter Axe",{16344,80},nil,nil,nil,0}
 t[23166]={"Hexxer Stave",{16346,80},nil,nil,nil,0}
 t[23167]={"Shadowcaster Mace",{16469,80},nil,nil,nil,0}
@@ -3213,13 +3218,13 @@ t[25604]={"Warmaul Prison Key",{18037,10,18065,10,18423,10},nil,nil,nil,0}
 t[25638]={"Eye of Veil Reskk",nil,{185200,100},nil,nil,0}
 t[25642]={"Eye of Veil Shienor",nil,{182505,100,185201,100},nil,nil,0}
 t[25647]={"Telaar Supply Crate",nil,{182520,100},nil,nil,0}
+end f() end
+do local function f()
 t[25648]={"Cho'war's Key",{18423,100},nil,nil,nil,0}
 t[25658]={"Damp Woolen Blanket",nil,nil,nil,nil,0}
 t[25666]={"Mug'gok's Head",{18475,100},nil,nil,nil,0}
 t[25672]={"Teromoth Sample",{18468,35},nil,nil,nil,0}
 t[25677]={"Terokkar Chokeberry",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[25678]={"Warp Hunter Essence",{18465,80},nil,nil,nil,0}
 t[25684]={"Kokorek's Talisman",nil,nil,nil,nil,0}
 t[25705]={"Luanga's Orders",nil,nil,nil,nil,9984}
@@ -3615,13 +3620,13 @@ t[31132]={"Crust Burster Venom Gland",{21380,80,21381,80,21849,80,22466,80},nil,
 t[31135]={"Baron Sablemane's Poison",nil,nil,nil,nil,0}
 t[31141]={"Kodohide Drum",nil,nil,nil,nil,0}
 t[31144]={"Spirit's Whistle",nil,nil,nil,nil,0}
+end f() end
+do local function f()
 t[31146]={"Rexxar's Battle Horn",nil,nil,nil,nil,0}
 t[31169]={"Sketh'lon War Totem",{22025,100},nil,nil,nil,0}
 t[31239]={"Primed Key Mold",{22037,100},nil,nil,nil,10754}
 t[31241]={"Primed Key Mold",{22037,100},nil,nil,nil,10755}
 t[31245]={"Primed Key Mold",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[31251]={"Unfired Key Mold",nil,nil,nil,nil,0}
 t[31252]={"Charred Key Mold",nil,nil,nil,nil,0,{31251}}
 t[31260]={"Sketh'lon Commander's Journal - Page 1",{19826,33,19827,33,21386,33},nil,nil,nil,0}
@@ -4017,13 +4022,13 @@ t[34118]={"Black Conrad's Treasure",{24790,100},nil,nil,nil,0}
 t[34120]={"Fjord Hawk",nil,nil,nil,nil,0}
 t[34121]={"Trained Rock Falcon",nil,nil,nil,nil,0}
 t[34122]={"Big Roy's Blubber",{24785,100},nil,nil,nil,0}
+end f() end
+do local function f()
 t[34123]={"Fjord Hawk Egg",nil,nil,nil,nil,0,{34124,190222}}
 t[34124]={"Trained Rock Falcon",nil,nil,nil,nil,0}
 t[34127]={"Tasty Reef Fish",{24637,16},nil,nil,nil,0}
 t[34128]={"Jonah Sterling's Spyglass",{24547,100},nil,nil,nil,0}
 t[34130]={"Recovery Diver's Potion",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[34131]={"Building Tools",nil,{186950,100},nil,nil,0}
 t[34132]={"Donny's Letter",nil,nil,nil,nil,0}
 t[34133]={"Large Barrel",{23994,1},{186954,100},nil,nil,0}
@@ -4276,6 +4281,7 @@ t[36740]={"Spiritsbreath",{26681,100},nil,nil,nil,0}
 t[36741]={"Head of High Cultist Zangus",{26655,100},nil,nil,nil,0}
 t[36742]={"Goramosh's Strange Device",{26349,100},nil,nil,nil,12055}
 t[36744]={"Flesh-bound Tome",{26319,75,26769,75,26770,75,26771,75},nil,nil,nil,12057}
+t[36745]={"NPC Equip 36745",nil,nil,nil,nil,0}
 t[36746]={"Goramosh's Strange Device",{26349,100},nil,nil,nil,12059}
 t[36747]={"Surge Needle Teleporter",nil,nil,nil,nil,0}
 t[36751]={"Ley Line Focus Control Ring",{26762,100},nil,nil,nil,0}
@@ -4418,14 +4424,14 @@ t[37538]={"Scrying Orb",nil,{189291,100},nil,nil,0}
 t[37539]={"Neltharion's Flame",nil,nil,nil,nil,0}
 t[37540]={"The Diary of High General Abbendis",nil,{189293,100},nil,nil,0}
 t[37542]={"Fishing Net",nil,nil,nil,nil,0}
+end f() end
+do local function f()
 t[37565]={"The Head of the High General",{27210,100},nil,nil,nil,0}
 t[37568]={"Renewing Tourniquet",nil,nil,nil,nil,0}
 t[37569]={"Murkweed",{27342,1,27343,1},{189295,100},nil,nil,0}
 t[37570]={"Murkweed Elixir",nil,nil,nil,nil,0}
 t[37571]={"\"Brew of the Month\" Club Membership Form",nil,nil,nil,nil,12278}
 t[37572]={"Cedar Chest",nil,{189298,100},nil,nil,0}
-end f() end
-do local function f()
 t[37576]={"Renewing Bandage",nil,nil,nil,nil,0}
 t[37577]={"Orik's Crystalline Orb",nil,nil,nil,nil,0}
 t[37580]={"Forgotten Treasure",{27226,1},{189306,100},nil,nil,0}
@@ -4820,14 +4826,14 @@ t[43274]={"Intricate Bone Figurine",nil,nil,nil,nil,0,{42106}}
 t[43275]={"Bright Armor Relic",nil,nil,nil,nil,0,{42107}}
 t[43276]={"Shifting Sun Curio",nil,nil,nil,nil,0,{42108}}
 t[43288]={"Smelted Metal Bar",nil,nil,nil,nil,0,{43289,193004}}
+end f() end
+do local function f()
 t[43289]={"Bag of Jagged Shards",nil,nil,nil,nil,0}
 t[43290]={"Father Gustav's Report",nil,nil,nil,nil,0}
 t[43291]={"Runed Saronite Plate",{30921,30,31321,30},nil,nil,nil,0}
 t[43297]={"Damaged Necklace",{30409,0},nil,nil,nil,13148}
 t[43298]={"Beautiful Chalcedony Necklace",nil,nil,nil,nil,0,{43299}}
 t[43299]={"Damaged Necklace",nil,nil,nil,nil,0}
-end f() end
-do local function f()
 t[43314]={"Eternal Ember",{30847,100,30873,100},nil,nil,nil,0}
 t[43315]={"Sigil of the Ebon Blade",nil,nil,nil,nil,0}
 t[43322]={"Enchanted Alliance Breastplate",{30846,100,30877,100},nil,nil,nil,0}

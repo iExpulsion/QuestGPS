@@ -195,6 +195,61 @@ function O.DeadOnly(state, qid)
     return item, helper, at
 end
 
+-- What a target's objects take to open that the character lacks, when every source of the target is such an
+-- object (a chest that needs its key, an herb that needs Herbalism 150): what to say ("Needs Rod of Helcular",
+-- "Needs Lockpicking 175"), and the key to get first when a key is one way in and the data knows where it comes
+-- from, as a target of its own ({ item, count, name, sources }). Nil when nothing's missing.
+local keyTargets = {}
+local function KeyTarget(item)
+    local t = keyTargets[item]
+    if t == nil then
+        local rec = NS.Data.items[item]
+        local sources = rec and ItemSources(rec) or NONE
+        t = #sources > 0 and { item = item, count = 1, name = rec[ITEM.NAME], sources = sources } or false
+        keyTargets[item] = t
+    end
+    return t or nil
+end
+
+local function Missing(state, ways)
+    local open, key, skill = false, nil, nil
+    for _, w in ipairs(ways) do
+        if w[1] == 0 then
+            open = open or NS.Router.HeldCount(w[2]) > 0
+            key = key or w[2]
+        else
+            local have = state.skills and state.skills[w[1]]
+            open = open or (have ~= nil and have >= w[2])
+            skill = skill or w
+        end
+    end
+    return not open, key, skill
+end
+
+function O.LockNeed(state, t)
+    local sources = O.Sources(t)
+    local locked, key, skill = #sources > 0, nil, nil
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "o" and NS.Data.objects[s[2]]
+        local ways = rec and rec[OBJ.LOCK]
+        local missing, k, sk = false, nil, nil
+        if ways then
+            missing, k, sk = Missing(state, ways)
+        end
+        locked = locked and missing
+        key, skill = key or k, skill or sk
+    end
+    local text
+    if locked and key then
+        local rec = NS.Data.items[key]
+        text = "Needs " .. (rec and rec[ITEM.NAME] or "a Key")
+    elseif locked and skill then
+        local name = NS.Data.skills[skill[1]] or "a Profession"
+        text = "Needs " .. name .. (skill[2] > 0 and (" " .. skill[2]) or "")
+    end
+    return text, locked and key and KeyTarget(key) or nil
+end
+
 -- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
 function O.FromText(state, t)
     local list = O.RewardQuests(state, t)

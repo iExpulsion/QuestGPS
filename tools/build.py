@@ -37,6 +37,13 @@ SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
 # Game object types and the locked flag, for the gates and elevators the navmesh doesn't know; an elevator climbs at
 # least this many yards
 GO_DOOR, GO_TRANSPORT, GO_FLAG_LOCKED, LIFT_MIN_CLIMB = 0, 11, 0x2, 10.0
+# Locks: a way to open one is a key item (type 1) or a lock type (type 2) that may need a skill. The lock types that
+# are skills, as their skill lines (LockType.dbc): lockpicking, herbalism, mining, fishing, inscription; the rest
+# (open, treasure, quick open...) anyone can do. Which of an object's data fields is its lock, by object type: door,
+# button, quest giver, chest, goober, fishing hole.
+LOCK_KEY_ITEM, LOCK_KEY_SKILL = 1, 2
+LOCK_SKILL_LINE = {1: 633, 2: 182, 3: 186, 19: 356, 20: 773}
+LOCK_FIELD = {0: "Data1", 1: "Data1", 2: "Data0", 3: "Data0", 10: "Data0", 25: "Data4"}
 ITEM_SPELL_ON_USE = 0
 GO_SPELL_FOCUS = 8
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
@@ -393,13 +400,46 @@ def main():
                         credit_from_item[target] = (maker, focus_of.get(spell, 0))
     need_items.update(maker for maker, _ in credit_from_item.values())
 
+    got, goc = T("gameobject_template")
+    object_tpl = {r[goc["entry"]]: r for r in got}
+    # What opening an object takes, from its lock (Lock.dbc): any one of a key item {0, item} or a profession at a
+    # skill level {skill line, value}. Nil when anyone can open it, which is also so when one of its ways needs
+    # neither (a plain "open").
+    lock_ways = {}
+    for r in dbc.load(os.path.join(a.dbc, "Lock.dbc"), "i" * 33):
+        ways, free = [], False
+        for k in range(8):
+            kind, index, skill = r[1 + k], r[9 + k], r[17 + k]
+            if kind == LOCK_KEY_ITEM and index:
+                ways.append([0, index])
+            elif kind == LOCK_KEY_SKILL and index in LOCK_SKILL_LINE:
+                ways.append([LOCK_SKILL_LINE[index], skill])
+            elif kind == LOCK_KEY_SKILL:
+                free = True
+        lock_ways[r[0]] = ways if ways and not free else None
+
+    def object_lock(oid):
+        r = object_tpl.get(oid)
+        field = r and LOCK_FIELD.get(r[goc["type"]])
+        return lock_ways.get(r[goc[field]]) if field else None
+    # the keys of objects a quest sends players to (objectives, quest givers, objects that drop objective items), so
+    # where each key comes from is known too
+    chest_of = collections.defaultdict(list)
+    for oid, r in object_tpl.items():
+        if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
+            chest_of[r[goc["Data1"]]].append(oid)
+    quest_objects = set(need_objects)
+    for r in sqlparse.rows("gameobject_loot_template", a.cache):
+        if r[1] in objective_items:
+            quest_objects.update(chest_of.get(r[0], []))
+    for oid in quest_objects:
+        need_items.update(way[1] for way in object_lock(oid) or [] if way[0] == 0)
+
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
         if r[cc["lootid"]]:
             loot_creatures[r[cc["lootid"]]].append(cid)
-    got, goc = T("gameobject_template")
-    object_tpl = {r[goc["entry"]]: r for r in got}
     focus_objects = collections.defaultdict(list)
     for oid, r in object_tpl.items():
         if r[goc["type"]] == GO_SPELL_FOCUS and r[goc["Data0"]]:
@@ -734,13 +774,16 @@ def main():
                              spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid)]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
-    out_objects = {}
+    out_objects, keyed = {}, 0
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)
         if r is not None:
+            lock = object_lock(oid)
+            keyed += bool(lock)
             out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
                                 event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
-                                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {}))]
+                                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock]
+    report.append("objects needing a key or a profession to open: %d" % keyed)
     report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
         len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
@@ -796,6 +839,7 @@ def main():
     skills = dbc.load(os.path.join(a.dbc, "SkillLine.dbc"), "iii" + "s" + "x" * 16 + "x" * 17 + "x" + "x" * 17 + "x")
     used_skills = {q[18] for q in out_quests.values() if q[18]}
     used_skills |= {c[1] for q in out_quests.values() for grp in q[27] for c in grp if c[0] == 7}
+    used_skills |= {way[0] for o in out_objects.values() for way in o[6] or [] if way[0]}
     out_skills = {r[0]: r[3] for r in skills if r[0] in used_skills}
     faction_fmt = "i" + "x" * 22 + "s" + "x" * 33
     factions = dbc.load(os.path.join(a.dbc, "Faction.dbc"), faction_fmt)

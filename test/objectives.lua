@@ -258,3 +258,34 @@ check("lagging line open", not O.Line(banked, 768, O.Targets(768), 1).done)
 held[2318] = 12
 check("held elsewhere counts", O.Line(banked, 768, O.Targets(768), 1).done)
 held[2318] = nil
+
+-- Locked objects: a quest item from the Worn Chest in Kalimdor, which needs the Wooden Key creatures drop. Without
+-- the key the objective says so and leads to the key's droppers first; with it, to the chest. An ore vein says which
+-- skill it takes.
+NS.Data.items[990801] = { "Test Coin", nil, { 19022, 100 } }
+NS.Data.quests[990800] = { "Test Chest", 10, 1, 0, 40, 0, 0, 0, nil, nil, nil, nil, nil, nil, nil, 0, 0, 0, 0, 0, 0,
+    0, nil, nil, { { 990801, 1, 4 } } }
+local chestChar = Char({ [990800] = S.INCOMPLETE }, { [990800] = { { text = "Test Coin: 0/1", type = "item",
+    done = false } } })
+local coin = O.Targets(990800)[1]
+local need, key = O.LockNeed(chestChar, coin)
+check("needs the key", need == "Needs Wooden Key" and key and key.item == 5475 and key.sources[1][1] == "n", need)
+chestChar.readAt = 970
+local keyPts = NS.Tracker.Points(chestChar, 990800, 1)
+local chest = NS.Spawns.Unpack(NS.Data.objects[19022][NS.OBJ.SPAWNS][1])
+local atChest = false
+for i = 1, #keyPts, 2 do
+    atChest = atChest or (keyPts[i] == chest[1] and keyPts[i + 1] == chest[2])
+end
+check("leads to the key", #keyPts > 0 and not atChest, #keyPts)
+ITEM_COUNTS[5475] = 1
+check("key held", O.LockNeed(chestChar, coin) == nil)
+ITEM_COUNTS[5475] = nil
+NS.Data.items[990802] = { "Test Ore", nil, { 1610, 100 } }
+NS.Data.quests[990803] = { "Test Ore", 10, 1, 0, 40, 0, 0, 0, nil, nil, nil, nil, nil, nil, nil, 0, 0, 0, 0, 0, 0,
+    0, nil, nil, { { 990802, 1, 4 } } }
+local ore = O.Targets(990803)[1]
+check("needs mining", O.LockNeed(chestChar, ore) == "Needs Mining 65", (O.LockNeed(chestChar, ore)))
+chestChar.skills = { [186] = 70 }
+check("miner opens it", O.LockNeed(chestChar, ore) == nil)
+NS.Data.items[990801], NS.Data.items[990802], NS.Data.quests[990800], NS.Data.quests[990803] = nil, nil, nil, nil

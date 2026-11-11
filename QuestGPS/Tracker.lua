@@ -152,7 +152,9 @@ local function ObjectivePoints(state, qid, q, map)
                     out[#out + 1] = t.point[2]
                     out[#out + 1] = t.point[3]
                 end
-                for _, s in ipairs(NS.Objectives.Sources(t)) do
+                -- objects the character can't open lead to their key first (NS.Objectives.LockNeed)
+                local _, keyTarget = NS.Objectives.LockNeed(state, t)
+                for _, s in ipairs(keyTarget and keyTarget.sources or NS.Objectives.Sources(t)) do
                     AddSpawns(out, s[1], s[2], map, state.events)
                     -- found only inside a dungeon or raid: its entrance
                     NS.Spawns.AddEntrances(out, s[1], s[2], map)
