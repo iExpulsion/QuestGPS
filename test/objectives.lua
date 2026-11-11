@@ -417,6 +417,20 @@ for _, t in ipairs(O.Targets(9185)) do kit = kit or t end
 check("armor kit crafted", kit ~= nil and kit.craft ~= nil and NS.Data.skills[kit.craft[1]] == "Leatherworking",
     kit and kit.craft and NS.Data.skills[kit.craft[1]])
 
+-- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
+-- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
+local autograph
+for _, t in ipairs(O.Targets(558)) do autograph = autograph or t end
+local fromJaina = false
+for _, s in ipairs(autograph and autograph.sources or {}) do fromJaina = fromJaina or (s[1] == "n" and s[2] == 4968) end
+check("autograph from jaina", fromJaina)
+check("autograph note", (NS.Router.GossipNote(558, { { "n", 4968 } }) or ""):find('^Choose "Lady Jaina') ~= nil,
+    NS.Router.GossipNote(558, { { "n", 4968 } }))
+local bandage
+for _, t in ipairs(O.Targets(8517)) do bandage = bandage or t end
+check("bandage needs first aid", bandage and bandage.craft and O.LockNeed({ skills = {} }, bandage) == "Needs First Aid",
+    bandage and (O.LockNeed({ skills = {} }, bandage)))
+
 -- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then talks; Innkeeper
 -- Firebrew's candy comes from the database's script for a /chicken; Shattered Salute's /salute credits the quest
 check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } }) == '/beckon at "Plucky" Johnson, Then Talk to Them',

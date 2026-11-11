@@ -637,6 +637,13 @@ def main():
             spell = r[ic["spellid_%d" % k]]
             if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_LEARN and r[ic["RequiredSkill"]]:
                 recipe_skill.setdefault(spell, (r[ic["RequiredSkill"]], r[ic["RequiredSkillRank"]]))
+    # and spells a profession has with no trainer or recipe rank in the data (Smelt Copper and Linen Bandage come with
+    # the skill; quest-taught smithing plans): SkillLineAbility.dbc names the profession, its rank stays unknown (0)
+    sla_path = os.path.join(a.dbc, "SkillLineAbility.dbc")
+    professions = {129, 164, 165, 171, 182, 185, 186, 197, 202, 333, 356, 393, 755, 773}
+    for r in dbc.load(sla_path, "i" * 14) if os.path.isfile(sla_path) else []:
+        if r[1] in professions:
+            recipe_skill.setdefault(r[2], (r[1], 0))
     craft_of = {}
     for spell, made in creates.items():
         for item in made & objective_items if spell in recipe_skill else set():
@@ -728,6 +735,39 @@ def main():
     # Lake Frog), as if it always dropped them
     for item, (cid, _, _) in overrides.ITEM_FROM.items():
         drops[item].append((100, cid))
+    # and items a creature's or object's script hands over: smart_scripts adding it (action 56) or casting a spell that
+    # creates it, directly or by a spell it triggers (Jaina's Autograph, the orphan whistles), and C++ storing it or
+    # casting such a spell (tools/scripts_scan.py: Cairne's Hoofprint). A smart_scripts row run by a gossip option
+    # (event 62) gives that option for the quest's stop there.
+    SAI_ADD_ITEM, SAI_GOSSIP_SELECT, SAI_CASTS = 56, 62, {11, 85, 86, 134}
+    made_by = collections.defaultdict(set)
+    for spell, items in creates.items():
+        for item in items & need_items:
+            made_by[spell].add(item)
+            for t in triggered_by.get(spell, ()):
+                made_by[t].add(item)
+    npc_givers, obj_givers = collections.defaultdict(set), collections.defaultdict(set)
+    gossip_gives = []
+    for r in ss_rows:
+        src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
+                                     r[ssc_["action_param1"]])
+        given = ({param} & need_items) if action == SAI_ADD_ITEM else made_by.get(param, set()) \
+            if action in SAI_CASTS else set()
+        listed = entry // 100 if src == 9 else 0
+        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("n", listed) if src == 9 and listed in creature_tpl else None
+        for item in given if owner else set():
+            (npc_givers if owner[0] == "n" else obj_givers)[item].add(owner[1])
+            text = option_texts.get((r[ssc_["event_param1"]], r[ssc_["event_param2"]])) \
+                if r[ssc_["event_type"]] == SAI_GOSSIP_SELECT and src == 0 else None
+            if text:
+                gossip_gives.append((item, owner[1], text))
+    for act in script_acts:
+        given = set(act.stores) & need_items
+        given |= {i for s in act.spells for i in made_by.get(s, ())}
+        for eid in script_entries[act.kind].get(act.script, []):
+            for item in given:
+                (npc_givers if act.kind == "n" else obj_givers)[item].add(eid)
     obj_drops = collections.defaultdict(list)
     for lootid, its in object_loot.items():
         for item, chance in its.items():
@@ -737,6 +777,13 @@ def main():
     for container, its in item_loot.items():
         for item, chance in its.items():
             containers[item].append((chance, container))
+    # script givers only for items nothing ordinary gives: as sure sources they'd sort ahead of the usual drops; and
+    # not for one another item's use makes, whose way is that use (the Book of Aquor at the circle, then Aquementas)
+    for item in set(npc_givers) | set(obj_givers):
+        if not (drops.get(item) or obj_drops.get(item) or vendors.get(item) or containers.get(item)
+                or item in made_from):
+            drops[item] = [(100, cid) for cid in sorted(npc_givers.get(item, ()))]
+            obj_drops[item] = [(100, oid) for oid in sorted(obj_givers.get(item, ()))]
 
     def top(sources, kind_set):
         # Chance 0 is a grouped drop with an equal share in its group: keep those
@@ -1010,7 +1057,7 @@ def main():
     # scripts on its map: Majordomo Executus calls Ragnaros). It comes at the summon's written-out spot, else the
     # target position smart_scripts gives, else where the summoner stands; a summoner placed this way places what it
     # summons in turn. An action list (source type 9, numbered owner * 100 + n) is a creature's or an object's.
-    SAI_SUMMON_OBJECT, SAI_CASTS = 50, {11, 85, 86, 134}
+    SAI_SUMMON_OBJECT = 50
     edges = collections.defaultdict(list)
     for r in ss_rows:
         src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
@@ -1400,6 +1447,14 @@ def main():
         for oid in {o[0] for o in step.objects} if step.quest in out_quests and owner_name else set():
             if oid in out_objects:
                 out_gossip[step.quest]["o"].setdefault(oid, [step.text, owner_name])
+    # the option a creature's script hands an objective item over for (Jaina's Autograph)
+    item_quests = collections.defaultdict(list)
+    for qid, rec in out_quests.items():
+        for o in rec[24] or []:
+            item_quests[o[0]].append(qid)
+    for item, cid, text in gossip_gives:
+        for qid in item_quests.get(item, []) if cid in out_npcs else []:
+            out_gossip[qid]["n"].setdefault(cid, text)
     for cid, (step, _) in gossip_summons.items():
         name = creature_tpl[cid][cc["name"]].lower()
         options = options_of[(step.quest, step.script)]

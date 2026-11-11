@@ -57,10 +57,12 @@ local function Ends(q, first, second)
     return list
 end
 
-local function Placed(t)
+-- an item made from the item the quest hands over is placed: the maker is in the bags from the start
+local function Placed(t, q)
     local made = t.made
     return t.point ~= nil or AnySpawned(t.sources)
-        or (made ~= nil and (AnySpawned(made.get) or AnySpawned(made.use) or made.anywhere == true))
+        or (made ~= nil and (AnySpawned(made.get) or AnySpawned(made.use) or made.anywhere == true
+            or made.item == q[Q.SOURCE_ITEM]))
         or t.rewardedBy ~= nil or (t.item ~= nil and ItemPlaced(t.item, 0)) or t.craft ~= nil
 end
 
@@ -84,7 +86,7 @@ for qid, q in pairs(NS.Data.quests) do
         local full = giver and turnIn
         for _, t in ipairs(O.Targets(qid)) do
             C.objectives, row.objectives = C.objectives + 1, row.objectives + 1
-            if Placed(t) then
+            if Placed(t, q) then
                 C.byData = C.byData + 1
             elseif HasArea(q, t.slot) then
                 C.byArea = C.byArea + 1
