@@ -435,6 +435,22 @@ for _, t in ipairs(O.Targets(14023)) do stuffing = stuffing or t end
 check("stuffing by its recipe", stuffing and stuffing.made and stuffing.made.item == 44860 and stuffing.made.anywhere,
     stuffing and stuffing.made and stuffing.made.item)
 
+-- Gathered items: Salve via Skinning's Patch of Tainted Skin comes from skinning; Felblood Fillet's snapper is fished
+-- in Hellfire Peninsula; Libram of Rapidity's Large Brilliant Shard is disenchanted, with Enchanting
+local function TargetNamed(qid, name)
+    for _, t in ipairs(O.Targets(qid)) do
+        if t.name == name then return t end
+    end
+end
+local patch = TargetNamed(4106, "Patch of Tainted Skin")
+check("skinned patch", patch and patch.sources[1] and (patch.sources[1][3] or ""):find("^skin") ~= nil)
+local snapper = TargetNamed(11669, "Monstrous Felblood Snapper")
+check("fished snapper", snapper and snapper.point and snapper.point[1] == 530
+    and snapper.gather == "Fish in Hellfire Peninsula", snapper and snapper.gather)
+local shard = TargetNamed(7483, "Large Brilliant Shard")
+check("disenchanted shard", shard and shard.verb == "Disenchant for"
+    and O.LockNeed({ skills = {} }, shard) == "Needs Enchanting", shard and (O.LockNeed({ skills = {} }, shard)))
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

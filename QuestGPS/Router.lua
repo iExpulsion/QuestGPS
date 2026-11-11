@@ -273,7 +273,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 if phase then
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
-                label = t.craft and ("Craft " .. t.name) or label
+                label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
                 -- the objective is inside: the stop is the door, named for the instance
                 label = instance and ("Enter " .. instance) or label
                 stops[#stops + 1] = {
@@ -282,7 +282,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
                     note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
-                        or RT.StepNote(qid, sources) or BaitNote(sources)
+                        or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
                     inside = instance,
                     wing = wing,

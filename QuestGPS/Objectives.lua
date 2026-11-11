@@ -41,8 +41,25 @@ local function ItemSources(item)
     for _, vendor in ipairs(item and item[ITEM.VENDORS] or {}) do
         sources[#sources + 1] = { "n", vendor, "vendor" }
     end
+    local skins = item and item[ITEM.GATHER] and item[ITEM.GATHER][1] or {}
+    for i = 1, #skins, 2 do
+        sources[#sources + 1] = { "n", skins[i], "skin " .. skins[i + 1] .. "%" }
+    end
     return sources
 end
+
+-- A spot in a zone to fish in, its map's middle: { map, x, y, radius } like an area trigger, and the zone's name
+local function ZonePoint(zone)
+    local found, name
+    for _, a in pairs(NS.Data.maps) do
+        if not found and a[2] == zone then
+            found, name = { a[1], (a[6] + a[7]) / 2, (a[4] + a[5]) / 2, 150 }, a[8] or a[3]
+        end
+    end
+    return found, name
+end
+
+local GATHER_VERB = { [333] = "Disenchant for", [755] = "Prospect for", [773] = "Mill for" }
 
 -- An objective item nothing drops or sells, made by using another item: made = { item, name, get = where that
 -- item comes from, use = the objects it's used at, or nil }
@@ -110,7 +127,8 @@ function O.Targets(qid)
                 local made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
                 -- made by a profession, when nothing that gives it is ever placed (Rugged Armor Kit's droppers never
                 -- spawn): crafted at its spell focus (an anvil), or anywhere when it has none
-                local craft = not made and not AnySpawned(sources) and item and item[ITEM.CRAFT] or nil
+                local placed = AnySpawned(sources)
+                local craft = not made and not placed and item and item[ITEM.CRAFT] or nil
                 if craft then
                     sources = {}
                     local stations = NS.Data.spellFocus and NS.Data.spellFocus[craft[4]]
@@ -118,9 +136,22 @@ function O.Targets(qid)
                         sources[#sources + 1] = { "o", focus }
                     end
                 end
+                -- gathered with nothing placed to loot it from: fished in its zone ("Fish in Stranglethorn Vale"),
+                -- or disenchanted, prospected or milled anywhere with that profession
+                local gather = not made and not craft and not placed and item and item[ITEM.GATHER] or nil
+                local point, gatherNote, verb
+                local fishZone = gather and gather[2] and gather[2][1]
+                if fishZone then
+                    local zoneName
+                    point, zoneName = ZonePoint(fishZone)
+                    gatherNote = point and ("Fish in " .. (zoneName or "Its Zone")) or nil
+                end
+                if gather and not point and (gather[3] or 0) > 0 then
+                    craft, verb = { gather[3], 0, {}, 0 }, GATHER_VERB[gather[3]]
+                end
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
                     name = item and item[ITEM.NAME] or "?", sources = sources, made = made, craft = craft,
-                    rewardedBy = item and item[ITEM.REWARDED_BY] }
+                    verb = verb, point = point, gather = gatherNote, rewardedBy = item and item[ITEM.REWARDED_BY] }
             end
         end
         for _, t in ipairs(q[Q.TRIGGERS] or {}) do

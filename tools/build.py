@@ -798,6 +798,30 @@ def main():
     for container, its in item_loot.items():
         for item, chance in its.items():
             containers[item].append((chance, container))
+    # Items gathered rather than looted: skinned (creature_template.skinloot into skinning_loot_template), fished in
+    # a zone (fishing_loot_template, keyed by the zone or an area in it), or got by disenchanting, prospecting or
+    # milling (their loot tables), each needing its profession: Enchanting, Jewelcrafting, Inscription
+    skin_loot = expand(sqlparse.rows("skinning_loot_template", a.cache), need_items)
+    skinned_by = collections.defaultdict(list)
+    for cid, r in creature_tpl.items():
+        if r[cc["skinloot"]]:
+            skinned_by[r[cc["skinloot"]]].append(cid)
+    skins = collections.defaultdict(list)
+    for lootid, its in skin_loot.items():
+        for item, chance in its.items():
+            skins[item] += [(chance, cid) for cid in skinned_by.get(lootid, [])]
+    fish_zones = collections.defaultdict(set)
+    for area, its in expand(sqlparse.rows("fishing_loot_template", a.cache), need_items).items():
+        for item in its:
+            zone = areas.zone_of_area(area) or area
+            fish_zones[item].add(zone)
+    ENCHANTING, JEWELCRAFTING, INSCRIPTION = 333, 755, 773
+    gather_skill = {}
+    for table, skill in (("disenchant_loot_template", ENCHANTING), ("prospecting_loot_template", JEWELCRAFTING),
+                         ("milling_loot_template", INSCRIPTION)):
+        for _, its in expand(sqlparse.rows(table, a.cache), need_items).items():
+            for item in its:
+                gather_skill.setdefault(item, skill)
     # script givers only for items nothing ordinary gives: as sure sources they'd sort ahead of the usual drops; and
     # not for one another item's use makes, whose way is that use (the Book of Aquor at the circle, then Aquementas)
     for item in set(npc_givers) | set(obj_givers):
@@ -842,8 +866,11 @@ def main():
             spell, skill, rank = craft_of.get(iid, (0, 0, 0))
             focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
             craft = [skill, rank, spell_needs.get(spell) or [], focus] if spell else None
+            skin, _ = top(skins.get(iid, []), need_npcs)
+            gather = [skin, sorted(fish_zones.get(iid, ())), gather_skill.get(iid, 0)] \
+                if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
-                              only_rewarded or None, use_needs(iid), craft]
+                              only_rewarded or None, use_needs(iid), craft, gather]
     report.append("objective items only quests reward: %d" % reward_only)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
     report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (
@@ -1157,6 +1184,15 @@ def main():
                 if kind == "n" and spots and owner_objects and not npc_bait.get(eid):
                     npc_bait[eid] = sorted({object_tpl[o][goc["name"]] for o in owner_objects if o in object_tpl})
     report.append("creatures and objects placed where whatever summons them stands: %d" % chained)
+    # heroic copies of creatures placed only now, as summons (Nazan (1), once Nazan is placed where Vazruden calls him)
+    late_copies = 0
+    for cid, base in base_of.items():
+        if cid in need_npcs and not any(npc_spawns.get(cid, {}).values()) and any(npc_spawns.get(base, {}).values()):
+            late_copies += 1
+            for m, pts in list(npc_spawns.get(base, {}).items()):
+                npc_spawns[cid][m] = list(pts)
+                npc_heights[cid][m] = list(npc_heights.get(base, {}).get(m, []))
+    report.append("heroic copies of summoned creatures placed: %d" % late_copies)
 
     def spawns(by_map):
         return {m: luawrite.pack_points(pts) for m, pts in sorted(by_map.items())}
@@ -1299,7 +1335,7 @@ def main():
     used_skills = {q[18] for q in out_quests.values() if q[18]}
     used_skills |= {c[1] for q in out_quests.values() for grp in q[27] for c in grp if c[0] == 7}
     used_skills |= {way[0] for o in out_objects.values() for way in o[6] or [] if way[0]}
-    used_skills |= {skill for _, skill, _ in craft_of.values()}
+    used_skills |= {skill for _, skill, _ in craft_of.values()} | set(gather_skill.values())
     out_skills = {r[0]: r[3] for r in skills if r[0] in used_skills}
     faction_fmt = "i" + "x" * 22 + "s" + "x" * 33
     factions = dbc.load(os.path.join(a.dbc, "Faction.dbc"), faction_fmt)
