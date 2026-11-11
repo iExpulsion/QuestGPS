@@ -239,3 +239,20 @@ check("dead: just the turn-in", GravePlan() == "turnin" and RT.IsDone(use, st), 
 function UnitIsDeadOrGhost() return nil end
 ITEM_COUNTS[ELIXIR] = nil
 st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}
+
+-- Aquementas (4005): the Silver Totem has no source in the data; the server's code hands it over once the Book of
+-- Aquor, from the Eridan's Supplies the quest gives, summons Aquementas at the circle in Tanaris (the book's spell
+-- focus). With the book in the bags, the route uses it there.
+local AQUEMENTAS, BOOK = 4005, 11169
+local totem = O.Targets(AQUEMENTAS)[1]
+check("totem from the book", totem.made and totem.made.item == BOOK and totem.made.use ~= nil)
+st.log, st.objectives, st.readAt = { [AQUEMENTAS] = S.INCOMPLETE }, { [AQUEMENTAS] = {
+    { text = "Silver Totem of Aquementas: 0/1", type = "item", done = false } } }, 960
+ITEM_COUNTS[BOOK] = 1
+local circle
+for _, s in ipairs(RT.Build(st, NS.Spawns.MapArea(162), 162, -7500, -3500, {}, AQUEMENTAS)) do
+    circle = s.kind == "objective" and s or circle
+end
+check("use the book at the circle", circle and circle.label == "Use Book of Aquor", circle and circle.label)
+ITEM_COUNTS[BOOK] = nil
+st.log = { [VIDERE] = S.INCOMPLETE }

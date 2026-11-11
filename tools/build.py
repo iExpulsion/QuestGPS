@@ -355,6 +355,28 @@ def main():
                 for made in creates.get(spell, set()) & objective_items:
                     if made != maker and made not in made_from:
                         made_from[made] = (maker, spell_focus[spell])
+    # Objective items the server's code hands over once something is used at a place (the Silver Totem of Aquementas:
+    # Aquementas gives it after the Book of Aquor summons him at the circle in Tanaris): an item the quest gives, or
+    # its starting item holds, whose on-use spell needs a spell focus is used there. Only for items nothing makes;
+    # in game, only while nothing else is known to give the item either.
+    used_at_place = []
+    # an item already known to make another objective (Fragments of the Past's Empty Water Vial) isn't also how the
+    # others are got
+    makers = {maker for maker, _ in made_from.values()}
+    item_contents = collections.defaultdict(set)
+    for r in sqlparse.rows("item_loot_template", a.cache):
+        item_contents[r[0]].add(r[1])
+    for qid, rec in sorted(out_quests.items()):
+        given = {rec[28]} | item_contents.get(rec[28], set()) if rec[28] else set()
+        for o in rec[24]:
+            for maker in sorted(given - {o[0]} - makers):
+                r = items_all.get(maker)
+                for k in range(1, 6):
+                    spell = r and r[ic["spellid_%d" % k]]
+                    if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE and focus_of.get(spell) \
+                            and o[0] not in made_from:
+                        made_from[o[0]] = (maker, focus_of[spell])
+                        used_at_place.append((qid, o[0], maker))
     need_items.update(maker for maker, _ in made_from.values())
     # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling): the objective
     # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
@@ -489,6 +511,13 @@ def main():
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
                               only_rewarded or None]
     report.append("objective items only quests reward: %d" % reward_only)
+    sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
+    report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (
+        len(used_at_place), len(sourceless)))
+    if os.environ.get("QGPS_LIST_USED_AT_PLACE"):
+        for qid, item, maker in sourceless:
+            print("used at place", qid, out_quests[qid][0], "|", items_all[item][ic["name"]], "<-",
+                  items_all[maker][ic["name"]])
     report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
 
     # Spawns
