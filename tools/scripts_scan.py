@@ -159,6 +159,56 @@ def gossips(option_text, folder=None):
     return out
 
 
+def text_emotes(folder=None):
+    """{emote id: chat command} from SharedDefines.h's TEXT_EMOTE_ names (22: "chicken"), the ids smart_scripts'
+    receive-emote events and the C++ compare against."""
+    folder = folder or scripts_dir()
+    path = os.path.join(folder, "..", "shared", "SharedDefines.h") if folder else ""
+    text = open(path, encoding="utf8", errors="replace").read() if os.path.isfile(path) else ""
+    return {int(n): name.lower() for name, n in re.findall(r"\bTEXT_EMOTE_(\w+)\s*=\s*(\d+)", text)}
+
+
+TEXT_EMOTE = re.compile(r"\bTEXT_EMOTE_(\w+)")
+GOSSIP_ON = re.compile(r"SetNpcFlag\(\s*UNIT_NPC_FLAG_GOSSIP")
+# One emote a creature's script answers while a quest is in progress: quest, ScriptName, emote command, talk (it
+# then offers its gossip), credits (it credits the quest itself), where ("file:line").
+Emote = collections.namedtuple("Emote", "quest script emote talk credits where")
+
+
+def emotes(folder=None):
+    """Emotes creature scripts react to for a quest in progress, as Emotes: a ReceiveEmote handler with an emote
+    compared in, or under, a GetQuestStatus(...) == QUEST_STATUS_INCOMPLETE test ("Plucky" Johnson turns back into
+    a gnome for a /beckon)."""
+    folder = folder or scripts_dir()
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        if "ReceiveEmote" in text and "TEXT_EMOTE_" in text:
+            consts = constants(text)
+            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            lines = text.split("\n")
+            starts = [0]
+            for line in lines:
+                starts.append(starts[-1] + len(line) + 1)
+            value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+            handler = None
+            for i, line in enumerate(lines):
+                handler = i if "ReceiveEmote(" in line else handler
+                gate = handler is not None and i - handler < 40 and GOSSIP_GATE.search(line)
+                at = [o for o in owners if o[0] < starts[i] and o[1] == "Creature"][-1:] if gate else []
+                if at:
+                    last, body = gate_block(lines, i)
+                    covered = lines[i:last + 1] + [b for _, b in body]
+                    quest = value(gate.group(1))
+                    found = [e.lower() for c in covered for e in TEXT_EMOTE.findall(c)]
+                    talk = any(GOSSIP_ON.search(c) for c in covered)
+                    credits = any(value(q) == quest for c in covered for q in QUEST_CREDIT.findall(c))
+                    for emote in dict.fromkeys(found) if quest else []:
+                        out.append(Emote(quest, at[0][2], emote, talk, credits,
+                                         "%s:%d" % (os.path.relpath(path, folder), i + 1)))
+    return out
+
+
 if __name__ == "__main__":
     found = summons()
     for f in found:

@@ -138,8 +138,6 @@ function RT.AreaTarget(q, targets, slot, map, x, y)
     return label, place
 end
 
--- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
--- Lar'korwi), from the first of its sources that has one
 -- The gossip option to choose at a target for this quest, which it offers only while the quest is in progress
 -- (NS.Data.gossipNotes): 'Choose "Can you tell me about this shard?"', cut short when long; nil when there's none
 RT.GOSSIP_NOTE_LENGTH = 60
@@ -158,6 +156,26 @@ function RT.GossipNote(qid, sources)
     return text and ((who and ("Talk to " .. who .. ', Choose "') or 'Choose "') .. text .. '"') or nil
 end
 
+-- What to do at a target for this quest: the emote it answers (NS.Data.emoteNotes), then its gossip option.
+-- '/beckon at "Plucky" Johnson, Then Talk to Them' when he talks after the emote and has no option text to give
+function RT.StepNote(qid, sources)
+    local byNpc = NS.Data.emoteNotes and NS.Data.emoteNotes[qid]
+    local emote, at
+    for _, s in ipairs(byNpc and sources or NONE) do
+        if not emote and s[1] == "n" and byNpc[s[2]] then
+            emote, at = byNpc[s[2]], NS.Data.npcs[s[2]]
+        end
+    end
+    local gossip = RT.GossipNote(qid, sources)
+    local said = emote and ("/" .. emote[1] .. " at " .. (at and at[NPC.NAME] or "Them"))
+    if said and (gossip or emote[2] == 1) then
+        said = said .. ", Then " .. (gossip or "Talk to Them")
+    end
+    return said or gossip
+end
+
+-- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
+-- Lar'korwi), from the first of its sources that has one
 local function BaitNote(sources)
     local note
     for _, s in ipairs(sources) do
@@ -259,7 +277,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
                     note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
-                        or RT.GossipNote(qid, sources) or BaitNote(sources),
+                        or RT.StepNote(qid, sources) or BaitNote(sources),
                     inside = instance,
                     wing = wing,
                 }

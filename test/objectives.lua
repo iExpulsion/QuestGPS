@@ -378,6 +378,16 @@ local descendant = SourcedAt(O.Targets(11885), "n", 23165)
 check("karrog needs scrolls", descendant and O.LockNeed(chestChar, descendant) == "Needs 10 Time-Lost Scroll",
     descendant and O.LockNeed(chestChar, descendant))
 
+-- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then talks; Innkeeper
+-- Firebrew's candy comes from the database's script for a /chicken; Shattered Salute's /salute credits the quest
+check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } }) == '/beckon at "Plucky" Johnson, Then Talk to Them',
+    NS.Router.StepNote(1950, { { "n", 6626 } }))
+check("innkeeper chicken", NS.Router.StepNote(8353, { { "n", 5111 } }) == "/chicken at Innkeeper Firebrew",
+    NS.Router.StepNote(8353, { { "n", 5111 } }))
+check("salute at shenthul", SourcedAt(O.Targets(2460), "n", 3401) ~= nil
+    and NS.Router.StepNote(2460, { { "n", 3401 } }) == "/salute at Shenthul", NS.Router.StepNote(2460, { { "n", 3401 } }))
+check("emote then option", NS.Router.StepNote(12573, { { "n", 28315 } }) == NS.Router.GossipNote(12573, { { "n", 28315 } }))
+
 -- A Suitable Disguise's tabard is in the Clean Laundry Shandy Glossgleam's script sets out: it's placed in Dalaran,
 -- and each faction's quest names its own option
 check("laundry placed", NS.Data.objects[201384][NS.OBJ.SPAWNS] and NS.Data.objects[201384][NS.OBJ.SPAWNS][571] ~= nil)

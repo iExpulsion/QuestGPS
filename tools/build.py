@@ -276,6 +276,45 @@ def main():
             target = [eid if step.kind == "n" else -eid, 0]
             if target not in scripted_for[step.quest]:
                 scripted_for[step.quest].append(target)
+    # Emotes a quest has players make at a creature, {[quest] = {[creature] = {command, talk}}}: smart_scripts'
+    # receive-emote event whose row, the rows linked from it or an action list it calls gives kill credit or
+    # completes the quest (the Hallow's End innkeepers' /chicken), and creature scripts' ReceiveEmote handlers
+    # (tools/scripts_scan.py: "Plucky" Johnson's /beckon, after which he talks). One that credits the quest makes the
+    # creature where its event is done.
+    SAI_RECEIVE_EMOTE, SAI_CALL_LIST, SAI_KILL_CREDIT = 22, 80, 33
+    emote_names = scripts_scan.text_emotes() if scripts_scan.scripts_dir() else {}
+    ss_key = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]): r for r in ss_rows}
+    action_lists = collections.defaultdict(list)
+    for r in ss_rows:
+        if r[ssc_["source_type"]] == 9:
+            action_lists[r[ssc_["entryorguid"]]].append(r)
+    quests_needing = collections.defaultdict(set)
+    for qid, r in quests.items():
+        for i in range(1, 5):
+            if (r[qc["RequiredNpcOrGo%d" % i]] or 0) > 0:
+                quests_needing[r[qc["RequiredNpcOrGo%d" % i]]].add(qid)
+    emote_steps = collections.defaultdict(dict)
+    for r in ss_rows:
+        entry, name = r[ssc_["entryorguid"]], emote_names.get(r[ssc_["event_param1"]])
+        if r[ssc_["event_type"]] == SAI_RECEIVE_EMOTE and r[ssc_["source_type"]] == 0 and entry > 0 and name:
+            chain = [r]
+            while chain[-1][ssc_["link"]] and (0, entry, chain[-1][ssc_["link"]]) in ss_key and len(chain) < 10:
+                chain.append(ss_key[(0, entry, chain[-1][ssc_["link"]])])
+            acts = chain + [x for c in chain if c[ssc_["action_type"]] == SAI_CALL_LIST
+                            for x in action_lists.get(c[ssc_["action_param1"]], [])]
+            for x in acts:
+                action, param = x[ssc_["action_type"]], x[ssc_["action_param1"]]
+                for qid in quests_needing.get(param, set()) if action == SAI_KILL_CREDIT else \
+                        {param} & set(quests) if action in SMART_COMPLETE else set():
+                    emote_steps[qid][entry] = [name, 0]
+                    target = [entry, 0]
+                    if action in SMART_COMPLETE and target not in scripted_for[qid]:
+                        scripted_for[qid].append(target)
+    for e in scripts_scan.emotes() if scripts_scan.scripts_dir() else []:
+        for eid in script_entries["n"].get(e.script, []) if e.quest in quests else []:
+            emote_steps[e.quest][eid] = [e.emote, 1 if e.talk else 0]
+            if e.credits and [eid, 0] not in scripted_for[e.quest]:
+                scripted_for[e.quest].append([eid, 0])
 
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
@@ -1174,6 +1213,12 @@ def main():
         if text and cid in out_npcs and step.quest in out_quests:
             out_gossip[step.quest]["n"].setdefault(cid, text)
     report.append("quests with a gossip option to choose: %d" % len(out_gossip))
+    out_emotes = {}
+    for qid, by_npc in emote_steps.items():
+        kept = {cid: v for cid, v in by_npc.items() if cid in out_npcs}
+        if kept and qid in out_quests:
+            out_emotes[qid] = kept
+    report.append("quests with an emote to make: %d" % len(out_emotes))
 
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
@@ -1185,7 +1230,7 @@ def main():
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
-                                "gossipNotes": dict(out_gossip)})
+                                "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")
