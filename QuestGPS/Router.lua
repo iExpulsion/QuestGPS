@@ -150,6 +150,10 @@ local function BaitNote(sources)
     return note
 end
 
+-- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
+-- that quest's turn-in waits on and whether any are in this zone
+local HelperStops
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -157,13 +161,26 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local counts = {}
     for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
     for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
-    local covered, unplaced, unplacedOther, slots = {}, {}, false, {}
+    local covered, unplaced, unplacedOther, slots, helperSlots = {}, {}, false, {}, {}
     for i, t in ipairs(targets) do
         if t.slot then
             slots[t.slot] = true
         end
         local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
-        if not (line and line.done) and not RT.Held(state, qid, t) then
+        local open = not (line and line.done) and not RT.Held(state, qid, t)
+        local helper = open and NS.Objectives.Helper(state, t)
+        if helper then
+            local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after)
+            for _, k in ipairs(helperKeys) do
+                keys[#keys + 1] = k
+            end
+            if t.slot then
+                covered[t.slot] = placed or nil
+                unplaced[t.slot] = not placed or nil
+                -- its objective area is where the item is used, not got: no stop there
+                helperSlots[t.slot] = true
+            end
+        elseif open then
             local pts = {}
             if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
                 pts[1], pts[2] = t.point[2], t.point[3]
@@ -219,7 +236,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     -- the quest's objectives (The Sacred Flame's 10) only counts while an objective without a number is unplaced.
     for _, poi in ipairs(q[Q.POI] or {}) do
         local slot = poi[1]
-        if slot >= 0 and not covered[slot] and (slots[slot] or unplacedOther) and poi[2] == area[1]
+        if slot >= 0 and not covered[slot] and not helperSlots[slot] and (slots[slot] or unplacedOther)
+            and poi[2] == area[1]
             and poi[3] == mapKey - 1 then
             local x, y = Centroid(poi[5])
             if InZone(area, x, y) then
@@ -368,6 +386,34 @@ local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
     return first, turnIn
 end
 
+-- A quest done for an item another quest needs: in the log, or handed in straight away (auto-complete, such as
+-- Gregan's Videre Elixir for an Evoroot), its objectives then its turn-in, each zone its own part; just the turn-in
+-- once complete; not yet taken, its pickup first. Its turn-in key, or else its other keys, are what the other
+-- quest's turn-in waits on.
+HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
+    local keys, placed, turnIn = {}, false, nil
+    local status = state.log[rq]
+    local handIn = band(NS.Data.quests[rq][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
+    if status == STATUS.COMPLETE then
+        turnIn = TurnInStop(stops, rq, area, state.events, { px, py }, after)
+    elseif status or handIn then
+        local objectives, allPlaced = ObjectiveStops(stops, rq, state, area, mapKey, px, py, after)
+        for _, k in ipairs(objectives) do keys[#keys + 1] = k end
+        placed = #objectives > 0
+        turnIn = allPlaced and TurnInStop(stops, rq, area, state.events, Center(stops, objectives, { px, py }),
+            #objectives > 0 and objectives or after) or nil
+    else
+        local first
+        first, turnIn = AddNewQuest(stops, rq, state, area, mapKey, px, py, after)
+        keys[#keys + 1] = first
+        placed = first ~= nil
+    end
+    if turnIn then
+        keys = { turnIn }
+    end
+    return keys, placed or turnIn ~= nil
+end
+
 local function Repeatable(q)
     return band(q[Q.FLAGS] or 0, QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE) ~= 0
 end
@@ -460,7 +506,15 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             end
         end
     end
-    return stops
+    -- a quest done for another's item can also be in the log or on offer itself: its stops once
+    local seen, unique = {}, {}
+    for _, s in ipairs(stops) do
+        if not seen[s.key] then
+            seen[s.key] = true
+            unique[#unique + 1] = s
+        end
+    end
+    return unique
 end
 
 -- Counts of items a server keeps for the character outside the bags and counts toward quests (module hook)

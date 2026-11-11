@@ -163,3 +163,38 @@ check("egg to use", NS.Tracker.SourceItem(st, POACHED) == EGG)
 -- An egg is used anywhere, so holding one still leads to the mounds for more, never to the hatchling's turn-in
 check("eggs in bags still lead to mounds", Has(O.Sources(feed), "o", EGG_MOUND))
 ITEM_COUNTS[EGG] = nil
+
+-- An item one quest of its own gives: The Videre Elixir (3909) needs the elixir that Gregan Brewspewer's quest of the
+-- same name (4041) rewards: a repeatable hand-in, an Evoroot for the elixir. Without the Evoroot, Feralas's route gets
+-- it from the Evoroot plants, then hands it in to Gregan (no stop on 3909's objective area); with it in the bags,
+-- just the hand-in. 3909's turn-in stays in Winterspring.
+local VIDERE, HELPER, GREGAN, FERALAS = 3909, 4041, 7775, 357
+local feralasKey
+for id, a in pairs(NS.Data.maps) do
+    if a[2] == FERALAS then feralasKey = id + 1 end
+end
+local feralas = NS.Spawns.MapArea(feralasKey)
+local gx, gy = NS.Spawns.Unpack(NS.Data.npcs[GREGAN][NS.NPC.SPAWNS][1])[1], NS.Spawns.Unpack(NS.Data.npcs[GREGAN][NS.NPC.SPAWNS][1])[2]
+st.level, st.rewarded = 52, { [3908] = true }
+st.log = { [VIDERE] = S.INCOMPLETE }
+st.objectives = { [VIDERE] = { { text = "Videre Elixir: 0/1", type = "item", done = false } } }
+check("helper quest", O.Helper(st, O.Targets(VIDERE)[1]) == HELPER)
+local function Plan()
+    local out = {}
+    for _, s in ipairs(RT.Build(st, feralas, feralasKey, gx + 50, gy, {}, VIDERE)) do
+        out[#out + 1] = s.kind .. ":" .. s.qid
+    end
+    return table.concat(out, " ")
+end
+check("evoroot then gregan", Plan() == "objective:" .. HELPER .. " turnin:" .. HELPER, Plan())
+st.readAt = 900
+local evo = NS.Tracker.Points(st, VIDERE, 1)
+local evoroot = NS.Spawns.Unpack(NS.Data.objects[164798][NS.OBJ.SPAWNS][1])
+check("leads to the evoroot", #evo >= 2 and evo[1] == evoroot[1] and evo[2] == evoroot[2])
+-- With the Evoroot: hand it in to Gregan
+ITEM_COUNTS[11242], st.readAt = 1, 901
+check("hand in to gregan", Plan() == "turnin:" .. HELPER, Plan())
+local near = NS.Tracker.Points(st, VIDERE, 1)
+check("points at gregan", #near >= 2 and NS.Route.Distance(near[1], near[2], gx, gy) < 5)
+ITEM_COUNTS[11242] = nil
+st.log, st.rewarded = { [VIDERE] = S.INCOMPLETE }, {}

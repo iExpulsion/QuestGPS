@@ -107,7 +107,37 @@ local function ObjectivePoints(state, qid, q, map)
         local rewarded, other = 0, 0
         for i, t in ipairs(targets) do
             local line = NS.Objectives.Line(state, qid, targets, i)
-            if not (line and line.done) then
+            -- an item one quest of its own gives (NS.Objectives.Helper) leads to that quest: its points while it's
+            -- in the log, its givers before
+            local helper = not (line and line.done) and NS.Objectives.Helper(state, t)
+            if helper then
+                other = other + 1
+                if state.log[helper] then
+                    for _, v in ipairs(T.Points(state, helper, map)) do
+                        out[#out + 1] = v
+                    end
+                else
+                    -- one handed in straight away (Gregan's elixir for an Evoroot) leads to the items it takes
+                    -- first, then to its giver
+                    local hq = NS.Data.quests[helper]
+                    local handIn = bit.band(hq[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0
+                    local needed = false
+                    for _, ht in ipairs(handIn and NS.Objectives.Targets(helper) or {}) do
+                        if not (ht.item and NS.Router.HeldCount(ht.item) >= (ht.count or 1)) then
+                            needed = true
+                            for _, s in ipairs(NS.Objectives.Sources(ht)) do
+                                AddSpawns(out, s[1], s[2], map, state.events)
+                            end
+                        end
+                    end
+                    for _, npc in ipairs(not needed and hq[Q.START_NPCS] or {}) do
+                        AddSpawns(out, "n", npc, map, state.events)
+                    end
+                    for _, obj in ipairs(not needed and hq[Q.START_OBJECTS] or {}) do
+                        AddSpawns(out, "o", obj, map, state.events)
+                    end
+                end
+            elseif not (line and line.done) then
                 rewarded, other = rewarded + (t.rewardedBy and 1 or 0), other + (t.rewardedBy and 0 or 1)
                 if t.point and t.point[1] == map then
                     out[#out + 1] = t.point[2]

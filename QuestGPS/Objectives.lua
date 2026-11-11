@@ -158,6 +158,21 @@ function O.RewardQuests(state, t)
     return list
 end
 
+-- The one quest that gives such an item, to be done for it (The Videre Elixir's elixir: Gregan Brewspewer hands it
+-- over for an Evoroot, a repeatable hand-in): not a daily, weekly or monthly, not done already unless it repeats, and
+-- in the log or open to take. Nil for items several quests or periodic ones reward (Venomhide Baby Teeth from four
+-- dailies), which stay where they come from.
+local PERIODIC = NS.QF.DAILY + NS.QF.WEEKLY + NS.QF.MONTHLY
+function O.Helper(state, t)
+    local list = t.rewardedBy and O.RewardQuests(state, t) or NONE
+    local id = #list == 1 and list[1] or nil
+    local flags = id and NS.Data.quests[id][Q.FLAGS] or 0
+    local again = bit.band(flags, NS.QF.REPEATABLE) ~= 0
+    local ok = id and bit.band(flags, PERIODIC) == 0 and (again or not state.rewarded[id])
+        and (state.log[id] ~= nil or NS.Availability.CanTake(state, id))
+    return ok and id or nil
+end
+
 -- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
 function O.FromText(state, t)
     local list = O.RewardQuests(state, t)
