@@ -774,11 +774,17 @@ function RT.Stop()
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 
-function RT.Skip()
-    local s = RT.Next()
-    if s then
+-- Skips the next stop of `plan` (a focused quest's), or of the route
+function RT.Skip(plan)
+    plan = plan or RT
+    local s = RT.NextOf(plan)
+    if s and plan == RT then
         RT.skipped[s.key] = true
         RT.Update(true)
+    elseif s then
+        plan.skipped[s.key] = true
+        RT.Replan(plan, true)
+        NS.Fire("QGPS_ROUTE_CHANGED")
     end
 end
 

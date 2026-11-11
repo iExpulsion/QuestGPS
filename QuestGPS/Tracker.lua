@@ -189,18 +189,33 @@ function T.AreaOnly(state, qid, map)
     return T.Points(state, qid, map).areaOnly == true
 end
 
--- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there
-function T.Distance(state, qid, map, px, py)
+-- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there. With
+-- the player's zone `pzone`, a point in another zone is as far as the way there through the passes between zones
+-- (NS.Passes), as the arrow leads.
+function T.Distance(state, qid, map, px, py, pzone)
     local pts = T.Points(state, qid, map)
-    local best
+    local best, bi
     for i = 1, #pts, 2 do
         local dx, dy = pts[i] - px, pts[i + 1] - py
         local d = dx * dx + dy * dy
         if not best or d < best then
-            best = d
+            best, bi = d, i
         end
     end
-    return best and sqrt(best)
+    local yards = best and sqrt(best)
+    if yards and pzone and NS.Passes.Applies(map) then
+        -- each point's zone, from its spawn's terrain zone or guessed from the zone maps, kept with the points
+        local known = pts.zones and pts.zones[bi]
+        if not known then
+            pts.guessed = pts.guessed or {}
+            known = pts.guessed[bi] or NS.Spawns.GuessZone(map, pts[bi], pts[bi + 1])
+            pts.guessed[bi] = known
+        end
+        local way = known ~= 0 and known ~= pzone
+            and NS.Passes.Way(map, px, py, pzone, pts[bi], pts[bi + 1], known) or nil
+        yards = way or yards
+    end
+    return yards
 end
 
 local function TurnInName(q)

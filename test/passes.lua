@@ -60,6 +60,17 @@ opts.rideYards = PS.Way(1, fx, fy, FELWOOD, dx, dy, WINTERSPRING)
 check("timed by the passes", (TR.Plan(1, fx, fy, 1, dx, dy, opts) or {}).kind == "teleport")
 table.remove(TR.teleportHooks)
 
+-- The tracker's distance to a quest in another zone follows the passes too, as the arrow does; in the same zone,
+-- or without the player's zone, it's the straight line
+local realPoints = NS.Tracker.Points
+NS.Tracker.Points = function() return { dx, dy, zones = { [1] = WINTERSPRING } } end
+local straight = math.sqrt((fx - dx) ^ 2 + (fy - dy) ^ 2)
+check("tracker distance by passes", math.abs(NS.Tracker.Distance(NS.Player.state, 1, 1, fx, fy, FELWOOD) - yards) < 1,
+    NS.Tracker.Distance(NS.Player.state, 1, 1, fx, fy, FELWOOD))
+check("tracker distance same zone", math.abs(NS.Tracker.Distance(NS.Player.state, 1, 1, fx, fy, WINTERSPRING)
+    - straight) < 1 and math.abs(NS.Tracker.Distance(NS.Player.state, 1, 1, fx, fy) - straight) < 1)
+NS.Tracker.Points = realPoints
+
 -- Searching again makes no garbage
 collectgarbage("collect")
 collectgarbage("stop")

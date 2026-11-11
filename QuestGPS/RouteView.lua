@@ -130,7 +130,8 @@ function RV.Target(state, x, y, map, playerKey)
         s, left = RT.NextOf(plan)
     end
     local t
-    if not s and NS.Tracker.focus then
+    -- a focused quest whose stops were all skipped is done, as a route is
+    if not s and NS.Tracker.focus and not (plan and next(plan.skipped)) then
         t = FocusTarget(state, x, y, map)
     elseif plan then
         if s then
@@ -428,8 +429,12 @@ NS.On("PLAYER_LOGIN", function()
                 NS.Travel.Queue(stop.wing)
             end
         end,
+        -- a focused quest's stops are skipped as a route's are; once done, or with no stop to skip, focus ends
         onMenu = function()
-            if NS.Tracker.focus then
+            local skippable = target and target.stop and not target.done
+            if NS.Tracker.focus and skippable then
+                RT.Skip(RV.ShownPlan())
+            elseif NS.Tracker.focus then
                 NS.Tracker.SetFocus(nil)
             elseif RT.active and target and not target.done then
                 RT.Skip()
@@ -447,8 +452,8 @@ NS.On("PLAYER_LOGIN", function()
             elseif target and target.stop and target.stop.wing then
                 tip:AddLine("Click: Queue for " .. target.stop.wing[2], unpack(hint))
             end
-            tip:AddLine((RT.active and not NS.Tracker.focus) and "Right-Click: Skip This Stop"
-                or "Right-Click: Stop Pointing Here", unpack(hint))
+            local skippable = target and target.stop and not target.done
+            tip:AddLine(skippable and "Right-Click: Skip This Stop" or "Right-Click: Stop Pointing Here", unpack(hint))
             if not NS.db.tracker.locked then
                 tip:AddLine("Drag: Move", unpack(hint))
             end

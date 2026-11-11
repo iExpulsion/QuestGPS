@@ -59,10 +59,11 @@ local function Options()
     local s = Settings()
     local state = NS.Player.state
     local distances = {}
-    local x, y, map = NS.Position.Player()
+    local x, y, map, key = NS.Position.Player()
+    local here = key and NS.Spawns.MapArea(key)
     if x then
         for qid in pairs(state.entries) do
-            distances[qid] = T.Distance(state, qid, map, x, y)
+            distances[qid] = T.Distance(state, qid, map, x, y, here and here[2] or nil)
         end
     end
     local route
