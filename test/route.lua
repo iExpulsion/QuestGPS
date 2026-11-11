@@ -513,3 +513,16 @@ end
 check("craft at an anvil", craftStop and craftStop.label == "Craft Patterned Bronze Bracers"
     and craftStop.note == "With Blacksmithing", craftStop and (craftStop.label .. " / " .. tostring(craftStop.note)))
 ITEM_COUNTS[2841], ITEM_COUNTS[3478] = nil, nil
+
+-- A turn-in at a creature no one spawns that an item summons: Children's Week is turned in to the Human Orphan,
+-- whom the whistle the quest hands over calls, so with the whistle held the turn-in is where the player stands
+local childSt = Crafter(1468, "", {})
+childSt.log[1468], childSt.objectives[1468] = S.COMPLETE, {}
+ITEM_COUNTS[18598] = 1
+local orphanStop
+for _, s in ipairs(RT.Build(childSt, elwynn, KEY, wx, wy, {})) do
+    orphanStop = orphanStop or (s.kind == "turnin" and s.qid == 1468 and s)
+end
+check("turn in by the whistle", orphanStop and orphanStop.note == "Use Human Orphan Whistle"
+    and orphanStop.x == wx and orphanStop.y == wy, orphanStop and orphanStop.note)
+ITEM_COUNTS[18598] = nil

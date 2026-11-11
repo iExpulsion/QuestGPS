@@ -340,6 +340,39 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     return keys, allPlaced
 end
 
+-- The first of these creatures that no one spawns and an item summons (an orphan, by its whistle): it and the item
+local function SummonedBy(npcs)
+    for _, npc in ipairs(npcs or NONE) do
+        local rec = NS.Data.npcs[npc]
+        local items = rec and rec[NPC.SUMMONED_BY]
+        if items then
+            return npc, items[1]
+        end
+    end
+    return nil, nil
+end
+
+-- A giver or turn-in an item summons is wherever the character uses the item: with the item held, a stop at `x, y`
+-- that says to use it; without it, getting the item first (a key stop) when this zone has it. The stop's key
+-- (prefix p or t), or nil when the item comes from nowhere here.
+local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y, after)
+    local npc, item = SummonedBy(npcs)
+    local key
+    if item then
+        local fetch = RT.HeldCount(item) < 1
+            and RT.KeyStop(stops, qid, prefix, NS.Objectives.ItemTarget(item, 1) or { sources = NONE },
+                { events = events }, area, x, y, after)
+        if fetch or RT.HeldCount(item) > 0 then
+            key = prefix .. qid
+            local rec = NS.Data.items[item]
+            stops[#stops + 1] = { key = key, kind = prefix == "t" and "turnin" or "pickup", qid = qid, x = x, y = y,
+                radius = 40, stay = 0, after = fetch and { fetch } or after, label = label,
+                place = NS.Data.npcs[npc][NPC.NAME], note = "Use " .. (rec and rec[NS.ITEM.NAME] or "the Item") }
+        end
+    end
+    return key
+end
+
 local function TurnInStop(stops, qid, area, events, near, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
@@ -357,6 +390,9 @@ local function TurnInStop(stops, qid, area, events, near, after)
         key = "t" .. qid
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
             label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+    else
+        key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],
+            after)
     end
     return key
 end
@@ -410,6 +446,7 @@ local function PickupStop(stops, qid, area, events, px, py, after)
             label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
     else
         key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+            or SummonedStop(stops, qid, q[Q.START_NPCS], "p", "Pick Up " .. q[Q.NAME], area, events, px, py, after)
     end
     return key
 end

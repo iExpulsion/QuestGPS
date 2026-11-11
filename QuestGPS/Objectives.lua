@@ -233,6 +233,11 @@ local function KeyTarget(item, count)
     return t or nil
 end
 
+-- An item to get as a target of its own (an orphan's whistle before its turn-in), nil when nothing gives it
+function O.ItemTarget(item, count)
+    return KeyTarget(item, count)
+end
+
 -- What a list of {item, count} needs the character lacks: what to say ("Needs 5 Intact Elemental Bracer", "Needs
 -- Blacksmith Hammer"), and the first missing one to get, as a target of its own when the data knows where it comes
 -- from. Nil when nothing's missing.

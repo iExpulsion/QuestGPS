@@ -621,6 +621,25 @@ def main():
         if act.needs and cid not in out_script_needs["n"]:
             out_script_needs["n"][cid] = [list(n) for n in act.needs]
             need_items.update(n[0] for n in act.needs)
+    # Creatures with no spawn that using an item summons, by its on-use spell or a spell that one triggers (an
+    # orphan's whistle, a Venomhide Hatchling): a giver or turn-in among them is wherever the item is used. The items
+    # come into the data with their sources.
+    triggers = collections.defaultdict(set)
+    for target, casters in triggered_by.items():
+        for s in casters:
+            triggers[s].add(target)
+    summoned_by = collections.defaultdict(list)
+    for iid, r in items_all.items():
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                for s in {spell} | triggers.get(spell, set()):
+                    for cid in spell_summoned.get(s, ()):
+                        if cid in need_npcs and cid not in spawned_ids and iid not in summoned_by[cid]:
+                            summoned_by[cid].append(iid)
+    for items in summoned_by.values():
+        need_items.update(items)
+    report.append("creatures an item summons, with no spawn: %d" % len(summoned_by))
 
     # Objective items a profession makes (Strong Troll's Blood Elixir, Alchemy): a spell creating the item that a
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
@@ -1178,7 +1197,7 @@ def main():
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
                              spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
                              spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
-                             npc_note.get(cid)]
+                             npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects, keyed = {}, 0

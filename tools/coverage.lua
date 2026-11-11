@@ -50,6 +50,18 @@ local function HasArea(q, slot)
     return false
 end
 
+-- a giver or turn-in no one spawns that an item summons is placed when that item can be got, or the quest gives it
+local function Summonable(q, npcs)
+    local found = false
+    for _, npc in ipairs(npcs or {}) do
+        local rec = NS.Data.npcs[npc]
+        for _, item in ipairs(rec and rec[NPC.SUMMONED_BY] or {}) do
+            found = found or item == q[Q.SOURCE_ITEM] or ItemPlaced(item, 0)
+        end
+    end
+    return found
+end
+
 local function Ends(q, first, second)
     local list = {}
     for _, n in ipairs(q[first] or {}) do list[#list + 1] = { "n", n } end
@@ -79,8 +91,8 @@ for qid, q in pairs(NS.Data.quests) do
         for _, item in ipairs(q[Q.START_ITEMS] or {}) do
             giver = giver or ItemPlaced(item, 0)
         end
-        giver = giver or not hasGiver
-        local turnIn = AnySpawned(Ends(q, Q.END_NPCS, Q.END_OBJECTS))
+        giver = giver or not hasGiver or Summonable(q, q[Q.START_NPCS])
+        local turnIn = AnySpawned(Ends(q, Q.END_NPCS, Q.END_OBJECTS)) or Summonable(q, q[Q.END_NPCS])
         C.giverMissing = C.giverMissing + (giver and 0 or 1)
         C.turnInMissing = C.turnInMissing + (turnIn and 0 or 1)
         local full = giver and turnIn
