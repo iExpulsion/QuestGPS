@@ -167,6 +167,21 @@ local lines = {}
 function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
 NS.MapPins.FillGiver({ AddLine = function(_, t) lines[#lines + 1] = t end }, vermin)
 check("pin names the item", table.concat(lines, "\n"):find("Drops Test Claw, which starts it", 1, true) ~= nil)
+-- The droppers are shown by camp: far fewer pins than Kobold Vermin spawns, each named for its creature, none
+-- within most of a camp of another
+local spawns, camps, apart = #M.Positions("n", 6, elwynn, ELWYNN_KEY, {}) / 2, 0, true
+for _, p in ipairs(itemPins) do
+    if p.giverId == 6 then
+        camps = camps + 1
+        apart = apart and p.names[1] == "Kobold Vermin"
+        for _, q in ipairs(itemPins) do
+            if q ~= p and q.giverId == 6 then
+                apart = apart and (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 >= (M.CAMP * 0.8) ^ 2
+            end
+        end
+    end
+end
+check("droppers by camp", camps >= 1 and camps < spawns and apart, camps .. " of " .. spawns)
 NS.db.markers.mapFromItem = false
 M.ClearCache()
 check("quests from items off", FindPin(M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map"), 6)

@@ -180,7 +180,69 @@ local function HasBounds(area)
     return area and area[4] ~= area[5] and area[6] ~= area[7]
 end
 
+-- Creatures and objects that are only on the map for dropping a quest-starting item come in packs (Winterspring's
+-- Moontouched Owlbeasts), so they're shown by camp like objective markers: spawns within M.CAMP of a camp's middle
+-- join it, and camps closer than most of that become one. Real givers and turn-ins keep a pin per spawn.
+M.CAMP = 0.025
+
+-- The quests a giver entry is on the map only to drop items for, as a key ("qid,qid"), or nil when it's a giver or
+-- turn-in for any of them
+local function DropOnlyKey(entry)
+    local ids = {}
+    for qid in pairs(entry.quests) do
+        if not (entry.items and entry.items[qid]) then
+            return nil
+        end
+        ids[#ids + 1] = qid
+    end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+
+local function AddToCamp(camps, key, entry, x, y)
+    local group = camps[key] or {}
+    camps[key] = group
+    local best, bestD
+    for _, camp in ipairs(group) do
+        local dx, dy = camp.sx / camp.count - x, camp.sy / camp.count - y
+        local d = dx * dx + dy * dy
+        if d < M.CAMP * M.CAMP and (not bestD or d < bestD) then
+            best, bestD = camp, d
+        end
+    end
+    if not best then
+        best = { sx = 0, sy = 0, count = 0, names = {}, entry = entry }
+        group[#group + 1] = best
+    end
+    best.sx, best.sy, best.count = best.sx + x, best.sy + y, best.count + 1
+    best.names[M.GiverName({ giverKind = entry.gkind, giverId = entry.gid })] = true
+end
+
+local function MergeCamps(group)
+    local out = {}
+    for _, camp in ipairs(group) do
+        local into
+        for _, kept in ipairs(out) do
+            local dx = kept.sx / kept.count - camp.sx / camp.count
+            local dy = kept.sy / kept.count - camp.sy / camp.count
+            if not into and dx * dx + dy * dy < (M.CAMP * 0.8) ^ 2 then
+                into = kept
+            end
+        end
+        if into then
+            into.sx, into.sy, into.count = into.sx + camp.sx, into.sy + camp.sy, into.count + camp.count
+            for name in pairs(camp.names) do
+                into.names[name] = true
+            end
+        else
+            out[#out + 1] = camp
+        end
+    end
+    return out
+end
+
 -- Pins for one zone map (an NS.Data.maps record, keyed mapKey): { {x, y, kind, giverKind, giverId, quests = {id = kind}} }
+-- (a camp of droppers also has names and count)
 -- events: the game events running now, for givers that only spawn during one; where: "map" or "mini", whose
 -- marker settings pick the quests (M.Wanted)
 function M.Collect(classified, area, mapKey, events, where)
@@ -242,12 +304,32 @@ function M.Collect(classified, area, mapKey, events, where)
                 end
             end
         end
+        local camps = {}
         for _, entry in pairs(byGiver) do
             local pos = Positions(entry.gkind, entry.gid, area, mapKey, events)
+            local campKey = DropOnlyKey(entry)
             for i = 1, #pos, 2 do
+                if campKey then
+                    AddToCamp(camps, campKey, entry, pos[i], pos[i + 1])
+                else
+                    pins[#pins + 1] = {
+                        x = pos[i], y = pos[i + 1], kind = entry.kind,
+                        giverKind = entry.gkind, giverId = entry.gid, quests = entry.quests, items = entry.items,
+                    }
+                end
+            end
+        end
+        for _, group in pairs(camps) do
+            for _, camp in ipairs(MergeCamps(group)) do
+                local names = {}
+                for name in pairs(camp.names) do
+                    names[#names + 1] = name
+                end
+                table.sort(names)
                 pins[#pins + 1] = {
-                    x = pos[i], y = pos[i + 1], kind = entry.kind,
-                    giverKind = entry.gkind, giverId = entry.gid, quests = entry.quests, items = entry.items,
+                    x = camp.sx / camp.count, y = camp.sy / camp.count, kind = camp.entry.kind,
+                    giverKind = camp.entry.gkind, giverId = camp.entry.gid, quests = camp.entry.quests,
+                    items = camp.entry.items, names = names, count = camp.count,
                 }
             end
         end
@@ -255,7 +337,14 @@ function M.Collect(classified, area, mapKey, events, where)
     return pins
 end
 
+-- The name a pin's tooltip opens with; a camp of droppers lists each kind of creature or object in it
 function M.GiverName(pin)
-    local rec = (pin.giverKind == "n" and NS.Data.npcs or NS.Data.objects)[pin.giverId]
-    return rec and rec[1] or "?"
+    local name
+    if pin.names then
+        name = table.concat(pin.names, ", ")
+    else
+        local rec = (pin.giverKind == "n" and NS.Data.npcs or NS.Data.objects)[pin.giverId]
+        name = rec and rec[1] or "?"
+    end
+    return name
 end
