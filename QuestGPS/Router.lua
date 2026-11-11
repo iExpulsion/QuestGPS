@@ -486,7 +486,11 @@ end
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
-    if stop.kind == "travel" then
+    if stop.kind == "travel" and stop.toZone then
+        local _, _, _, key = NS.Position.Player()
+        local area = key and NS.Spawns.MapArea(key)
+        done = area ~= nil and area[2] == stop.toZone
+    elseif stop.kind == "travel" then
         done = UnitOnTaxi("player") == 1
     elseif stop.kind == "pickup" then
         done = status ~= nil or state.rewarded[stop.qid] == true
@@ -545,13 +549,23 @@ end
 -- The way to (tx, ty on continent tmap) when riding isn't quickest: a "travel" stop, with where it lands (landX,
 -- landY, landMap). A flight's stop is at the flight master and done once in the air; a teleport's is cast where
 -- the player stands, by clicking the arrow (stop.cast). Nil in flight. `across`: the target is in another zone,
--- the one with map key `zoneKey`.
-function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey)
+-- the one with map key `zoneKey`; the player is in the one with `playerKey`. Riding there goes through the passes
+-- between zones (NS.Passes): when riding is quickest, the first pass on the way is the stop ("To Winterspring",
+-- "Through Timbermaw Hold"), done once the player is in the zone past it.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey)
     local TR = NS.Travel
     local area = zoneKey and NS.Spawns.MapArea(zoneKey)
-    local plan = UnitOnTaxi("player") ~= 1 and TR.Plan(map, x, y, tmap, tx, ty, {
+    local zone = area and area[2] or nil
+    local here = playerKey and NS.Spawns.MapArea(playerKey)
+    local pzone = here and here[2] or nil
+    local flying = UnitOnTaxi("player") == 1
+    local yards, pass
+    if not flying and across and map == tmap and NS.Passes.Applies(map) then
+        yards, pass = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+    end
+    local plan = not flying and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
-        known = NS.charDB.taxi, across = across, zone = area and area[2] or nil }) or nil
+        known = NS.charDB.taxi, across = across, zone = zone, rideYards = yards }) or nil
     local stop
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
@@ -562,6 +576,11 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey)
         local t = plan.teleport
         stop = { key = t.key, kind = "travel", qid = RT.quest, x = x, y = y, radius = math.huge, label = t.label,
             hint = t.hint, cast = t.cast, landX = t.x, landY = t.y, landMap = t.map }
+    elseif pass then
+        local p = NS.Data.passes[map][pass]
+        local label, place, toZone = NS.Passes.Label(map, pass, pzone)
+        stop = { key = "pass" .. map .. ":" .. pass, kind = "travel", qid = RT.quest, x = p[3], y = p[4], radius = 30,
+            label = label, place = place, toZone = toZone, landX = p[3], landY = p[4], landMap = map }
     end
     return stop and not RT.skipped[stop.key] and stop or nil
 end
@@ -580,7 +599,8 @@ function RT.Update(force)
         end
         mapKey = mapKey or RT.zoneKey or playerKey
         local area = mapKey and NS.Spawns.MapArea(mapKey)
-        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey)
+        local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey,
+            playerKey)
         -- the stops are ordered from where the trip lands
         local ox, oy, omap = x, y, map
         if travel then
@@ -599,7 +619,8 @@ function RT.Update(force)
                 local route = RT.Order(todo, ox, oy)
                 -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
                 travel = travel or (not RT.quest and route[1]
-                    and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y))
+                    and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y, mapKey ~= playerKey, mapKey,
+                        playerKey))
                 if travel then
                     table.insert(route, 1, travel)
                 end

@@ -143,10 +143,12 @@ check("done in the air", RT.IsDone(first, st))
 RT.Update(false)
 check("dropped in the air", RT.route[1] and RT.route[1].kind ~= "travel")
 function UnitOnTaxi() return nil end
--- With Use Flight Paths off, the route rides
+-- With Use Flight Paths off, the route rides, through the passes between zones (Dun Morogh's first)
 NS.db.route.flights = false
 RT.Update(true)
-check("option off", RT.route[1] and RT.route[1].kind ~= "travel")
+local ride = RT.route[1]
+check("option off", ride and (ride.kind ~= "travel" or ride.toZone ~= nil) and not (ride.label or ""):find("^Fly"),
+    ride and ride.label)
 NS.db.route.flights = true
 -- Skipping the flight rides instead
 RT.Update(true)

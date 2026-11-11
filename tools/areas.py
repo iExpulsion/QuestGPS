@@ -156,6 +156,15 @@ def zone_of_area(area):
     return _zone(area)
 
 
+def area_at(mid, x, y):
+    """The AreaTable area of the terrain chunk under (x, y) on continent `mid` (a subzone), 0 when it has none."""
+    _load()
+    tiles = _grids.get(mid)
+    gx, gy = int((32 - y / TILE) * 16), int((32 - x / TILE) * 16)
+    tile = tiles and tiles.get((gx // 16, gy // 16))
+    return struct.unpack_from("<H", tile, ((gy % 16) * 16 + gx % 16) * 2)[0] if tile else 0
+
+
 def zone_at(mid, x, y):
     _load()
     tiles = _grids.get(mid)

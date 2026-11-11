@@ -1,0 +1,306 @@
+r"""Zone passes: where the ground leads from one zone into the next, from AzerothCore's navmesh (mmaps).
+
+Routes into another zone go through these instead of straight over the walls between zones (Felwood to Winterspring
+goes through Timbermaw Hold, not over the mountains). For each continent:
+
+1. Every walkable navmesh polygon (ground or water) gets the terrain zone under its middle (areas.zone_at); ground
+   with no zone takes its nearest neighbor's.
+2. Polygons are joined inside and across tiles, except by steps steeper than players climb. Each zone's small
+   pieces that aren't its main ground (the rim above a crater, a road wandering over the border) join the zone
+   whose main ground they touch.
+3. Each link between two zones' main ground is a crossing (not open water on both sides). A zone pair's crossings
+   are grouped (PASS_GAP yards); a group is one pass, or for a long open border, points every PASS_SPACING yards
+   along it.
+
+Tile files are <mmaps>/MMMxxyy.mmtile: a 56-byte MmapTileHeader, then a Detour tile (version 7). Detour works in
+Recast coordinates, (y, z, x) of WoW's.
+
+    py -I -X utf8 tools/passes.py [map] [zoneA zoneB]     prints a continent's passes, or one zone pair's
+"""
+import array, collections, glob, json, math, os, re, struct, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import areas, dbc, paths
+
+MMAP_HEADER = 56
+EXT_LINK = 0x8000
+# Detour area types: 1 ground, 8 water; magma and slime are left out
+WALKABLE = {1, 8}
+# A step between two neighboring polygons climbing steeper than this (between their middles) isn't walked: the
+# navmesh is built for creatures, which manage 60 degrees (mmaps-config.yaml), over mountains players can't climb.
+# Judged per step rather than per polygon: simplified polygons look steeper than the ground they stand for, which
+# cut cave floors such as Timbermaw Hold's into pieces.
+STEEP_DEG = 50.0
+# A zone's main ground: its pieces (joined inside the zone) with at least this share of its biggest piece, or this
+# many polygons; ledges, mesa tops and the rim above a crater's cliffs aren't
+MAIN_SHARE, MAIN_SIZE = 0.2, 5000
+# Crossings this close together are one pass; a pass this long is sampled every PASS_SPACING yards
+PASS_GAP, PASS_SPACING = 150.0, 400.0
+# Crossings a pass needs: a narrow road can cross a border in a link or two (Un'Goro's road into Silithus), and
+# both ends being on their zones' main ground already keeps stray polygons out
+MIN_CROSSINGS = 1
+# Points kept per zone pair, biggest passes first
+MAX_PER_PAIR = 8
+
+
+class Continent:
+    """A continent's walkable polygons: their middles (WoW x, y, height), zones, and the links between them."""
+
+    def __init__(self, mmaps, mid):
+        self.mid = mid
+        self.x, self.y, self.z, self.zone, self.water = [], [], [], [], []
+        self.links = []          # (a, b, portal middle x, y)
+        self.zone_cache = {}
+        ext = collections.defaultdict(list)
+        for f in sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid))):
+            self._tile(open(f, "rb").read(), ext)
+        self._link_tiles(ext)
+        steep = math.tan(math.radians(STEEP_DEG))
+        x, y, z = self.x, self.y, self.z
+        self.links = [link for link in self.links
+                      if abs(z[link[0]] - z[link[1]]) <= steep * math.hypot(x[link[0]] - x[link[1]], y[link[0]] - y[link[1]])]
+        self._fill_zoneless()
+
+    def _fill_zoneless(self):
+        """Ground whose terrain has no zone (canyon floors, the Un'Goro road into Silithus) takes the zone of the
+        nearest ground that has one, walking along the links, so it neither cuts a zone apart nor hides a border."""
+        n = len(self.x)
+        degree = array.array("i", bytes(4 * (n + 1)))
+        for a, b, _, _ in self.links:
+            degree[a + 1] += 1
+            degree[b + 1] += 1
+        for i in range(n):
+            degree[i + 1] += degree[i]
+        start = degree
+        fill = array.array("i", start[:n])
+        nbr = array.array("i", bytes(4 * start[n]))
+        for a, b, _, _ in self.links:
+            nbr[fill[a]], nbr[fill[b]] = b, a
+            fill[a] += 1
+            fill[b] += 1
+        zone = self.zone
+        frontier = [i for i in range(n) if zone[i] and any(zone[j] == 0 for j in nbr[start[i]:start[i + 1]])]
+        while frontier:
+            nxt = []
+            for i in frontier:
+                for j in nbr[start[i]:start[i + 1]]:
+                    if zone[j] == 0:
+                        zone[j] = zone[i]
+                        nxt.append(j)
+            frontier = nxt
+
+    def _zone(self, x, y):
+        key = (int(x // 33), int(y // 33))
+        zone = self.zone_cache.get(key)
+        if zone is None:
+            zone = areas.zone_at(self.mid, x, y)
+            self.zone_cache[key] = zone
+        return zone
+
+    def _tile(self, b, ext):
+        off = MMAP_HEADER
+        h = struct.unpack_from("<15i", b, off)
+        magic, version, tx, ty, _layer, _uid, npoly, nvert = h[:8]
+        if magic == 0x444E4156 and version == 7:
+            off += 100
+            verts = struct.unpack_from("<%df" % (nvert * 3), b, off)
+            off += (nvert * 12 + 3) & ~3
+            raw = list(struct.iter_unpack("<I6H6HHBB", b[off:off + npoly * 32]))
+            index = [None] * npoly
+            for i, r in enumerate(raw):
+                vc, at = r[14], r[15]
+                vs = [verts[v * 3:v * 3 + 3] for v in r[1:1 + vc]]
+                if at >> 6 == 0 and (at & 0x3F) in WALKABLE and vc >= 3:
+                    cx = sum(v[2] for v in vs) / vc
+                    cy = sum(v[0] for v in vs) / vc
+                    index[i] = len(self.x)
+                    self.x.append(cx)
+                    self.y.append(cy)
+                    self.z.append(sum(v[1] for v in vs) / vc)
+                    self.water.append(at & 0x3F == 8)
+                    self.zone.append(self._zone(cx, cy))
+            for i, r in enumerate(raw):
+                pi = index[i]
+                if pi is not None:
+                    vc = r[14]
+                    vs = [verts[v * 3:v * 3 + 3] for v in r[1:1 + vc]]
+                    for e in range(vc):
+                        nei = r[7 + e]
+                        a, c = vs[e], vs[(e + 1) % vc]
+                        if nei & EXT_LINK:
+                            ext[(tx, ty, nei & 0xFF)].append((pi, a, c))
+                        elif nei and index[nei - 1] is not None and index[nei - 1] > pi:
+                            self.links.append((pi, index[nei - 1], (a[2] + c[2]) / 2, (a[0] + c[0]) / 2))
+
+    def _link_tiles(self, ext):
+        # a tile's border edges on side s meet the neighbor's on side (s + 4) & 7
+        step = {0: (1, 0), 1: (1, 1), 2: (0, 1), 3: (-1, 1), 4: (-1, 0), 5: (-1, -1), 6: (0, -1), 7: (1, -1)}
+        for (tx, ty, side), edges in ext.items():
+            if side in (0, 2, 1, 7):
+                ox, oy = step[side]
+                other = ext.get((tx + ox, ty + oy, (side + 4) & 7), ())
+                axis = 2 if side in (0, 4) else 0
+                for pi, a, c in edges:
+                    lo, hi = sorted((a[axis], c[axis]))
+                    for pj, a2, c2 in other:
+                        lo2, hi2 = sorted((a2[axis], c2[axis]))
+                        if min(hi, hi2) - max(lo, lo2) > 0.01 and abs((a[1] + c[1]) - (a2[1] + c2[1])) < 4.0:
+                            self.links.append((pi, pj, (a[2] + c[2]) / 2, (a[0] + c[0]) / 2))
+
+    def pieces(self, same_zone=False):
+        """Each polygon's piece of connected ground (union-find over the links), and each piece's size. With
+        `same_zone`, only links inside one zone count: a zone's own pieces, such as Un'Goro's crater floor apart from
+        the strip of rim above its cliffs."""
+        parent = list(range(len(self.x)))
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        zone = self.zone
+        for a, b, _, _ in self.links:
+            if not same_zone or zone[a] == zone[b]:
+                ra, rb = find(a), find(b)
+                if ra != rb:
+                    parent[ra] = rb
+        roots = [find(i) for i in range(len(parent))]
+        return roots, collections.Counter(roots)
+
+    def absorb_enclaves(self, rounds=12):
+        """A zone's small pieces of ground that aren't its main ground (the strip of Un'Goro rim above the crater's
+        cliffs, the stretches of the Silithus road that wander over the border) join the zone whose main ground they
+        border most, so crossings stay where one zone's main ground meets the next's. Only main ground pulls: two
+        enclaves bordering each other would otherwise swap zones every round. Pieces that touch none (islands,
+        mesa tops) keep theirs."""
+        for _ in range(rounds):
+            main = self.main_ground()
+            roots, _ = self.pieces(True)
+            touch = collections.defaultdict(collections.Counter)
+            for a, b, _, _ in self.links:
+                za, zb = self.zone[a], self.zone[b]
+                if za != zb:
+                    if not main[a] and main[b]:
+                        touch[roots[a]][zb] += 1
+                    if not main[b] and main[a]:
+                        touch[roots[b]][za] += 1
+            new = {root: counts.most_common(1)[0][0] for root, counts in touch.items()}
+            if not new:
+                break
+            for i, r in enumerate(roots):
+                if r in new:
+                    self.zone[i] = new[r]
+
+    def main_ground(self):
+        """Per polygon, whether it's on its zone's main ground: a piece of the zone (its own links only) holding at
+        least MAIN_SHARE of the zone's biggest piece, or MAIN_SIZE polygons."""
+        roots, size = self.pieces(True)
+        biggest = collections.Counter()
+        for root, n in size.items():
+            z = self.zone[root]
+            biggest[z] = max(biggest[z], n)
+        return [size[r] >= min(MAIN_SIZE, biggest[self.zone[r]] * MAIN_SHARE) for r in roots]
+
+
+def _groups(points, gap):
+    """Single-linkage groups of (x, y) points: those within `gap` of each other, through a grid of gap-sized cells."""
+    cells = collections.defaultdict(list)
+    for i, (x, y) in enumerate(points):
+        cells[(int(x // gap), int(y // gap))].append(i)
+    seen, out = set(), []
+    for start in range(len(points)):
+        if start not in seen:
+            seen.add(start)
+            todo, group = [start], []
+            while todo:
+                i = todo.pop()
+                group.append(i)
+                x, y = points[i]
+                cx, cy = int(x // gap), int(y // gap)
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        for j in cells.get((cx + dx, cy + dy), ()):
+                            if j not in seen and math.dist(points[j], (x, y)) <= gap:
+                                seen.add(j)
+                                todo.append(j)
+            out.append([points[i] for i in group])
+    return out
+
+
+def _sample(group):
+    """A pass's points: the crossing nearest the group's middle, then the farthest crossing from those kept while
+    it's more than PASS_SPACING from all of them (a long open border gets points along it)."""
+    mx, my = sum(p[0] for p in group) / len(group), sum(p[1] for p in group) / len(group)
+    kept = [min(group, key=lambda p: (p[0] - mx) ** 2 + (p[1] - my) ** 2)]
+    while True:
+        far = max(group, key=lambda p: min(math.dist(p, k) for k in kept))
+        if min(math.dist(far, k) for k in kept) <= PASS_SPACING:
+            break
+        kept.append(far)
+    return kept
+
+
+def passes(mmaps, mid, report=None, cache=None):
+    """[(zoneA, zoneB, x, y, area)] for continent `mid`, zoneA < zoneB; `area` is the subzone at the point. With
+    `cache` (a folder), kept there until this file, the terrain zones or the continent's tiles change."""
+    files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
+    stamp = [os.path.getmtime(__file__), os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0,
+             len(files), max((os.path.getmtime(f) for f in files), default=0)]
+    path = cache and os.path.join(cache, "passes_%03d.json" % mid)
+    kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else None
+    if kept and kept["stamp"] == stamp:
+        out, note = [tuple(p) for p in kept["passes"]], kept["note"]
+    else:
+        c = Continent(mmaps, mid)
+        c.absorb_enclaves()
+        out = passes_of(c, c.main_ground())
+        note = "%d polygons, %d links" % (len(c.x), len(c.links))
+        if path:
+            os.makedirs(cache, exist_ok=True)
+            json.dump({"stamp": stamp, "passes": out, "note": note}, open(path, "w", encoding="utf8"))
+    if report is not None:
+        report.append("zone passes on map %d: %d points between %d zone pairs (%s)" % (
+            mid, len(out), len({(p[0], p[1]) for p in out}), note))
+    return out
+
+
+def passes_of(c, main):
+    """The passes of a loaded continent, given which polygons are on their zone's main ground."""
+    mid = c.mid
+    # Seas are subzones of the zones on their coasts (Durotar's The Great Sea), so they go by name
+    seas = {r[0] for r in dbc.load(os.path.join(areas.DBC_DIR, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)
+            if re.search(r"\b(Sea|Seas|Ocean)\b", r[1])}
+
+    def at_sea(x, y, swim):
+        area = areas.area_at(mid, x, y)
+        return area in seas or (area == 0 and swim)
+    crossings = collections.defaultdict(list)
+    for a, b, x, y in c.links:
+        za, zb = c.zone[a], c.zone[b]
+        # The sea is no way to travel (Teldrassil to Desolace across the Veiled Sea, Wetlands to Hillsbrad along
+        # the coast, over the seabed the navmesh counts as ground): no crossing on a sea's terrain, or in water
+        # where the terrain has no area; a river such as the Southfury is its zone's own
+        swim = c.water[a] or c.water[b]
+        if za != zb and za and zb and main[a] and main[b] and not (c.water[a] and c.water[b]) \
+                and not at_sea(x, y, swim):
+            crossings[(min(za, zb), max(za, zb))].append((x, y))
+    out = []
+    for (za, zb), pts in sorted(crossings.items()):
+        groups = sorted((g for g in _groups(pts, PASS_GAP) if len(g) >= MIN_CROSSINGS), key=len, reverse=True)
+        kept = []
+        for g in groups:
+            kept += _sample(g)
+        for x, y in kept[:MAX_PER_PAIR]:
+            out.append((za, zb, round(x), round(y), areas.area_at(mid, x, y)))
+    return out
+
+
+if __name__ == "__main__":
+    paths.need("AC_MMAPS")
+    mid = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    pair = tuple(sorted(int(z) for z in sys.argv[2:4])) if len(sys.argv) > 3 else None
+    rep = []
+    for p in passes(paths.AC_MMAPS, mid, rep):
+        if pair is None or (p[0], p[1]) == pair:
+            print(p)
+    print("\n".join(rep))

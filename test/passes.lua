@@ -1,0 +1,75 @@
+-- Zone passes: the way between two zones goes through the passes the build found in the navmesh (Felwood to
+-- Winterspring through Timbermaw Hold), the arrow's travel stop is the first one, done once in the zone past it,
+-- the travel planner times riding by the passes' way, and the search makes no garbage
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local PS, RT, TR = NS.Passes, NS.Router, NS.Travel
+local FELWOOD, WINTERSPRING, MOONGLADE, ASHENVALE = 361, 618, 493, 331
+local function KeyOf(zone)
+    for id, area in pairs(NS.Data.maps) do
+        if area[2] == zone then return id + 1 end
+    end
+end
+
+-- A made-up set of passes on Kalimdor, so the test doesn't hang on the generated data: Timbermaw Hold joins
+-- Felwood, Winterspring and Moonglade; Ashenvale meets Felwood in the south
+local realPasses = NS.Data.passes
+NS.Data.passes = { [1] = {
+    { FELWOOD, WINTERSPRING, 6997, -2203, "Timbermaw Hold" },
+    { FELWOOD, MOONGLADE, 7094, -2119, "Moonglade" },
+    { ASHENVALE, FELWOOD, 3564, -1558, "Nightsong Woods" },
+} }
+PS.Reset()
+
+-- From southern Felwood to Donova Snowden in Winterspring: through Timbermaw Hold, longer than the straight line
+local fx, fy, dx, dy = 6200, -1900, 6720, -2400
+local yards, first = PS.Way(1, fx, fy, FELWOOD, dx, dy, WINTERSPRING)
+check("way through timbermaw", first == 1 and yards > math.sqrt((fx - dx) ^ 2 + (fy - dy) ^ 2), yards)
+check("label", select(2, PS.Label(1, first, FELWOOD)) == "Through Timbermaw Hold"
+    and PS.Label(1, first, FELWOOD) == "To Winterspring")
+-- From Ashenvale it takes two passes; the first on the way is Ashenvale's
+local _, fromAshenvale = PS.Way(1, 2500, -1500, ASHENVALE, dx, dy, WINTERSPRING)
+check("two passes", fromAshenvale == 3)
+-- A pass named for one of its zones names no place of its own
+check("no place of its own", PS.Label(1, 2, FELWOOD) == "To Moonglade" and select(2, PS.Label(1, 2, FELWOOD)) == nil)
+-- One zone, or zones no pass joins, has no way
+check("same zone", PS.Way(1, fx, fy, FELWOOD, dx, dy, FELWOOD) == nil)
+check("no pass", PS.Way(1, fx, fy, FELWOOD, -7000, -3000, 440) == nil)
+
+-- The arrow's way to Winterspring from Felwood is that pass, by riding; done once the player is in Winterspring
+function UnitOnTaxi() return nil end
+NS.db.route.flights = false
+local felwoodKey, wintersKey = KeyOf(FELWOOD), KeyOf(WINTERSPRING)
+local stop = RT.TravelStop(NS.Player.state, 1, fx, fy, 1, dx, dy, true, wintersKey, felwoodKey)
+check("pass stop", stop and stop.label == "To Winterspring" and stop.place == "Through Timbermaw Hold"
+    and stop.x == 6997 and stop.toZone == WINTERSPRING, stop and stop.label)
+local realPlayer = NS.Position.Player
+NS.Position.Player = function() return fx, fy, 1, felwoodKey end
+check("pass not done in felwood", not RT.IsDone(stop, NS.Player.state))
+NS.Position.Player = function() return 6800, -2250, 1, wintersKey end
+check("pass done in winterspring", RT.IsDone(stop, NS.Player.state))
+NS.Position.Player = realPlayer
+
+-- Riding is timed by the passes' way: a warp landing at the pass beats riding around through it, though it saves
+-- little over the straight line
+TR.AddTeleports(function()
+    return { { key = "warpT", label = "Warp", seconds = 5, map = 1, x = 6990, y = -2210, cast = function() end } }
+end)
+local opts = { speed = TR.RideSpeed(80), across = true, zone = WINTERSPRING, known = {} }
+opts.rideYards = PS.Way(1, fx, fy, FELWOOD, dx, dy, WINTERSPRING)
+check("timed by the passes", (TR.Plan(1, fx, fy, 1, dx, dy, opts) or {}).kind == "teleport")
+table.remove(TR.teleportHooks)
+
+-- Searching again makes no garbage
+collectgarbage("collect")
+collectgarbage("stop")
+local before = collectgarbage("count")
+for _ = 1, 2000 do
+    PS.Way(1, fx, fy, FELWOOD, dx, dy, WINTERSPRING)
+end
+local made = collectgarbage("count") - before
+collectgarbage("restart")
+check("search makes none", made < 1, ("%.2f KB"):format(made))
+
+NS.Data.passes = realPasses
+PS.Reset()

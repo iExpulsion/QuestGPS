@@ -1,0 +1,123 @@
+local _, NS = ...
+
+-- Ways on foot between zones, through the passes the data build found in the navmesh (tools/passes.py): Felwood to
+-- Winterspring goes through Timbermaw Hold, not over the mountains between them. NS.Data.passes[map] lists each
+-- pass point as { zoneA, zoneB, x, y, name }.
+
+local PS = {}
+NS.Passes = PS
+
+local sqrt = math.sqrt
+
+-- Per continent, built at first use: its points, which points border each zone, and the search's tables, reused
+local graphs = {}
+local function Graph(map)
+    local g = graphs[map]
+    if g == nil then
+        local list = NS.Data.passes and NS.Data.passes[map]
+        g = false
+        if list and #list > 0 then
+            g = { list = list, byZone = {}, dist = {}, prev = {}, done = {} }
+            for i, p in ipairs(list) do
+                for k = 1, 2 do
+                    local zone = g.byZone[p[k]] or {}
+                    zone[#zone + 1] = i
+                    g.byZone[p[k]] = zone
+                end
+            end
+        end
+        graphs[map] = g
+    end
+    return g or nil
+end
+
+local zoneNames
+local function ZoneName(zone)
+    if not zoneNames then
+        zoneNames = {}
+        for _, area in pairs(NS.Data.maps) do
+            if area[2] ~= 0 and not zoneNames[area[2]] then
+                zoneNames[area[2]] = area[8]
+            end
+        end
+    end
+    return zoneNames[zone]
+end
+
+-- Passes count where the character goes on foot: everywhere in Kalimdor and the Eastern Kingdoms (no flying there in
+-- 3.3.5), elsewhere only where they can't fly
+function PS.Applies(map)
+    return map == 0 or map == 1 or not (IsFlyableArea and IsFlyableArea())
+end
+
+local function Dist(ax, ay, bx, by)
+    local dx, dy = ax - bx, ay - by
+    return sqrt(dx * dx + dy * dy)
+end
+
+-- The way from (px, py) in zone `pzone` to (tx, ty) in zone `tzone` on continent `map`, over the pass points: its
+-- length in yards and the first pass on it (an index into NS.Data.passes[map]), or nil when the two are in one zone
+-- or no passes join them. A shortest-path search between pass points, a pair joined when they border a zone in
+-- common, walked in a straight line through it.
+function PS.Way(map, px, py, pzone, tx, ty, tzone)
+    local g = pzone ~= tzone and pzone and tzone and Graph(map)
+    local bestYards, bestFirst
+    if g and g.byZone[pzone] and g.byZone[tzone] then
+        local list, dist, prev, done = g.list, g.dist, g.prev, g.done
+        for i = 1, #list do
+            dist[i], prev[i], done[i] = math.huge, 0, false
+        end
+        for _, i in ipairs(g.byZone[pzone]) do
+            dist[i] = Dist(px, py, list[i][3], list[i][4])
+        end
+        local u = 0
+        while u do
+            u = nil
+            local best = math.huge
+            for i = 1, #list do
+                if not done[i] and dist[i] < best then
+                    u, best = i, dist[i]
+                end
+            end
+            if u then
+                done[u] = true
+                local p = list[u]
+                if (p[1] == tzone or p[2] == tzone) then
+                    local total = best + Dist(p[3], p[4], tx, ty)
+                    if not bestYards or total < bestYards then
+                        bestYards, bestFirst = total, u
+                    end
+                end
+                for k = 1, 2 do
+                    for _, v in ipairs(g.byZone[p[k]]) do
+                        if not done[v] then
+                            local alt = best + Dist(p[3], p[4], list[v][3], list[v][4])
+                            if alt < dist[v] then
+                                dist[v], prev[v] = alt, u
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        while bestFirst and prev[bestFirst] ~= 0 do
+            bestFirst = prev[bestFirst]
+        end
+    end
+    return bestYards, bestFirst
+end
+
+-- What the arrow says for a pass, coming from zone `fromZone`: "To Winterspring", and "Through Timbermaw Hold"
+-- under it where the pass has a place of its own (nil where it's named for either zone); and the zone it leads into
+function PS.Label(map, index, fromZone)
+    local p = NS.Data.passes[map][index]
+    local toZone = p[1] == fromZone and p[2] or p[1]
+    local toName = ZoneName(toZone) or "the Next Zone"
+    local own = p[5] ~= "" and p[5] ~= toName and p[5] ~= ZoneName(fromZone)
+    return "To " .. toName, own and ("Through " .. p[5]) or nil, toZone
+end
+
+-- For tests: forget the graphs built so far
+function PS.Reset()
+    graphs, zoneNames = {}, nil
+end

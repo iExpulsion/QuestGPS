@@ -764,6 +764,18 @@ def main():
                 out_caves[r[0]] = [r[1], zones[parent][1], r[3], round(r[4], 1), round(r[5], 1), round(r[6], 1),
                                    round(r[7], 1), wdm_names.get(r[2], r[3]), parent]
     report.append("cave maps (WDM): %d" % len(out_caves))
+    # Zone passes from the server's navmesh (tools/passes.py): where the ground leads from one zone into the next,
+    # each { zoneA, zoneB, x, y, the subzone's name }
+    out_passes = {}
+    if paths.AC_MMAPS:
+        import passes as zone_passes
+        for mid in (0, 1, 530, 571):
+            out_passes[mid] = [[za, zb, x, y, zone_names.get(area, "")]
+                               for za, zb, x, y, area in zone_passes.passes(paths.AC_MMAPS, mid, report, a.cache)
+                               if (mid, za, zb) not in overrides.PASS_BLOCKED]
+        report.append("zone passes blocked by hand: %d zone pairs" % len(overrides.PASS_BLOCKED))
+    else:
+        report.append("zone passes: none, AC_MMAPS isn't set (tools/paths.py)")
     # WorldMapContinent: where each continent map sits on the world map (offset in tiles, scale), keyed by the
     # continent's WorldMapArea; only those drawn on Azeroth's world map (Outland has its own)
     continent_area = {r[1]: r[0] for r in wma if r[2] == 0}
@@ -862,7 +874,7 @@ def main():
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
-                                "caves": out_caves, "creditItems": out_credit_items})
+                                "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

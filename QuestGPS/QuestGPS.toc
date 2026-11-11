@@ -34,6 +34,7 @@ Sounds.lua
 Automation.lua
 Nameplates.lua
 Travel.lua
+Passes.lua
 Router.lua
 RouteView.lua
 ZoneQuests.lua

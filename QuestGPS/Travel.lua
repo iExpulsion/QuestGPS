@@ -197,18 +197,23 @@ end
 -- teleport counts the quicker of riding and flying on from where it lands (a warp set by a flight master, then a
 -- flight); the flight itself is planned after landing. With opts.across (the target is in another zone) riding
 -- straight there is reckoned at TR.RIDE_ACROSS, and so is riding on from a teleport landing outside the target's
--- zone (opts.zone, an AreaTable ID), or a warp to where the player already stands would look quicker.
+-- zone (opts.zone, an AreaTable ID), or a warp to where the player already stands would look quicker. Where the
+-- passes between zones join the two (NS.Passes), riding goes their way instead: opts.rideYards from the player,
+-- worked out here from a landing.
 -- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
 function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local ride = TR.RIDE_DETOUR / opts.speed
     local direct = (opts.across and TR.RIDE_ACROSS or TR.RIDE_DETOUR) / opts.speed
-    local best = map == tmap and R.Distance(px, py, tx, ty) * direct or math.huge
+    local best = map == tmap and (opts.rideYards and opts.rideYards * ride or R.Distance(px, py, tx, ty) * direct)
+        or math.huge
     local plan = map == tmap and opts.flights
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
     best = plan and plan.seconds or best
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
-        local outside = opts.across and opts.zone and NS.Spawns.GuessZone(t.map, t.x, t.y) ~= opts.zone
-        local onward = R.Distance(t.x, t.y, tx, ty) * (outside and direct or ride)
+        local landZone = opts.across and opts.zone and NS.Spawns.GuessZone(t.map, t.x, t.y)
+        local outside = landZone and landZone ~= opts.zone
+        local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
+        local onward = way and way * ride or R.Distance(t.x, t.y, tx, ty) * (outside and direct or ride)
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
