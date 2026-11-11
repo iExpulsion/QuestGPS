@@ -242,6 +242,32 @@ for _, p in ipairs(NS.RouteView.mapStops.rings) do
     if p.shown and p.stops[1].kind == "travel" then flightRing = p end
 end
 check("flight on own zone map", flightRing ~= nil and flightRing.state == "next")
+-- The Eastern Kingdoms' map shows the whole way: the flight out of Dun Morogh and the quest's stops in Westfall
+local function ShownRings()
+    local n, kinds = 0, {}
+    for _, p in ipairs(NS.RouteView.mapStops.rings) do
+        if p.shown then
+            n = n + 1
+            kinds[p.stops[1].kind] = true
+        end
+    end
+    return n, kinds
+end
+function GetCurrentMapAreaID() return 15 end
+NS.RouteView.DrawMap()
+local continentRings, continentKinds = ShownRings()
+check("whole way on continent map", continentRings >= 2 and continentKinds.travel and continentKinds.objective,
+    continentRings)
+-- ...and Azeroth's world map, with the continent placed on it as the markers are
+function GetCurrentMapAreaID() return 0 end
+function GetCurrentMapContinent() return 0 end
+function GetMapInfo() return nil end
+NS.RouteView.DrawMap()
+local worldRings = ShownRings()
+check("whole way on world map", worldRings >= 2, worldRings)
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapContinent() return 2 end
+function GetMapInfo() return "DunMorogh" end
 -- Once in the air the flight drops out and the arrow leads to the quest itself
 function UnitOnTaxi() return 1 end
 NS.Fire("PLAYER_CONTROL_LOST")

@@ -345,19 +345,44 @@ local function MapParts()
     end
 end
 
+-- How a world point on continent `map` lands on the map shown (GetCurrentMapAreaID's `key`, `floor`), as a function
+-- returning 0..1 map coordinates or nil off it; nil when that map can't show the continent. Any zone map on it (its
+-- bounds, the shown floor's for a map drawn in floors such as Dalaran's), the continent's own map, or Azeroth's world
+-- map with the continent placed on it as the markers are.
+function RV.Projection(map, key, floor)
+    local shown = NS.Spawns.MapArea(key, floor)
+    local project
+    if shown and shown[1] == map and NS.Spawns.Placeable(key, floor) then
+        project = function(x, y) return NS.Spawns.ToZone(shown, x, y) end
+    elseif NS.MapPins.IsWorldMap() then
+        for k in pairs(NS.Data.world) do
+            local continent = NS.Data.maps[k]
+            if continent[1] == map then
+                project = function(x, y)
+                    local zx, zy = NS.Spawns.ToZone(continent, x, y)
+                    if zx then
+                        return NS.Spawns.ToWorldMap(k, zx, zy)
+                    end
+                    return nil
+                end
+            end
+        end
+    end
+    return project
+end
+
 function RV.DrawMap()
     MapParts()
     local key = GetCurrentMapAreaID()
     local floor = GetCurrentMapDungeonLevel()
     mapStops:Begin()
     local plan = RV.ShownPlan()
-    -- any zone map on the plan's continent shows the stops inside it, as the minimap does: the flight out of
-    -- Tanaris on Tanaris's map, though the quest is in Un'Goro
-    local shown = NS.Spawns.MapArea(key, floor)
-    if plan and plan.area and shown and shown[1] == plan.area[1] and shown[2] ~= 0
-        and NS.Spawns.Placeable(key, floor) then
-        -- the shown floor's bounds, for a map drawn in floors such as Dalaran's
-        local area, state = shown, NS.Player.state
+    -- every map that shows the plan's continent draws its stops there and the line through them, as the minimap
+    -- does: the flight out of Tanaris on Tanaris's map though the quest is in Un'Goro, and the whole way on
+    -- Kalimdor's map or Azeroth's
+    local project = plan and plan.area and RV.Projection(plan.area[1], key, floor)
+    if project then
+        local state = NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
         local nextStop = RT.NextOf(plan)
@@ -372,15 +397,15 @@ function RV.DrawMap()
         -- the line runs from the player to the next stop, then on through the others in route order
         local pts, n = {}, 0
         local x, y
-        if px then
-            x, y = NS.Spawns.ToZone(area, px, py)
+        if px and pmap == plan.area[1] then
+            x, y = project(px, py)
         end
         if x then
             pts[1], pts[2], n = x, y, 2
         end
         local nx, ny
         if nextStop then
-            nx, ny = NS.Spawns.ToZone(area, nextStop.x, nextStop.y)
+            nx, ny = project(nextStop.x, nextStop.y)
         end
         if nx then
             pts[n + 1], pts[n + 2], n = nx, ny, n + 2
@@ -390,7 +415,7 @@ function RV.DrawMap()
         for _, s in ipairs(plan.route) do
             if not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                 order = order + 1
-                local zx, zy = NS.Spawns.ToZone(area, s.x, s.y)
+                local zx, zy = project(s.x, s.y)
                 if zx then
                     Group(groups, s, order, s == nextStop and "next" or "stop", zx * w, zy * h)
                     if s ~= nextStop then
