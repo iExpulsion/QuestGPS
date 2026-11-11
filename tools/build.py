@@ -1070,6 +1070,18 @@ def main():
         npc_bait[cid] = npc_bait.get(cid) or sorted({object_tpl[o][goc["name"]] for o in owner_ids}) or None
     report.append("creatures placed where an object's script summons them: %d" % object_placed)
 
+    # Creatures and objects a battleground's or Wintergrasp's code spawns from its own position tables, which no
+    # database table has (tools/scripts_scan.py: Alterac Valley's quartermasters, Wintergrasp's commanders)
+    battle = scripts_scan.battle_spawns() if scripts_scan.scripts_dir() else []
+    bare_n = {e for e, *_ in battle if e in need_npcs and not any(npc_spawns.get(e, {}).values())}
+    bare_o = {e for e, *_ in battle if e in need_objects and not any(obj_spawns.get(e, {}).values())}
+    for e, m, x, y, z in battle:
+        for bare, spawns, heights in ((bare_n, npc_spawns, npc_heights), (bare_o, obj_spawns, obj_heights)):
+            if e in bare and (x, y) not in spawns[e][m]:
+                spawns[e][m].append((x, y))
+                heights[e][m].append(z)
+    report.append("creatures and objects placed from battleground code: %d" % len(bare_n | bare_o))
+
     # Whatever is still without a spawn that something placed summons: a smart_scripts summon (action 12 a creature,
     # 50 an object) or spell cast (11, 85, 86, 134) whose spell summons it, directly or through an event's script; or
     # a creature or object script's SummonCreature, SummonGameObject or spell (tools/scripts_scan.py, a dungeon's

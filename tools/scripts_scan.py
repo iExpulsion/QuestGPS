@@ -367,6 +367,38 @@ def instance_summons(folder=None):
     return out
 
 
+# The maps of the battlegrounds and Wintergrasp, by the file their code lives in (src/server/game/Battlegrounds/Zones
+# and Battlefield/Zones): Map.dbc's IDs, fixed by the client
+BATTLE_MAPS = {"BattlegroundAV": 30, "BattlegroundWS": 489, "BattlegroundAB": 529, "BattlegroundEY": 566,
+               "BattlegroundSA": 607, "BattlegroundIC": 628, "BattlefieldWG": 571}
+SPAWN_ROW = re.compile(r"\{\s*(?:(\w+)\s*,\s*)?" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM
+                       + r"\s*(?:,([^}]*))?\}\s*,?\s*(?://\s*(\d+))?")
+
+
+def battle_spawns(folder=None):
+    """Creatures and objects a battleground's or Wintergrasp's code spawns from its position tables, which no
+    database table has (Alterac Valley's quartermasters, Wintergrasp's commanders): [(entry, map, x, y, z)]. A row is
+    {x, y, z, o, ...} naming its entries after the position (constants, or a number in a comment after it, as
+    Alterac Valley's), or {entry, x, y, z, o}."""
+    folder = folder or scripts_dir()
+    game = os.path.normpath(os.path.join(folder, "..", "game")) if folder else ""
+    out = []
+    for path in sorted(glob.glob(os.path.join(game, "Battle*", "Zones", "*.*"))):
+        m = BATTLE_MAPS.get(os.path.splitext(os.path.basename(path))[0])
+        text = open(path, encoding="utf8", errors="replace").read() if m is not None else ""
+        consts = constants(text)
+        for row in SPAWN_ROW.finditer(text):
+            first, x, y, z, rest, comment = (row.group(1), float(row.group(2)), float(row.group(3)),
+                                             float(row.group(4)), row.group(6) or "", row.group(7))
+            words = re.findall(r"[A-Za-z_]\w*|\d+", rest)
+            named = [consts.get(w) or (int(w) if w.isdigit() and int(w) > 100 else None) for w in words]
+            entries = [int(comment)] if comment else [e for e in named if e]
+            entries += [consts[first] if first in consts else int(first)] \
+                if first and (first.isdigit() or first in consts) else []
+            out += [(e, m, x, y, z) for e in entries if e]
+    return out
+
+
 def _progress_emotes(folder):
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):

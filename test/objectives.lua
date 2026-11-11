@@ -422,6 +422,12 @@ check("armor kit crafted", kit ~= nil and kit.craft ~= nil and NS.Data.skills[ki
 local jaina = NS.Data.npcs[36993]
 check("jaina in the pit", jaina[NS.NPC.SPAWNS] ~= nil and jaina[NS.NPC.SPAWNS][658] ~= nil)
 
+-- Battleground code's own spawn tables: Alterac Valley's Stormpike Quartermaster and Wintergrasp's Siege Master
+-- Stouthandle have spots no database table gives
+check("av quartermaster placed", NS.Data.npcs[12096][NS.NPC.SPAWNS] ~= nil and NS.Data.npcs[12096][NS.NPC.SPAWNS][30] ~= nil)
+check("wintergrasp siege master placed", NS.Data.npcs[31108][NS.NPC.SPAWNS] ~= nil
+    and NS.Data.npcs[31108][NS.NPC.SPAWNS][571] ~= nil)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph
