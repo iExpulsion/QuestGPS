@@ -70,6 +70,18 @@ def main():
     def T(name):
         return sqlparse.table(name, a.cache)
 
+    def spell_rows(fmt):
+        """Spell.dbc's rows in `fmt` (dbc.load's format), with AzerothCore's spell_dbc table merged in: spells the
+        server adds or replaces (the spell that hands over the Blood Knight Insignia), its columns in the same
+        order as the client file's fields."""
+        picked = [i for i, f in enumerate(fmt) if f != "x"]
+        added = {r[0]: [r[i] for i in picked] for r in sqlparse.rows("spell_dbc", a.cache)}
+        for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), fmt):
+            if r[0] not in added:
+                yield r
+        for r in added.values():
+            yield [v or 0 for v in r]
+
     qt, qc = T("quest_template")
     qa, qac = T("quest_template_addon")
     addon = {r[qac["ID"]]: r for r in qa}
@@ -163,13 +175,14 @@ def main():
     # Emaciated Felbloods) is one too
     SAI_UPDATE_TEMPLATE = 36
     sp_fmt = ["x"] * 234
-    for i in (0, 71, 72, 73, 110, 111, 112, 113, 114, 115):
+    # ID, Effect 1-3, EffectMiscValue 1-3 and EffectTriggerSpell 1-3 (fields 116-118; 113-115 are EffectMiscValueB)
+    for i in (0, 71, 72, 73, 110, 111, 112, 116, 117, 118):
         sp_fmt[i] = "i"
     credit_spell_for = collections.defaultdict(set)
     triggered_by = collections.defaultdict(set)
     SPELL_QUEST_COMPLETE, SPELL_QUEST_START = 16, 150
     spell_quests = set()
-    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sp_fmt)):
+    for r in spell_rows("".join(sp_fmt)):
         for k in range(3):
             if r[1 + k] in SPELL_KILL_CREDIT and r[4 + k]:
                 credit_spell_for[r[0]].add(r[4 + k])
@@ -450,7 +463,7 @@ def main():
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
     suicide_spells = set()
-    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(spell_fmt)):
+    for r in spell_rows("".join(spell_fmt)):
         focus_of[r[0]] = r[1]
         if SPELL_INSTAKILL in r[2:5]:
             suicide_spells.add(r[0])
@@ -550,7 +563,7 @@ def main():
     # effects that summon an object: Trans Door, Summon Object Wild and the four slot summons
     OBJECT_SUMMON_EFFECTS = {50, 76, 104, 105, 106, 107}
     spell_places = collections.defaultdict(set)
-    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(needs_fmt)):
+    for r in spell_rows("".join(needs_fmt)):
         needs = [[r[3 + k], r[11 + k] or 1] for k in range(8) if r[3 + k] > 0] + [[t, 0] for t in r[1:3] if t > 0]
         if needs:
             spell_needs[r[0]] = needs
@@ -694,6 +707,16 @@ def main():
                 made_by_call.setdefault(item, (maker, focus))
     need_items.update(maker for maker, _ in made_by_call.values())
     report.append("objective items from what an item's use calls up or creates: %d" % len(made_by_call))
+    # a quest-starting item another item's use makes (a Darkmoon deck, from its cards): that item comes into the data
+    start_item_set = {i for items in start_items.values() for i in items}
+    start_made = {i: made_by_use[i][0][0] for i in start_item_set if made_by_use.get(i)}
+    need_items.update(start_made.values())
+    # and the containers one comes in (a Combat Task Briefing in its war effort crate), with their own sources
+    start_boxes = {r[0] for r in sqlparse.rows("item_loot_template", a.cache) if r[1] in start_item_set}
+    need_items.update(start_boxes)
+    # items that simply arrive: by mail (a riding pamphlet at level 20) or in a new character's bags (a gift voucher)
+    mailed_items = {r[1] for r in sqlparse.rows("mail_loot_template", a.cache)}
+    mailed_items |= {r[2] for r in sqlparse.rows("playercreateinfo_item", a.cache)}
 
     # Objective items a profession makes (Strong Troll's Blood Elixir, Alchemy): a spell creating the item that a
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
@@ -914,9 +937,11 @@ def main():
             capped += c1 or c2
             v = vendors.get(iid, [])
             need_npcs.update(v)
-            made = made_with.get(iid, [])
+            made = made_with.get(iid, []) or ([start_made[iid]] if iid in start_made and not (d or o or c or v)
+                                              else [])
             elsewhere = d or o or c or v or made or iid in made_from
-            only_rewarded = (iid in objective_items and not elsewhere and rewarded_by.get(iid))
+            only_rewarded = ((iid in objective_items or iid in start_item_set or iid in start_boxes) and not elsewhere
+                             and rewarded_by.get(iid))
             reward_only += bool(only_rewarded)
             spell, skill, rank = craft_of.get(iid, (0, 0, 0))
             focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
@@ -925,7 +950,8 @@ def main():
             gather = [skin, sorted(fish_zones.get(iid, ())), gather_skill.get(iid, 0)] \
                 if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
-                              only_rewarded or None, use_needs(iid), craft, gather]
+                              only_rewarded or None, use_needs(iid), craft, gather,
+                              1 if iid in mailed_items and not elsewhere else None]
     report.append("objective items only quests reward: %d" % reward_only)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
     report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (
@@ -998,7 +1024,7 @@ def main():
     event_focus = collections.defaultdict(set)
     dbc_spell_events = collections.defaultdict(set)
     spell_summons = collections.defaultdict(set)
-    for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sfmt)):
+    for r in spell_rows("".join(sfmt)):
         for k in range(3):
             if r[2 + k] == SEND_EVENT and r[5 + k] and r[1]:
                 event_focus[r[5 + k]].add(r[1])
@@ -1641,6 +1667,53 @@ def main():
         if kept and qid in out_quests:
             out_emotes[qid] = kept
     report.append("quests with an emote to make: %d" % len(out_emotes))
+
+    # Quests no one can finish: an objective item nothing in AzerothCore gives, by any loot table, vendor, quest,
+    # starting gear, achievement, spell that creates items or script that hands items over (the old mount exchanges
+    # want mount items no longer handed out). They're marked unavailable.
+    obtainable = set()
+    for table in ("creature_loot_template", "gameobject_loot_template", "item_loot_template", "reference_loot_template",
+                  "fishing_loot_template", "skinning_loot_template", "pickpocketing_loot_template",
+                  "disenchant_loot_template", "prospecting_loot_template", "milling_loot_template", "mail_loot_template",
+                  "spell_loot_template"):
+        obtainable.update(r[1] for r in sqlparse.rows(table, a.cache))
+    obtainable.update(r[2] for r in sqlparse.rows("npc_vendor", a.cache))
+    handed_at_start = collections.defaultdict(set)
+    for qid, r in quests.items():
+        obtainable.update(r[qc[k]] for k in ["RewardItem%d" % n for n in range(1, 5)]
+                          + ["RewardChoiceItemID%d" % n for n in range(1, 7)]
+                          + ["ItemDrop%d" % n for n in range(1, 5)] if r[qc[k]])
+        if r[qc["StartItem"]]:
+            handed_at_start[r[qc["StartItem"]]].add(qid)
+    pci, pcc = T("playercreateinfo_item")
+    obtainable.update(r[pcc["itemid"]] for r in pci)
+    # the quest items creatures and objects are listed as giving (creature_questitem, gameobject_questitem)
+    obtainable.update(r[2] for r in sqlparse.rows("creature_questitem", a.cache))
+    obtainable.update(r[2] for r in sqlparse.rows("gameobject_questitem", a.cache))
+    arw, arc = T("achievement_reward")
+    obtainable.update(r[arc["ItemID"]] for r in arw if r[arc["ItemID"]])
+    obtainable.update(i for items in creates.values() for i in items)
+    obtainable.update(r[ssc_["action_param1"]] for r in ss_rows if r[ssc_["action_type"]] == SAI_ADD_ITEM)
+    obtainable.update(scripts_scan.handed_items() if scripts_scan.scripts_dir() else ())
+    # and, to be safe, anything a script names at all (C++ or a smart_scripts parameter): a quest is only hidden when
+    # nothing could give its item
+    obtainable.update(scripts_scan.mentioned_numbers() if scripts_scan.scripts_dir() else ())
+    obtainable.update(v for r in ss_rows for v in r[ssc_["action_param1"]:ssc_["action_param6"] + 1])
+    unobtainable = 0
+    for qid, rec in out_quests.items():
+        # an item a quest hands over at its start counts for that quest, and for a quest started by it, only when
+        # another quest hands it over (the promotional gift vouchers start their own quest and come from nowhere)
+        got = lambda item: item in obtainable or bool(handed_at_start.get(item, set()) - {qid})
+        missing = [o[0] for o in rec[24] or [] if not (got(o[0]) or qid in handed_at_start.get(o[0], ()))]
+        only_items = rec[10] and not rec[8] and not rec[9]
+        missing += [i for i in rec[10] or [] if only_items and not got(i)]
+        if missing and not rec[7] & F["UNAVAILABLE"]:
+            rec[7] |= F["UNAVAILABLE"]
+            unobtainable += 1
+            if os.environ.get("QGPS_LIST_UNOBTAINABLE"):
+                print("unobtainable", qid, rec[0], "|", ", ".join(items_all[i][ic["name"]] if i in items_all else str(i)
+                                                                  for i in missing))
+    report.append("quests needing an item nothing gives, marked unavailable: %d" % unobtainable)
 
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)

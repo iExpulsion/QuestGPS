@@ -18,17 +18,21 @@ local function AnySpawned(list)
     return false
 end
 
+-- whether an item can be got: from something placed, a container that can be, another quest's reward, the mail
+-- (a riding pamphlet), or made from an item that can be (a Darkmoon deck from its cards)
 local function ItemPlaced(item, depth)
     local rec = NS.Data.items[item]
-    local found = false
+    local found = rec ~= nil and (rec[ITEM.REWARDED_BY] ~= nil or rec[ITEM.MAILED] ~= nil)
     for _, f in ipairs(rec and depth < 3 and { ITEM.DROPS, ITEM.OBJECTS, ITEM.CONTAINERS, ITEM.VENDORS } or {}) do
         local list = rec[f] or {}
-        for i = 1, #list, 2 do
+        local step = f == ITEM.VENDORS and 1 or 2
+        for i = 1, #list, step do
             found = found or (f == ITEM.CONTAINERS and ItemPlaced(list[i], depth + 1))
                 or (f ~= ITEM.CONTAINERS and Spawned(f == ITEM.OBJECTS and "o" or "n", list[i]))
         end
     end
-    return found
+    local made = rec and depth < 3 and rec[ITEM.MADE_FROM]
+    return found or (made and ItemPlaced(made[1], depth + 1)) or false
 end
 
 local function Category(q)
@@ -95,6 +99,15 @@ for qid, q in pairs(NS.Data.quests) do
         local turnIn = AnySpawned(Ends(q, Q.END_NPCS, Q.END_OBJECTS)) or Summonable(q, q[Q.END_NPCS])
         C.giverMissing = C.giverMissing + (giver and 0 or 1)
         C.turnInMissing = C.turnInMissing + (turnIn and 0 or 1)
+        local firstGiver = (q[Q.START_NPCS] and { "n", q[Q.START_NPCS][1] }) or (q[Q.START_OBJECTS]
+            and { "o", q[Q.START_OBJECTS][1] }) or { "i", q[Q.START_ITEMS] and q[Q.START_ITEMS][1] or 0 }
+        local firstEnder = (q[Q.END_NPCS] and { "n", q[Q.END_NPCS][1] }) or { "o", q[Q.END_OBJECTS] and q[Q.END_OBJECTS][1] or 0 }
+        if not giver then
+            C.unplaced[#C.unplaced + 1] = { cat, qid, q[Q.NAME], "(giver)", 0, firstGiver[1], firstGiver[2] }
+        end
+        if not turnIn then
+            C.unplaced[#C.unplaced + 1] = { cat, qid, q[Q.NAME], "(turn-in)", 0, firstEnder[1], firstEnder[2] }
+        end
         local full = giver and turnIn
         for _, t in ipairs(O.Targets(qid)) do
             C.objectives, row.objectives = C.objectives + 1, row.objectives + 1

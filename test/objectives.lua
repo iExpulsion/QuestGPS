@@ -459,6 +459,14 @@ check("blade in northrend", NS.Data.objects[194238][NS.OBJ.SPAWNS] ~= nil and NS
 local grain = TargetNamed(3791, "Morrowgrain")
 check("morrowgrain from the pouch", grain and grain.made and grain.made.item == 11020, grain and grain.made and grain.made.item)
 
+-- Quests no one can finish are hidden: Black Ram Exchange wants a retired mount item nothing gives, and the Goldshire
+-- Gift Voucher starts its own quest only; The Path of the Adept stays, its insignia made by a spell AzerothCore adds in
+-- spell_dbc
+local UNAVAILABLE = NS.QF.UNAVAILABLE
+check("mount exchange hidden", bit.band(NS.Data.quests[7674][NS.Q.FLAGS], UNAVAILABLE) ~= 0)
+check("gift voucher hidden", bit.band(NS.Data.quests[5805][NS.Q.FLAGS], UNAVAILABLE) ~= 0)
+check("adept stays", bit.band(NS.Data.quests[9692][NS.Q.FLAGS], UNAVAILABLE) == 0)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

@@ -400,6 +400,34 @@ def battle_spawns(folder=None):
     return out
 
 
+def mentioned_numbers(folder=None):
+    """Every number the scripts name, written out or as a constant's value: a wide net, for telling what no
+    script could possibly touch."""
+    folder = folder or scripts_dir()
+    out = set()
+    for path in glob.glob(os.path.join(folder, "**", "*.*"), recursive=True):
+        if path.endswith((".cpp", ".h")):
+            text = open(path, encoding="utf8", errors="replace").read()
+            out.update(int(n) for n in re.findall(r"\b(\d{3,7})\b", text))
+    return out
+
+
+def handed_items(folder=None):
+    """Every item any script hands over (AddItem, StoreNewItem), spell and instance scripts included, by entry."""
+    folder = folder or scripts_dir()
+    out = set()
+    for path in glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True):
+        text = open(path, encoding="utf8", errors="replace").read()
+        if "AddItem" in text or "StoreNewItem" in text:
+            consts = dict(folder_constants(path)[0])
+            consts.update(constants(text))
+            for word in STORES.findall(text):
+                entry = consts.get(word) or (int(word) if word.isdigit() else None)
+                if entry:
+                    out.add(entry)
+    return out
+
+
 def _progress_emotes(folder):
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
