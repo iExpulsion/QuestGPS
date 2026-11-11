@@ -333,4 +333,13 @@ check("guardian needs 35", O.LockNeed(chestChar, O.Targets(11059)[1]) == "Needs 
     (O.LockNeed(chestChar, O.Targets(11059)[1])))
 local brand = O.Targets(13603)[1]
 check("brand from a frog", brand.sources[1][1] == "n" and brand.sources[1][2] == 33224
-    and NS.Data.npcs[33224][NS.NPC.BAIT][2] == "/kiss on a Lake Frog")
+    and NS.Data.npcs[33224][NS.NPC.NOTE] == "Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog")
+
+-- Stave of the Ancients' demons stand where their disguises do, with a note to talk to them first; On Nethery Wings'
+-- Void Conduit is credited by the Nether Drake's flight, with a note to fly
+local artorius = NS.Data.npcs[14535]
+check("demon where its disguise stands", artorius[NS.NPC.SPAWNS] and artorius[NS.NPC.SPAWNS][1] ~= nil
+    and artorius[NS.NPC.NOTE] == "Talk to Artorius the Amiable")
+local conduit, byDrake = O.Targets(10438)[1], false
+for _, s in ipairs(conduit.sources) do byDrake = byDrake or s[2] == 20903 end
+check("conduit by the drake", byDrake and NS.Data.npcs[20903][NS.NPC.NOTE] == "Talk to the Nether Drake and Fly")

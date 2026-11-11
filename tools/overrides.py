@@ -44,6 +44,8 @@ CREDIT_FROM = {
     # They're Alive! Maybe...: npc_webbed_creature (scripts/Kalimdor/zone_bloodmyst_isle.cpp) frees a researcher
     # one time in three when a Webbed Creature dies, and credits it
     17681: ([17680], "Expedition Researcher: freed from Webbed Creatures"),
+    # On Nethery Wings: the Protectorate Nether Drake's flight (World/npc_taxi.cpp:86) credits the Void Conduit
+    20899: ([20903], "Void Conduit: credited by the Nether Drake's flight"),
 }
 
 SUMMONED_AT = {
@@ -70,7 +72,25 @@ SCRIPTED_BY = {
 ITEM_FROM = {
     # A Blade Fit For A Champion: npc_lake_frog (Northrend/zone_grizzly_hills.cpp:805) turns a kissed quest frog into
     # the Maiden of Ashwood Lake, whose gossip gives the Ashwood Brand, to a player with the Warts-B-Gone Lip Balm on
-    44981: (33224, ["Warts-B-Gone Lip Balm", "/kiss on a Lake Frog"], "Ashwood Brand: from a kissed Lake Frog"),
+    44981: (33224, "Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog", "Ashwood Brand: from a kissed Lake Frog"),
+}
+
+# BECOMES: creatures with no spawn that the server's C++ turns another into (UpdateEntry): creature -> (the one it
+# turns from, what turns it, why). They take that one's spawns, and what turns it is their stop's note.
+BECOMES = {
+    # Stave of the Ancients: npc_stave_of_ancients (World/npc_stave_of_ancients.cpp, entries in its .h) reveals each
+    # demon when a player on the quest, without its head yet, talks to its disguise
+    14535: (14531, "Talk to Artorius the Amiable", "Artorius the Doombringer: Artorius the Amiable revealed"),
+    14533: (14527, "Talk to Simone the Inconspicuous", "Simone the Seductress: Simone the Inconspicuous revealed"),
+    14530: (14536, "Talk to Nelson the Nice", "Solenor the Slayer: Nelson the Nice revealed"),
+    14534: (14529, "Talk to Franklin the Friendly", "Klinfran the Crazed: Franklin the Friendly revealed"),
+}
+
+# NPC_NOTES: what to do at a creature the server's C++ acts on, for its stop's note: creature -> (note, why)
+NPC_NOTES = {
+    # On Nethery Wings: npc_taxi (World/npc_taxi.cpp:86) offers the Protectorate Nether Drake's flight, which credits
+    # the Void Conduit, to a player on the quest with the Phase Disruptor it hands over
+    20903: ("Talk to the Nether Drake and Fly", "Protectorate Nether Drake: the flight over the Void Conduit"),
 }
 
 # SCRIPT_NEEDS: items the server's C++ checks for before something a quest needs happens, which no table says (the

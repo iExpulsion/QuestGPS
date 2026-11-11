@@ -145,7 +145,8 @@ local function BaitNote(sources)
     for _, s in ipairs(sources) do
         local rec = s[1] == "n" and NS.Data.npcs[s[2]]
         local bait = rec and rec[NPC.BAIT]
-        note = note or (bait and ("Use " .. table.concat(bait, ", Then ")))
+        -- what to do there, when the server's code acts on it ("Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog")
+        note = note or (rec and rec[NPC.NOTE]) or (bait and ("Use " .. table.concat(bait, ", Then ")))
     end
     return note
 end

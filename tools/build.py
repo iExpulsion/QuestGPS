@@ -606,6 +606,8 @@ def main():
     nested = lambda: collections.defaultdict(lambda: collections.defaultdict(list))
     # Heights of the usual spawns, in step with their points, for telling an instance's floors apart
     cr, crc = T("creature")
+    # the disguises the server's code turns into a needed creature (tools/overrides.py BECOMES), for their spawns
+    need_npcs.update(was for cid, (was, _, _) in overrides.BECOMES.items() if cid in need_npcs)
     npc_spawns, npc_event_spawns, npc_heights = nested(), collections.defaultdict(nested), nested()
     for r in cr:
         for k in ("id1", "id2", "id3"):
@@ -668,8 +670,12 @@ def main():
     for r in er:
         if r[erc["command"]] == RESPAWN_OBJECT and r[erc["datalong"]] in focus_of_guid:
             spawns_focus[focus_of_guid[r[erc["datalong"]]]].add(r[erc["id"]])
-    # what to do at such a creature, its stop's note: "Use Warts-B-Gone Lip Balm, Then /kiss on a Lake Frog"
-    npc_bait = {cid: list(todo) for cid, todo, _ in overrides.ITEM_FROM.values()}
+    npc_bait = {}
+    # What to do at a creature the server's C++ acts on, its stop's note (tools/overrides.py): the Lake Frog's kiss,
+    # the Nether Drake's flight, a disguised demon's reveal
+    npc_note = {cid: note for cid, note, _ in overrides.ITEM_FROM.values()}
+    npc_note.update({cid: note for cid, (note, _) in overrides.NPC_NOTES.items()})
+    npc_note.update({cid: note for cid, (_, note, _) in overrides.BECOMES.items()})
     summoned = 0
     for r in er:
         cid, eid = r[erc["datalong"]], r[erc["id"]]
@@ -750,6 +756,12 @@ def main():
                 npc_heights[cid][m].append(z)
                 code_summoned.add(cid)
         report.append("creatures placed where a server script summons them: %d" % len(code_summoned))
+    # creatures the C++ turns another into take that one's spawns (tools/overrides.py BECOMES: the Stave's demons)
+    for cid, (was, _, _) in overrides.BECOMES.items():
+        if cid in unspawned and not any(npc_spawns.get(cid, {}).values()):
+            for m, pts in list(npc_spawns.get(was, {}).items()):
+                npc_spawns[cid][m] = list(pts)
+                npc_heights[cid][m] = list(npc_heights.get(was, {}).get(m, [0] * len(pts)))
     else:
         report.append("creatures placed where a server script summons them: none, no scripts folder found")
 
@@ -824,7 +836,8 @@ def main():
             out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
                              spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
-                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid)]
+                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
+                             npc_note.get(cid)]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects, keyed = {}, 0
