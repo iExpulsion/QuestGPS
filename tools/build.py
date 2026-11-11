@@ -1072,6 +1072,40 @@ def main():
             out_taxi_paths += [src, dst, round(length / TAXI_SPEED + sum(p[4] for p in pts))]
     report.append("flight nodes: %d, flights: %d" % (len(out_taxi_nodes), len(out_taxi_paths) // 3))
 
+    # Gossip options offered only while a quest is in progress, the step a quest has players take at a creature or
+    # object: {[quest] = {n = {[creature] = option text}, o = {...}}}. From the database's gossip option conditions
+    # (type 9, quest taken; type 47, quest state with "incomplete" in its mask) on the creature's gossip menu, and the
+    # server's C++ (tools/scripts_scan.py: options added under a GetQuestStatus(...) == QUEST_STATUS_INCOMPLETE test).
+    QUEST_TAKEN, QUEST_STATE, STATE_INCOMPLETE = 9, 47, 8
+    gmo, gmoc = T("gossip_menu_option")
+    option_texts = {(r[gmoc["MenuID"]], r[gmoc["OptionID"]]): (r[gmoc["OptionText"]] or "").replace("''", "'")
+                    for r in gmo}
+    menu_creatures = collections.defaultdict(list)
+    for cid, r in creature_tpl.items():
+        if r[cc["gossip_menu_id"]] and cid in out_npcs:
+            menu_creatures[r[cc["gossip_menu_id"]]].append(cid)
+    out_gossip = collections.defaultdict(lambda: {"n": {}, "o": {}})
+    for r in conds:
+        kind, value, value2 = r[condc["ConditionTypeOrReference"]], r[condc["ConditionValue1"]], r[condc["ConditionValue2"]]
+        in_progress = kind == QUEST_TAKEN or (kind == QUEST_STATE and value2 & STATE_INCOMPLETE)
+        text = option_texts.get((r[condc["SourceGroup"]], r[condc["SourceEntry"]]))
+        if r[condc["SourceTypeOrReferenceId"]] == 15 and in_progress and not r[condc["NegativeCondition"]] \
+                and text and value in out_quests:
+            for cid in menu_creatures.get(r[condc["SourceGroup"]], []):
+                out_gossip[value]["n"][cid] = text
+    if scripts_scan.scripts_dir():
+        by_script = {"n": collections.defaultdict(list), "o": collections.defaultdict(list)}
+        for cid, r in creature_tpl.items():
+            if r[cc["ScriptName"]] and cid in out_npcs:
+                by_script["n"][r[cc["ScriptName"]]].append(cid)
+        for oid, r in object_tpl.items():
+            if r[goc["ScriptName"]] and oid in out_objects:
+                by_script["o"][r[goc["ScriptName"]]].append(oid)
+        for qid, kind, script, text, _ in scripts_scan.gossips(lambda m, o: option_texts.get((m, o))):
+            for eid in by_script[kind].get(script, []) if qid in out_quests else []:
+                out_gossip[qid][kind][eid] = text
+    report.append("quests with a gossip option to choose: %d" % len(out_gossip))
+
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
@@ -1081,7 +1115,8 @@ def main():
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
-                                "deadOnly": out_dead_only, "scriptNeeds": out_script_needs})
+                                "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
+                                "gossipNotes": dict(out_gossip)})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     rp = os.path.join(paths.ADDON, "build_report.txt")

@@ -57,6 +57,54 @@ def summons(folder=None):
     return out
 
 
+GOSSIP_GATE = re.compile(r"GetQuestStatus\(\s*(\w+)\s*\)\s*==\s*QUEST_STATUS_INCOMPLETE")
+GOSSIP_ADD = re.compile(r"AddGossipItemFor\(\s*\w+\s*,\s*(\w+)\s*,\s*(\w+|\"[^\"]*\")")
+SCRIPT_OWNER = re.compile(r"(Creature|GameObject)Script\(\s*\"(\w+)\"")
+STRING_CONST = re.compile(r"#define\s+(\w+)\s+\"([^\"]*)\"")
+
+
+def gossips(option_text, folder=None):
+    """Gossip options a script offers only while a quest is in progress, the step the quest has players take there:
+    [(quest, "n" or "o", ScriptName, option text, "file:line")]. `option_text(menu, option)` gives a database option's
+    text, for calls naming a menu and an option; others give the text (or a #define of it) themselves. The owner is
+    the creature or object script the call sits under."""
+    folder = folder or scripts_dir()
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        if "OnGossipHello" in text and "AddGossipItemFor" in text:
+            consts = {}
+            for c in CONSTANT.finditer(text):
+                name, value = (c.group(1), c.group(2)) if c.group(1) else (c.group(3), c.group(4))
+                consts.setdefault(name, int(value))
+            strings = dict(STRING_CONST.findall(text))
+            owners = [(m.start(), m.group(1), m.group(2)) for m in SCRIPT_OWNER.finditer(text)]
+            lines = text.split("\n")
+            starts = [0]
+            for line in lines:
+                starts.append(starts[-1] + len(line) + 1)
+            for i, line in enumerate(lines):
+                gate = GOSSIP_GATE.search(line)
+                add = gate and GOSSIP_ADD.search("\n".join(lines[i:i + 4]))
+                quest = gate and (consts.get(gate.group(1)) or (int(gate.group(1)) if gate.group(1).isdigit() else None))
+                owner = [o for o in owners if o[0] < starts[i]][-1:] if add else []
+                if quest and add and owner:
+                    first, second = add.group(1), add.group(2)
+                    if second.startswith('"'):
+                        option = second.strip('"')
+                    elif second in strings:
+                        option = strings[second]
+                    else:
+                        menu, index = consts.get(first, first), consts.get(second, second)
+                        option = option_text(int(menu), int(index)) if str(menu).isdigit() and str(index).isdigit() \
+                            else None
+                    if option:
+                        kind = "n" if owner[0][1] == "Creature" else "o"
+                        out.append((quest, kind, owner[0][2], option,
+                                    "%s:%d" % (os.path.relpath(path, folder), i + 1)))
+    return out
+
+
 if __name__ == "__main__":
     found = summons()
     for f in found:

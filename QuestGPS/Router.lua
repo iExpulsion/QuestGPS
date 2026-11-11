@@ -140,6 +140,21 @@ end
 
 -- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
 -- Lar'korwi), from the first of its sources that has one
+-- The gossip option to choose at a target for this quest, which it offers only while the quest is in progress
+-- (NS.Data.gossipNotes): 'Choose "Can you tell me about this shard?"', cut short when long; nil when there's none
+RT.GOSSIP_NOTE_LENGTH = 60
+function RT.GossipNote(qid, sources)
+    local byKind = NS.Data.gossipNotes and NS.Data.gossipNotes[qid]
+    local text
+    for _, s in ipairs(byKind and sources or NONE) do
+        text = text or (byKind[s[1]] and byKind[s[1]][s[2]])
+    end
+    if text and #text > RT.GOSSIP_NOTE_LENGTH then
+        text = text:sub(1, RT.GOSSIP_NOTE_LENGTH - 3):gsub("%s+%S*$", "") .. "..."
+    end
+    return text and ('Choose "' .. text .. '"') or nil
+end
+
 local function BaitNote(sources)
     local note
     for _, s in ipairs(sources) do
@@ -240,7 +255,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
-                    note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText or BaitNote(sources),
+                    note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
+                        or RT.GossipNote(qid, sources) or BaitNote(sources),
                     inside = instance,
                     wing = wing,
                 }

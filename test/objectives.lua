@@ -343,3 +343,13 @@ check("demon where its disguise stands", artorius[NS.NPC.SPAWNS] and artorius[NS
 local conduit, byDrake = O.Targets(10438)[1], false
 for _, s in ipairs(conduit.sources) do byDrake = byDrake or s[2] == 20903 end
 check("conduit by the drake", byDrake and NS.Data.npcs[20903][NS.NPC.NOTE] == "Talk to the Nether Drake and Fly")
+
+-- A gossip option offered only while a quest is in progress is its step there: The Glowing Shard asks Sputtervalve
+-- about the shard (from the database's gossip conditions), Captain Saeed's escort starts from his script's option,
+-- and a long option is cut short
+check("gossip note", NS.Router.GossipNote(6981, { { "n", 3442 } }) == 'Choose "Can you tell me about this shard?"',
+    NS.Router.GossipNote(6981, { { "n", 3442 } }))
+check("script gossip note", NS.Router.GossipNote(10439, { { "n", 20985 } })
+    == [[Choose "I am that fleshling, Saeed. Let's go!"]], NS.Router.GossipNote(10439, { { "n", 20985 } }))
+local long = NS.Router.GossipNote(3627, { { "n", 7572 } })
+check("long note cut", long and #long <= NS.Router.GOSSIP_NOTE_LENGTH + 10 and long:find('%.%.%."$') ~= nil, long)
