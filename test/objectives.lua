@@ -417,6 +417,11 @@ for _, t in ipairs(O.Targets(9185)) do kit = kit or t end
 check("armor kit crafted", kit ~= nil and kit.craft ~= nil and NS.Data.skills[kit.craft[1]] == "Leatherworking",
     kit and kit.craft and NS.Data.skills[kit.craft[1]])
 
+-- A dungeon's own instance script calls the Frozen Halls' Lady Jaina Proudmoore, who gives The Path to the Citadel:
+-- she has a spot in the Pit of Saron
+local jaina = NS.Data.npcs[36993]
+check("jaina in the pit", jaina[NS.NPC.SPAWNS] ~= nil and jaina[NS.NPC.SPAWNS][658] ~= nil)
+
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
 local autograph

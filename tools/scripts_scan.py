@@ -286,8 +286,10 @@ def emotes(folder=None):
 # What a creature or object script does, read from its whole span (the script class and its AI): kind ("n" or
 # "o"), ScriptName, credits (creatures it gives kill credit for), summons ([(creature, (map, x, y, z) or None when
 # beside the owner)]), spells (those it casts), needs ([(item, count)] it checks the player holds), stores (items it
-# hands over), places (objects it summons, like summons), where ("file:line").
-Act = collections.namedtuple("Act", "kind script credits summons spells needs stores places where")
+# hands over), places (objects it summons, like summons), where ("file:line"), becomes (creatures it turns its owner
+# into, UpdateEntry or SetEntry).
+Act = collections.namedtuple("Act", "kind script credits summons spells needs stores places where becomes")
+BECOMES_ENTRY = re.compile(r"(?:UpdateEntry|SetEntry)\(\s*(\w+)")
 KILL_CREDIT = re.compile(r"(?:KilledMonsterCredit|RewardPlayerAndGroupAtEvent)\(\s*(\w+)")
 SUMMON_ANY = re.compile(r"SummonCreature\(\s*(\w+)\s*,([^;]*)")
 PLACE_ANY = re.compile(r"SummonGameObject\(\s*(\w+)\s*,([^;]*)")
@@ -330,7 +332,38 @@ def acts(folder=None):
                            [c for c in (value(k) for k in KILL_CREDIT.findall(span)) if c],
                            summons, [s for s in spells if s], list(dict.fromkeys(needs)),
                            [i for i in (value(k) for k in STORES.findall(span)) if i], places,
-                           "%s:%d" % (rel, text.count("\n", 0, start) + 1)))
+                           "%s:%d" % (rel, text.count("\n", 0, start) + 1),
+                           [c for c in (value(k) for k in BECOMES_ENTRY.findall(span)) if c]))
+    return out
+
+
+INSTANCE_MAKES = re.compile(r"(?:Summon(Creature|GameObject)|UpdateEntry|SetEntry)\(\s*(\w+)\s*(,[^;]*)?")
+
+
+def instance_summons(folder=None):
+    """What a dungeon's scripts summon or turn a creature into, owned by a script or not (the instance script
+    itself calls Jaina and Sylvanas in the Frozen Halls): [(kind, entry, map, (x, y, z) or None, "file:line")], the
+    spot when it's written out or named."""
+    folder = folder or scripts_dir()
+    out = []
+    for where, m in instance_folders(folder).items():
+        for path in sorted(glob.glob(os.path.join(where, "*.cpp"))):
+            text = open(path, encoding="utf8", errors="replace").read()
+            shared, named = folder_constants(path)
+            consts = dict(shared)
+            consts.update(constants(text))
+            positions = dict(named)
+            positions.update({p.group(1): (float(p.group(2)), float(p.group(3)), float(p.group(4)))
+                              for p in POSITION.finditer(text)})
+            for s in INSTANCE_MAKES.finditer(text):
+                entry = consts.get(s.group(2)) or (int(s.group(2)) if s.group(2).isdigit() else None)
+                rest = (s.group(3) or ",").lstrip(",")
+                coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, rest)
+                spot = (float(coords.group(1)), float(coords.group(2)), float(coords.group(3))) if coords \
+                    else positions.get(rest.split(",")[0].strip())
+                if entry:
+                    out.append(("o" if s.group(1) == "GameObject" else "n", entry, m, spot,
+                                "%s:%d" % (os.path.relpath(path, folder), text.count("\n", 0, s.start()) + 1)))
     return out
 
 

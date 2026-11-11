@@ -1779,7 +1779,7 @@ t[148514]={"Tablet of Markri",3,{[1]="FzuDlvFyvDnQFqDDlnFulDp2FuHDpB"},nil,{[1]=
 t[148515]={"Tablet of Sael'hai",3,{[1]="FykDnwFpnDkaFsADn3FvHDmvFvtDo3"},nil,{[1]="E4wE4wE4wE4wE4w"}}
 t[148516]={"Tablet of Beth'Amara",3,{[1]="Fp/Dl+FvuDmeFyiDl7FwkDn7FtUDpa"},nil,{[1]="E4wE4wE4wE4wE4w"}}
 t[148836]={"Altar of Hakkar",2,{[109]="Ex7E5/"},nil,nil,{[109]="E1y"}}
-t[148838]={"Idol of Hakkar",2}
+t[148838]={"Idol of Hakkar",2,{[109]="ExEE5+"},nil,nil,{[109]="E1i"}}
 t[148840]={"Bonfire",8,{[1]="Dq1FLa"},nil,{[1]="E+F"}}
 t[148841]={"Bonfire",8,{[1]="DjMFLn"},nil,{[1]="E+F"}}
 t[148846]={"Fire",8,{[129]="FeoFIF"},nil,nil,{[129]="E5R"}}

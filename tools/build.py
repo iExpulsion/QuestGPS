@@ -1082,11 +1082,15 @@ def main():
         src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
                                      r[ssc_["action_param1"]])
         listed = entry // 100 if src == 9 else 0
+        # a row for one spawn (a negative entryorguid, the spawn's guid) is that spawn's
         owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
+            else ("gn", -entry) if src == 0 else ("go", -entry) if src == 1 \
             else ("n", listed) if src == 9 and listed in creature_tpl else ("o", listed) if src == 9 else None
         tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
         at = (tx, ty, tz) if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) else None
-        made = [("n", param)] if action == SAI_SUMMON else [("o", param)] if action == SAI_SUMMON_OBJECT else \
+        # update entry (36) turns the owner into the creature: it stands where the owner does (Vaelan)
+        made = [("n", param)] if action in (SAI_SUMMON, SAI_UPDATE_TEMPLATE) else [("o", param)] \
+            if action == SAI_SUMMON_OBJECT else \
             [("n", c) for c in spell_summoned.get(param, ())] + [("o", o) for o in spell_places.get(param, ())] \
             if action in SAI_CASTS else []
         for thing in made if owner else []:
@@ -1096,13 +1100,28 @@ def main():
             made = [(("n", c), fixed) for c, fixed in act.summons] + [(("o", o), fixed) for o, fixed in act.places]
             made += [(("n", c), None) for s in act.spells for c in spell_summoned.get(s, ())]
             made += [(("o", o), None) for s in act.spells for o in spell_places.get(s, ())]
+            made += [(("n", c), None) for c in act.becomes if act.kind == "n"]
             for thing, fixed in made:
                 edges[thing].append(((act.kind, eid), fixed, None))
+    # a dungeon's scripts summoning or turning a creature into it with no owner to stand by (the instance script
+    # calls Jaina in the Frozen Halls): on the dungeon's map, at the written-out spot, else where its entrance lands
+    for kind, entry, m, spot, _ in scripts_scan.instance_summons() if scripts_scan.scripts_dir() else []:
+        edges[(kind, entry)].append((("map", m), (m,) + spot if spot else None, None))
+    entrance_of = {}
+    att, atc = T("areatrigger_teleport")
+    for r in att:
+        entrance_of.setdefault(r[atc["target_map"]], (r[atc["target_map"]], r[atc["target_position_x"]],
+                                                      r[atc["target_position_y"]], r[atc["target_position_z"]]))
+    by_guid = {("gn", r[crc["guid"]]): (r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]],
+                                        r[crc["position_z"]]) for r in cr}
+    by_guid.update({("go", r[grc["guid"]]): (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]],
+                                             r[grc["position_z"]]) for r in gr})
 
     def stands_of(kind, eid):
         spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
-        out = []
-        for m, pts in spawns.get(eid, {}).items():
+        out = [by_guid[(kind, eid)]] if (kind, eid) in by_guid else \
+            [entrance_of[eid]] if kind == "map" and eid in entrance_of else []
+        for m, pts in spawns.get(eid, {}).items() if kind in ("n", "o") else []:
             hs = heights.get(eid, {}).get(m, [])
             out += [(m, x, y, hs[i] if i < len(hs) else 0) for i, (x, y) in enumerate(pts[:10])]
         return out
