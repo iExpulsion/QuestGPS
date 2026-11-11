@@ -7927,7 +7927,7 @@ t[22266]={"Ogri'la Grubgiver","Food Vendor",71,73,{[530]="FceGrI"},0,nil,{[530]=
 t[22271]={"Ogri'la Trader","Trade Goods",71,73,{[530]="FdcGqY"},0,nil,{[530]="Fvi"}}
 t[22272]={"Kirrik the Awakened","",64,64,{[530]="EL5GHe"},1,nil,{[530]="Fvf"}}
 t[22274]={"Dragonmaw Skybreaker","",70,70,{[530]="DrpFEdDruE7XDqXFAcDrCE3KDqiE81DqLFAyDokE4vDoXFAFDnNE8GDmuE8n"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
-t[22275]={"Apexis Guardian","",72,72,nil,0}
+t[22275]={"Apexis Guardian","",72,72,{[530]="FZVGnzFgGGmZFWpGrfFjGGqTF3PGL5F1iGIOF4BGP2"},0,nil,{[530]="FviFviFviFviFviFviFvi"},nil,nil,{"Apexis Monument"}}
 t[22278]={"High Priest Orglum","",60,60,{[530]="EMVGHl"},1,nil,{[530]="Fvf"}}
 t[22281]={"Galvanoth","",72,72,nil,0}
 t[22286]={"Fel Rager","",70,71,{[530]="Fm8Gm4FnRGmlFnQGm8FmZGmfFmLGmUFmWGmFFkqGmEFkfGlzFkNGl6"},0,nil,{[530]="FviFviFviFviFviFviFviFviFvi"}}
@@ -11465,6 +11465,7 @@ t[33190]={"Ignis the Furnace Master (1)","",83,83,nil,0}
 t[33192]={"Icecrown Scourge Proxy","",80,80,nil,0}
 t[33222]={"Sir Marcus Barlowe","Master of Arms",80,80,{[571]="G/WFCl"},1,nil,{[571]="E7y"},2}
 t[33223]={"Captain Joseph Holley","Master of Horses",80,80,{[571]="G/QFCf"},1,nil,{[571]="E7y"},2}
+t[33224]={"Lake Frog","",1,1,{[571]="F0LD0XF0OD0WFz8D0eFzjD1HFz+D0fFz7D0k"},0,nil,{[571]="E+qE+qE+qE+qE+qE+q"},nil,nil,{"Warts-B-Gone Lip Balm","/kiss on a Lake Frog"}}
 t[33225]={"Marshal Jacob Alerius","Grand Champion of Stormwind",80,80,{[571]="G/UFCh"},1,nil,{[571]="E7y"},2}
 t[33289]={"Lord Everblaze","",80,80,{[571]="GI3E3U"},0,nil,{[571]="Fkh"}}
 t[33293]={"XT-002 Deconstructor","",83,83,{[603]="FGWE4U"},0,nil,nil,nil,{[603]="E+6"}}
@@ -11659,9 +11660,9 @@ t[35340]={"Bountiful Barrel","Pilgrim's Bounty Supplies",40,40,nil,0,{[26]={[0]=
 t[35341]={"Bountiful Barrel","Pilgrim's Bounty Supplies",40,40,nil,0,{[26]={[0]="FU0E8iFU1E8jFUyE8i"}}}
 t[35342]={"Bountiful Barrel","Pilgrim's Bounty Supplies",40,40,nil,0,{[26]={[1]="FNMDzUFNMDzTFNLDzW"}}}
 t[35343]={"Bountiful Barrel","Pilgrim's Bounty Supplies",40,40,nil,0,{[26]={[1]="EkWE7dEkWE7fEkZE7f"}}}
-t[35471]={"Sorn Proudmane","",55,55,{[571]="GVHFBF"},1,nil,{[571]="F9L"},1}
 end f() end
 do local function f()
+t[35471]={"Sorn Proudmane","",55,55,{[571]="GVHFBF"},1,nil,{[571]="F9L"},1}
 t[35490]={"The Black Knight (1)","",80,80,nil,0}
 t[36189]={"Hardknuckle Charger Proxy","",80,80,nil,0}
 t[36208]={"Xerash Fireblade","",50,50,{[1]="D4ZE6L"},1,nil,{[1]="E+F"},1}

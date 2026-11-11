@@ -3878,6 +3878,7 @@ t[185577]={"Skulloc's Soul",3}
 t[185877]={"Nethercite Deposit",3,{[530]="D4iE/pD4XFB3D1ME8uDsHE7cDrvFDmDrmE7mDq5FBuDqyE5jDqqE9jDqqE/TDqkE77DqkE7IDqeFAKDp7E/cDp6FCRDpfFE9DowE2+DolE9+DoeFEIDoPFGxDoLFASDoEE6/DnsE4SDnrE+WDnkE7oDnaE7uDm5FE6DmgE8WDlvFAtDlsE+ZDkNFCMDj6FAO"},nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"},nil,{{186,275}}}
 t[185880]={"Soulgrinder's Altar Spell Focus",8,{[530]="FvvGP3"},nil,{[530]="Fvi"}}
 t[185881]={"Netherdust Bush",3,{[530]="DjtFAADjvFCcDk/E7nDlTE8RDlmE9GDluE9wDlxE6sDmDFDXDmEE/qDmLE+lDmWFBHDmpFETDmsE5rDm7FByDm8E4hDnBE3jDnHE7IDnKE8mDnOFFVDnRFAyDnVE++DnYE52DnZFDBDndE/8Dn1FDfDn6E2mDoDE5ODoLFG7DodFAIDoeE6aDoiE2TDorFEvDo1E8gDo/E7ADpGFE7DpHE9eDpUE5IDpYFAZDpjFAjDplE2vDpoE+DDpuE71Dp+FFRDqJE3aDqNFAGDqTE7XDqUE5NDqZE6HDqeE84DqeE4KDqkFFeDqpE/UDq3FDfDrAE+oDrQFB5DriE5qDroFBNDrvFEiDr5E+gDsIFCrDsKE8GDsVE6pDsnFDADsrFBPDssE/wDszFAODszE+UDtUFHdDtzFF5DupE6rDwCFGgDxDFEcDxKE5DDxjFF7D1JE9bD2BE8lD2ZE/MD20E/iD21FAfD2+E8vD2+FBbD3dFAaD3wE/rD4LFA/D4OE/5D4hE+W"},nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"},nil,{{182,350}}}
+t[185890]={"Apexis Relic",2,{[530]="FW6GrvFW6GrRFZlGoBFZGGoCFZFGnjFZmGnjFf0GmoFf0GmJFgWGmJFgWGmoF3bGLoF3DGLpF3DGMKF3bGMKF1UGIhF4PGPnF3yGPnF4PGQEF3yGQE"},nil,{[530]="FviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFvi"}}
 t[185911]={"Apexis Shard Formation",3,{[530]="FbHGn1FbFGqNFacGqVFahGqoFZJGq9FYhGqBFYeGonFYAGnzFdqGm+FdiGnTFXDGpLFXIGpHFdYGnYFfTGoVFe7Go7Fd7GmpFfQGm0FerGp5FbWGn3F1dGLUF2aGLZF2vGLGF3vGK5F19GMPF4SGKwF1JGMtF2HGI+F4bGLvF4GGOOF4CGOkF3BGN0F2RGQlFclGodFf7Gpu"},nil,{[530]="FviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFviFvi"}}
 t[185915]={"Netherwing Egg",3,{[530]="D3hE+SD3RE9MD3CE/oD27FAwD2WFAvD2RE/VD2LE9lD32FACD2jE+SD3zE/1D4iE+sD1iE+5DreE5JDoxFDkDseE2wDrmE3aDowE5hDljE+qDpiFE0DrXFEJDqFFEXDpeFD8Dq7E7MDrKE9CDoPE7GDoHE7dDlZE7ZDpqE9rDpuE+zDoQE6JDpXE6VDo2E+fDjXE4IDmTE7bDloFBADlkE5aDlCE30DkLFCFDj1E/9DnBE9iDm0FE/DnqE2IDoIE7eDoiE9HDojE2yDo4E4CDpgFCPDpEE6rDp1FCFDp9E97DqBFBtDqUE2vDqUE4vDqGE8JDq0E54DqlFEADq3E6wDraE9kDrME/+DvOFEjDtOFHGDkNFCQDj2E//DnpE2QDoYFG6Dl5FA8Dt8FGCDsoE/0DsNE+1Dr6FB1DrdE/KDrCE+fDrBFCnDq/E74Dq0FAIDqeE69DqbFC+DqME/UDqKE/fDqEFCuDp/E+IDp4E9CDpwE/ADpjE9YDpaFChDpTE7SDpQFC4DpHFALDo+E9xDo6E/YDo4FChDo3E63DozE7GDorFAtDoPE+BDoCFDADn/FDkDnzFCHDntE8cDnlE+LDnhE/JDnbE6bDnRFCQDmqE6qDq/E9mDofE+8DolE8aDoEE6pDoYFDXDrFFBCDp7FDcDqkE/jDpkE6aDoBFAMDq+FBkDqGE8ODoiE56DrxE9dDrgE9A"},nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
 t[185939]={"Nethermine Cargo",3,{[530]="DnLE7rDnaFCTDnlE+KDnnE7BDn9FD3Dn+E8BDoFFCzDoNFDSDodE+8DooE7BDovE/sDowFC3Do1E+TDo5E/cDpHE9wDpKE82DpZE+zDpcE7XDptE9jDpzE9ODpzE/lDp7FB3Dp/FAYDp/E+UDqME8ODqRE/3DqSFBFDrEE+6DrcFAy"},nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
@@ -4021,9 +4022,9 @@ t[186102]={"Brazier",8,{[530]="EdbGSt"},nil,{[530]="FyX"}}
 t[186103]={"Brazier",8,{[530]="Ec9GS3"},nil,{[530]="FyX"}}
 t[186104]={"Brazier",8,{[530]="EdhGTA"},nil,{[530]="FyX"}}
 t[186105]={"Brazier",8,{[530]="EdEGTK"},nil,{[530]="FyX"}}
-t[186106]={"Brazier",8,{[530]="EeSGR1"},nil,{[530]="FyX"}}
 end f() end
 do local function f()
+t[186106]={"Brazier",8,{[530]="EeSGR1"},nil,{[530]="FyX"}}
 t[186107]={"Brazier",8,{[530]="EeIGRe"},nil,{[530]="FyX"}}
 t[186108]={"Brazier",8,{[530]="EbpGST"},nil,{[530]="FyX"}}
 t[186109]={"Brazier",8,{[530]="EbvGSr"},nil,{[530]="FyX"}}
@@ -4423,9 +4424,9 @@ t[188626]={"Brazier",8,{[571]="F0WFRs"},nil,{[571]="E5h"}}
 t[188627]={"Brazier",8,{[571]="FzeFRp"},nil,{[571]="E5h"}}
 t[188628]={"Brazier",8,{[571]="F00FRQ"},nil,{[571]="E5h"}}
 t[188629]={"Brazier",8,{[571]="F0vFQ7"},nil,{[571]="E5h"}}
-t[188630]={"Brazier",8,{[571]="F0uFQc"},nil,{[571]="E5h"}}
 end f() end
 do local function f()
+t[188630]={"Brazier",8,{[571]="F0uFQc"},nil,{[571]="E5h"}}
 t[188631]={"Brazier",8,{[571]="Fz9FRe"},nil,{[571]="E5h"}}
 t[188632]={"Brazier",8,{[571]="F0RFQv"},nil,{[571]="E5h"}}
 t[188633]={"Brazier",8,{[571]="Fz+FQ5"},nil,{[571]="E5h"}}
@@ -4825,9 +4826,9 @@ t[191233]={"Polished Crystal Spell Focus",8,{[571]="GPDF4Y"},nil,{[571]="Fyf"}}
 t[191235]={"Bonfire",8,{[571]="F4DDz+"},nil,{[571]="E+q"}}
 t[191236]={"Bonfire",8,{[571]="F3jD0+"},nil,{[571]="E+q"}}
 t[191237]={"Forge",8,{[609]="Fb2DlV"},nil,{[609]="F7q"}}
-t[191239]={"Campfire",8,{[609]="FbyDlF"},nil,{[609]="F7q"}}
 end f() end
 do local function f()
+t[191239]={"Campfire",8,{[609]="FbyDlF"},nil,{[609]="F7q"}}
 t[191240]={"Campfire",8,{[609]="FcfDlq"},nil,{[609]="F7q"}}
 t[191241]={"Bonfire",8,{[571]="FqgEZo"},nil,{[571]="E+q"}}
 t[191253]={"Bonfire",8,{[571]="F0qDxp"},nil,{[571]="E+q"}}
@@ -5227,9 +5228,9 @@ t[194059]={"Candy Bucket",2,nil,{[12]={[571]="FcRGJt"}}}
 t[194060]={"Candy Bucket",2,nil,{[12]={[571]="F5vGK+"}}}
 t[194061]={"Candy Bucket",2,nil,{[12]={[571]="FuxFXz"}}}
 t[194062]={"Candy Bucket",2,nil,{[12]={[571]="FxpEtR"}}}
-t[194063]={"Candy Bucket",2,nil,{[12]={[571]="Gg0E1X"}}}
 end f() end
 do local function f()
+t[194063]={"Candy Bucket",2,nil,{[12]={[571]="Gg0E1X"}}}
 t[194064]={"Candy Bucket",2,nil,{[12]={[571]="GR1FDd"}}}
 t[194065]={"Candy Bucket",2,nil,{[12]={[571]="FDhEKo"}}}
 t[194066]={"Candy Bucket",2,nil,{[12]={[571]="FwYE8e"}}}

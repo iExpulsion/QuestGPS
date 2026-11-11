@@ -243,6 +243,11 @@ def main():
             target = [entry if src == 0 else -entry, 1 if src == 0 and event == SMART_DEATH else 0]
             if target not in scripted_for[r[ssc_["action_param1"]]]:
                 scripted_for[r[ssc_["action_param1"]]].append(target)
+    # and those the server's C++ completes (tools/overrides.py SCRIPTED_BY: An Apexis Relic's relics)
+    for qid, (kind, oid, _) in overrides.SCRIPTED_BY.items():
+        target = [oid if kind == "n" else -oid, 0]
+        if target not in scripted_for[qid]:
+            scripted_for[qid].append(target)
 
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
@@ -534,6 +539,10 @@ def main():
         for item, chance in its.items():
             for cid in loot_creatures.get(lootid, []):
                 drops[item].append((chance, cid))
+    # items the server's C++ hands over from a creature (tools/overrides.py ITEM_FROM: the Ashwood Brand from a kissed
+    # Lake Frog), as if it always dropped them
+    for item, (cid, _, _) in overrides.ITEM_FROM.items():
+        drops[item].append((100, cid))
     obj_drops = collections.defaultdict(list)
     for lootid, its in object_loot.items():
         for item, chance in its.items():
@@ -659,7 +668,8 @@ def main():
     for r in er:
         if r[erc["command"]] == RESPAWN_OBJECT and r[erc["datalong"]] in focus_of_guid:
             spawns_focus[focus_of_guid[r[erc["datalong"]]]].add(r[erc["id"]])
-    npc_bait = {}
+    # what to do at such a creature, its stop's note: "Use Warts-B-Gone Lip Balm, Then /kiss on a Lake Frog"
+    npc_bait = {cid: list(todo) for cid, todo, _ in overrides.ITEM_FROM.values()}
     summoned = 0
     for r in er:
         cid, eid = r[erc["datalong"]], r[erc["id"]]

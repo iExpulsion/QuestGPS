@@ -52,6 +52,25 @@ SUMMONED_AT = {
     # Terokk's Downfall: go_ancient_skull_pile (Outland/zone_terokkar_forest.cpp:596) casts Summon Terokk (41004) on the
     # player at the Ancient Skull Pile; a spell, not a SummonCreature tools/scripts_scan.py could read
     21838: (185928, "Terokk: summoned at the Ancient Skull Pile"),
+    # Guardian of the Monument: go_apexis_relic (Outland/zone_blades_edge_mountains.cpp:1042) starts the monument's
+    # game for 35 Apexis Shards, and the game summons the Apexis Guardian there
+    22275: (185944, "Apexis Guardian: summoned at an Apexis Monument"),
+}
+
+# SCRIPTED_BY: quests the server's C++ completes at a creature or object, which no table says: quest -> (kind, id,
+# why). They join the objectives smart_scripts completes.
+SCRIPTED_BY = {
+    # An Apexis Relic: go_apexis_relic (Outland/zone_blades_edge_mountains.cpp:1042) runs the relic's game, which
+    # completes the quest
+    11058: ("o", 185890, "Apexis Relic: its game, for an Apexis Shard"),
+}
+
+# ITEM_FROM: objective items the server's C++ hands over from a creature, which no loot table says: item ->
+# (creature, what to do there, why). The creature becomes the item's source, and what to do its stop's note.
+ITEM_FROM = {
+    # A Blade Fit For A Champion: npc_lake_frog (Northrend/zone_grizzly_hills.cpp:805) turns a kissed quest frog into
+    # the Maiden of Ashwood Lake, whose gossip gives the Ashwood Brand, to a player with the Warts-B-Gone Lip Balm on
+    44981: (33224, ["Warts-B-Gone Lip Balm", "/kiss on a Lake Frog"], "Ashwood Brand: from a kissed Lake Frog"),
 }
 
 # SCRIPT_NEEDS: items the server's C++ checks for before something a quest needs happens, which no table says (the
@@ -64,6 +83,9 @@ SCRIPT_NEEDS = {
     ("i", 11169): ([(11172, 11), (11173, 1)], "Book of Aquor: Aquementas checks for the claws and the heart"),
     # Outland/zone_terokkar_forest.cpp:596: the Ancient Skull Pile summons Terokk for a Time-Lost Offering
     ("n", 21838): ([(32720, 1)], "Terokk: summoned for a Time-Lost Offering"),
+    # Outland/zone_blades_edge_mountains.cpp:1042: a relic's game takes 1 Apexis Shard, a monument's 35
+    ("o", 185890): ([(32569, 1)], "Apexis Relic: its game takes a shard"),
+    ("n", 22275): ([(32569, 35)], "Apexis Guardian: the monument's game takes 35 shards"),
 }
 
 # PASS_BLOCKED: zone borders tools/passes.py finds in the navmesh that players can't cross: (map, zone, zone) ->

@@ -316,3 +316,21 @@ check("offering held", O.LockNeed(chestChar, terokk) == nil)
 ITEM_COUNTS[32720] = nil
 check("book needs the claws", O.UseNeed(11169) == "Needs 11 Silvery Claws", (O.UseNeed(11169)))
 check("corrupter placed", NS.Data.npcs[15625][NS.NPC.SPAWNS] and NS.Data.npcs[15625][NS.NPC.SPAWNS][0] ~= nil)
+
+-- The Apexis games and the frog kiss (tools/overrides.py, from Blade's Edge's and Grizzly Hills' scripts): An Apexis
+-- Relic is done at a relic for one shard, Guardian of the Monument's head comes from a guardian summoned for 35, and A
+-- Blade Fit For A Champion's Ashwood Brand from a quest Lake Frog, with the lip balm and /kiss
+local relic = O.Targets(11058)
+local atRelic = false
+for _, t in ipairs(relic) do
+    for _, s in ipairs(t.sources or {}) do atRelic = atRelic or (s[1] == "o" and s[2] == 185890) end
+end
+check("relic is where it's done", atRelic)
+local relicNeed
+for _, t in ipairs(relic) do relicNeed = relicNeed or O.LockNeed(chestChar, t) end
+check("relic needs a shard", relicNeed == "Needs Apexis Shard", relicNeed)
+check("guardian needs 35", O.LockNeed(chestChar, O.Targets(11059)[1]) == "Needs 35 Apexis Shard",
+    (O.LockNeed(chestChar, O.Targets(11059)[1])))
+local brand = O.Targets(13603)[1]
+check("brand from a frog", brand.sources[1][1] == "n" and brand.sources[1][2] == 33224
+    and NS.Data.npcs[33224][NS.NPC.BAIT][2] == "/kiss on a Lake Frog")
