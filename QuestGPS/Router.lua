@@ -259,6 +259,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             -- where the key comes from
             local lockText, keyTarget = NS.Objectives.LockNeed(state, t)
             local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+            -- crafted anywhere: the missing reagents are its stops; with all of them held, it's made where you stand
+            local craftedAnywhere = t.craft ~= nil and #pts == 0
+            local fetchKey = craftedAnywhere and keyTarget
+                and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             if #pts > 0 then
                 local x, y = RT.Camp(pts, px, py)
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
@@ -269,6 +273,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 if phase then
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
+                label = t.craft and ("Craft " .. t.name) or label
                 -- the objective is inside: the stop is the door, named for the instance
                 label = instance and ("Enter " .. instance) or label
                 stops[#stops + 1] = {
@@ -277,11 +282,17 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
                     note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
-                        or RT.StepNote(qid, sources) or BaitNote(sources),
+                        or RT.StepNote(qid, sources) or BaitNote(sources)
+                        or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
                     inside = instance,
                     wing = wing,
                 }
                 keys[#keys + 1] = key
+                if t.slot then
+                    covered[t.slot] = true
+                end
+            elseif craftedAnywhere and (fetchKey or not lockText) then
+                keys[#keys + 1] = fetchKey or nil
                 if t.slot then
                     covered[t.slot] = true
                 end

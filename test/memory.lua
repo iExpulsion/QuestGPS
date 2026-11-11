@@ -48,18 +48,24 @@ st.order = { 7 }
 st.readAt = 1
 NS.MapPins.Invalidate()
 
--- KB of garbage `fn` makes over `n` calls, after as many calls again to warm caches and make pooled frames
+-- KB of garbage `fn` makes over `n` calls, after as many calls again to warm caches and make pooled frames. After a
+-- full collection the collector's own tables grow back once, a single jump of about 1.5 KB whose timing follows the
+-- heap's layout, so two windows of n calls are measured back to back and the smaller one counts: garbage made on
+-- every call shows in both
 local function Garbage(fn, n)
     for _ = 1, n do
         fn()
     end
     collectgarbage("collect")
     collectgarbage("stop")
-    local before = collectgarbage("count")
-    for _ = 1, n do
-        fn()
+    local made
+    for _ = 1, 2 do
+        local before = collectgarbage("count")
+        for _ = 1, n do
+            fn()
+        end
+        made = math.min(made or math.huge, collectgarbage("count") - before)
     end
-    local made = collectgarbage("count") - before
     collectgarbage("restart")
     return made
 end

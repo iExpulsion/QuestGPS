@@ -1,0 +1,99 @@
+-- Run by tools/coverage.py with the addon loaded: for every quest anyone can do, whether its giver, each objective
+-- and its turn-in can be placed, through the addon's own objective code. Fills COVERAGE.
+local O, Q, NPC, OBJ, ITEM = NS.Objectives, NS.Q, NS.NPC, NS.OBJ, NS.ITEM
+
+local function Spawned(kind, id)
+    local rec = kind == "n" and NS.Data.npcs[id] or kind == "o" and NS.Data.objects[id] or nil
+    local s = rec and rec[kind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+    local e = rec and rec[kind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]
+    return (s ~= nil and next(s) ~= nil) or (e ~= nil and next(e) ~= nil)
+end
+
+local function AnySpawned(list)
+    for _, s in ipairs(list or {}) do
+        if Spawned(s[1], s[2]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function ItemPlaced(item, depth)
+    local rec = NS.Data.items[item]
+    local found = false
+    for _, f in ipairs(rec and depth < 3 and { ITEM.DROPS, ITEM.OBJECTS, ITEM.CONTAINERS, ITEM.VENDORS } or {}) do
+        local list = rec[f] or {}
+        for i = 1, #list, 2 do
+            found = found or (f == ITEM.CONTAINERS and ItemPlaced(list[i], depth + 1))
+                or (f ~= ITEM.CONTAINERS and Spawned(f == ITEM.OBJECTS and "o" or "n", list[i]))
+        end
+    end
+    return found
+end
+
+local function Category(q)
+    local flags, sort, qtype = q[Q.FLAGS] or 0, q[Q.SORT] or 0, q[Q.TYPE] or 0
+    return NS.QUEST_TYPE.DUNGEON[qtype] and "dungeon"
+        or ((NS.EVENT_SORTS[sort] or qtype == NS.QUEST_TYPE.WORLD_EVENT or bit.band(flags, NS.QF.SEASONAL) ~= 0)
+            and "event")
+        or (NS.PROFESSION_SORTS[sort] and "profession")
+        or (sort < 0 and "class")
+        or "zone"
+end
+
+local function HasArea(q, slot)
+    for _, p in ipairs(q[Q.POI] or {}) do
+        if p[1] == slot or (slot == nil and p[1] >= 0) then
+            return true
+        end
+    end
+    return false
+end
+
+local function Ends(q, first, second)
+    local list = {}
+    for _, n in ipairs(q[first] or {}) do list[#list + 1] = { "n", n } end
+    for _, o in ipairs(q[second] or {}) do list[#list + 1] = { "o", o } end
+    return list
+end
+
+local function Placed(t)
+    local made = t.made
+    return t.point ~= nil or AnySpawned(t.sources)
+        or (made ~= nil and (AnySpawned(made.get) or AnySpawned(made.use) or made.anywhere == true))
+        or t.rewardedBy ~= nil or (t.item ~= nil and ItemPlaced(t.item, 0)) or t.craft ~= nil
+end
+
+local C = { quests = 0, full = 0, giverMissing = 0, turnInMissing = 0, objectives = 0, byData = 0, byArea = 0,
+    nowhere = 0, categories = {}, unplaced = {} }
+for qid, q in pairs(NS.Data.quests) do
+    if bit.band(q[Q.FLAGS] or 0, NS.QF.UNAVAILABLE) == 0 then
+        local cat = Category(q)
+        local row = C.categories[cat] or { quests = 0, full = 0, objectives = 0, nowhere = 0 }
+        C.categories[cat] = row
+        C.quests, row.quests = C.quests + 1, row.quests + 1
+        local hasGiver = q[Q.START_NPCS] or q[Q.START_OBJECTS] or q[Q.START_ITEMS]
+        local giver = AnySpawned(Ends(q, Q.START_NPCS, Q.START_OBJECTS))
+        for _, item in ipairs(q[Q.START_ITEMS] or {}) do
+            giver = giver or ItemPlaced(item, 0)
+        end
+        giver = giver or not hasGiver
+        local turnIn = AnySpawned(Ends(q, Q.END_NPCS, Q.END_OBJECTS))
+        C.giverMissing = C.giverMissing + (giver and 0 or 1)
+        C.turnInMissing = C.turnInMissing + (turnIn and 0 or 1)
+        local full = giver and turnIn
+        for _, t in ipairs(O.Targets(qid)) do
+            C.objectives, row.objectives = C.objectives + 1, row.objectives + 1
+            if Placed(t) then
+                C.byData = C.byData + 1
+            elseif HasArea(q, t.slot) then
+                C.byArea = C.byArea + 1
+            else
+                C.nowhere, row.nowhere, full = C.nowhere + 1, row.nowhere + 1, false
+                C.unplaced[#C.unplaced + 1] = { cat, qid, q[Q.NAME], t.name or "?", t.item or 0 }
+            end
+        end
+        C.full, row.full = C.full + (full and 1 or 0), row.full + (full and 1 or 0)
+    end
+end
+COVERAGE = C

@@ -96,9 +96,15 @@ function O.Targets(qid)
             if o[1] ~= q[Q.SOURCE_ITEM] then
                 local item = NS.Data.items[o[1]]
                 local sources = ItemSources(item)
+                local made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
+                -- made by a profession: crafted at its spell focus (an anvil), or anywhere when it has none
+                local craft = #sources == 0 and not made and item and item[ITEM.CRAFT] or nil
+                local stations = craft and NS.Data.spellFocus and NS.Data.spellFocus[craft[4]]
+                for _, focus in ipairs(stations or {}) do
+                    sources[#sources + 1] = { "o", focus }
+                end
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
-                    name = item and item[ITEM.NAME] or "?",
-                    sources = sources, made = #sources == 0 and item and MadeFrom(item[ITEM.MADE_FROM]) or nil,
+                    name = item and item[ITEM.NAME] or "?", sources = sources, made = made, craft = craft,
                     rewardedBy = item and item[ITEM.REWARDED_BY] }
             end
         end
@@ -250,7 +256,21 @@ local function Missing(state, ways)
     return not open, key, skill
 end
 
+-- What crafting an item takes that the character lacks: the profession at the recipe's rank ("Needs Alchemy 175"),
+-- else the reagents and tools, the first missing one to get
+local function CraftNeed(state, craft)
+    local have = state.skills and state.skills[craft[1]]
+    if have == nil or have < craft[2] then
+        local name = NS.Data.skills[craft[1]] or "a Profession"
+        return "Needs " .. name .. (craft[2] > 0 and (" " .. craft[2]) or "")
+    end
+    return NeedsOf(craft[3])
+end
+
 function O.LockNeed(state, t)
+    if t.craft then
+        return CraftNeed(state, t.craft)
+    end
     -- an item made by using another, with that one held: what using it takes (O.UseNeed)
     local made = t.made
     if made and NS.Router.HeldCount(made.item) > 0 then

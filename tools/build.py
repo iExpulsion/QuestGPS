@@ -165,12 +165,16 @@ def main():
         sp_fmt[i] = "i"
     credit_spell_for = collections.defaultdict(set)
     triggered_by = collections.defaultdict(set)
+    SPELL_QUEST_COMPLETE, SPELL_QUEST_START = 16, 150
+    spell_quests = set()
     for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), "".join(sp_fmt)):
         for k in range(3):
             if r[1 + k] in SPELL_KILL_CREDIT and r[4 + k]:
                 credit_spell_for[r[0]].add(r[4 + k])
             if r[7 + k]:
                 triggered_by[r[7 + k]].add(r[0])
+            if r[1 + k] in (SPELL_QUEST_COMPLETE, SPELL_QUEST_START) and r[4 + k]:
+                spell_quests.add(r[4 + k])
     credited = collections.defaultdict(set)
     for spell, targets in list(credit_spell_for.items()):
         todo, seen = [spell], {spell}
@@ -328,6 +332,20 @@ def main():
             if e.credits and [eid, 0] not in scripted_for[e.quest]:
                 scripted_for[e.quest].append([eid, 0])
 
+    # Quests no one can do: a minimum level no character reaches (255, AzerothCore's mark for a removed quest), or
+    # nothing gives them, nothing takes them in and nothing else completes them (a seasonal relation, an area
+    # trigger, a spell's quest-complete or quest-start effect as the Candy Buckets use, a script). They're marked
+    # unavailable like the flagged ones.
+    SAI_ADD_QUEST = 7
+    script_quests = {r[ssc_["action_param1"]] for r in ss_rows if r[ssc_["action_type"]] == SAI_ADD_QUEST}
+    dead_quests = {qid for qid, r in quests.items()
+                   if r[qc["MinLevel"]] == 255
+                   or not (qid in starters or qid in start_items or qid in enders or qid in seasonal_event
+                           or qid in triggers_for or qid in spell_quests or qid in script_quests
+                           or scripted_for.get(qid))}
+    report.append("quests no one can do (nothing gives, takes in or completes them, or level 255): %d"
+                  % len(dead_quests))
+
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
     out_quests = {}
@@ -342,7 +360,7 @@ def main():
                           (sflags & QSF_MONTHLY, "MONTHLY"), (g("TimeAllowed"), "TIMED"),
                           (qflags & QF_AUTOCOMPLETE or g("QuestType") == 0, "AUTOCOMPLETE"),
                           (qflags & QF_TRACKING, "TRACKING"),
-                          (qflags & QF_UNAVAILABLE, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
+                          (qflags & QF_UNAVAILABLE or qid in dead_quests, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
                           (sflags & QSF_EXPLORE, "EXPLORE"), (qflags & QF_PVP, "PVP"), (sflags & QSF_CAST, "CAST"),
                           (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT"),
                           (qid in overrides.NO_GIVER_MARKER or qid in offered_by_emote, "NO_GIVER_MARKER")):
@@ -597,6 +615,31 @@ def main():
             out_script_needs["n"][cid] = [list(n) for n in act.needs]
             need_items.update(n[0] for n in act.needs)
 
+    # Objective items a profession makes (Strong Troll's Blood Elixir, Alchemy): a spell creating the item that a
+    # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
+    # the recipe's required skill and rank), the lowest rank first. Its reagents and tools (Spell.dbc) come into the
+    # data with their sources, and its spell focus (an anvil, a forge) says where it's made.
+    ITEM_SPELL_LEARN = 6
+    recipe_skill = {}
+    trn, trc = T("npc_trainer")
+    for r in trn:
+        if r[trc["ReqSkillLine"]]:
+            recipe_skill.setdefault(r[trc["SpellID"]], (r[trc["ReqSkillLine"]], r[trc["ReqSkillRank"]]))
+    for r in items_all.values():
+        for k in range(1, 6):
+            spell = r[ic["spellid_%d" % k]]
+            if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_LEARN and r[ic["RequiredSkill"]]:
+                recipe_skill.setdefault(spell, (r[ic["RequiredSkill"]], r[ic["RequiredSkillRank"]]))
+    craft_of = {}
+    for spell, made in creates.items():
+        for item in made & objective_items if spell in recipe_skill else set():
+            skill, rank = recipe_skill[spell]
+            if item not in craft_of or rank < craft_of[item][2]:
+                craft_of[item] = (spell, skill, rank)
+    for spell, _, _ in craft_of.values():
+        need_items.update(n[0] for n in spell_needs.get(spell, []))
+    report.append("objective items a profession makes: %d" % len(craft_of))
+
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
@@ -611,6 +654,13 @@ def main():
         objs = focus_objects.get(focus, []) if focus else []
         need_objects.update(objs)
         made_with[made] = [maker] + objs
+    # each spell focus a recipe needs, once: {[focus] = {objects}}
+    out_spell_focus = {}
+    for spell, _, _ in craft_of.values():
+        focus = spell_focus.get(spell)
+        if focus and focus_objects.get(focus):
+            out_spell_focus[focus] = sorted(focus_objects[focus])
+            need_objects.update(focus_objects[focus])
     report.append("objective items made from another item: %d (%d used at an object)" % (
         len(made_with), sum(1 for v in made_with.values() if len(v) > 1)))
     out_credit_items = {}
@@ -711,11 +761,14 @@ def main():
             v = vendors.get(iid, [])
             need_npcs.update(v)
             made = made_with.get(iid, [])
-            only_rewarded = (iid in objective_items and not (d or o or c or v or made or iid in made_from)
-                             and rewarded_by.get(iid))
+            elsewhere = d or o or c or v or made or iid in made_from
+            only_rewarded = (iid in objective_items and not elsewhere and rewarded_by.get(iid))
             reward_only += bool(only_rewarded)
+            spell, skill, rank = craft_of.get(iid, (0, 0, 0))
+            focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
+            craft = [skill, rank, spell_needs.get(spell) or [], focus] if spell and not elsewhere else None
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
-                              only_rewarded or None, use_needs(iid)]
+                              only_rewarded or None, use_needs(iid), craft]
     report.append("objective items only quests reward: %d" % reward_only)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
     report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (
@@ -1065,6 +1118,7 @@ def main():
     used_skills = {q[18] for q in out_quests.values() if q[18]}
     used_skills |= {c[1] for q in out_quests.values() for grp in q[27] for c in grp if c[0] == 7}
     used_skills |= {way[0] for o in out_objects.values() for way in o[6] or [] if way[0]}
+    used_skills |= {skill for _, skill, _ in craft_of.values()}
     out_skills = {r[0]: r[3] for r in skills if r[0] in used_skills}
     faction_fmt = "i" + "x" * 22 + "s" + "x" * 33
     factions = dbc.load(os.path.join(a.dbc, "Faction.dbc"), faction_fmt)
@@ -1288,10 +1342,13 @@ def main():
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
-                                "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes})
+                                "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
+                                "spellFocus": out_spell_focus})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
-    rp = os.path.join(paths.ADDON, "build_report.txt")
+    import coverage
+    report.extend(coverage.report())
+    rp =os.path.join(paths.ADDON, "build_report.txt")
     open(rp, "w", encoding="utf8").write("\n".join(report) + "\n")
     print("\n".join(report))
 

@@ -26,7 +26,8 @@ def toc_files(folder):
             yield line.replace("\\", os.sep)
 
 
-def run(test):
+def addon_runtime():
+    """A Lua runtime with the mocked API and QuestGPS's files loaded, its namespace in NS (tools/coverage.py too)."""
     L = lua51.LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf8").read())
     L.execute("NS = {}")
@@ -36,6 +37,11 @@ def run(test):
     for f in toc_files(ADDON):
         loader(open(os.path.join(ADDON, f), encoding="utf8").read(), f)
     L.globals().LOAD_SECONDS = time.time() - t
+    return L
+
+
+def run(test):
+    L = addon_runtime()
     if MODULE:
         L.execute("MODULE_NS = {}")
         name = os.path.basename(os.path.normpath(MODULE))
@@ -54,12 +60,13 @@ def run(test):
     return out
 
 
-failed = 0
-for test in sys.argv[1:] or TESTS:
-    lines = run(test)
-    bad = [l for l in lines if "\tfalse" in l or l.startswith("ERROR")]
-    failed += len(bad)
-    print(("ok    " if not bad else "FAIL  ") + test)
-    for l in lines:
-        print("      " + l)
-sys.exit(1 if failed else 0)
+if __name__ == "__main__":
+    failed = 0
+    for test in sys.argv[1:] or TESTS:
+        lines = run(test)
+        bad = [l for l in lines if "\tfalse" in l or l.startswith("ERROR")]
+        failed += len(bad)
+        print(("ok    " if not bad else "FAIL  ") + test)
+        for l in lines:
+            print("      " + l)
+    sys.exit(1 if failed else 0)

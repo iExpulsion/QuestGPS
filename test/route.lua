@@ -481,3 +481,35 @@ st.log[4496], st.readAt = S.INCOMPLETE, (st.readAt or 0) + 1
 local bungleZone = RT.QuestZone(st, 4496, 1, wx2, wy2)
 check("terrain zone wins", bungleZone == UNGORO_KEY, bungleZone)
 st.log[4496] = nil
+
+-- A crafted objective: an alchemist on Elixir of Agony with no reagents is sent for the first missing one, and a
+-- blacksmith holding the bars for Stone Is Better than Cloth crafts the bracers at an anvil in the Badlands
+local function KeyOfZone(zone)
+    for id, a in pairs(NS.Data.maps) do
+        if a[2] == zone then return id + 1 end
+    end
+end
+local function Crafter(qid, line, skill)
+    return { level = 40, race = NS.RACE_BIT.Human, class = NS.CLASS_BIT.WARRIOR, rewarded = {}, events = {},
+        log = { [qid] = S.INCOMPLETE }, objectives = { [qid] = { { text = line, type = "item", done = false } } },
+        entries = {}, skills = skill, rep = {}, dailyDone = {} }
+end
+local hillsKey = KeyOfZone(267)
+local hwx, hwy = NS.Position.ToWorld(NS.Spawns.MapArea(hillsKey), 0.5, 0.5)
+local alchemistSt = Crafter(515, "Strong Troll's Blood Elixir: 0/1", { [171] = 150 })
+local fetch
+for _, s in ipairs(RT.Build(alchemistSt, NS.Spawns.MapArea(hillsKey), hillsKey, hwx, hwy, {})) do
+    fetch = fetch or (s.kind == "key" and s.qid == 515 and s)
+end
+check("craft sends for a reagent", fetch and fetch.label:find("^Get ") ~= nil, fetch and fetch.label)
+local badKey = KeyOfZone(3)
+local bwx, bwy = NS.Position.ToWorld(NS.Spawns.MapArea(badKey), 0.5, 0.5)
+local smithSt = Crafter(716, "Patterned Bronze Bracers: 0/1", { [164] = 125 })
+ITEM_COUNTS[2841], ITEM_COUNTS[3478] = 5, 2
+local craftStop
+for _, s in ipairs(RT.Build(smithSt, NS.Spawns.MapArea(badKey), badKey, bwx, bwy, {})) do
+    craftStop = craftStop or (s.kind == "objective" and s.qid == 716 and s)
+end
+check("craft at an anvil", craftStop and craftStop.label == "Craft Patterned Bronze Bracers"
+    and craftStop.note == "With Blacksmithing", craftStop and (craftStop.label .. " / " .. tostring(craftStop.note)))
+ITEM_COUNTS[2841], ITEM_COUNTS[3478] = nil, nil

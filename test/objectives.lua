@@ -386,6 +386,25 @@ local descendant = SourcedAt(O.Targets(11885), "n", 23165)
 check("karrog needs scrolls", descendant and O.LockNeed(chestChar, descendant) == "Needs 10 Time-Lost Scroll",
     descendant and O.LockNeed(chestChar, descendant))
 
+-- Crafted objectives (Spell.dbc's create-item spells that trainers or recipes teach): Elixir of Agony's Strong Troll's
+-- Blood Elixir needs Alchemy 125, then its reagents, the first missing one to get; Stone Is Better than Cloth's
+-- Patterned Bronze Bracers are made at an anvil
+local elixir
+for _, t in ipairs(O.Targets(515)) do elixir = elixir or (t.item == 3388 and t) end
+check("elixir is crafted", elixir and elixir.craft ~= nil)
+check("needs alchemy", O.LockNeed({ skills = {} }, elixir) == "Needs Alchemy 125", (O.LockNeed({ skills = {} }, elixir)))
+local alchemist = { skills = { [171] = 150 } }
+local reagentText, reagent = O.LockNeed(alchemist, elixir)
+check("first reagent to get", reagentText ~= nil and reagentText:find("^Needs 2 ") ~= nil and reagent ~= nil
+    and reagent.item == elixir.craft[3][1][1], reagentText)
+for _, n in ipairs(elixir.craft[3]) do ITEM_COUNTS[n[1]] = n[2] end
+check("reagents held", O.LockNeed(alchemist, elixir) == nil)
+for _, n in ipairs(elixir.craft[3]) do ITEM_COUNTS[n[1]] = nil end
+local bracers
+for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t) end
+check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
+    and NS.Data.objects[bracers.sources[1][2]] ~= nil)
+
 -- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then talks; Innkeeper
 -- Firebrew's candy comes from the database's script for a /chicken; Shattered Salute's /salute credits the quest
 check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } }) == '/beckon at "Plucky" Johnson, Then Talk to Them',
