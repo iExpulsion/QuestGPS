@@ -84,6 +84,18 @@ check("warp then fly", markWarp and markWarp.teleport.key == "warpSW" and markWa
     markWarp and (markWarp.seconds .. " vs ride " .. (12 + rideOn)))
 table.remove(TR.flightTimeHooks)
 table.remove(TR.teleportHooks)
+-- The quickest of several warps wins, not the first listed that beats riding: a warp landing 10 seconds' ride
+-- farther away loses though it's listed first (Moonglade before Orgrimmar)
+local nearX = sh[2] + 50
+TR.AddTeleports(function(map)
+    return map == 0 and {
+        { key = "warpFar", label = "Warp Far", seconds = 12, map = 0, x = nearX + 10 * 7 / TR.RIDE_DETOUR, y = sh[3] },
+        { key = "warpNear", label = "Warp Near", seconds = 12, map = 0, x = nearX, y = sh[3] },
+    } or nil
+end)
+local quickest = TR.Plan(1, -1197, 26, 0, sh[2], sh[3], Opts(2, 7, {}))
+check("quickest warp", quickest and quickest.teleport.key == "warpNear", quickest and quickest.teleport.key)
+table.remove(TR.teleportHooks)
 -- A Horde rider at Marshal's Refuge bound for Thunder Bluff flies from there, not from Freewind Post 1.5k yards
 -- away across Un'Goro's walls, even though that line plus Freewind's direct flight looks quicker
 local horde = {}

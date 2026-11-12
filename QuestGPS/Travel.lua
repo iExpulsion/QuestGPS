@@ -209,6 +209,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local plan = map == tmap and opts.flights
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
     best = plan and plan.seconds or best
+    local beat = best - TR.TELEPORT_SAVING
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
         local landZone = opts.across and opts.zone and NS.Spawns.GuessZone(t.map, t.x, t.y)
         local outside = landZone and landZone ~= opts.zone
@@ -217,8 +218,8 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
-        if t.map == tmap and total + TR.TELEPORT_SAVING < best then
-            best, plan = total, { kind = "teleport", teleport = t, seconds = total }
+        if t.map == tmap and total < beat then
+            beat, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
     end
     return plan
