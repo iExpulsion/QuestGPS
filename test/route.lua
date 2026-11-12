@@ -567,6 +567,17 @@ for _, s in ipairs(RT.Build(madSt, NS.Spawns.MapArea(doneKey), doneKey, dtx, dty
 end
 check("turn-in inside a dungeon", enterStop and enterStop.label == "Enter Dire Maul - West"
     and enterStop.wing ~= nil and enterStop.note == "Inside: Turn In The Madness Within", enterStop and enterStop.label)
+-- A quest turned in aboard Orgrim's Hammer, the gunship over Icecrown, has its stop at the ship: "Board", not "Enter"
+local shipSt = Crafter(13238, "", {})
+shipSt.log[13238], shipSt.objectives[13238] = S.COMPLETE, {}
+local icecrownKey = KeyOfZone(210)
+local iwx, iwy = NS.Position.ToWorld(NS.Spawns.MapArea(icecrownKey), 0.5, 0.5)
+local boardStop
+for _, s in ipairs(RT.Build(shipSt, NS.Spawns.MapArea(icecrownKey), icecrownKey, iwx, iwy, {}, 13238)) do
+    boardStop = boardStop or (s.kind == "turnin" and s.qid == 13238 and s)
+end
+check("board the gunship", boardStop and boardStop.label == "Board Orgrim's Hammer"
+    and boardStop.note == "Aboard: Turn In Good For Something?", boardStop and boardStop.label)
 -- once opened, the button offers the book instead
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil

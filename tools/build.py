@@ -1776,7 +1776,7 @@ def main():
         on_world = [p for p in path if p[1] in areas.MAPS]
         if r[gotc["type"]] == 15 and tmap not in areas.MAPS and tmap not in out_instances and on_world:
             wait = max(on_world, key=lambda p: p[4])
-            out_instances[tmap] = [wait[1], round(wait[2]), round(wait[3]), r[gotc["name"]]]
+            out_instances[tmap] = [wait[1], round(wait[2]), round(wait[3]), r[gotc["name"]], 1]
             transports += 1
     report.append("instances with an entrance: %d, transports placed: %d" % (len(out_instances), transports))
 

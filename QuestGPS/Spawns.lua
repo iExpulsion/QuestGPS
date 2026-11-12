@@ -106,7 +106,8 @@ end
 
 -- For an NPC or object found only inside dungeons or raids, their entrances on continent `map`: x, y added to
 -- `out`, the door of the wing it's in where the instance has several. Returns the first one's name and its
--- Dungeon Finder entry, or nil when there's none to add.
+-- Dungeon Finder entry, or nil when there's none to add, and whether it's a ship to board (a transport) rather
+-- than an instance to enter.
 function S.AddEntrances(out, gkind, id, map)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
@@ -114,7 +115,7 @@ function S.AddEntrances(out, gkind, id, map)
     for m in pairs(spawns) do
         outside = outside or S.CONTINENTS[m] == true
     end
-    local name, wingOf
+    local name, wingOf, board
     for m, packed in pairs(outside and {} or spawns) do
         local inst = NS.Data.instances and NS.Data.instances[m]
         local wing = S.WingOf(m, packed)
@@ -124,10 +125,13 @@ function S.AddEntrances(out, gkind, id, map)
         end
         if dm == map then
             out[#out + 1], out[#out + 2] = dx, dy
+            if not name then
+                board = not wing and inst[5] == 1
+            end
             name, wingOf = name or dn, wingOf or wing
         end
     end
-    return name, wingOf
+    return name, wingOf, board
 end
 
 -- The Dungeon Finder entry for the wing an NPC or object found only inside an instance is in, or nil

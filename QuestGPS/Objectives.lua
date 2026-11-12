@@ -654,11 +654,11 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
                             end
                             -- found only inside a dungeon or raid: a marker on its entrance
                             local doors = {}
-                            local instance = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+                            local instance, _, board = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
                             for d = 1, #doors, 2 do
                                 local x, y = NS.Spawns.ToZone(area, doors[d], doors[d + 1])
                                 if x then
-                                    Add(x, y, t.kind, qid, text, "Inside " .. instance, nil)
+                                    Add(x, y, t.kind, qid, text, (board and "Aboard " or "Inside ") .. instance, nil)
                                 end
                             end
                         end

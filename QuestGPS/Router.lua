@@ -255,15 +255,16 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 pts[1], pts[2] = t.point[2], t.point[3]
             end
             local sources = NS.Objectives.Sources(t)
-            local instance, wing
+            local instance, wing, board
             for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
-                -- found only inside a dungeon or raid: its entrance, when it's in this zone
+                -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone
                 local doors = {}
-                local name, w = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+                local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
                 for d = 1, #doors, 2 do
                     if InZone(area, doors[d], doors[d + 1]) then
                         pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                        board = instance == nil and ship or board
                         instance, wing = instance or name, wing or w
                     end
                 end
@@ -288,13 +289,14 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 end
                 label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
                 -- the objective is inside: the stop is the door, named for the instance
-                label = instance and ("Enter " .. instance) or label
+                label = instance and ((board and "Board " or "Enter ") .. instance) or label
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase,
-                    note = instance and ("Inside: " .. (line and line.text or t.name)) or lockText
+                    note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
+                        or lockText
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
                     inside = instance,
@@ -406,13 +408,14 @@ local function TurnInStop(stops, qid, area, events, near, after)
         name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
     end
     -- turned in only inside a dungeon or raid (The Madness Within's Shen'dralar Ancient): the stop is its door
-    local instance, wing
+    local instance, wing, board
     for _, e in ipairs(#pts == 0 and Ends(q) or NONE) do
         local doors = {}
-        local dn, w = NS.Spawns.AddEntrances(doors, e[1], e[2], area[1])
+        local dn, w, ship = NS.Spawns.AddEntrances(doors, e[1], e[2], area[1])
         for d = 1, #doors, 2 do
             if InZone(area, doors[d], doors[d + 1]) then
                 pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                board = instance == nil and ship or board
                 instance, wing = instance or dn, wing or w
                 name = name or (e[1] == "n" and NS.Data.npcs[e[2]][NPC.NAME] or NS.Data.objects[e[2]][OBJ.NAME])
             end
@@ -424,8 +427,9 @@ local function TurnInStop(stops, qid, area, events, near, after)
         key = "t" .. qid
         local label = "Turn In " .. q[Q.NAME]
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = instance and 40 or 6,
-            stay = 0, after = after, label = instance and ("Enter " .. instance) or label, place = name,
-            note = instance and ("Inside: " .. label) or RT.DeadNote(qid, name), inside = instance, wing = wing }
+            stay = 0, after = after, label = instance and ((board and "Board " or "Enter ") .. instance) or label,
+            place = name, note = instance and ((board and "Aboard: " or "Inside: ") .. label) or RT.DeadNote(qid, name),
+            inside = instance, wing = wing }
     else
         key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],
             after)
