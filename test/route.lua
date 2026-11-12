@@ -540,6 +540,8 @@ for _, s in ipairs(RT.Build(aquaSt, NS.Spawns.MapArea(ungoroKey), ungoroKey, uwx
 end
 check("open the supplies", openStop and openStop.label == "Open Eridan's Supplies" and openStop.x == uwx,
     openStop and openStop.label)
+-- the item button offers the supplies to open
+check("supplies on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11617, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11617], ITEM_COUNTS[11169] = nil, 1
 aquaSt.readAt = (aquaSt.readAt or 0) + 1
 local tanarisKey = KeyOfZone(440)
@@ -550,4 +552,6 @@ for _, s in ipairs(RT.Build(aquaSt, NS.Spawns.MapArea(tanarisKey), tanarisKey, t
 end
 check("use the book at the circle", circleStop and circleStop.label == "Use Book of Aquor",
     circleStop and circleStop.label)
+-- once opened, the button offers the book instead
+check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil

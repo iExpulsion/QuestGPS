@@ -22,15 +22,18 @@ T.defaults = {
 local pointCache, pointsReadAt = {}, nil
 
 -- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
--- moonwell), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
+-- moonwell) or the container it comes in (Eridan's Supplies, for the Book of Aquor), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
 -- (Meet at the Grave's Videre Elixir), for a quest the log gives no item button of its own; nil when there's none
 function T.SourceItem(state, qid)
     local found
     local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
     for i, t in ipairs(targets) do
         local line = NS.Objectives.Line(state, qid, targets, i)
-        if not found and t.made and not (line and line.done) and GetItemCount(t.made.item) > 0 then
-            found = t.made.item
+        local made = not found and not (line and line.done) and t.made
+        if made and GetItemCount(made.item) > 0 then
+            found = made.item
+        elseif made and made.box and GetItemCount(made.box) > 0 then
+            found = made.box
         end
     end
     local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
