@@ -134,6 +134,41 @@ function S.AddEntrances(out, gkind, id, map)
     return name, wingOf, board
 end
 
+-- The height of an NPC's or object's spawn on map `m` nearest world point (x, y), or nil when it isn't known
+function S.HeightAt(gkind, id, m, x, y)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS]
+    local heights = rec and rec[gkind == "n" and NS.NPC.SPAWN_HEIGHTS or NS.OBJ.SPAWN_HEIGHTS]
+    local pts = spawns and heights and spawns[m] and heights[m] and S.Unpack(spawns[m]) or {}
+    local zs = #pts > 0 and S.Unpack(heights[m]) or {}
+    local best, z
+    for i = 1, #pts, 2 do
+        local dx, dy = pts[i] - x, pts[i + 1] - y
+        local d = dx * dx + dy * dy
+        if zs[(i + 1) / 2] and (not best or d < best) then
+            best, z = d, zs[(i + 1) / 2]
+        end
+    end
+    return z
+end
+
+-- Addons that know an instance's map levels (InstanceGPS) say where a point is from the level the player is on:
+-- fn(map, x, y, z, level) returns "here", "above", "below" or "other", and the point's level; nil when it can't tell
+S.levelHooks = {}
+function NS.AddLevelHook(fn)
+    S.levelHooks[#S.levelHooks + 1] = fn
+end
+
+function S.LevelOf(m, x, y, z, level)
+    local where, at
+    for _, fn in ipairs(z and not S.CONTINENTS[m] and S.levelHooks or {}) do
+        if not where then
+            where, at = fn(m, x, y, z, level)
+        end
+    end
+    return where, at
+end
+
 -- The Dungeon Finder entry for the wing an NPC or object found only inside an instance is in, or nil
 function S.InstanceWing(gkind, id)
     local doors = {}

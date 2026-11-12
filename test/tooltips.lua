@@ -82,3 +82,20 @@ check("starts a quest", Has(T.ForItem(item), starts, "Starts"), item)
 st.rewarded[starts] = true
 NS.MapPins.Invalidate()
 check("started quest done", not Has(T.ForItem(item), starts, "Starts"))
+
+-- Inside Dire Maul on level 2 with The Treasure of the Shen'dralar ready to turn in: an addon that knows the
+-- instance's levels (InstanceGPS in game) says the Treasure is below, so the game's minimap icon for it says so
+st.level = 60
+st.log = { [7877] = S.COMPLETE }
+st.objectives = { [7877] = {} }
+NS.MapPins.Invalidate()
+function GetCurrentMapDungeonLevel() return 2 end
+check("no level hook, no line", T.LevelLine("Treasure of the Shen'dralar") == nil)
+NS.AddLevelHook(function(m, _, _, z, level)
+    return m == 429 and z and z < -40 and level ~= 4 and "below" or "here", 4
+end)
+check("level line", T.LevelLine("Treasure of the Shen'dralar") == "Below you, on level 4",
+    tostring(T.LevelLine("Treasure of the Shen'dralar")))
+-- standing on its level, nothing to say
+function GetCurrentMapDungeonLevel() return 4 end
+check("same level, no line", T.LevelLine("Treasure of the Shen'dralar") == nil)

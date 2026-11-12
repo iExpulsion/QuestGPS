@@ -10,6 +10,8 @@ local T = {}
 NS.Tooltips = T
 
 local byNpc, byObject, byItem
+-- the object each name in byObject stands for, to tell the map level of the game's own minimap icon for it
+local objectOf = {}
 
 local function Add(index, key, qid, text)
     local list = index[key]
@@ -22,7 +24,7 @@ end
 
 -- Who and what matters to the quests in the log, rebuilt when the character's state changes
 function T.Build(state)
-    byNpc, byObject, byItem = {}, {}, {}
+    byNpc, byObject, byItem, objectOf = {}, {}, {}, {}
     for qid, status in pairs(state.log) do
         local q = NS.Data.quests[qid]
         if q and status == STATUS.INCOMPLETE then
@@ -39,6 +41,7 @@ function T.Build(state)
                             local rec = NS.Data.objects[s[2]]
                             if rec then
                                 Add(byObject, rec[1], qid, note)
+                                objectOf[rec[1]] = objectOf[rec[1]] or s[2]
                             end
                         end
                     end
@@ -62,6 +65,7 @@ function T.Build(state)
                 local rec = NS.Data.objects[obj]
                 if rec then
                     Add(byObject, rec[1], qid, "Turn in here")
+                    objectOf[rec[1]] = objectOf[rec[1]] or obj
                 end
             end
         end
@@ -151,7 +155,26 @@ local function OnItem(tip)
     end
 end
 
--- World objects show a plain tooltip with only their name
+local LEVEL_TEXT = { above = "Above you, on level %d", below = "Below you, on level %d", other = "On level %d" }
+
+-- Inside an instance, where an object a quest needs is from the map level the player is on, when an addon that
+-- knows the instance's levels can tell (NS.AddLevelHook): "Below you, on level 4". The game's own minimap icons
+-- show every level's objects alike, and an addon can't fade them, so their tooltip says it.
+function T.LevelLine(name)
+    Index()
+    local id = name and objectOf[name]
+    local rec = id and NS.Data.objects[id]
+    local m
+    for map in pairs(rec and rec[NS.OBJ.SPAWNS] or {}) do
+        m = m or (not NS.Spawns.CONTINENTS[map] and map) or nil
+    end
+    local pts = m and NS.Spawns.Unpack(rec[NS.OBJ.SPAWNS][m]) or {}
+    local z = pts[1] and NS.Spawns.HeightAt("o", id, m, pts[1], pts[2])
+    local where, level = NS.Spawns.LevelOf(m, pts[1], pts[2], z or nil, GetCurrentMapDungeonLevel())
+    return where and LEVEL_TEXT[where] and level and LEVEL_TEXT[where]:format(level) or nil
+end
+
+-- World objects show a plain tooltip with only their name, and so do the game's minimap icons
 local function OnShow(tip)
     if not tip.qgpsDone and NS.db.tooltips and not tip:GetUnit() and not tip:GetItem() then
         local first = _G[tip:GetName() .. "TextLeft1"]
@@ -159,6 +182,10 @@ local function OnShow(tip)
         if list and tip:NumLines() == 1 then
             tip.qgpsDone = true
             AddLines(tip, list)
+            local level = tip:GetOwner() == Minimap and IsInInstance() and T.LevelLine(first:GetText())
+            if level then
+                tip:AddLine(level, 0.6, 0.8, 1)
+            end
             tip:Show()
         end
     end
