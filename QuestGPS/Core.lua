@@ -80,7 +80,12 @@ end
 NS.On("ADDON_LOADED", function(name)
     if name == addonName then
         QuestGPSDB = QuestGPSDB or {}
-        QuestGPSCharDB = QuestGPSCharDB or {}
+        -- the per-character file follows the name, so a new character reusing a deleted one's name would inherit it
+        local guid = UnitGUID("player")
+        if not QuestGPSCharDB or (guid and QuestGPSCharDB.guid and QuestGPSCharDB.guid ~= guid) then
+            QuestGPSCharDB = {}
+        end
+        QuestGPSCharDB.guid = guid or QuestGPSCharDB.guid
         QuestGPSCharDB.daily = QuestGPSCharDB.daily or {}
         NS.db, NS.charDB = QuestGPSDB, QuestGPSCharDB
         NS.Fire("QGPS_DB_READY")
