@@ -77,15 +77,28 @@ function NS.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33bbffQuestGPS|r " .. msg)
 end
 
+-- The client stores a per-character file by name, so a new character reusing a deleted one's name would inherit
+-- it. UnitGUID("player") is nil at ADDON_LOADED on a fresh login, so this runs again at PLAYER_LOGIN, when other
+-- files already hold its subtables: a reset empties them in place.
+local function claimCharFile(t)
+    local guid = UnitGUID("player")
+    if guid and t.guid and t.guid ~= guid then
+        for k, v in pairs(t) do
+            if type(v) == "table" then
+                for key in pairs(v) do v[key] = nil end
+            else
+                t[k] = nil
+            end
+        end
+    end
+    t.guid = guid or t.guid
+end
+
 NS.On("ADDON_LOADED", function(name)
     if name == addonName then
         QuestGPSDB = QuestGPSDB or {}
-        -- the per-character file follows the name, so a new character reusing a deleted one's name would inherit it
-        local guid = UnitGUID("player")
-        if not QuestGPSCharDB or (guid and QuestGPSCharDB.guid and QuestGPSCharDB.guid ~= guid) then
-            QuestGPSCharDB = {}
-        end
-        QuestGPSCharDB.guid = guid or QuestGPSCharDB.guid
+        QuestGPSCharDB = QuestGPSCharDB or {}
+        claimCharFile(QuestGPSCharDB)
         QuestGPSCharDB.daily = QuestGPSCharDB.daily or {}
         NS.db, NS.charDB = QuestGPSDB, QuestGPSCharDB
         NS.Fire("QGPS_DB_READY")
@@ -93,5 +106,6 @@ NS.On("ADDON_LOADED", function(name)
 end)
 
 NS.On("PLAYER_LOGIN", function()
+    claimCharFile(NS.charDB)
     NS.Player.Init()
 end)
