@@ -84,8 +84,36 @@ local function Options()
         mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
         finished = s.finished,
-        route = route, cards = TF.Cards(), achievements = s.achievements and NS.Achievements.list or nil,
+        route = route, cards = TF.Cards(), sections = TF.Sections(),
     }
+end
+
+-- Lists above the quests, each under a heading of its own: the tracked achievements, then modules' (a server's
+-- tasks). fn() returns { title, entries } while it has entries to show, else nil. An entry is a card: { name, icon,
+-- progress (text on its right), completed, completedText, lines = { { text, have, need, count } }, click(entry,
+-- shift), menu(entry) returning the right-click menu's items, tooltip(entry, GameTooltip) }; lines past the first
+-- few are summed up as "+N More". Call TF.Refresh when what a section shows changes.
+TF.sectionHooks = {}
+function TF.AddSection(fn)
+    TF.sectionHooks[#TF.sectionHooks + 1] = fn
+end
+
+local sectionList = {}
+function TF.Sections()
+    for i = #sectionList, 1, -1 do
+        sectionList[i] = nil
+    end
+    local achievements = NS.Achievements.section
+    if Settings().achievements and #achievements.entries > 0 then
+        sectionList[1] = achievements
+    end
+    for _, fn in ipairs(TF.sectionHooks) do
+        local section = fn()
+        if section and #section.entries > 0 then
+            sectionList[#sectionList + 1] = section
+        end
+    end
+    return sectionList
 end
 
 -- Cards other addons put on top of the tracker: fn() returns { title, right, where, later, menu } while it has
@@ -346,24 +374,17 @@ local function ClickAction(s)
     return TF.CLICK_ACTIONS[key] or TF.CLICK_ACTIONS.none
 end
 
--- A tracked achievement's menu
-function TF.AchievementMenuOptions(id)
-    local AC = NS.Achievements
-    return {
-        { text = "Open Achievement", action = function() AC.Open(id) end },
-        { text = "Link in Chat", action = function() AC.Link(id) end },
-        { text = "Stop Tracking", action = function() AC.Untrack(id) end },
-    }
-end
-
 local function OnRowClick(self, button)
     local r = self.row
-    if r.ach and button == "RightButton" then
-        OpenMenu(self, TF.AchievementMenuOptions(r.ach))
-    elseif r.ach and IsShiftKeyDown() then
-        NS.Achievements.Link(r.ach)
-    elseif r.ach then
-        NS.Achievements.Open(r.ach)
+    local e = r.entry
+    if e and button == "RightButton" then
+        if e.menu then
+            OpenMenu(self, e.menu(e))
+        end
+    elseif e then
+        if e.click then
+            e.click(e, IsShiftKeyDown() and true or false)
+        end
     elseif r.kind == "header" then
         NS.charDB.collapsed[r.text] = not NS.charDB.collapsed[r.text] or nil
         TF.Refresh()
@@ -415,9 +436,9 @@ end
 -- An objective for an item only quests reward lists them: done today, in the log, or still to do
 local function RowOnEnter(self)
     local r = self.row
-    if r and r.ach then
+    if r and r.entry and r.entry.tooltip then
         GameTooltip:SetOwner(self, TF.Corner():find("LEFT") and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
-        GameTooltip:SetHyperlink(GetAchievementLink(r.ach))
+        r.entry.tooltip(r.entry, GameTooltip)
         GameTooltip:Show()
     elseif r and r.reward then
         local state = NS.Player.state
@@ -455,9 +476,9 @@ local function NewRow()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetTexture(CHECK_ICON)
     b.icon:SetSize(12, 12)
-    -- a tracked achievement's icon, in the level badge's place
-    b.achIcon = b:CreateTexture(nil, "ARTWORK")
-    b.achIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- a section entry's icon (a tracked achievement's), in the level badge's place
+    b.entryIcon = b:CreateTexture(nil, "ARTWORK")
+    b.entryIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.toggle = S.Text(b, "normal", C.muted)
     b.toggle:SetWidth(12)
     b.toggle:SetJustifyH("CENTER")
@@ -473,7 +494,7 @@ local function NewRow()
     b.fill:SetPoint("LEFT", b.track, "LEFT")
     b.slice = { b.bg, b.difficulty, b.tint }
     b.card = NewCard(b)
-    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.swatch, b.icon, b.achIcon, b.toggle, b.rule,
+    b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.swatch, b.icon, b.entryIcon, b.toggle, b.rule,
         b.track, b.fill }
     b:SetScript("OnClick", OnRowClick)
     b:SetScript("OnEnter", RowOnEnter)
@@ -506,7 +527,7 @@ local function RowHeight(r, rowH)
         height = CARD_H
     elseif r.kind == "header" then
         height = rowH + 6
-    elseif r.kind == "quest" or r.kind == "achievement" then
+    elseif r.kind == "quest" or r.kind == "entry" then
         height = CARD_GAP + rowH + 6
     elseif r.kind == "objective" then
         height = objectiveH + 2 + (r.need and BAR_H + 3 or 0)
@@ -560,18 +581,18 @@ local function DrawCard(card, r)
 end
 
 -- A quest and its objectives draw as one card: each of its rows paints its slice of the card's background and
--- difficulty edge, the quest row starting CARD_GAP below its top. An achievement's card has the accent color's edge.
-local achEdge = {}
+-- difficulty edge, the quest row starting CARD_GAP below its top. A section entry's card has the accent color's edge.
+local accentEdge = {}
 local function DrawCardSlice(b, r)
     local entry = r.qid and NS.Player.state.entries[r.qid]
     local c
-    if r.ach then
-        achEdge.r, achEdge.g, achEdge.b = C.accent[1], C.accent[2], C.accent[3]
-        c = achEdge
+    if r.entry then
+        accentEdge.r, accentEdge.g, accentEdge.b = C.accent[1], C.accent[2], C.accent[3]
+        c = accentEdge
     else
         c = GetQuestDifficultyColor(entry and entry.level or r.level or 1)
     end
-    local top = (r.kind == "quest" or r.kind == "achievement") and -CARD_GAP or 0
+    local top = (r.kind == "quest" or r.kind == "entry") and -CARD_GAP or 0
     for _, t in ipairs(b.slice) do
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", PAD, top)
@@ -647,14 +668,14 @@ local function DrawRow(b, r, s, width, rowH)
         b.right:SetPoint("TOPRIGHT", -PAD - 8 - SWATCH, top)
         b.text:SetPoint("TOPLEFT", titleX, top)
         b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
-    elseif kind == "achievement" then
+    elseif kind == "entry" then
         DrawCardSlice(b, r)
         local top = -(CARD_GAP + 3)
-        b.achIcon:ClearAllPoints()
-        b.achIcon:SetSize(rowH - 2, rowH - 2)
-        b.achIcon:SetPoint("TOP", b, "TOPLEFT", BADGE_X + BADGE_W / 2, top - 1)
-        b.achIcon:SetTexture(r.icon)
-        b.achIcon:Show()
+        b.entryIcon:ClearAllPoints()
+        b.entryIcon:SetSize(rowH - 2, rowH - 2)
+        b.entryIcon:SetPoint("TOP", b, "TOPLEFT", BADGE_X + BADGE_W / 2, top - 1)
+        b.entryIcon:SetTexture(r.icon)
+        b.entryIcon:Show()
         SizeFont(b.text, "normal", s.titleSize)
         b.text:SetTextColor(unpack(r.completed and C.good or C.text))
         b.text:SetText(r.text)
@@ -819,7 +840,7 @@ end
 local function Layout(list, rowH)
     local sum = #list
     for i, r in ipairs(list) do
-        sum = (sum * 31 + i * RowHeight(r, rowH) + (r.qid or r.ach or 0) + #r.kind) % 2147483647
+        sum = (sum * 31 + i * RowHeight(r, rowH) + (r.qid or 0) + #r.kind) % 2147483647
     end
     return sum
 end
@@ -841,13 +862,13 @@ function TF.Refresh()
         local s = Settings()
         local hidden, folded = Situation(s)
         local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active or #TF.Cards() > 0
-            or (s.achievements and #NS.Achievements.list > 0)) and not hidden
+            or #TF.Sections() > 0) and not hidden
         local newRows = shown and T.Rows(NS.Player.state, Options())
         local rowH = s.titleSize + 4
         objectiveH = s.objectiveSize + 4
         for i, r in ipairs(newRows or {}) do
             local nextRow = newRows[i + 1]
-            r.last = (r.kind == "quest" or r.kind == "achievement" or r.kind == "objective")
+            r.last = (r.kind == "quest" or r.kind == "entry" or r.kind == "objective")
                 and not (nextRow and nextRow.kind == "objective")
         end
         if newRows then

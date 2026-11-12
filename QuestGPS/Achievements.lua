@@ -10,14 +10,34 @@ local band = bit.band
 -- GetAchievementInfo's flag for an achievement shown as one bar (Blizzard's ACHIEVEMENT_FLAGS_HAS_PROGRESS_BAR), and
 -- GetAchievementCriteriaInfo's for a counted criterion and a hidden one
 local HAS_BAR, CRITERIA_BAR, CRITERIA_HIDDEN = 0x80, 1, 2
--- criteria lines shown under an achievement before "+N More"
-AC.MAX_LINES = 5
 
 AC.list = {}
+AC.section = { title = "Achievements", entries = AC.list }
 
--- An achievement and what's left of it: lines { text, have, need, count } for its unfinished criteria (have and
--- need for counted ones, count the game's own text for the amount, such as gold), and how many of its criteria
--- are done
+-- An entry's mouse: a click opens the achievement (Shift links it), right-click its menu, hover its tooltip
+local function Click(e, shift)
+    if shift then
+        AC.Link(e.id)
+    else
+        AC.Open(e.id)
+    end
+end
+
+local function Menu(e)
+    return {
+        { text = "Open Achievement", action = function() AC.Open(e.id) end },
+        { text = "Link in Chat", action = function() AC.Link(e.id) end },
+        { text = "Stop Tracking", action = function() AC.Untrack(e.id) end },
+    }
+end
+
+local function Tooltip(e, tip)
+    tip:SetHyperlink(GetAchievementLink(e.id))
+end
+
+-- An achievement and what's left of it, as a tracker section's entry: lines { text, have, need, count } for its
+-- unfinished criteria (have and need for counted ones, count the game's own text for the amount, such as gold),
+-- and how many of its criteria are done
 local function Entry(id, name, completed, description, flags, icon)
     local lines, done, total = {}, 0, 0
     if band(flags or 0, HAS_BAR) ~= 0 then
@@ -43,8 +63,9 @@ local function Entry(id, name, completed, description, flags, icon)
             lines[1] = { text = description }
         end
     end
-    return { id = id, name = name, icon = icon, completed = completed and true or false, done = done, total = total,
-        lines = lines }
+    return { id = id, name = name, icon = icon, completed = completed and true or false, completedText = "Earned",
+        done = done, total = total, progress = total > 1 and (done .. "/" .. total) or nil, lines = lines,
+        click = Click, menu = Menu, tooltip = Tooltip }
 end
 
 -- Reads the tracked achievements again into AC.list
@@ -57,6 +78,7 @@ function AC.Read()
         end
     end
     AC.list = list
+    AC.section.entries = list
     NS.Fire("QGPS_ACHIEVEMENTS_CHANGED")
 end
 

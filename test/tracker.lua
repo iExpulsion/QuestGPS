@@ -408,29 +408,30 @@ ACHIEVEMENTS = {
 }
 TRACKED = { 46, 2556, 1176 }
 NS.Achievements.Read()
-local rows2 = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
-check("achievements first", rows2[1].kind == "header" and rows2[1].text == T.ACHIEVEMENTS and rows2[1].count == 3
-    and rows2[2].kind == "achievement" and rows2[2].ach == 46, Kinds(rows2))
+local ACH = NS.Achievements.section
+local rows2 = T.Rows(st, Opts({ sections = { ACH } }))
+check("achievements first", rows2[1].kind == "header" and rows2[1].text == "Achievements" and rows2[1].count == 3
+    and rows2[2].kind == "entry" and rows2[2].entry.id == 46, Kinds(rows2))
 -- Universal Explorer: 1 of 3 shown criteria done, its two unfinished zones listed, the hidden one left out
 check("explorer lines", rows2[2].progress == "1/3" and rows2[3].text == "Westfall" and rows2[4].text == "Duskwood"
-    and rows2[5].kind == "achievement", tostring(rows2[2].progress))
+    and rows2[5].kind == "entry", tostring(rows2[2].progress))
 -- a counted criterion carries its count and bar; a progress bar achievement its description and the game's amount
 check("counted criterion", rows2[6].need == 10 and rows2[6].have == 3 and rows2[6].count == "3/10")
 check("bar achievement", rows2[8].text == "Loot 100 gold." and rows2[8].count == "42g" and rows2[7].progress == nil)
 -- A collapsed heading keeps just the heading and its count
-local folded = T.Rows(st, Opts({ achievements = NS.Achievements.list, collapsed = { [T.ACHIEVEMENTS] = true } }))
-check("achievements collapsed", folded[1].count == 3 and folded[2].kind == "header" and folded[2].text ~= T.ACHIEVEMENTS)
+local folded = T.Rows(st, Opts({ sections = { ACH }, collapsed = { Achievements = true } }))
+check("achievements collapsed", folded[1].count == 3 and folded[2].kind == "header" and folded[2].text ~= "Achievements")
 -- Past the line limit the rest are summed up in one line
 for i = 1, 8 do
     ACHIEVEMENTS[46].criteria[#ACHIEVEMENTS[46].criteria + 1] = { text = "Zone " .. i }
 end
 NS.Achievements.Read()
-local long = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
-check("more line", long[3 + NS.Achievements.MAX_LINES].text == "+5 More", long[3 + NS.Achievements.MAX_LINES].text)
+local long = T.Rows(st, Opts({ sections = { ACH } }))
+check("more line", long[3 + T.MAX_LINES].text == "+5 More", long[3 + T.MAX_LINES].text)
 -- An earned achievement still tracked says so
 TRACKED = { 7 }
 NS.Achievements.Read()
-local earned = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
+local earned = T.Rows(st, Opts({ sections = { ACH } }))
 check("earned line", earned[3].text == "Earned" and earned[3].turnIn and earned[2].completed)
 
 -- In the window: the achievement card draws its icon, and with no quests at all the tracker still shows for it
@@ -440,11 +441,11 @@ st.order = {}
 NS.Achievements.Read()
 local achRow, pestLine
 for _, f in ipairs(CREATED_FRAMES) do
-    if rawget(f, "row") and f.shown and f.row.ach == 2556 then
-        if f.row.kind == "achievement" then achRow = f else pestLine = f end
+    if rawget(f, "row") and f.shown and f.row.entry and f.row.entry.id == 2556 then
+        if f.row.kind == "entry" then achRow = f else pestLine = f end
     end
 end
-check("achievement drawn", tf.shown and achRow ~= nil and achRow.achIcon.shown and not achRow.badge.shown
+check("achievement drawn", tf.shown and achRow ~= nil and achRow.entryIcon.shown and not achRow.badge.shown
     and not achRow.tint.shown)
 check("achievement line", pestLine ~= nil and pestLine.right:GetText() == "3/10" and pestLine.track.shown)
 -- Right-click opens its menu, and Stop Tracking takes it off the tracker
@@ -463,6 +464,26 @@ NS.db.tracker.achievements = false
 NS.TrackerFrame.Refresh()
 check("achievements off", not tf.shown)
 NS.db.tracker.achievements = true
-st.order = savedOrder
 TRACKED = {}
 NS.Achievements.Read()
+
+-- A module's section (AddSection) draws below the achievements, and a click on its entry runs its own click with
+-- whether Shift was held; a section with no entries isn't shown
+local clicked
+local taskEntry = { name = "Bloodlust", icon = "icon", progress = "3/10", lines = { { text = "Kill 10 rare elites." } },
+    click = function(e, shift) clicked = e.name .. tostring(shift) end }
+local moduleSection = { title = "Perk Tasks", entries = { taskEntry } }
+NS.TrackerFrame.AddSection(function() return moduleSection end)
+NS.TrackerFrame.Refresh()
+local taskRow
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "row") and f.shown and f.row.kind == "entry" and f.row.entry == taskEntry then taskRow = f end
+end
+check("module section", tf.shown and taskRow ~= nil and taskRow.right:GetText() == "3/10")
+taskRow.scripts.OnClick(taskRow, "LeftButton")
+check("module click", clicked == "Bloodlustfalse", tostring(clicked))
+moduleSection.entries = {}
+NS.TrackerFrame.Refresh()
+check("empty section hidden", not tf.shown)
+st.order = savedOrder
+NS.TrackerFrame.Refresh()

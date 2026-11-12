@@ -18,9 +18,6 @@ T.defaults = {
     achievements = true,
 }
 
--- The tracked achievements' heading, which collapses like a zone's
-T.ACHIEVEMENTS = "Achievements"
-
 -- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
 local pointCache, pointsReadAt = {}, nil
@@ -338,33 +335,37 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     end
 end
 
--- The tracked achievements (NS.Achievements' list) under their own heading, each a card with its unfinished
--- criteria, the first few of them and how many more
-local function AchievementRows(rows, list, collapsed)
-    rows[#rows + 1] = { kind = "header", text = T.ACHIEVEMENTS, count = #list, collapsed = collapsed }
-    for _, a in ipairs(not collapsed and list or {}) do
-        rows[#rows + 1] = { kind = "achievement", ach = a.id, text = a.name, icon = a.icon,
-            progress = a.total > 1 and (a.done .. "/" .. a.total) or nil, completed = a.completed }
-        for i, line in ipairs(a.lines) do
-            if i <= NS.Achievements.MAX_LINES then
-                rows[#rows + 1] = { kind = "objective", ach = a.id, text = line.text, have = line.have,
+-- Lines shown under a section's entry before "+N More"
+T.MAX_LINES = 5
+
+-- A section (tracked achievements, a module's tasks) under its own heading, each entry a card with its icon, its
+-- progress and its lines, the first few of them and how many more. section = { title, entries = { { name, icon,
+-- progress, completed, completedText, lines = { { text, have, need, count } } } } }
+local function SectionRows(rows, section, collapsed)
+    rows[#rows + 1] = { kind = "header", text = section.title, count = #section.entries, collapsed = collapsed }
+    for _, e in ipairs(not collapsed and section.entries or {}) do
+        rows[#rows + 1] = { kind = "entry", entry = e, text = e.name, icon = e.icon, progress = e.progress,
+            completed = e.completed }
+        for i, line in ipairs(e.lines or {}) do
+            if i <= T.MAX_LINES then
+                rows[#rows + 1] = { kind = "objective", entry = e, text = line.text, have = line.have,
                     need = line.need, count = line.count }
             end
         end
-        local more = #a.lines - NS.Achievements.MAX_LINES
+        local more = #(e.lines or {}) - T.MAX_LINES
         if more > 0 then
-            rows[#rows + 1] = { kind = "objective", ach = a.id, text = ("+%d More"):format(more) }
+            rows[#rows + 1] = { kind = "objective", entry = e, text = ("+%d More"):format(more) }
         end
-        if a.completed then
-            rows[#rows + 1] = { kind = "objective", ach = a.id, text = "Earned", turnIn = true }
+        if e.completed then
+            rows[#rows + 1] = { kind = "objective", entry = e, text = e.completedText or "Done", turnIn = true }
         end
     end
 end
 
 -- Rows to draw, top to bottom. opts: mode ("all", "zone" or "pinned"), zone (the current zone's name, as the
 -- log's headings have it), pinned[qid], collapsed[heading], distances[qid], focus, now, doneAt, fade, sort
--- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in), achievements (tracked
--- ones to list, NS.Achievements.list)
+-- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in), sections (lists above the
+-- quests, such as tracked achievements: NS.TrackerFrame.Sections)
 function T.Rows(state, opts)
     local groups, byHeader = {}, {}
     for _, qid in ipairs(state.order or {}) do
@@ -411,8 +412,8 @@ function T.Rows(state, opts)
             qid = first and first.qid,
             distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
     end
-    if opts.achievements and #opts.achievements > 0 then
-        AchievementRows(rows, opts.achievements, opts.collapsed and opts.collapsed[T.ACHIEVEMENTS])
+    for _, section in ipairs(opts.sections or {}) do
+        SectionRows(rows, section, opts.collapsed and opts.collapsed[section.title])
     end
     for _, g in ipairs(groups) do
         if opts.sort == "distance" then
