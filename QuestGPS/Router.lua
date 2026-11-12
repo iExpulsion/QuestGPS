@@ -1004,14 +1004,23 @@ end
 
 -- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
 -- zone the player is in when it's nil
+-- Starting a route hands it the arrow: a quest left focused from before would keep it otherwise
+local function Unfocus()
+    if NS.Tracker.focus then
+        NS.Tracker.SetFocus(nil)
+    end
+end
+
 function RT.Start(zoneKey)
     RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, zoneKey, nil, nil
+    Unfocus()
     RT.Update(true)
 end
 
 -- Starts a route through one quest's stops, zone after zone, ending at its turn-in
 function RT.StartQuest(qid)
     RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, nil, qid, nil
+    Unfocus()
     RT.Update(true)
 end
 

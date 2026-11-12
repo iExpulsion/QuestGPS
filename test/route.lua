@@ -592,3 +592,31 @@ check("battleground turn-in", NS.Objectives.QuestBattleground(6781) == "Alterac 
 -- once opened, the button offers the book instead
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil
+
+-- A zone route in Ashenvale keeps the arrow while a quest on another continent is focused: the focused quest has no
+-- way there planned and nothing on this continent, so the arrow points at the route's next stop rather than hiding
+-- (it hid, while the tracker's route card went on showing the route)
+function GetPlayerMapPosition() return 0.598, 0.625 end
+function GetCurrentMapAreaID() return 44 end
+function GetCurrentMapZone() return 1 end
+st.level, st.race, st.class = 80, NS.RACE_BIT.BloodElf, NS.CLASS_BIT.DEATHKNIGHT
+st.rewarded, st.log = {}, { [105] = S.INCOMPLETE }
+st.objectives = { [105] = { { text = "Andorhal: 0/1", type = "item", done = false } } }
+st.entries = { [105] = { index = 1, title = "Alas, Andorhal", level = 58, header = "Western Plaguelands" } }
+st.order, st.readAt = { 105 }, 1001
+NS.MapPins.Invalidate()
+local ax, ay, amap, akey = NS.Position.Player()
+NS.db.route.completionist = true
+RT.Start()
+local routeTarget = NS.RouteView.Target(st, ax, ay, amap, akey)
+local routeTitle = routeTarget and routeTarget.title
+NS.Tracker.SetFocus(105)
+NS.RouteView.TravelChanged()
+local kept = NS.RouteView.Target(st, ax, ay, amap, akey)
+check("route arrow kept while focused elsewhere", routeTitle ~= nil and kept ~= nil and kept.title == routeTitle
+    and kept.x ~= nil and not kept.done, kept and kept.title)
+-- Starting a route clears a focus left from before, so the route has the arrow, map line and minimap dots
+RT.Stop()
+RT.Start()
+check("route start clears focus", NS.Tracker.focus == nil and NS.RouteView.ShownPlan() == RT)
+RT.Stop()

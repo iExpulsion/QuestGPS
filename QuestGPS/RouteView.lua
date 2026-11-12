@@ -123,6 +123,28 @@ end
 -- A focused quest takes the arrow with its own plan's next stop, a route's next stop otherwise; unfocusing hands it
 -- back to the route. A focused quest its plan has no stop for (an objective in another zone it can't place) points
 -- at its nearest point.
+-- A plan's next stop as the arrow's target: inside a camp, or with one of its targets close by on the way there, the
+-- nearest target rather than the camp's middle
+local function StopTarget(s, left, x, y)
+    local tx, ty = s.x, s.y
+    local best, bx, by
+    for i = 1, s.points and #s.points or 0, 2 do
+        local d = R.Distance(x, y, s.points[i], s.points[i + 1])
+        if not best or d < best then
+            best, bx, by = d, s.points[i], s.points[i + 1]
+        end
+    end
+    local toCamp = R.Distance(x, y, s.x, s.y)
+    if best and (best < RV.NEAR_TARGET or toCamp < s.radius + 40) then
+        tx, ty = bx, by
+    end
+    local objective = s.kind == "objective"
+    local here = objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA))
+    return Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
+end
+
+-- With a route on, a focused quest the arrow can't lead to from here (on another continent with no way there
+-- planned) leaves the arrow to the route rather than hiding it
 function RV.Target(state, x, y, map, playerKey)
     local plan = PlanFor(state, x, y, map, playerKey)
     local s, left
@@ -133,28 +155,17 @@ function RV.Target(state, x, y, map, playerKey)
     -- a focused quest whose stops were all skipped is done, as a route is
     if not s and NS.Tracker.focus and not (plan and next(plan.skipped)) then
         t = FocusTarget(state, x, y, map)
-    elseif plan then
-        if s then
-            local tx, ty = s.x, s.y
-            -- inside a camp, or with one of its targets close by on the way there, point at the nearest target
-            -- rather than the camp's middle
-            local best, bx, by
-            for i = 1, s.points and #s.points or 0, 2 do
-                local d = R.Distance(x, y, s.points[i], s.points[i + 1])
-                if not best or d < best then
-                    best, bx, by = d, s.points[i], s.points[i + 1]
-                end
-            end
-            local toCamp = R.Distance(x, y, s.x, s.y)
-            if best and (best < RV.NEAR_TARGET or toCamp < s.radius + 40) then
-                tx, ty = bx, by
-            end
-            local objective = s.kind == "objective"
-            local here = objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA))
-            t = Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
-        else
-            t = Found(nil, nil, nil, nil, nil, nil, nil, true)
+        local routeStop, routeLeft
+        if not t and RT.active then
+            routeStop, routeLeft = RT.NextOf(RT)
         end
+        if routeStop then
+            t = StopTarget(routeStop, routeLeft, x, y)
+        end
+    elseif s then
+        t = StopTarget(s, left, x, y)
+    elseif plan then
+        t = Found(nil, nil, nil, nil, nil, nil, nil, true)
     end
     return t
 end
