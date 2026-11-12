@@ -102,6 +102,18 @@ function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
 function UnitIsDeadOrGhost() return nil end
 -- no quest gives an item of its own unless a test says so
 function GetQuestLogSpecialItemInfo() return nil end
+-- the quest log entries the game tracks, by log index (the Quest Log's Track button)
+WATCHED = {}
+MAX_WATCHABLE_QUESTS = 25
+QUEST_WATCH_TOO_MANY = "You can only track %d quests at a time."
+function IsQuestWatched(i) return WATCHED[i] end
+function AddQuestWatch(i) WATCHED[i] = 1 end
+function RemoveQuestWatch(i) WATCHED[i] = nil end
+function GetNumQuestWatches()
+    local n = 0
+    for _ in pairs(WATCHED) do n = n + 1 end
+    return n
+end
 -- the achievements the character tracks, as ACHIEVEMENTS describes them: { [id] = { name, completed, description,
 -- flags, icon, criteria = { { text, completed, have, need, flags, count } } } } and TRACKED = { id, ... }
 ACHIEVEMENTS, TRACKED = {}, {}

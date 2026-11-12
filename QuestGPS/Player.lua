@@ -22,7 +22,8 @@ function P.ReadIdentity()
 end
 
 -- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished), plus what the
--- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft }
+-- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft, tracked
+-- (in the game's own tracked list: the Quest Log's Track button) }
 function P.ReadLog()
     local log, objectives, entries, order = {}, {}, {}, {}
     local header = ""
@@ -41,7 +42,8 @@ function P.ReadLog()
                 lines[j] = { text = text or "", type = kind, done = finished and true or false }
             end
             objectives[questID] = lines
-            local entry = { index = i, title = title or "", level = level or 0, header = header }
+            local entry = { index = i, title = title or "", level = level or 0, header = header,
+                tracked = IsQuestWatched(i) and true or false }
             -- GetQuestTimers lists the timed quests' seconds left in quest log order
             local q = NS.Data.quests[questID]
             if q and bit.band(q[NS.Q.FLAGS] or 0, NS.QF.TIMED) ~= 0 then
@@ -160,6 +162,14 @@ function P.Init()
     hooksecurefunc("GetQuestReward", function()
         P.OnTurnIn(P.FindLogQuest(GetTitleText()))
     end)
+    -- tracking or untracking a quest (the Quest Log's Track button, Shift-click, QuestGPS's menu) brings no event
+    hooksecurefunc("AddQuestWatch", P.WatchChanged)
+    hooksecurefunc("RemoveQuestWatch", P.WatchChanged)
+end
+
+function P.WatchChanged()
+    P.ReadLog()
+    NS.Fire("QGPS_STATE_CHANGED")
 end
 
 NS.On("QUEST_QUERY_COMPLETE", function()

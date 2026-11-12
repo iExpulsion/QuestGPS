@@ -31,7 +31,9 @@ end
 
 local P = NS.Player
 P.ReadIdentity()
+WATCHED[3] = 1
 P.ReadLog()
+WATCHED = {}
 P.ReadCompleted()
 P.ReadSkills()
 P.ReadReputation()
@@ -47,6 +49,8 @@ check("completed", st.rewarded[783] == true)
 local e = st.entries[18]
 check("log entries", e and e.index == 3 and e.title == "Brotherhood of Thieves" and e.header == "Elwynn Forest"
     and st.order[1] == 7 and st.order[3] == 33)
+-- ...and whether the game tracks it (the Quest Log's Track button): Brotherhood of Thieves is, Kobold Camp Cleanup not
+check("tracked from the log", e.tracked == true and st.entries[7].tracked == false)
 -- Objective lines are kept per quest, unfinished unless the game says so
 local obj = st.objectives[7] and st.objectives[7][1]
 check("objective lines", obj and obj.type == "monster" and obj.done == false and obj.text:find("3/8", 1, true) ~= nil

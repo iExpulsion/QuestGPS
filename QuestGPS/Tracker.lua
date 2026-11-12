@@ -362,15 +362,34 @@ local function SectionRows(rows, section, collapsed)
     end
 end
 
--- Rows to draw, top to bottom. opts: mode ("all", "zone" or "pinned"), zone (the current zone's name, as the
--- log's headings have it), pinned[qid], collapsed[heading], distances[qid], focus, now, doneAt, fade, sort
--- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in), sections (lists above the
--- quests, such as tracked achievements: NS.TrackerFrame.Sections)
+-- Whether the quest is in the game's own tracked list (the Quest Log's Track button)
+function T.IsTracked(state, qid)
+    local entry = state.entries[qid]
+    return entry ~= nil and entry.tracked == true
+end
+
+-- Tracks or untracks the quest in the game's own list, as the Quest Log's Shift-click does: the game tracks at most
+-- MAX_WATCHABLE_QUESTS, and says so when that's reached
+function T.ToggleTracked(qid)
+    local entry = NS.Player.state.entries[qid]
+    if entry and IsQuestWatched(entry.index) then
+        RemoveQuestWatch(entry.index)
+    elseif entry and GetNumQuestWatches() >= MAX_WATCHABLE_QUESTS then
+        UIErrorsFrame:AddMessage(QUEST_WATCH_TOO_MANY:format(MAX_WATCHABLE_QUESTS), 1.0, 0.1, 0.1, 1.0)
+    elseif entry then
+        AddQuestWatch(entry.index)
+    end
+end
+
+-- Rows to draw, top to bottom. opts: mode ("all", "zone" or "tracked"), zone (the current zone's name, as the
+-- log's headings have it), collapsed[heading], distances[qid], focus, now, doneAt, fade, sort ("log" or
+-- "distance"), finished ("full", "title" or "hide": quests ready to turn in), sections (lists above the quests,
+-- such as tracked achievements: NS.TrackerFrame.Sections)
 function T.Rows(state, opts)
     local groups, byHeader = {}, {}
     for _, qid in ipairs(state.order or {}) do
         local entry = state.entries[qid]
-        local wanted = entry and (opts.mode ~= "pinned" or (opts.pinned and opts.pinned[qid]))
+        local wanted = entry and (opts.mode ~= "tracked" or entry.tracked)
             and (opts.mode ~= "zone" or entry.header == opts.zone)
             and not (opts.finished == "hide" and state.log[qid] == STATUS.COMPLETE)
         if wanted then
@@ -439,7 +458,7 @@ function T.Rows(state, opts)
                 rows[#rows + 1] = {
                     kind = "quest", qid = qid, text = entry.title, level = entry.level,
                     status = state.log[qid], distance = distances[qid], timeLeft = left,
-                    pinned = opts.pinned and opts.pinned[qid], focused = opts.focus == qid,
+                    tracked = entry.tracked, focused = opts.focus == qid,
                 }
                 QuestLines(rows, state, qid, opts.now or 0, opts.doneAt or {}, opts.fade or 4, opts.finished)
             end

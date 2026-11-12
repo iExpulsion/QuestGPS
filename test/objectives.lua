@@ -183,7 +183,7 @@ check("no turn-in fallback", #NS.Tracker.Points(teeth, 13906, 1) == 0 and NS.Tra
 local toothRow
 teeth.entries = { [13906] = { index = 1, title = "They Grow Up So Fast", level = 53, header = "Un'Goro Crater" } }
 teeth.order = { 13906 }
-for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", pinned = {}, collapsed = {}, distances = {}, now = 0,
+for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", collapsed = {}, distances = {}, now = 0,
     doneAt = {}, fade = 0 })) do
     toothRow = r.reward and r or toothRow
 end

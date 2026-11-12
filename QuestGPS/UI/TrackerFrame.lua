@@ -81,7 +81,7 @@ local function Options()
         end
     end
     return {
-        mode = s.mode, zone = GetRealZoneText(), pinned = NS.charDB.pinned, collapsed = NS.charDB.collapsed,
+        mode = s.mode, zone = GetRealZoneText(), collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
         finished = s.finished,
         route = route, cards = TF.Cards(), sections = TF.Sections(),
@@ -177,7 +177,7 @@ end
 
 function TF.MenuOptions(qid)
     local entry = NS.Player.state.entries[qid]
-    local pinned = NS.charDB.pinned[qid]
+    local tracked = T.IsTracked(NS.Player.state, qid)
     local options = {
         { text = T.focus == qid and "Stop Focusing" or "Focus", action = function()
             T.SetFocus(T.focus ~= qid and qid or nil)
@@ -191,10 +191,7 @@ function TF.MenuOptions(qid)
     end
     local more = {
         { text = "Show on Map", action = function() TF.ShowOnMap(qid) end },
-        { text = pinned and "Unpin" or "Pin", action = function()
-            NS.charDB.pinned[qid] = not pinned or nil
-            TF.Refresh()
-        end },
+        { text = tracked and "Untrack" or "Track", action = function() T.ToggleTracked(qid) end },
         { text = "Link to Chat", action = function() LinkQuest(qid) end },
     }
     for _, opt in ipairs(more) do
@@ -361,10 +358,7 @@ TF.CLICK_ACTIONS = {
             QuestLog_OpenToQuest(entry.index)
         end
     end,
-    pin = function(qid)
-        NS.charDB.pinned[qid] = not NS.charDB.pinned[qid] or nil
-        TF.Refresh()
-    end,
+    track = function(qid) T.ToggleTracked(qid) end,
     route = function(qid) NS.Router.StartQuest(qid) end,
     none = function() end,
 }
@@ -1209,7 +1203,6 @@ NS.On("QGPS_DB_READY", function()
             NS.db.tracker[k] = v
         end
     end
-    NS.charDB.pinned = NS.charDB.pinned or {}
     NS.charDB.collapsed = NS.charDB.collapsed or {}
 end)
 

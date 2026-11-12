@@ -91,8 +91,8 @@ local function Markers(arg)
     end
 end
 
--- /qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]
-local TRACKER_HELP = "/qgps tracker [on | off | all | zone | pinned | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]"
+-- /qgps tracker [on | off | all | zone | tracked | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]
+local TRACKER_HELP = "/qgps tracker [on | off | all | zone | tracked | lock | sort | width <px> | height <px> | opacity <percent> | font <size> | reset]"
 local function Tracker(arg)
     local s = NS.db.tracker
     local opt, value = arg:lower():match("^(%S*)%s*(.-)$")
@@ -105,10 +105,10 @@ local function Tracker(arg)
         end
         NS.TrackerFrame.ApplyStockTracker()
         NS.Print("Quest tracker " .. OnOff(s.enabled) .. (InCombatLockdown() and " (the stock tracker follows after combat)." or "."))
-    elseif opt == "all" or opt == "zone" or opt == "pinned" then
+    elseif opt == "all" or opt == "zone" or opt == "tracked" then
         s.mode = opt
-        NS.Print(({ all = "Tracking every quest in your log.", zone = "Tracking the quests of this zone.",
-            pinned = "Tracking pinned quests." })[opt])
+        NS.Print(({ all = "Listing every quest in your log.", zone = "Listing the quests of this zone.",
+            tracked = "Listing the quests you track." })[opt])
     elseif opt == "lock" then
         s.locked = not s.locked
         NS.Print("Tracker " .. (s.locked and "locked." or "unlocked."))

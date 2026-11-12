@@ -93,13 +93,14 @@ check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.
 check("no filter without where", FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY), 823) ~= nil
     and FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY, nil, "mini"), 823) == nil)
 NS.db.markers.miniAvailable = true
--- Only Pinned Quests keeps a turn-in marker for a pinned quest in the log and drops one that isn't
+-- Only Tracked Quests keeps a turn-in marker for a quest the game tracks and drops one it doesn't
 NS.Player.state.log = { [7] = S.COMPLETE }
-NS.db.markers.pinnedOnly = true
-check("unpinned hidden", not M.Wanted(7, K.COMPLETE, "map"))
-NS.charDB.pinned[7] = true
-check("pinned shown", M.Wanted(7, K.COMPLETE, "map"))
-NS.charDB.pinned[7], NS.db.markers.pinnedOnly, NS.Player.state.log = nil, false, {}
+NS.Player.state.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", tracked = false } }
+NS.db.markers.trackedOnly = true
+check("untracked hidden", not M.Wanted(7, K.COMPLETE, "map"))
+NS.Player.state.entries[7].tracked = true
+check("tracked shown", M.Wanted(7, K.COMPLETE, "map"))
+NS.db.markers.trackedOnly, NS.Player.state.log, NS.Player.state.entries = false, {}, {}
 
 -- An orc gets no marker on Deputy Willem
 local orcPins = M.Collect(M.Classify(Char("Orc", 1), OPTS), elwynn, ELWYNN_KEY)

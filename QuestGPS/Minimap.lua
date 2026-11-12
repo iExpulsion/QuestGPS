@@ -75,7 +75,7 @@ local function Build(key)
         local P = NS.MapPins
         local size = 12 * (s.minimapScale or 1)
         if s.miniObjectives then
-            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events, s.pinnedOnly)) do
+            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events, s.trackedOnly)) do
                 Mark(area, pin, P.OBJECTIVE_LOOK[pin.kind], false, size)
             end
         end

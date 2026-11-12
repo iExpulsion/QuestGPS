@@ -360,7 +360,7 @@ function P.Draw()
         local state = NS.Player.state
         if s.mapObjectives then
             local marks = Gather(function(a, key)
-                return NS.Objectives.Collect(state, a, key, state.events, s.pinnedOnly)
+                return NS.Objectives.Collect(state, a, key, state.events, s.trackedOnly)
             end, mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             d.objectives = #marks

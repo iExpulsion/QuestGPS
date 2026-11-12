@@ -180,7 +180,7 @@ local CLICK_CHOICES = {
     { value = "link", text = "Link to Chat" },
     { value = "map", text = "Show on Map" },
     { value = "log", text = "Open in Quest Log" },
-    { value = "pin", text = "Pin or Unpin" },
+    { value = "track", text = "Track or Untrack" },
     { value = "route", text = "Route to Quest" },
     { value = "none", text = "Nothing" },
 }
@@ -207,8 +207,9 @@ O.PAGES = {
                 "minimap", MarkersChanged, MarkersOn)),
             Indent(Check("On Continent and World Maps", "Every zone's markers when the map is zoomed out.", Markers,
                 "zoomedOut", MarkersChanged, MarkersOn)),
-            Indent(Check("Only Pinned Quests", "Turn-ins and objectives only for the quests you've pinned.",
-                Markers, "pinnedOnly", MarkersChanged, MarkersOn)),
+            Indent(Check("Only Tracked Quests",
+                "Turn-ins and objectives only for the quests you track (the Quest Log's Track button, or Track in the tracker's menu).",
+                Markers, "trackedOnly", MarkersChanged, MarkersOn)),
             Section("Quest Givers", { "Map", "Minimap" }),
             Grid("Available Quests", "Quest givers with a quest for you.", Markers, "mapAvailable", "miniAvailable",
                 MarkersChanged, MarkersOn),
@@ -286,7 +287,7 @@ O.PAGES = {
             Dropdown("Quests", "Which quests the tracker lists.", Tracker, "mode", {
                 { value = "all", text = "Every Quest" },
                 { value = "zone", text = "This Zone's Quests" },
-                { value = "pinned", text = "Pinned Quests" },
+                { value = "tracked", text = "Tracked Quests" },
             }, "all", TrackerChanged, TrackerOn),
             Dropdown("Order", "How quests are ordered under each zone.", Tracker, "sort", {
                 { value = "log", text = "Quest Log Order" },

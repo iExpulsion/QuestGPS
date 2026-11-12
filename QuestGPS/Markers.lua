@@ -18,7 +18,7 @@ local K = M.KIND
 M.TYPES = { "Available", "Repeatable", "Event", "PvP", "Dungeon", "Profession", "TurnIn", "Unfinished",
     "Objectives" }
 M.defaults = { enabled = true, minimap = true, zoomedOut = true, lowRange = 100, upcomingLevels = 2, scale = 1,
-    minimapScale = 1, pinnedOnly = false }
+    minimapScale = 1, trackedOnly = false }
 -- the settings field for each type and where: TYPE_FIELD.map.TurnIn is "mapTurnIn"
 M.TYPE_FIELD = { map = {}, mini = {} }
 for _, t in ipairs(M.TYPES) do
@@ -96,12 +96,13 @@ function M.Type(qid, kind)
 end
 
 -- Whether a quest gets a marker on the world map (where "map") or the minimap ("mini"): its type is on there,
--- and with Only Pinned Quests a quest in the log is pinned. No where shows them all.
+-- and with Only Tracked Quests a quest in the log is tracked. No where shows them all.
 function M.Wanted(qid, kind, where)
     local s = where and NS.db.markers
-    local inLog = NS.Player.state.log[qid] ~= nil
+    local state = NS.Player.state
+    local inLog = state.log[qid] ~= nil
     return not s or (s[M.TYPE_FIELD[where][M.Type(qid, kind)]] ~= false
-        and not (s.pinnedOnly and inLog and not NS.charDB.pinned[qid]))
+        and not (s.trackedOnly and inLog and not NS.Tracker.IsTracked(state, qid)))
 end
 
 -- Points inside the map's bounds. A zone map leaves out those the terrain puts in another zone (zones, aligned with

@@ -25,7 +25,7 @@ st.order = { 7, 18, 33, 36 }
 st.readAt = 1
 
 local function Opts(extra)
-    local o = { mode = "all", zone = "Elwynn Forest", pinned = {}, collapsed = {}, distances = {}, now = 10,
+    local o = { mode = "all", zone = "Elwynn Forest", collapsed = {}, distances = {}, now = 10,
         doneAt = {}, fade = 4 }
     for k, v in pairs(extra or {}) do
         o[k] = v
@@ -44,9 +44,11 @@ end
 -- The current zone's heading comes first, whatever the log order
 local rows = T.Rows(st, Opts({ zone = "Westfall" }))
 check("current zone first", rows[1].kind == "header" and rows[1].text == "Westfall", Kinds(rows))
--- Zone mode keeps only this zone's quests; pinned mode only pinned ones
+-- Zone mode keeps only this zone's quests; tracked mode only the ones the game tracks
 check("zone mode", Kinds(T.Rows(st, Opts({ mode = "zone", zone = "Westfall" }))) == "#Westfall 36 .")
-check("pinned mode", Kinds(T.Rows(st, Opts({ mode = "pinned", pinned = { [18] = true } }))) == "#Elwynn Forest 18 .")
+st.entries[18].tracked = true
+check("tracked mode", Kinds(T.Rows(st, Opts({ mode = "tracked" }))) == "#Elwynn Forest 18 .")
+st.entries[18].tracked = nil
 -- A collapsed heading hides its quests and shows how many there are
 local collapsed = T.Rows(st, Opts({ collapsed = { ["Elwynn Forest"] = true } }))
 check("collapsed", collapsed[1].collapsed and collapsed[1].count == 3 and collapsed[2].text == "Westfall", Kinds(collapsed))
@@ -233,18 +235,26 @@ for _, f in ipairs(CREATED_FRAMES) do
         menuItems[f.text:GetText()] = f
     end
 end
-check("menu", menuItems.Focus and menuItems.Abandon and menuItems.Share and menuItems.Pin ~= nil)
+check("menu", menuItems.Focus and menuItems.Abandon and menuItems.Share and menuItems.Track ~= nil)
 menuItems.Abandon.scripts.OnClick(menuItems.Abandon)
 check("abandon", table.concat(calls, ",") == "select 3,abandon,popup ABANDON_QUEST,select 1", table.concat(calls, ","))
 -- Left-click focuses the quest
 questRow.scripts.OnClick(questRow, "LeftButton")
 check("focus", T.focus == 18)
--- Ctrl-click does what its setting says: here Pin or Unpin
+-- Ctrl-click does what its setting says: here Track or Untrack, through the game's own tracked list (log index 3)
 function IsControlKeyDown() return 1 end
-NS.db.tracker.ctrlClick = "pin"
+NS.db.tracker.ctrlClick = "track"
 questRow.scripts.OnClick(questRow, "LeftButton")
-check("ctrl-click pins", NS.charDB.pinned[18] == true and T.focus == 18)
-NS.charDB.pinned[18] = nil
+check("ctrl-click tracks", WATCHED[3] ~= nil and T.focus == 18)
+questRow.scripts.OnClick(questRow, "LeftButton")
+check("ctrl-click untracks", WATCHED[3] == nil)
+-- at the game's limit it says so and tracks nothing more
+for i = 100, 99 + MAX_WATCHABLE_QUESTS do WATCHED[i] = 1 end
+local errors = {}
+UIErrorsFrame = { AddMessage = function(_, text) errors[#errors + 1] = text end }
+questRow.scripts.OnClick(questRow, "LeftButton")
+check("tracking limit", WATCHED[3] == nil and errors[1] == "You can only track 25 quests at a time.", errors[1])
+WATCHED = {}
 function IsControlKeyDown() return nil end
 
 -- Hovering a line for an item only quests reward lists those quests: the tooltip names each

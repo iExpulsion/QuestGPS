@@ -596,7 +596,7 @@ end
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 
 -- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
--- each quest gets markers of its own, in its color. With pinnedOnly, only for pinned quests.
+-- each quest gets markers of its own, in its color. With trackedOnly, only for tracked quests.
 -- Points join a marker of their quest (areas apart from the rest) whose middle so far is within O.CELL, the
 -- nearest such; a fixed grid instead split packs that straddle its lines into markers side by side
 local function NearestCell(group, x, y)
@@ -648,7 +648,7 @@ local function MergeClose(group)
     return out
 end
 
-function O.Collect(state, area, mapKey, events, pinnedOnly)
+function O.Collect(state, area, mapKey, events, trackedOnly)
     local groups, list = {}, {}
     local function Add(x, y, kind, qid, text, sourceName, note)
         local key = qid .. (kind == K.AREA and "a" or "o")
@@ -678,7 +678,7 @@ function O.Collect(state, area, mapKey, events, pinnedOnly)
     local hasBounds = area and area[4] ~= area[5] and area[6] ~= area[7]
     for qid, status in pairs(hasBounds and state.log or {}) do
         local q = NS.Data.quests[qid]
-        if q and status == STATUS.INCOMPLETE and not (pinnedOnly and not NS.charDB.pinned[qid]) then
+        if q and status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.IsTracked(state, qid)) then
             local targets = O.Targets(qid)
             local covered = {}
             for i, t in ipairs(targets) do
