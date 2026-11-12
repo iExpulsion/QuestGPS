@@ -558,6 +558,15 @@ local madSt = Crafter(7461, "Immol'thar slain: 0/1", {})
 local madKey, _, _, _, madMap = RT.QuestZone(madSt, 7461, 571, 5800, 600)
 check("dungeon quest not in Alterac", madMap == 1 and NS.Spawns.MapArea(madKey)[2] == 357,
     madKey and NS.Spawns.MapArea(madKey)[8])
+-- Finished, it's turned in to the Shen'dralar Ancient, found only inside Dire Maul: its stop is the wing's door
+madSt.log[7461], madSt.objectives[7461] = S.COMPLETE, {}
+local doneKey, _, dtx, dty = RT.QuestZone(madSt, 7461, 571, 5800, 600)
+local enterStop
+for _, s in ipairs(RT.Build(madSt, NS.Spawns.MapArea(doneKey), doneKey, dtx, dty, {}, 7461)) do
+    enterStop = enterStop or (s.kind == "turnin" and s.qid == 7461 and s)
+end
+check("turn-in inside a dungeon", enterStop and enterStop.label == "Enter Dire Maul - West"
+    and enterStop.wing ~= nil and enterStop.note == "Inside: Turn In The Madness Within", enterStop and enterStop.label)
 -- once opened, the button offers the book instead
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil

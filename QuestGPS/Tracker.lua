@@ -212,11 +212,14 @@ function T.Points(state, qid, map)
                 AddSpawns(out, "o", deadAt[i], map, state.events)
             end
         elseif q and status == STATUS.COMPLETE then
+            -- turned in only inside a dungeon or raid: its entrance
             for _, npc in ipairs(q[Q.END_NPCS] or {}) do
                 AddSpawns(out, "n", npc, map, state.events)
+                NS.Spawns.AddEntrances(out, "n", npc, map)
             end
             for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
                 AddSpawns(out, "o", obj, map, state.events)
+                NS.Spawns.AddEntrances(out, "o", obj, map)
             end
         elseif q and status == STATUS.INCOMPLETE then
             local objective = ObjectivePoints(state, qid, q, map)

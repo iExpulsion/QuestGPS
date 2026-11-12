@@ -386,6 +386,14 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
     return key
 end
 
+-- A quest's turn-in NPCs and objects, as { "n", id } and { "o", id }
+local function Ends(q)
+    local list = {}
+    for _, n in ipairs(q[Q.END_NPCS] or NONE) do list[#list + 1] = { "n", n } end
+    for _, o in ipairs(q[Q.END_OBJECTS] or NONE) do list[#list + 1] = { "o", o } end
+    return list
+end
+
 local function TurnInStop(stops, qid, area, events, near, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
@@ -397,12 +405,27 @@ local function TurnInStop(stops, qid, area, events, near, after)
         GiverPoints("o", obj, area, events, pts)
         name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
     end
+    -- turned in only inside a dungeon or raid (The Madness Within's Shen'dralar Ancient): the stop is its door
+    local instance, wing
+    for _, e in ipairs(#pts == 0 and Ends(q) or NONE) do
+        local doors = {}
+        local dn, w = NS.Spawns.AddEntrances(doors, e[1], e[2], area[1])
+        for d = 1, #doors, 2 do
+            if InZone(area, doors[d], doors[d + 1]) then
+                pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                instance, wing = instance or dn, wing or w
+                name = name or (e[1] == "n" and NS.Data.npcs[e[2]][NPC.NAME] or NS.Data.objects[e[2]][OBJ.NAME])
+            end
+        end
+    end
     local key
     if #pts > 0 then
         local x, y = Nearest(pts, near[1], near[2])
         key = "t" .. qid
-        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+        local label = "Turn In " .. q[Q.NAME]
+        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = instance and 40 or 6,
+            stay = 0, after = after, label = instance and ("Enter " .. instance) or label, place = name,
+            note = instance and ("Inside: " .. label) or RT.DeadNote(qid, name), inside = instance, wing = wing }
     else
         key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],
             after)
