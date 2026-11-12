@@ -438,6 +438,20 @@ O.PAGES = {
                 get = function() return NS.db.skin end,
                 set = function(v) NS.SetSkin(v) end,
             },
+            {
+                kind = "dropdown", label = "Window Size",
+                tip = "How big QuestGPS's windows, menus and tracker are, for large screens or bigger text.",
+                choices = function()
+                    local list = {}
+                    for _, scale in ipairs(NS.WINDOW_SCALES) do
+                        list[#list + 1] = { value = scale, text = NS.ScaleLabel(scale) }
+                    end
+                    return list
+                end,
+                get = function() return NS.db.windowScale end,
+                set = function(v) NS.SetWindowScale(v) end,
+                reset = function() NS.SetWindowScale(1) end,
+            },
             Check("Snap to Screen Pixels",
                 "Scales QuestGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
                 General, "pixelScale", function() NS.SetPixelScale(NS.db.pixelScale) end),

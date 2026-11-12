@@ -30,6 +30,18 @@ local function Place(f)
     NS.SnapPosition(f)
 end
 
+-- After a window's scale changes: a dragged one keeps its spot, saved again in its new units; others go back to
+-- the default spot.
+local function Rescaled(f)
+    if NS.db[f.positionKey] then
+        NS.SnapPosition(f)
+        local point, _, relPoint, x, y = f:GetPoint(1)
+        NS.db[f.positionKey] = { point, relPoint, x, y }
+    else
+        Place(f)
+    end
+end
+
 -- opts: name (global frame name), subtitle, width, height (inside the frame's border), positionKey (where in
 -- NS.db the dragged position is kept), sidebar (true for a sidebar). Returns the frame, with .bar, .side and .main.
 function Window.New(opts)
@@ -43,7 +55,7 @@ function Window.New(opts)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
-    NS.PixelScale(f)
+    NS.PixelScale(f, function() Rescaled(f) end)
     Place(f)
     S.Frame(f, "window")
     tinsert(UISpecialFrames, opts.name)

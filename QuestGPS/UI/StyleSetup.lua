@@ -31,7 +31,11 @@ NS.On("QGPS_DB_READY", function()
     if NS.db.pixelScale == nil then
         NS.db.pixelScale = true
     end
+    if NS.db.windowScale == nil then
+        NS.db.windowScale = 1
+    end
     S.UseSkin(NS.db.skin, YELLOW)
+    S.SetWindowScale(NS.db.windowScale)
 end)
 
 -- QuestGPS's windows are pixel-scaled (S.PixelScale) unless the player turned it off, so their edges and 1px
@@ -69,6 +73,19 @@ function NS.SetPixelScale(on)
     for _, entry in ipairs(pixelFrames) do
         S.PixelScale(entry.frame, on)
     end
+    Replace()
+end
+
+-- the sizes offered for the windows, menus and tracker
+NS.WINDOW_SCALES = { 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 }
+
+function NS.ScaleLabel(scale)
+    return ("%d%%"):format(math.floor(scale * 100 + 0.5))
+end
+
+function NS.SetWindowScale(scale)
+    NS.db.windowScale = scale
+    S.SetWindowScale(scale)
     Replace()
 end
 

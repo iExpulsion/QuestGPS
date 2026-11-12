@@ -1,6 +1,6 @@
 -- The options window: /qgps opens it on its first page, each kind of control writes its setting and the page
 -- follows, markers' sub-options gray out while markers are off, buttons reset positions, and the theme picker saves
--- the skin and offers a reload
+-- the skin and offers a reload, and Window Size saves and applies the size
 
 NS.Fire("ADDON_LOADED", "QuestGPS")
 WorldMapFrame = CreateFrame()
@@ -117,6 +117,15 @@ check("theme choices", #theme.items == 3 and cognac ~= nil and theme.label:GetTe
 cognac.scripts.OnClick(cognac)
 check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
     and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
+
+-- Window Size starts at 100%, lists the sizes, saves and applies the one picked, and resets to 100%
+local windowSize = Row(general, "Window Size").control
+check("window size choices", #windowSize.items == #NS.WINDOW_SCALES and windowSize.label:GetText() == "100%"
+    and NS.db.windowScale == 1)
+windowSize.items[6].scripts.OnClick(windowSize.items[6])
+check("window size saved", NS.db.windowScale == 1.5 and NS.Style.windowScale == 1.5
+    and windowSize.label:GetText() == "150%")
+NS.SetWindowScale(1)
 
 -- Reset This Page sits at the page's top right as a danger button, and puts its settings back to their defaults
 O.Open("markers")
