@@ -578,6 +578,17 @@ for _, s in ipairs(RT.Build(shipSt, NS.Spawns.MapArea(icecrownKey), icecrownKey,
 end
 check("board the gunship", boardStop and boardStop.label == "Board Orgrim's Hammer"
     and boardStop.note == "Aboard: Turn In Good For Something?", boardStop and boardStop.label)
+-- More Armor Scraps is turned in inside Alterac Valley: its scraps say to queue, and come only from the creatures
+-- there, not Warmaster Laggrond standing outside in Alterac Mountains
+local scraps = NS.Objectives.Targets(6781)[1]
+local outsideOnly = false
+for _, s in ipairs(scraps.sources) do
+    outsideOnly = outsideOnly or s[2] == 13840
+end
+check("battleground queue note", scraps.hint == "Queue for Alterac Valley" and #scraps.sources > 0 and not outsideOnly,
+    scraps.hint)
+check("battleground turn-in", NS.Objectives.QuestBattleground(6781) == "Alterac Valley"
+    and NS.Objectives.QuestBattleground(7461) == nil)
 -- once opened, the button offers the book instead
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil

@@ -296,8 +296,9 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     if status == STATUS.COMPLETE then
         if finished ~= "title" then
             local name = q and TurnInName(q)
+            local bg = NS.Objectives.QuestBattleground(qid)
             rows[#rows + 1] = { kind = "objective", qid = qid, turnIn = true,
-                text = name and ("Turn In to " .. name) or "Ready to Turn In" }
+                text = name and ("Turn In to " .. name) or "Ready to Turn In", from = bg and ("Queue for " .. bg) }
         end
     elseif status == STATUS.FAILED then
         rows[#rows + 1] = { kind = "objective", qid = qid, text = "Failed", failed = true }

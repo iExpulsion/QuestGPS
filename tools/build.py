@@ -1684,6 +1684,8 @@ def main():
                      for r in map_rows if r[1] in (1, 2) and r[3] in areas.MAPS and (r[4] or r[5])}
     # One with no corpse point (The Arcatraz, the Ruby Sanctum, the Deeprun Tram) is entered where a teleporter
     # into it stands on a continent (areatrigger_teleport, AreaTrigger.dbc)
+    # Battlegrounds (Map.dbc instance type 3) by name: a quest whose targets or turn-in are only in one says to queue
+    out_battlegrounds = {r[0]: r[2] for r in map_rows if r[1] == 3}
     trigger_pos = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")}
     tp_rows, tpc_ = T("areatrigger_teleport")
     for r in map_rows:
@@ -1898,6 +1900,7 @@ def main():
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
+                                "battlegrounds": out_battlegrounds,
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,

@@ -93,6 +93,40 @@ local function AnySpawned(sources)
     return found
 end
 
+-- The battleground every spawn of these NPCs and objects is in, as its name and map; false when one spawns
+-- anywhere else, nil when none spawns at all
+local NONE_TARGETS = {}
+local function BattlegroundOf(list)
+    local bgs = NS.Data.battlegrounds or {}
+    local found
+    for _, s in ipairs(list or {}) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]] or s[1] == "o" and NS.Data.objects[s[2]] or nil
+        local maps = {}
+        for m in pairs(rec and rec[s[1] == "n" and NPC.SPAWNS or OBJ.SPAWNS] or {}) do
+            maps[#maps + 1] = m
+        end
+        for _, byMap in pairs(rec and rec[s[1] == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] or {}) do
+            for m in pairs(byMap) do
+                maps[#maps + 1] = m
+            end
+        end
+        for _, m in ipairs(maps) do
+            found = found ~= false and bgs[m] and (found == nil or found == m) and m or false
+        end
+    end
+    return found and NS.Data.battlegrounds[found] or found, found or nil
+end
+
+-- The battleground a quest is turned in inside of (Alterac Valley), as its name and map, or nil
+function O.QuestBattleground(qid)
+    local q = NS.Data.quests[qid]
+    local ends = {}
+    for _, n in ipairs(q and q[Q.END_NPCS] or {}) do ends[#ends + 1] = { "n", n } end
+    for _, o in ipairs(q and q[Q.END_OBJECTS] or {}) do ends[#ends + 1] = { "o", o } end
+    local name, map = BattlegroundOf(ends)
+    return name or nil, name and map or nil
+end
+
 -- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y}, made }.
 -- O.Sources gives where to go for one now.
 local targetCache = {}
@@ -188,9 +222,25 @@ function O.Targets(qid)
         -- what to do where no place is known (NS.Data.targetNotes: "Win Arathi Basin"), by the target's item, its
         -- creature or object, or its first source
         local notes = NS.Data.targetNotes or {}
+        -- a quest turned in inside a battleground is done there: its targets are only those spawned there (not
+        -- Alterac Valley's officers standing in Alterac Mountains), and each says to queue
+        local questBg, bgMap = O.QuestBattleground(qid)
+        for _, t in ipairs(bgMap and targets or NONE_TARGETS) do
+            local kept = {}
+            for _, s in ipairs(t.sources or {}) do
+                local rec = s[1] == "n" and NS.Data.npcs[s[2]] or s[1] == "o" and NS.Data.objects[s[2]] or nil
+                local spawns = rec and rec[s[1] == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+                if spawns and spawns[bgMap] then
+                    kept[#kept + 1] = s
+                end
+            end
+            t.sources = kept
+        end
         for _, t in ipairs(targets) do
             local first = t.sources and t.sources[1]
-            t.hint = (t.item and notes["i" .. t.item]) or (first and notes[first[1] .. first[2]]) or nil
+            local bg = questBg or BattlegroundOf(t.sources) or nil
+            t.hint = (t.item and notes["i" .. t.item]) or (first and notes[first[1] .. first[2]])
+                or (bg and ("Queue for " .. bg)) or nil
         end
         targetCache[qid] = targets
     end
