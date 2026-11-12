@@ -59,11 +59,39 @@ function A.AddVerdict(fn)
 end
 local R = A.REASON
 
-local exclusiveGroups, breadcrumbsFor
+local exclusiveGroups, breadcrumbsFor, followers
+local NONE = {}
+-- how far down a chain Behind looks for a quest the character has reached
+local CHAIN_DEPTH = 30
+
+-- Whether previous quests `prev` are one step of a chain: one quest to turn in, or alternatives from one exclusive
+-- group (Dressing Down or Suit Up! before Infiltrating Voltarus)
+local function OneStep(quests, prev)
+    local first = quests[prev[1]]
+    local group = first and first[Q.EXCLUSIVE] or 0
+    local ok = prev[1] > 0 and (#prev == 1 or group > 0)
+    for i = 2, #prev do
+        local pq = quests[prev[i]]
+        ok = ok and prev[i] > 0 and pq ~= nil and pq[Q.EXCLUSIVE] == group
+    end
+    return ok
+end
 
 local function BuildIndex()
-    exclusiveGroups, breadcrumbsFor = {}, {}
-    for id, q in pairs(NS.Data.quests) do
+    exclusiveGroups, breadcrumbsFor, followers = {}, {}, {}
+    local quests = NS.Data.quests
+    for id, q in pairs(quests) do
+        local prev = q[Q.PREV]
+        if prev and OneStep(quests, prev) then
+            for _, p in ipairs(prev) do
+                local list = followers[p]
+                if not list then
+                    list = {}
+                    followers[p] = list
+                end
+                list[#list + 1] = id
+            end
+        end
         local group = q[Q.EXCLUSIVE]
         if group and group ~= 0 then
             local list = exclusiveGroups[group]
@@ -86,7 +114,7 @@ local function BuildIndex()
 end
 
 function A.Reset()
-    exclusiveGroups, breadcrumbsFor = nil, nil
+    exclusiveGroups, breadcrumbsFor, followers = nil, nil, nil
 end
 
 local function Has(q, flag)
@@ -285,6 +313,28 @@ local function ReputationOk(state, q)
     return ok
 end
 
+-- Whether the character has taken this quest or, for one in an exclusive group, another of its group
+local function Reached(state, id)
+    local group = NS.Data.quests[id][Q.EXCLUSIVE] or 0
+    local found = Status(state, id) ~= STATUS.NONE
+    for _, other in ipairs(group > 0 and exclusiveGroups[group] or NONE) do
+        found = found or Status(state, other) ~= STATUS.NONE
+    end
+    return found
+end
+
+-- Whether the character is past this quest's chain: a quest further down it is in the log or turned in, or locked
+-- out by the other quest of its exclusive group. The server looks only one step ahead (nextChain), so a chain with
+-- two openings stays open from the one not taken: Drakuru's starts from the Unliving Choker (An Invitation, of
+-- Sorts...) or from Drak'Tharon (Darkness Calling), and they meet at Dressing Down / Suit Up!.
+local function Behind(state, id, depth)
+    local found = false
+    for _, later in ipairs(followers[id] or NONE) do
+        found = found or Reached(state, later) or (depth < CHAIN_DEPTH and Behind(state, later, depth + 1))
+    end
+    return found
+end
+
 local function PrevChainActive(state, q)
     local prevChain = q[Q.PREV_CHAIN]
     if prevChain then
@@ -332,7 +382,7 @@ function A.CanTake(state, id)
             reason = R.PREVIOUS
         elseif Has(q, QF.TIMED) and HasTimedQuest(state) then
             reason = R.TIMED
-        elseif nextChain ~= 0 and Status(state, nextChain) ~= STATUS.NONE then
+        elseif (nextChain ~= 0 and Status(state, nextChain) ~= STATUS.NONE) or Behind(state, id, 1) then
             reason = R.NEXT_CHAIN
         elseif PrevChainActive(state, q) then
             reason = R.PREV_CHAIN

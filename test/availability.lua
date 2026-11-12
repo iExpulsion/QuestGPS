@@ -37,6 +37,20 @@ Expect("783 done", after783, 783, false, R.STATUS)
 Expect("5261 skipped once 33 is taken", Character("Human", "WARRIOR", 2, { [783] = true }, { [33] = S.INCOMPLETE }),
     5261, false, R.NEXT_CHAIN)
 
+-- An Invitation, of Sorts... starts Drakuru's chain from the Unliving Choker
+Expect("12631 open at 76", Character("Human", "WARRIOR", 76), 12631, true, nil)
+-- Come the Drak'Tharon way (Darkness Calling to Suit Up!), the Choker's opening is skipped: its Dressing Down is
+-- locked out by Suit Up!
+local drakTharon = { [12238] = true, [12633] = true, [12638] = true, [12643] = true, [12649] = true, [12661] = true,
+    [12669] = true, [12677] = true, [12676] = true }
+Expect("12631 skipped after the other opening", Character("Human", "WARRIOR", 76, drakTharon,
+    { [12713] = S.INCOMPLETE }), 12631, false, R.NEXT_CHAIN)
+-- Betrayal in the log alone puts the character past the chain's start too
+Expect("12631 skipped with 12713 in the log", Character("Human", "WARRIOR", 76, {}, { [12713] = S.INCOMPLETE }),
+    12631, false, R.NEXT_CHAIN)
+-- One opening done doesn't hide an unrelated chain start: Darkness Calling still opens after Cleansing Drak'Tharon
+Expect("12633 open after 12238", Character("Human", "WARRIOR", 76, { [12238] = true }), 12633, true, nil)
+
 -- Consecrated Letter is the paladin follow-up of 7
 local after7 = { [783] = true, [7] = true }
 Expect("3101 for a paladin", Character("Human", "PALADIN", 3, after7), 3101, true, nil)
