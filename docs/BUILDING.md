@@ -49,6 +49,8 @@ py -I -X utf8 test/run.py
 
 The build ends with a coverage report (`tools/coverage.py`, which can also run alone): of the quests anyone can do, how many have their giver, every objective and their turn-in placed, the objectives placed from data, only from Blizzard's objective areas, only with a note or nowhere, and the same per kind of quest, each with the change since the last build. The objectives, givers and turn-ins it can't place are listed in `cache/coverage_unplaced.txt`; a new entry there after an AzerothCore update is a quest whose way the build doesn't follow yet. It runs the addon's own objective code through the test harness, so it needs lupa too.
 
+`py -I -X utf8 tools/package.py` zips the addon for release in `dist/`: the .toc, the files it loads and the textures. `--pre` adds the commit to the file name for a test build. Server modules are packaged from their own repos.
+
 `QuestGPS/UI/Style.lua` is vendored from MaterialCraftUI and `QuestGPS/RouteUtils` from RouteUtils: change them there, then run `py -I -X utf8 tools/sync_style.py` or `tools/sync_route.py`. Each expects its repo next to this one, or set `MATERIALCRAFTUI` or `ROUTEUTILS`.
 
 ## Debugging in Game
