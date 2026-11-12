@@ -552,6 +552,12 @@ for _, s in ipairs(RT.Build(aquaSt, NS.Spawns.MapArea(tanarisKey), tanarisKey, t
 end
 check("use the book at the circle", circleStop and circleStop.label == "Use Book of Aquor",
     circleStop and circleStop.label)
+-- The Madness Within's quest area AzerothCore files on Eastern Kingdoms (Dire Maul's inside coordinates, which fall
+-- in Alterac) is left out, so from Northrend the quest leads to Dire Maul in Feralas
+local madSt = Crafter(7461, "Immol'thar slain: 0/1", {})
+local madKey, _, _, _, madMap = RT.QuestZone(madSt, 7461, 571, 5800, 600)
+check("dungeon quest not in Alterac", madMap == 1 and NS.Spawns.MapArea(madKey)[2] == 357,
+    madKey and NS.Spawns.MapArea(madKey)[8])
 -- once opened, the button offers the book instead
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil

@@ -274,14 +274,38 @@ def main():
         else:
             bad_points += 1
     report.append("POI points outside the world left out: %d" % bad_points)
+    # A dungeon quest's area filed on a continent its dungeon isn't on, whose every point lies on the dungeon's own
+    # spawns, is the dungeon's inside coordinates (The Madness Within's Immol'thar on Eastern Kingdoms, where they
+    # fall in Alterac): left out. Areas there that aren't (a battlemaster, a giver in a city) stay.
+    poi_area_map = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "ii" + "x" * 34)}
+    poi_entrance = {r[0]: r[59] for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "i" * 58 + "fiff" + "i" * 4)}
+    CELL = 60
+    inside_cells = set()
+    for rows_, cols in (T("creature"), T("gameobject")):
+        for r in rows_:
+            if r[cols["map"]] not in areas.MAPS:
+                inside_cells.add((r[cols["map"]], int(r[cols["position_x"]] // CELL), int(r[cols["position_y"]] // CELL)))
+
+    def on_inside(m, x, y):
+        cx, cy = int(x // CELL), int(y // CELL)
+        return any((m, cx + i, cy + j) in inside_cells for i in (-1, 0, 1) for j in (-1, 0, 1))
+
+    misfiled = 0
     poi_for = collections.defaultdict(list)
     for r in sorted(poi_rows, key=lambda r: (r[0], r[1])):
         qid = r[poic["QuestID"]]
-        if qid in quests:
-            pts = poi_pts.get((qid, r[poic["id"]]), [])
+        sort = quests[qid][qc["QuestSortID"]] or 0 if qid in quests else 0
+        inside = poi_area_map.get(sort) if sort > 0 else None
+        pts = poi_pts.get((qid, r[poic["id"]]), [])
+        wrong = (inside not in areas.MAPS and poi_entrance.get(inside) in areas.MAPS
+                 and r[poic["MapID"]] in areas.MAPS and r[poic["MapID"]] != poi_entrance[inside]
+                 and all(on_inside(inside, x, y) for x, y in pts))
+        misfiled += 1 if qid in quests and pts and wrong else 0
+        if qid in quests and not wrong:
             if pts:
                 poi_for[qid].append([r[poic["ObjectiveIndex"]], r[poic["MapID"]], r[poic["WorldMapAreaId"]],
                                      r[poic["Floor"]], luawrite.pack_points(pts)])
+    report.append("dungeon quest areas on a continent the dungeon isn't on, left out: %d" % misfiled)
 
     # Objectives a script completes (smart_scripts actions 15 and 26, "area explored or event happened" for the
     # quest in action_param1), from the creature or object whose script it is: the Crystal Pylons of Un'Goro, done by

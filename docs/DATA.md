@@ -32,7 +32,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 27 | world event the quest belongs to | `game_event_seasonal_questrelation` |
 | 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes | `conditions`, source type 19 |
 | 29 | item the quest giver hands over | `StartItem` |
-| 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective is the slot of fields 24 and 25, -1 the turn-in | `quest_poi`, `quest_poi_points` |
+| 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective is the slot of fields 24 and 25, -1 the turn-in. A dungeon quest's area filed on a continent the dungeon isn't on, with every point on the dungeon's own spawns (its inside coordinates), is left out | `quest_poi`, `quest_poi_points` |
 | 31 | quest type: 62, 81, 85, 88, 89 dungeon and raid, 82 world event, 41 PvP, 0 none | `QuestInfoID` |
 | 32 | zones the quest is listed under in the Zone Quests window (AreaTable IDs with a zone map): its sort's area, up `AreaTable.dbc`'s parents to a zone with a map, or for a dungeon the zone its entrance is in (`Map.dbc`'s corpse point); for a sort that's a category, or none, the terrain zones of its givers' spawns (event spawns too), failing those its turn-ins' | `QuestSortID`, `creature`, `gameobject` |
 | 33 | objectives a script completes: `{{id, killed}}`, the creature (positive) or object (negative) whose script calls "area explored or event happened" for the quest (actions 15 and 26), killed 1 when it runs on the creature's death, else 0 (used or talked to, such as the Crystal Pylons' gossip). Their objective area is Blizzard's slot 16 | `smart_scripts` |
