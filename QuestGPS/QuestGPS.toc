@@ -26,6 +26,7 @@ Events.lua
 Markers.lua
 Objectives.lua
 Position.lua
+Achievements.lua
 Tracker.lua
 MapPins.lua
 Minimap.lua

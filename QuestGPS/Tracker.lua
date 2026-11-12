@@ -15,7 +15,11 @@ T.defaults = {
     enabled = true, mode = "all", width = 260, maxHeight = 420, titleSize = 12, objectiveSize = 10, opacity = 0.6,
     locked = false, minimized = false, fade = 4, anchor = "auto", levels = true, finished = "full",
     inCombat = "show", inDungeon = "show", click = "focus", shiftClick = "link", ctrlClick = "map",
+    achievements = true,
 }
+
+-- The tracked achievements' heading, which collapses like a zone's
+T.ACHIEVEMENTS = "Achievements"
 
 -- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
@@ -334,9 +338,33 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
     end
 end
 
+-- The tracked achievements (NS.Achievements' list) under their own heading, each a card with its unfinished
+-- criteria, the first few of them and how many more
+local function AchievementRows(rows, list, collapsed)
+    rows[#rows + 1] = { kind = "header", text = T.ACHIEVEMENTS, count = #list, collapsed = collapsed }
+    for _, a in ipairs(not collapsed and list or {}) do
+        rows[#rows + 1] = { kind = "achievement", ach = a.id, text = a.name, icon = a.icon,
+            progress = a.total > 1 and (a.done .. "/" .. a.total) or nil, completed = a.completed }
+        for i, line in ipairs(a.lines) do
+            if i <= NS.Achievements.MAX_LINES then
+                rows[#rows + 1] = { kind = "objective", ach = a.id, text = line.text, have = line.have,
+                    need = line.need, count = line.count }
+            end
+        end
+        local more = #a.lines - NS.Achievements.MAX_LINES
+        if more > 0 then
+            rows[#rows + 1] = { kind = "objective", ach = a.id, text = ("+%d More"):format(more) }
+        end
+        if a.completed then
+            rows[#rows + 1] = { kind = "objective", ach = a.id, text = "Earned", turnIn = true }
+        end
+    end
+end
+
 -- Rows to draw, top to bottom. opts: mode ("all", "zone" or "pinned"), zone (the current zone's name, as the
 -- log's headings have it), pinned[qid], collapsed[heading], distances[qid], focus, now, doneAt, fade, sort
--- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in)
+-- ("log" or "distance"), finished ("full", "title" or "hide": quests ready to turn in), achievements (tracked
+-- ones to list, NS.Achievements.list)
 function T.Rows(state, opts)
     local groups, byHeader = {}, {}
     for _, qid in ipairs(state.order or {}) do
@@ -382,6 +410,9 @@ function T.Rows(state, opts)
         rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
             qid = first and first.qid,
             distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
+    end
+    if opts.achievements and #opts.achievements > 0 then
+        AchievementRows(rows, opts.achievements, opts.collapsed and opts.collapsed[T.ACHIEVEMENTS])
     end
     for _, g in ipairs(groups) do
         if opts.sort == "distance" then

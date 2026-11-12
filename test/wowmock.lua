@@ -102,6 +102,27 @@ function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
 function UnitIsDeadOrGhost() return nil end
 -- no quest gives an item of its own unless a test says so
 function GetQuestLogSpecialItemInfo() return nil end
+-- the achievements the character tracks, as ACHIEVEMENTS describes them: { [id] = { name, completed, description,
+-- flags, icon, criteria = { { text, completed, have, need, flags, count } } } } and TRACKED = { id, ... }
+ACHIEVEMENTS, TRACKED = {}, {}
+function GetTrackedAchievements() return unpack(TRACKED) end
+function GetAchievementInfo(id)
+    local a = ACHIEVEMENTS[id]
+    if a then
+        return id, a.name, 10, a.completed, nil, nil, nil, a.description or "", a.flags or 0, a.icon
+    end
+end
+function GetAchievementNumCriteria(id) return #((ACHIEVEMENTS[id] or {}).criteria or {}) end
+function GetAchievementCriteriaInfo(id, i)
+    local c = ACHIEVEMENTS[id].criteria[i]
+    return c.text, 0, c.completed, c.have or 0, c.need or 0, nil, c.flags or 0, 0, c.count or "", i
+end
+function GetAchievementLink(id) return "|Hachievement:" .. id .. "|h[x]|h" end
+function RemoveTrackedAchievement(id)
+    for i = #TRACKED, 1, -1 do
+        if TRACKED[i] == id then table.remove(TRACKED, i) end
+    end
+end
 function GetItemIcon() return nil end
 -- given a file path, the thumb is a texture of its own, as in the client
 FrameMethods.SetThumbTexture = function(self, tex)

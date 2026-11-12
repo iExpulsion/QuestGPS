@@ -1,6 +1,6 @@
 -- The quest tracker: zone groups with the current zone first, view modes, collapsed headings, turn-in and
 -- fading objective lines, distances and sorting, and the window: rows, the quest menu, item buttons that stay
--- put in combat, and the stock watch frame moved out of sight
+-- put in combat, and the stock watch frame moved out of sight; tracked achievements with their criteria
 
 local T, S = NS.Tracker, NS.STATUS
 NS.Fire("ADDON_LOADED", "QuestGPS")
@@ -389,3 +389,80 @@ NS.TrackerFrame.RefreshCards()
 check("card going refreshes all", refreshes == 1)
 NS.TrackerFrame.Refresh = realRefresh
 check("external card gone", CardRow() == nil)
+
+-- Tracked achievements: a heading above the quests, each achievement a card with its icon, how many criteria are
+-- done, and lines for the unfinished ones only (a counted one with its count and bar, the game's own text for it)
+ACHIEVEMENTS = {
+    [46] = { name = "Universal Explorer", icon = "explorer", criteria = {
+        { text = "Elwynn Forest", completed = true },
+        { text = "Westfall" },
+        { text = "Duskwood" },
+        { text = "Hidden One", flags = 2 },
+    } },
+    [2556] = { name = "Pest Control", icon = "pests", criteria = {
+        { text = "Rat", flags = 1, have = 3, need = 10, count = "3/10" },
+    } },
+    [1176] = { name = "Got My Mind On My Money", icon = "gold", flags = 0x80, description = "Loot 100 gold.",
+        criteria = { { text = "", have = 4210, need = 1000000, count = "42g" } } },
+    [7] = { name = "Earned One", icon = "done", completed = true },
+}
+TRACKED = { 46, 2556, 1176 }
+NS.Achievements.Read()
+local rows2 = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
+check("achievements first", rows2[1].kind == "header" and rows2[1].text == T.ACHIEVEMENTS and rows2[1].count == 3
+    and rows2[2].kind == "achievement" and rows2[2].ach == 46, Kinds(rows2))
+-- Universal Explorer: 1 of 3 shown criteria done, its two unfinished zones listed, the hidden one left out
+check("explorer lines", rows2[2].progress == "1/3" and rows2[3].text == "Westfall" and rows2[4].text == "Duskwood"
+    and rows2[5].kind == "achievement", tostring(rows2[2].progress))
+-- a counted criterion carries its count and bar; a progress bar achievement its description and the game's amount
+check("counted criterion", rows2[6].need == 10 and rows2[6].have == 3 and rows2[6].count == "3/10")
+check("bar achievement", rows2[8].text == "Loot 100 gold." and rows2[8].count == "42g" and rows2[7].progress == nil)
+-- A collapsed heading keeps just the heading and its count
+local folded = T.Rows(st, Opts({ achievements = NS.Achievements.list, collapsed = { [T.ACHIEVEMENTS] = true } }))
+check("achievements collapsed", folded[1].count == 3 and folded[2].kind == "header" and folded[2].text ~= T.ACHIEVEMENTS)
+-- Past the line limit the rest are summed up in one line
+for i = 1, 8 do
+    ACHIEVEMENTS[46].criteria[#ACHIEVEMENTS[46].criteria + 1] = { text = "Zone " .. i }
+end
+NS.Achievements.Read()
+local long = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
+check("more line", long[3 + NS.Achievements.MAX_LINES].text == "+5 More", long[3 + NS.Achievements.MAX_LINES].text)
+-- An earned achievement still tracked says so
+TRACKED = { 7 }
+NS.Achievements.Read()
+local earned = T.Rows(st, Opts({ achievements = NS.Achievements.list }))
+check("earned line", earned[3].text == "Earned" and earned[3].turnIn and earned[2].completed)
+
+-- In the window: the achievement card draws its icon, and with no quests at all the tracker still shows for it
+TRACKED = { 2556 }
+local savedOrder = st.order
+st.order = {}
+NS.Achievements.Read()
+local achRow, pestLine
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "row") and f.shown and f.row.ach == 2556 then
+        if f.row.kind == "achievement" then achRow = f else pestLine = f end
+    end
+end
+check("achievement drawn", tf.shown and achRow ~= nil and achRow.achIcon.shown and not achRow.badge.shown
+    and not achRow.tint.shown)
+check("achievement line", pestLine ~= nil and pestLine.right:GetText() == "3/10" and pestLine.track.shown)
+-- Right-click opens its menu, and Stop Tracking takes it off the tracker
+achRow.scripts.OnClick(achRow, "RightButton")
+local achMenu = {}
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "action") and f.shown then achMenu[f.text:GetText()] = f end
+end
+check("achievement menu", achMenu["Open Achievement"] and achMenu["Link in Chat"] and achMenu["Stop Tracking"] ~= nil)
+achMenu["Stop Tracking"].scripts.OnClick(achMenu["Stop Tracking"])
+check("untracked", #NS.Achievements.list == 0 and not tf.shown)
+-- The setting turns the section off
+TRACKED = { 2556 }
+NS.Achievements.Read()
+NS.db.tracker.achievements = false
+NS.TrackerFrame.Refresh()
+check("achievements off", not tf.shown)
+NS.db.tracker.achievements = true
+st.order = savedOrder
+TRACKED = {}
+NS.Achievements.Read()
