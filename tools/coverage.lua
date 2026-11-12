@@ -74,12 +74,14 @@ local function Ends(q, first, second)
     return list
 end
 
--- an item made from the item the quest hands over is placed: the maker is in the bags from the start
+-- an item made from another is placed when both halves are: the item to make it from can be got (from a placed
+-- source, a container it comes in, or the quest handing it over) and there's a place to use it, or none is needed
 local function Placed(t, q)
     local made = t.made
+    local got = made ~= nil and (AnySpawned(made.get) or made.box ~= nil or made.anywhere == true
+        or made.item == q[Q.SOURCE_ITEM] or ItemPlaced(made.item, 0))
     return t.point ~= nil or AnySpawned(t.sources)
-        or (made ~= nil and (AnySpawned(made.get) or AnySpawned(made.use) or made.anywhere == true
-            or made.item == q[Q.SOURCE_ITEM]))
+        or (got and (made.use == nil or AnySpawned(made.use)))
         or t.rewardedBy ~= nil or (t.item ~= nil and ItemPlaced(t.item, 0)) or t.craft ~= nil
 end
 

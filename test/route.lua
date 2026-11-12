@@ -526,3 +526,28 @@ end
 check("turn in by the whistle", orphanStop and orphanStop.note == "Use Human Orphan Whistle"
     and orphanStop.x == wx and orphanStop.y == wy, orphanStop and orphanStop.note)
 ITEM_COUNTS[18598] = nil
+
+-- Aquementas' totem is made by using the Book of Aquor, which comes only in the Eridan's Supplies the quest hands
+-- over: holding the supplies, the route opens them where the player stands; with the book, Tanaris's route uses it at
+-- the Circle of Aquementas
+local ungoroKey = KeyOfZone(490)
+local uwx, uwy = NS.Position.ToWorld(NS.Spawns.MapArea(ungoroKey), 0.5, 0.5)
+local aquaSt = Crafter(4005, "Silver Totem of Aquementas: 0/1", {})
+ITEM_COUNTS[11617] = 1
+local openStop
+for _, s in ipairs(RT.Build(aquaSt, NS.Spawns.MapArea(ungoroKey), ungoroKey, uwx, uwy, {})) do
+    openStop = openStop or (s.qid == 4005 and s.kind == "key" and s)
+end
+check("open the supplies", openStop and openStop.label == "Open Eridan's Supplies" and openStop.x == uwx,
+    openStop and openStop.label)
+ITEM_COUNTS[11617], ITEM_COUNTS[11169] = nil, 1
+aquaSt.readAt = (aquaSt.readAt or 0) + 1
+local tanarisKey = KeyOfZone(440)
+local twx, twy = NS.Position.ToWorld(NS.Spawns.MapArea(tanarisKey), 0.5, 0.5)
+local circleStop
+for _, s in ipairs(RT.Build(aquaSt, NS.Spawns.MapArea(tanarisKey), tanarisKey, twx, twy, {})) do
+    circleStop = circleStop or (s.qid == 4005 and s.kind == "objective" and s)
+end
+check("use the book at the circle", circleStop and circleStop.label == "Use Book of Aquor",
+    circleStop and circleStop.label)
+ITEM_COUNTS[11169] = nil

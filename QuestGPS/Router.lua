@@ -225,7 +225,20 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
         local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
         local open = not (line and line.done) and not RT.Held(state, qid, t)
         local helper = open and NS.Objectives.Helper(state, t)
-        if helper then
+        -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
+        -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
+        local made = open and t.made
+        local box = made and made.box and RT.HeldCount(made.item) < 1 and RT.HeldCount(made.box) > 0 and made.box
+        if box then
+            local key = "k" .. qid .. ":" .. i
+            stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = made.item, count = 1, x = px, y = py,
+                radius = 40, stay = 0, after = after, label = "Open " .. made.boxName, place = t.name,
+                note = "For the " .. made.name }
+            keys[#keys + 1] = key
+            if t.slot then
+                covered[t.slot] = true
+            end
+        elseif helper then
             local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after)
             for _, k in ipairs(helperKeys) do
                 keys[#keys + 1] = k

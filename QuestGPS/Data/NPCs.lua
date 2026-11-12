@@ -5548,7 +5548,7 @@ t[14508]={"Short John Mithril","",47,47,{[0]="BqgE9t"},1,nil,{[0]="E5B"}}
 t[14509]={"High Priest Thekal","",63,63,{[309]="CBrEZR"},0,nil,nil,nil,{[309]="E5e"}}
 t[14510]={"High Priestess Mar'li","",63,63,{[309]="B36Ef3"},0,nil,nil,nil,{[309]="E6m"}}
 t[14515]={"High Priestess Arlokk","",63,63,{[309]="B+UElR"},0,nil,nil,nil,{[309]="E59"},{"Gong of Bethekk"}}
-t[14516]={"Death Knight Darkreaver","",62,62,nil,0}
+t[14516]={"Death Knight Darkreaver","",62,62,{[289]="E6xE7Y"},0,nil,nil,nil,{[289]="E4g"}}
 t[14517]={"High Priestess Jeklik","",63,63,{[309]="B4cEi8"},0,nil,nil,nil,{[309]="E6x"}}
 t[14518]={"Aspect of Banality","",60,60,nil,0}
 t[14519]={"Aspect of Corruption","",60,60,nil,0}

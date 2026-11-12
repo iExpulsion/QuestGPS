@@ -25,6 +25,8 @@ PLACED_AT = {
         'data/sql/base/db_world/creature.sql:129904 (The Beast 10430); src/server/scripts/EasternKingdoms/BlackrockMountain/BlackrockSpire/instance_blackrock_spire.cpp:9'),
     ('n', 10813): ([(329, 3415.84, -3044.54)],
         'data/sql/base/db_world/creature.sql:51649 (Grand Crusader Dathrohan 10812); smart_scripts.sql:13377-13379 (at 40% HP updates entry to 10813)'),
+    ('n', 14516): ([(289, 145.4, 184.14)],
+        'data/sql/base/db_world/smart_scripts.sql:38968 (Divination Scryer 179708 summons Darkreaver 14516 here)'),
     ('n', 14568): ([(289, 145.4, 184.14)],
         'data/sql/base/db_world/smart_scripts.sql:38968 (Divination Scryer 179708 summons Darkreaver 14516 at this point); smart_scripts.sql:15692 (Darkreaver on death c'),
     ('n', 15203): ([(1, -7898.39, 1891.27), (1, -7005.53, 1158.18), (1, -6749.07, 1647.14)],

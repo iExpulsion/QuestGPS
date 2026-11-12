@@ -62,7 +62,8 @@ end
 local GATHER_VERB = { [333] = "Disenchant for", [755] = "Prospect for", [773] = "Mill for" }
 
 -- An objective item nothing drops or sells, made by using another item: made = { item, name, get = where that
--- item comes from, use = the objects it's used at, or nil }
+-- item comes from, use = the objects it's used at, or nil, box = the container that item comes in when nothing else
+-- gives it (the Book of Aquor, in the Eridan's Supplies the quest hands over), boxName }
 -- made: {maker item, object, ...}, an objective item's MADE_FROM or a credit bunny's NS.Data.creditItems entry
 local function MadeFrom(made)
     local out
@@ -72,8 +73,11 @@ local function MadeFrom(made)
         for i = 2, #made do
             use[#use + 1] = { "o", made[i] }
         end
-        out = { item = made[1], name = maker and maker[ITEM.NAME] or "?", get = ItemSources(maker),
-            use = #use > 0 and use or nil }
+        local get = ItemSources(maker)
+        local boxes = #get == 0 and maker and maker[ITEM.CONTAINERS]
+        local box = boxes and NS.Data.items[boxes[1]]
+        out = { item = made[1], name = maker and maker[ITEM.NAME] or "?", get = get,
+            use = #use > 0 and use or nil, box = box and boxes[1] or nil, boxName = box and box[ITEM.NAME] or nil }
     end
     return out
 end
