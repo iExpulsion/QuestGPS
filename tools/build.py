@@ -1679,10 +1679,19 @@ def main():
     map_fmt = ["x"] * 66
     for i, c in ((0, "i"), (2, "i"), (5, "s"), (59, "i"), (60, "f"), (61, "f")):
         map_fmt[i] = c
+    map_rows = dbc.load(os.path.join(a.dbc, "Map.dbc"), "".join(map_fmt))
     out_instances = {r[0]: [r[3], round(r[4]), round(r[5]), r[2]]
-                     for r in dbc.load(os.path.join(a.dbc, "Map.dbc"), "".join(map_fmt))
-                     if r[1] in (1, 2) and r[3] in areas.MAPS and (r[4] or r[5])}
-    report.append("instances with an entrance: %d" % len(out_instances))
+                     for r in map_rows if r[1] in (1, 2) and r[3] in areas.MAPS and (r[4] or r[5])}
+    # One with no corpse point (The Arcatraz, the Ruby Sanctum, the Deeprun Tram) is entered where a teleporter
+    # into it stands on a continent (areatrigger_teleport, AreaTrigger.dbc)
+    trigger_pos = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")}
+    tp_rows, tpc_ = T("areatrigger_teleport")
+    for r in map_rows:
+        if r[1] in (0, 1, 2) and r[0] not in areas.MAPS and r[0] not in out_instances:
+            door = next((trigger_pos[t[tpc_["ID"]]] for t in tp_rows if t[tpc_["target_map"]] == r[0]
+                         and t[tpc_["ID"]] in trigger_pos and trigger_pos[t[tpc_["ID"]]][1] in areas.MAPS), None)
+            if door:
+                out_instances[r[0]] = [door[1], round(door[2]), round(door[3]), r[2]]
     # Each instance's Dungeon Finder entries, its wings where it has several (Scarlet Monastery's four): the entry's
     # ID and name (LFGDungeons.dbc, normal dungeons and raids, no holiday ones), where its teleporter puts you
     # inside (areatrigger_teleport, matched by name) and where that teleporter stands outside (AreaTrigger.dbc), else
@@ -1757,6 +1766,19 @@ def main():
             length = sum(math.dist(p[2:4], q[2:4]) for p, q in zip(pts, pts[1:]))
             out_taxi_paths += [src, dst, round(length / TAXI_SPEED + sum(p[4] for p in pts))]
     report.append("flight nodes: %d, flights: %d" % (len(out_taxi_nodes), len(out_taxi_paths) // 3))
+    # A transport's map (Orgrim's Hammer and the Skybreaker over Icecrown, the Sister Mercy) holds its crew at
+    # places on the ship, not the world: they're where the ship waits longest on its path (gameobject_template
+    # type 15: Data0 the path, Data6 the map), named for the ship
+    got, gotc = T("gameobject_template")
+    transports = 0
+    for r in got:
+        tmap, path = r[gotc["Data6"]], path_points.get(r[gotc["Data0"]], [])
+        on_world = [p for p in path if p[1] in areas.MAPS]
+        if r[gotc["type"]] == 15 and tmap not in areas.MAPS and tmap not in out_instances and on_world:
+            wait = max(on_world, key=lambda p: p[4])
+            out_instances[tmap] = [wait[1], round(wait[2]), round(wait[3]), r[gotc["name"]]]
+            transports += 1
+    report.append("instances with an entrance: %d, transports placed: %d" % (len(out_instances), transports))
 
     # Gossip options offered only while a quest is in progress, the step a quest has players take at a creature or
     # object: {[quest] = {n = {[creature] = option text}, o = {...}}}. From the database's gossip option conditions

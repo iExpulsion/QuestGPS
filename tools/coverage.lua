@@ -2,11 +2,20 @@
 -- and its turn-in can be placed, through the addon's own objective code. Fills COVERAGE.
 local O, Q, NPC, OBJ, ITEM = NS.Objectives, NS.Q, NS.NPC, NS.OBJ, NS.ITEM
 
+-- spawned somewhere a route can lead: on a continent, or inside an instance or on a transport with a known way in
 local function Spawned(kind, id)
     local rec = kind == "n" and NS.Data.npcs[id] or kind == "o" and NS.Data.objects[id] or nil
-    local s = rec and rec[kind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-    local e = rec and rec[kind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]
-    return (s ~= nil and next(s) ~= nil) or (e ~= nil and next(e) ~= nil)
+    local found = false
+    for _, f in ipairs(rec and (kind == "n" and { NPC.SPAWNS, NPC.EVENT_SPAWNS } or { OBJ.SPAWNS, OBJ.EVENT_SPAWNS })
+            or {}) do
+        for k, v in pairs(rec[f] or {}) do
+            local maps = (f == NPC.EVENT_SPAWNS or f == OBJ.EVENT_SPAWNS) and v or { [k] = true }
+            for m in pairs(maps) do
+                found = found or NS.Spawns.CONTINENTS[m] == true or NS.Data.instances[m] ~= nil
+            end
+        end
+    end
+    return found
 end
 
 local function AnySpawned(list)
