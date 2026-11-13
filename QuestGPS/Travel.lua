@@ -156,10 +156,9 @@ local function RideYards(map, x, y, tx, ty, zone)
     return zone and NS.Passes.Applies(map) and NS.Regions.Yards(map, tx, ty, x, y, zone) or R.Distance(x, y, tx, ty)
 end
 
--- The quickest flight from (px, py) to (tx, ty) on continent `map` from the nearest known flight master, as
--- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Straight lines can't tell a road
--- from a cliff, so riding to a farther flight master to save a connection is never planned: players take the
--- one they're at.
+-- The quickest flight from (px, py) to (tx, ty) on continent `map` from the known flight master nearest on foot, as
+-- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Riding to a farther flight master
+-- to save a connection is never planned: players take the one they're at.
 local function Flight(map, px, py, tx, ty, side, speed, known, best, zone)
     local nodes = NS.Data.taxiNodes
     local all = Edges()
@@ -169,7 +168,9 @@ local function Flight(map, px, py, tx, ty, side, speed, known, best, zone)
         local n = nodes[id]
         if n and n[MAP] == map and band(n[SIDE], side) ~= 0 then
             time[id] = math.huge
-            local d = R.Distance(px, py, n[X], n[Y])
+            -- on foot around the cliffs of the zone the trip starts in (NS.Regions, one search for every node)
+            local d = NS.Passes.Applies(map) and NS.Regions.Yards(map, px, py, n[X], n[Y])
+                or R.Distance(px, py, n[X], n[Y])
             if all[id] and (not startDist or d < startDist) then
                 start, startDist = id, d
             end

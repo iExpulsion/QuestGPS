@@ -288,6 +288,20 @@ if built and #built > 0 then
     local atPost = { speed = TR.RideSpeed(80), known = { [bv] = true, [org] = true }, side = 1, flights = true,
         zone = FELWOOD, rideYards = RG.Yards(1, bvNode[2], bvNode[3], wellX, wellY, FELWOOD) }
     check("no warp and flight back to where you stand", TR.Plan(1, bvNode[2], bvNode[3], 1, wellX, wellY, atPost) == nil)
+    -- From Jaedenar, Bloodvenom Post's flight master is 320 yards off but 720 on foot, up a path: to Emerald
+    -- Sanctuary, warping to Orgrimmar and flying beats riding there to fly
+    local es
+    for id, n in pairs(NS.Data.taxiNodes) do
+        es = tostring(n[4]):find("^Emerald Sanctuary") and id or es
+    end
+    local esNode = NS.Data.taxiNodes[es]
+    local jx, jy = NS.Position.ToWorld(NS.Spawns.MapArea(key), 0.398, 0.565)
+    local sx, sy = esNode[2] + 150, esNode[3] + 150
+    local fromJaedenar = { speed = TR.RideSpeed(80), known = { [bv] = true, [org] = true, [es] = true }, side = 1,
+        flights = true, zone = FELWOOD, rideYards = RG.Yards(1, jx, jy, sx, sy, FELWOOD) }
+    local jaedenar = TR.Plan(1, jx, jy, 1, sx, sy, fromJaedenar)
+    check("warp beats riding up to the flight master", jaedenar and jaedenar.kind == "teleport",
+        jaedenar and jaedenar.kind)
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
 
