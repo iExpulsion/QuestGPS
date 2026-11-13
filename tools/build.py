@@ -1683,7 +1683,7 @@ def main():
     report.append("cave maps (WDM): %d" % len(out_caves))
     # Zone passes from the server's navmesh (tools/passes.py): where the ground leads from one zone into the next,
     # each { zoneA, zoneB, x, y, the subzone's name }
-    out_passes, out_regions = {}, {}
+    out_passes, out_regions, region_zones = {}, {}, {}
     if paths.AC_MMAPS:
         import passes as zone_passes
         # The navmesh is built without game objects. Gates the server keeps shut (spawned closed, with the locked
@@ -1737,7 +1737,7 @@ def main():
                       [cc["npcflag"]]]
             found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo,
                                          cave_bounds, zone_regions.spawn_cells(points), served,
-                                         out_passes.get(mid))
+                                         out_passes.get(mid), region_zones)
             if found:
                 out_regions[mid] = found
     else:
@@ -1832,6 +1832,12 @@ def main():
             if near and near[0] <= FLIGHT_MASTER_RANGE:
                 x, y = near[1]
             out_taxi_nodes[nid] = [m, round(x), round(y), name, (1 if horde else 0) | (2 if alliance else 0)]
+            # the zone it stands in and its walks to that zone's passes (tools/regions.py), so riding to it or on
+            # from it across zones goes through the passes without a search in game
+            if region_zones.get(m) and out_passes.get(m):
+                import regions as zone_regions
+                zone, legs = zone_regions.point_legs(region_zones[m], out_passes[m], round(x), round(y))
+                out_taxi_nodes[nid] += [zone, legs] if zone else []
     path_points = collections.defaultdict(list)
     for r in dbc.load(os.path.join(a.dbc, "TaxiPathNode.dbc"), "iiiifffiiii"):
         path_points[r[1]].append((r[2], r[3], r[4], r[5], r[8]))

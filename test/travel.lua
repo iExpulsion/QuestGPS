@@ -207,7 +207,7 @@ tp.cast()
 check("cast", cast == 1)
 table.remove(TR.teleportHooks)
 
--- A teleport within the zone (a warp landing across it) has to save 30 seconds over riding: 600 yards
+-- A teleport within the zone (a warp landing across it) has to save 10 seconds over riding: 600 yards
 -- at a 100% mount is worth a 12-second cast, 200 yards isn't
 local here = 0
 local function HereWarp(map, x, y)
@@ -219,9 +219,9 @@ local px, py = ironforge[2], ironforge[3]
 local opts = Opts(2, 14, {})
 check("warp across the zone", TR.Plan(0, px, py, 0, px + 600, py, opts) ~= nil)
 check("ride a short way", TR.Plan(0, px, py, 0, px + 200, py, opts) == nil)
--- A teleport that takes 40 seconds against about 56 seconds of riding saves too little to stop and cast, unless it
+-- A teleport that takes 50 seconds against about 56 seconds of riding saves too little to stop and cast, unless it
 -- says it needs no saving (a dungeon queue, started from anywhere)
-local slow = { { key = "slow", label = "Slow Way", seconds = 40, map = 0, x = px + 600, y = py, cast = function() end } }
+local slow = { { key = "slow", label = "Slow Way", seconds = 50, map = 0, x = px + 600, y = py, cast = function() end } }
 local function Slow() return slow end
 TR.AddTeleports(Slow)
 here = -1

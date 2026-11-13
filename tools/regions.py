@@ -621,15 +621,33 @@ def pass_legs(zones, pass_list):
     return pass_list
 
 
+def point_legs(zones, pass_list, x, y):
+    """For a point (a flight master): the zone whose ground it stands on ({zone: raw()}) and its walks in whole
+    yards to the passes bordering that zone, in the order they come in `pass_list`; (0, []) off every zone's
+    ground."""
+    walkers = point_legs.walkers = getattr(point_legs, "walkers", {})
+    found, legs = 0, []
+    for zone, r in sorted(zones.items()):
+        if not found and r:
+            walker = walkers.get(id(r)) or _Walker(r)
+            walkers[id(r)] = walker
+            ra, dist = walker.spread(x, y)
+            if ra:
+                found = zone
+                legs = [round(walker.reach(ra, dist, x, y, p[2], p[3])) for p in pass_list if zone in p[:2]]
+    return found, legs
+
+
 def _settings():
     return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
             CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE]
 
 
 def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), spawns=None, served=(),
-            pass_list=None):
+            pass_list=None, keep=None):
     """[record] for every zone of continent `mid`, sorted by zone, and with `pass_list` (the continent's passes)
-    each pass's legs added (pass_legs). With `cache` (a folder), each zone's record is
+    each pass's legs added (pass_legs); with `keep` (a dict), keep[mid] is {zone: raw()} for point_legs. With
+    `cache` (a folder), each zone's record is
     kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
     above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors) change."""
@@ -659,6 +677,8 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), sp
     out = [record(zones[z], caves, spawns, served) for z in sorted(zones) if zones[z]]
     if pass_list is not None:
         pass_legs({z: r for z, r in zones.items() if r}, pass_list)
+    if keep is not None:
+        keep[mid] = {z: r for z, r in zones.items() if r}
     if report is not None:
         report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground), "
                       "%d worked out again (%.0f s)" % (

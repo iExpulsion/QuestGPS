@@ -989,7 +989,7 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     end
     local plan = not flying and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
-        known = NS.charDB.taxi, across = across, zone = zone, rideYards = yards }) or nil
+        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards }) or nil
     local stop
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]

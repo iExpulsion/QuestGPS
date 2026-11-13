@@ -302,6 +302,16 @@ if built and #built > 0 then
     local jaedenar = TR.Plan(1, jx, jy, 1, sx, sy, fromJaedenar)
     check("warp beats riding up to the flight master", jaedenar and jaedenar.kind == "teleport",
         jaedenar and jaedenar.kind)
+    -- Flying to Bloodvenom Post for Winterspring, the ride on goes through Timbermaw Hold (3,400 yards), not over
+    -- the mountains (2,600): the flight master's walks to Felwood's passes come with the data
+    local wsX, wsY = 6800, -2300
+    local through = NS.Passes.Way(1, bvNode[2], bvNode[3], bvNode[6], wsX, wsY, 618, bvNode[7])
+    local toWinterspring = TR.Plan(1, orgNode[2], orgNode[3], 1, wsX, wsY, { speed = TR.RideSpeed(80),
+        known = { [bv] = true, [org] = true }, side = 1, flights = true, zone = 618, across = true, rideYards = 1e6 })
+    local rideOn = through and through * TR.RIDE_DETOUR / TR.RideSpeed(80)
+    check("ride on from a flight master through the passes", bvNode[6] == FELWOOD and through and through > 3000
+        and toWinterspring and math.abs(toWinterspring.seconds - TR.FLIGHT_OVERHEAD - rideOn) < 1,
+        toWinterspring and toWinterspring.seconds)
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
 
