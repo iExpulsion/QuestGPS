@@ -14,27 +14,15 @@ end
 local function near(a, b) return a and b and math.abs(a - b) < 0.5 end
 local function Dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 
-local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-local function B64(n, width)
-    local out = ""
-    for k = width - 1, 0, -1 do
-        local v = math.floor(n / 64 ^ k) % 64
-        out = out .. ALPHABET:sub(v + 1, v + 1)
-    end
-    return out
-end
-local function Conn(x, y, ra, rb) return NS.Spawns.Pack({ x, y }) .. B64(ra, 2) .. B64(rb, 2) end
-
--- A made-up zone of 4 x 6 cells of 30 yards from (0, 0): region 1 west (y below 90), region 2 east, region 3 the
--- east cells of the southmost row, 40 yards above region 1. Connection 1 joins 1 and 2 at (105, 90), connection 2
--- joins 2 and 3 at (30, 150), 200 yards' walk apart.
+-- A made-up zone of 4 x 6 cells of 30 yards from (0, 0), packed by the build's encoder (test/run.py): region 1 west
+-- (y below 90), region 2 east, region 3 the east cells of the southmost row, 40 yards above region 1. Connection 1
+-- joins 1 and 2 at (104, 88), connection 2 joins 2 and 3 at (32, 152), a walk of 104 yards more than the straight
+-- line apart.
 local realRegions = NS.Data.regions
-local zone = { FELWOOD, 0, 0, 6, 4,
-    "ABCADC" .. "ABCACC" .. "ABCACC" .. "ABCACC",
-    Conn(105, 90, 1, 2) .. Conn(30, 150, 2, 3),
-    B64(50, 2),
-    NS.Spawns.Pack({ 0, 40, 40 }) }
-NS.Data.regions = { [1] = { zone } }
+local C1X, C1Y, C2X, C2Y = 104, 88, 32, 152
+local WALK = Dist(C1X, C1Y, C2X, C2Y) + 104
+local AROUND = Dist(60, 30, C1X, C1Y) + WALK + Dist(C2X, C2Y, 10, 150)
+NS.Data.regions = { [1] = { REGION_SAMPLE } }
 RG.Reset()
 
 -- A point's region: by its cell, nil off the grid or in another zone's
@@ -49,36 +37,61 @@ check("other zone", RG.At(1, 60, 30, UNGORO) == nil)
 check("same region", near(RG.Yards(1, 10, 10, 100, 60, FELWOOD), Dist(10, 10, 100, 60)))
 -- Across the wall it goes through connection 1
 local yards, first = RG.Between(g, 1, 60, 30, 2, 115, 170)
-check("one connection", first == 1 and near(yards, Dist(60, 30, 105, 90) + Dist(105, 90, 115, 170)), yards)
+check("one connection", first == 1 and near(yards, Dist(60, 30, C1X, C1Y) + Dist(C1X, C1Y, 115, 170)), yards)
 -- Two regions away it adds the walk between the connections
-check("two connections", near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), Dist(60, 30, 105, 90) + 200 + 20),
+check("two connections", near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND),
     RG.Yards(1, 60, 30, 10, 150, FELWOOD))
 -- One search from a point prices its ways to every region as Between does, and to its own region straight
 local row = RG.Spread(g, 1, 60, 30, {})
-check("spread and reach", near(RG.Reach(g, row, 1, 60, 30, 3, 10, 150), Dist(60, 30, 105, 90) + 220)
+check("spread and reach", near(RG.Reach(g, row, 1, 60, 30, 3, 10, 150), AROUND)
     and near(RG.Reach(g, row, 1, 60, 30, 1, 10, 10), Dist(60, 30, 10, 10)))
 -- With one kept search, ways from alternating connections search again and still agree
 RG.ROWS = 1
 local agree = true
 for _ = 1, 3 do
-    agree = agree and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), 295)
-        and near(RG.Yards(1, 10, 150, 60, 30, FELWOOD), 295)
+    agree = agree and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND)
+        and near(RG.Yards(1, 10, 150, 60, 30, FELWOOD), AROUND)
 end
 check("kept searches give their table on", agree)
 RG.ROWS = 32
 -- A region with no connections has no way, and Yards falls back to the straight line
 check("no way", RG.Between(g, 1, 60, 30, 4, 10, 150) == nil)
 
+-- Region numbers past one character, rows cut short where the ground ends, and a connection's regions read back
+NS.Data.regions = { [1] = { REGION_WIDE } }
+RG.Reset()
+local function RegionAt(x, y) return select(2, RG.At(1, x, y, FELWOOD)) end
+local wide = RG.At(1, 315, 645, FELWOOD)
+check("wide regions", RegionAt(315, 615) == nil and RegionAt(315, 645) == 70 and RegionAt(315, 675) == 70
+    and RegionAt(315, 705) == nil and RegionAt(345, 615) == 200 and RegionAt(345, 645) == 200
+    and RegionAt(345, 675) == 1 and RegionAt(345, 705) == nil and RegionAt(375, 615) == nil,
+    tostring(RegionAt(315, 645)) .. " " .. tostring(RegionAt(345, 615)) .. " " .. tostring(RegionAt(345, 675)))
+check("wide connection", wide and wide.n == 1 and wide.ra[1] == 70 and wide.rb[1] == 200 and wide.cx[1] == 340
+    and wide.cy[1] == 640)
+-- A run longer than one character can count, read back whole
+NS.Data.regions = { [1] = { REGION_LONG } }
+RG.Reset()
+check("long run", RegionAt(0, 9 * 30) == nil and RegionAt(0, 10 * 30) == 1 and RegionAt(0, 109 * 30 + 5) == 1
+    and RegionAt(0, 110 * 30) == nil)
+-- Numbered by their runs, swapped regions come back as they were: the same ways and the same climb
+NS.Data.regions = { [1] = { REGION_SWAPPED } }
+RG.Reset()
+local slx, sly, sclimb = RG.Lead(1, 60, 30, 115, 170, FELWOOD)
+check("renumbered", RegionAt(60, 30) == 1 and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND)
+    and slx == C1X and sly == C1Y and sclimb == "Up")
+NS.Data.regions = { [1] = { REGION_SAMPLE } }
+RG.Reset()
+
 -- The arrow leads up to connection 1 first; once there, on to connection 2, which neither climbs nor drops
 local lx, ly, climb = RG.Lead(1, 60, 30, 115, 170, FELWOOD)
-check("lead up", lx == 105 and ly == 90 and climb == "Up", climb)
+check("lead up", lx == C1X and ly == C1Y and climb == "Up", climb)
 lx, ly, climb = RG.Lead(1, 100, 80, 10, 150, FELWOOD)
-check("lead on past a reached connection", lx == 30 and ly == 150 and climb == nil, lx and (lx .. ", " .. ly))
+check("lead on past a reached connection", lx == C2X and ly == C2Y and climb == nil, lx and (lx .. ", " .. ly))
 check("no lead in one region", RG.Lead(1, 10, 10, 100, 60, FELWOOD) == nil)
 -- ...shown by the arrow, the stop's title kept and the way said first
 local key = KeyOf(FELWOOD)
 local t = RV.AroundCliffs({ x = 115, y = 170, radius = 10, title = "Deadwood Camp", left = 2 }, 60, 30, 1, key)
-check("arrow leads up", t.x == 105 and t.way == "Path Up" and t.title == "Deadwood Camp", t.way)
+check("arrow leads up", t.x == C1X and t.way == "Path Up" and t.title == "Deadwood Camp", t.way)
 local _, _, hint = RV.ArrowText(t, 75)
 check("arrow says the way", hint:find("^Path Up") ~= nil, hint)
 -- A stop cast where the player stands, or one they're already at, isn't led around
@@ -93,7 +106,7 @@ check("order around the wall", RT.Order(stops, 60, 30, 1, FELWOOD)[1].key == "b"
 -- The tracker's distance to a point in the player's zone goes around too
 local realPoints = NS.Tracker.Points
 NS.Tracker.Points = function() return { 10, 150, zones = { [1] = FELWOOD } } end
-check("tracker around", near(NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD), Dist(60, 30, 105, 90) + 220))
+check("tracker around", near(NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD), AROUND))
 NS.Tracker.Points = realPoints
 
 -- Riding inside the zone is timed by the way around: a warp landing beside the target now saves enough

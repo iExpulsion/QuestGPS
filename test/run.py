@@ -3,14 +3,14 @@
 
     py -I -X utf8 test/run.py [test.lua ...]
 """
-import os, sys, time
+import math, os, sys, time
 from lupa import lua51
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import luawrite
+import luawrite, regions
 
 TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "madefrom.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "caves.lua", "travel.lua", "passes.lua", "regions.lua", "zonequests.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "memory.lua", "chardb.lua"]
 # A server module's tests run here too: QGPS_MODULE is the module addon's folder; its files load after QuestGPS's,
@@ -51,6 +51,28 @@ def run(test):
             module_loader(open(os.path.join(MODULE, f), encoding="utf8").read(), f, name)
     # A packed sample from the build's own encoder, for spawns.lua to decode
     L.globals().PACKED_SAMPLE = luawrite.pack_points([(-8913.2, -137.6), (16000, -17000), (0, 0)])
+    # A made-up zone packed by the build's own encoder, for regions.lua: 4 x 6 cells, region 1 west, region 2 east,
+    # region 3 the east cells of the southmost row; connection 1 joins 1 and 2, connection 2 joins 2 and 3, with a
+    # walk between them 104 yards longer than the straight line
+    straight = math.dist((104, 88), (32, 152))
+    L.globals().REGION_SAMPLE = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 6, 4], "cells": [1, 1, 1, 3, 3, 3] + [1, 1, 1, 2, 2, 2] * 3,
+        "conns": [[104, 88, 1, 2], [32, 152, 2, 3]], "walks": [straight + 104], "heights": [0, 40, 40]}))
+    # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
+    L.globals().REGION_SWAPPED = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,
+        "conns": [[32, 152, 1, 2], [104, 88, 2, 3]], "walks": [straight + 104], "heights": [40, 40, 0]}))
+    # ...and, with that numbering turned off so the numbers stay as written, region numbers taking two and three
+    # characters, a run of 100 cells and rows ending early
+    wide = regions.renumber
+    regions.renumber = lambda r: r
+    L.globals().REGION_WIDE = L.table(*regions.record({
+        "zone": 361, "grid": [10, 20, 5, 3], "cells": [0, 70, 70, 0, 0] + [200, 200, 1, 0, 0] + [0] * 5,
+        "conns": [[340, 640, 70, 200]], "walks": [], "heights": [0] * 200}))
+    L.globals().REGION_LONG = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 120, 1], "cells": [0] * 10 + [1] * 100 + [0] * 10, "conns": [], "walks": [],
+        "heights": [0]}))
+    regions.renumber = wide
     out = []
     L.globals().print = lambda *a: out.append("\t".join(str(x) for x in a))
     try:

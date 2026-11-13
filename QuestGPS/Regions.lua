@@ -9,8 +9,10 @@ local RG = {}
 NS.Regions = RG
 
 local floor, sqrt, byte, huge = math.floor, math.sqrt, string.byte, math.huge
-local CELL, WALK_UNIT, NO_WAY = 30, 4, 4095
+-- The packing's constants, as tools/regions.py writes them
+local CELL, CONN_UNIT, EXCESS_UNIT, HEIGHT_UNIT, HEIGHT_FLOOR = 30, 4, 8, 2, -2000
 local ZONE, X0, Y0, WIDTH, HEIGHT, CELLS, CONNS, WALKS, HEIGHTS = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
 
 local VALUE = {}
 do
@@ -25,9 +27,24 @@ local function Two(s, i)
     return VALUE[a] * 64 + VALUE[b]
 end
 
-local function Coord(s, i)
-    local a, b, c = byte(s, i, i + 2)
-    return VALUE[a] * 4096 + VALUE[b] * 64 + VALUE[c] - 20000
+-- A packed number at s[i] and where the next thing starts: one character below SMALL, "+" and one more for the
+-- next 64, "/" and two more above
+local function Num(s, i)
+    local c = byte(s, i)
+    local v, nxt
+    if c == ONE_MORE then
+        v, nxt = SMALL + VALUE[byte(s, i + 1)], i + 2
+    elseif c == TWO_MORE then
+        v, nxt = SMALL + 64 + Two(s, i + 1), i + 3
+    else
+        v, nxt = VALUE[c], i + 1
+    end
+    return v, nxt
+end
+
+local function Dist(ax, ay, bx, by)
+    local dx, dy = ax - bx, ay - by
+    return sqrt(dx * dx + dy * dy)
 end
 
 -- Per continent, built at first use: each zone's grid { zone, x0, y0, w, h, cells, rows (where each row starts in
@@ -37,20 +54,28 @@ end
 local grids = {}
 
 -- The walks the build keeps: for each region in turn, between every two of its connections
+-- (the straight line between the two, plus the excess packed in EXCESS_UNIT yards; "/" for no way)
 local function Link(g, walks)
     local pos = 1
-    for r = 1, #g.heights / 3 do
+    for r = 1, #g.heights / 2 do
         local own = g.byRegion[r]
         for a = 1, own and #own or 0 do
             for b = a + 1, #own do
-                local walk = Two(walks, pos)
-                pos = pos + 2
-                if walk ~= NO_WAY then
+                local c, excess = byte(walks, pos), nil
+                if c == ONE_MORE then
+                    excess, pos = Two(walks, pos + 1), pos + 3
+                elseif c == TWO_MORE then
+                    pos = pos + 1
+                else
+                    excess, pos = VALUE[c], pos + 1
+                end
+                if excess then
                     local i, j = own[a], own[b]
+                    local walk = Dist(g.cx[i], g.cy[i], g.cx[j], g.cy[j]) + excess * EXCESS_UNIT
                     local k = #g.nbr[i] + 1
-                    g.nbr[i][k], g.len[i][k] = j, walk * WALK_UNIT
+                    g.nbr[i][k], g.len[i][k] = j, walk
                     k = #g.nbr[j] + 1
-                    g.nbr[j][k], g.len[j][k] = i, walk * WALK_UNIT
+                    g.nbr[j][k], g.len[j][k] = i, walk
                 end
             end
         end
@@ -74,22 +99,35 @@ local function Ready(g)
     local rec = g.rec
     g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb = rec[CELLS], rec[HEIGHTS], {}, {}, {}, {}, {}
     g.byRegion, g.nbr, g.len, g.rowSlot = {}, {}, {}, {}
-    local pos, col, row = 1, 0, 1
+    -- each row is runs of a region and a length, ended early by ROW_END where the rest has no ground
+    local cells, pos, col, row = g.cells, 1, 0, 1
     g.rows[1] = 1
-    while pos <= #g.cells do
-        col = col + VALUE[byte(g.cells, pos + 2)] + 1
-        pos = pos + 3
+    while pos <= #cells do
+        if byte(cells, pos) == ROW_END then
+            col, pos = g.w, pos + 1
+        else
+            local _, nxt = Num(cells, pos)
+            local run
+            run, pos = Num(cells, nxt)
+            col = col + run + 1
+        end
         if col >= g.w then
             row, col = row + 1, 0
             g.rows[row] = pos
         end
     end
-    local conns = rec[CONNS]
-    g.n = #conns / 10
-    for i = 1, g.n do
-        local at = (i - 1) * 10 + 1
-        g.cx[i], g.cy[i] = Coord(conns, at), Coord(conns, at + 3)
-        g.ra[i], g.rb[i] = Two(conns, at + 6), Two(conns, at + 8)
+    -- each connection: x and y from the grid's corner, its first region after the last one's, its second after that
+    local conns, prevA = rec[CONNS], 0
+    local x0, y0, i = g.x0 * CELL, g.y0 * CELL, 0
+    pos = 1
+    while pos <= #conns do
+        i = i + 1
+        g.cx[i], g.cy[i] = x0 + Two(conns, pos) * CONN_UNIT, y0 + Two(conns, pos + 2) * CONN_UNIT
+        local da, db
+        da, pos = Num(conns, pos + 4)
+        db, pos = Num(conns, pos)
+        g.ra[i] = prevA + da
+        g.rb[i], prevA = g.ra[i] + 1 + db, g.ra[i]
         g.nbr[i], g.len[i] = {}, {}
         for k = 1, 2 do
             local r = k == 1 and g.ra[i] or g.rb[i]
@@ -98,6 +136,7 @@ local function Ready(g)
             g.byRegion[r] = own
         end
     end
+    g.n = i
     Link(g, rec[WALKS])
 end
 
@@ -106,12 +145,31 @@ local function CellOf(g, i, j)
     local cells, pos, col = g.cells, g.rows[i + 1], 0
     local last = g.rows[i + 2] or (#cells + 1)
     while pos < last do
-        local a, b, c = byte(cells, pos, pos + 2)
-        local run = VALUE[c] + 1
-        if j < col + run then
-            return VALUE[a] * 64 + VALUE[b]
+        -- the packed region and length, read here rather than by Num: the route planner looks cells up deep in
+        -- other calls
+        local c = byte(cells, pos)
+        local region, run = 0, 0
+        if c == ONE_MORE then
+            region, pos = SMALL + VALUE[byte(cells, pos + 1)], pos + 2
+        elseif c == TWO_MORE then
+            region, pos = SMALL + 64 + Two(cells, pos + 1), pos + 3
+        elseif c ~= ROW_END then
+            region, pos = VALUE[c], pos + 1
+        else
+            pos = last
         end
-        col, pos = col + run, pos + 3
+        local l = pos < last and byte(cells, pos) or nil
+        if l == ONE_MORE then
+            run, pos = SMALL + VALUE[byte(cells, pos + 1)] + 1, pos + 2
+        elseif l == TWO_MORE then
+            run, pos = SMALL + 64 + Two(cells, pos + 1) + 1, pos + 3
+        elseif l then
+            run, pos = VALUE[l] + 1, pos + 1
+        end
+        if j < col + run then
+            return region
+        end
+        col = col + run
     end
     return 0
 end
@@ -136,11 +194,6 @@ function RG.At(map, x, y, zone)
         end
     end
     return nil
-end
-
-local function Dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return sqrt(dx * dx + dy * dy)
 end
 
 -- A shortest-path search over a grid's connections: `row` holds each connection's starting yards (huge for none)
@@ -324,7 +377,7 @@ function RG.Lead(map, px, py, tx, ty, zone)
         if first then
             lx, ly = g.cx[first], g.cy[first]
             local beyond = g.ra[first] == ra and g.rb[first] or g.ra[first]
-            local rise = Coord(g.heights, (beyond - 1) * 3 + 1) - Coord(g.heights, (ra - 1) * 3 + 1)
+            local rise = (Two(g.heights, (beyond - 1) * 2 + 1) - Two(g.heights, (ra - 1) * 2 + 1)) * HEIGHT_UNIT
             climb = rise > RG.CLIMB and "Up" or (rise < -RG.CLIMB and "Down" or nil)
         end
     end

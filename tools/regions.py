@@ -40,11 +40,9 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 2
+REGIONS_VERSION = 3
 # Continents given regions: everywhere one walks (Outland and Northrend too, until the character can fly there)
 MAPS = (0, 1, 530, 571)
-# Walking distances are kept in units of this many yards, two characters each; the top value is "no way"
-WALK_UNIT, NO_WAY = 4, 4095
 # Cells out from the ground an empty cell takes a neighbor's region (polygons wider than a cell leave gaps)
 FILL_CELLS = 3
 
@@ -298,39 +296,145 @@ def _b64(n, width):
     return "".join(luawrite.ALPHABET[(n >> (6 * (width - 1 - k))) & 63] for k in range(width))
 
 
-def record(zone):
-    """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
-    walks, heights]."""
+def raw(zone):
+    """A zone's worked-out regions before packing, what the cache keeps (so a change of packing needs no new
+    search): {zone, grid: [x0, y0, width, height], cells, conns: [[x, y, regionA, regionB]], walks (each region's
+    connection pairs in order, yards or None for no way), heights}."""
     x0, y0, w, h, cells = zone.grid()
-    runs = []
-    for i in range(h):
-        row = cells[i * w:(i + 1) * w]
-        j = 0
-        while j < w:
-            k = j
-            while k + 1 < w and row[k + 1] == row[j] and k + 1 - j < 64:
-                k += 1
-            runs.append(_b64(row[j], 2) + _b64(k - j, 1))
-            j = k + 1
-    conns = "".join(luawrite.pack_coord(x) + luawrite.pack_coord(y) + _b64(ra, 2) + _b64(rb, 2)
-                    for x, y, ra, rb, _ in zone.conns)
-    walk = []
+    walks = []
     for own in zone.region_conns():
         for a, i in enumerate(own):
             for j in own[a + 1:]:
                 d = zone.walk[i].get(j, math.inf)
-                walk.append(_b64(NO_WAY if d == math.inf else min(NO_WAY - 1, round(d / WALK_UNIT)), 2))
+                walks.append(None if d == math.inf else round(d, 1))
     total, high = collections.Counter(), collections.Counter()
     for k, r in enumerate(zone.region):
         total[r] += zone.count[k]
         high[r] += zone.z[k] * zone.count[k]
-    heights = "".join(luawrite.pack_coord(high[r] / total[r]) for r in range(1, zone.regions + 1))
-    return [zone.zone, x0, y0, w, h, "".join(runs), conns, "".join(walk), heights]
+    return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
+            "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
+            "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)]}
+
+
+# Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
+# character the next 64; "/" and two more anything above
+SMALL = 62
+# Connections sit at (x0, y0) of their grid plus this many yards a unit, two characters each way
+CONN_UNIT = 4
+# Walks are the straight line between their connections plus this many yards a unit
+EXCESS_UNIT = 8
+# Heights are kept in units of HEIGHT_UNIT yards above HEIGHT_FLOOR, two characters each
+HEIGHT_UNIT, HEIGHT_FLOOR = 2, -2000
+# Ends a row of cells early: the rest of the row has no ground
+ROW_END = "."
+
+
+def _num(n):
+    assert 0 <= n < SMALL + 64 + 4096, n
+    return (luawrite.ALPHABET[n] if n < SMALL else
+            "+" + luawrite.ALPHABET[n - SMALL] if n < SMALL + 64 else "/" + _b64(n - SMALL - 64, 2))
+
+
+def _fixed(v, width):
+    assert 0 <= v < 64 ** width, v
+    return _b64(v, width)
+
+
+def conn_points(r):
+    """The connections' points as the addon reads them back (grid-relative, CONN_UNIT yards)."""
+    x0, y0 = r["grid"][0] * CELL, r["grid"][1] * CELL
+    return [(x0 + round((x - x0) / CONN_UNIT) * CONN_UNIT, y0 + round((y - y0) / CONN_UNIT) * CONN_UNIT)
+            for x, y, _, _ in r["conns"]]
+
+
+def _row_runs(row):
+    """A row's runs [(region, length)], without the empty run at its end."""
+    end = len(row)
+    while end and row[end - 1] == 0:
+        end -= 1
+    out, j = [], 0
+    while j < end:
+        k = j
+        while k + 1 < end and row[k + 1] == row[j]:
+            k += 1
+        out.append((row[j], k - j + 1))
+        j = k + 1
+    return out
+
+
+def renumber(r):
+    """raw() with regions numbered by how many runs of cells they have, most first, so the most runs take a
+    one-character number; connections and their walks follow."""
+    x0, y0, w, h = r["grid"]
+    count = collections.Counter(v for i in range(h) for v, _ in _row_runs(r["cells"][i * w:(i + 1) * w]) if v)
+    regions_ = len(r["heights"])
+    order = sorted(range(1, regions_ + 1), key=lambda v: (-count[v], v))
+    new = {old: k + 1 for k, old in enumerate(order)}
+    new[0] = 0
+    walk_of, k = {}, 0
+    own = [[] for _ in range(regions_)]
+    for i, (_, _, ra, rb) in enumerate(r["conns"]):
+        own[ra - 1].append(i)
+        own[rb - 1].append(i)
+    for mine in own:
+        for a, i in enumerate(mine):
+            for j in mine[a + 1:]:
+                walk_of[(i, j)] = walk_of[(j, i)] = r["walks"][k]
+                k += 1
+    conns = sorted(((min(new[ra], new[rb]), max(new[ra], new[rb]), x, y, i) for i, (x, y, ra, rb) in
+                    enumerate(r["conns"])))
+    back = {n: c[4] for n, c in enumerate(conns)}
+    own = [[] for _ in range(regions_)]
+    for n, (ra, rb, _, _, _) in enumerate(conns):
+        own[ra - 1].append(n)
+        own[rb - 1].append(n)
+    walks = [walk_of[(back[i], back[j])] for mine in own for a, i in enumerate(mine) for j in mine[a + 1:]]
+    return {"zone": r["zone"], "grid": r["grid"], "cells": [new[v] for v in r["cells"]],
+            "conns": [[x, y, ra, rb] for ra, rb, x, y, _ in conns], "walks": walks,
+            "heights": [r["heights"][old - 1] for old in order]}
+
+
+def record(r):
+    """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
+    walks, heights], from raw()."""
+    r = renumber(r)
+    x0, y0, w, h = r["grid"]
+    cells = r["cells"]
+    runs = []
+    for i in range(h):
+        row = _row_runs(cells[i * w:(i + 1) * w])
+        for v, length in row:
+            runs.append(_num(v) + _num(length - 1))
+        if sum(length for _, length in row) < w:
+            runs.append(ROW_END)
+    points = conn_points(r)
+    conns, prev = [], 0
+    for (x, y), (_, _, ra, rb) in zip(points, r["conns"]):
+        conns.append(_fixed(round((x - x0 * CELL) / CONN_UNIT), 2) + _fixed(round((y - y0 * CELL) / CONN_UNIT), 2)
+                     + _num(ra - prev) + _num(rb - ra - 1))
+        prev = ra
+    own = [[] for _ in r["heights"]]
+    for i, (_, _, ra, rb) in enumerate(r["conns"]):
+        own[ra - 1].append(i)
+        own[rb - 1].append(i)
+    walks, k = [], 0
+    for mine in own:
+        for a, i in enumerate(mine):
+            for j in mine[a + 1:]:
+                d = r["walks"][k]
+                k += 1
+                if d is None:
+                    walks.append("/")
+                else:
+                    excess = max(0, round((d - math.dist(points[i], points[j])) / EXCESS_UNIT))
+                    walks.append(luawrite.ALPHABET[excess] if excess < SMALL else "+" + _fixed(excess, 2))
+    heights = "".join(_fixed(round((z - HEIGHT_FLOOR) / HEIGHT_UNIT), 2) for z in r["heights"])
+    return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights]
 
 
 def _settings():
     return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
-            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, WALK_UNIT, NO_WAY]
+            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS]
 
 
 def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
@@ -353,7 +457,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
         every = {z for z in set(c.zone) if z}
         todo = (every - set(zones)) | (set(redo) & every)
         for z, zone in zones_of(c, todo).items():
-            zones[z] = record(zone)
+            zones[z] = raw(zone)
         # zones whose ground is all scraps get no record, so they aren't worked out again either
         for z in todo:
             zones.setdefault(z, None)
@@ -361,7 +465,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
             os.makedirs(cache, exist_ok=True)
             json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
                        "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
-    out = [zones[z] for z in sorted(zones) if zones[z]]
+    out = [record(zones[z]) for z in sorted(zones) if zones[z]]
     if report is not None:
         report.append("zone regions on map %d: %d zones, %d KB, %d worked out again (%.0f s)" % (
             mid, len(out), sum(len(r[5]) + len(r[6]) + len(r[7]) + len(r[8]) for r in out) // 1024, len(todo),
@@ -377,6 +481,6 @@ if __name__ == "__main__":
     rep = []
     recs = regions(paths.AC_MMAPS, mid, rep, tool_cache, redo={int(z) for z in sys.argv[2:]})
     for rec in recs:
-        print("zone %d: %d regions, %d connections, %d bytes (%d of walks)" % (
-            rec[0], len(rec[8]) // 3, len(rec[6]) // 10, sum(len(v) for v in rec[5:]), len(rec[7])))
+        print("zone %d: %d regions, %d bytes (cells %d, connections %d, walks %d)" % (
+            rec[0], len(rec[8]) // 2, sum(len(v) for v in rec[5:]), len(rec[5]), len(rec[6]), len(rec[7])))
     print("\n".join(rep))
