@@ -121,6 +121,43 @@ end
 check("search", matches and RailEntry("all").count > 0 and RailEntry("all").count < total, RailEntry("all").count)
 f.search:SetText("")
 ZF.Refresh()
+-- Right-clicking an available quest (Kobold Camp Cleanup, A Threat Within done) opens its menu; Focus points the
+-- arrow at its pickup, though it isn't in the log
+Pick("available")
+local avail
+for _, item in ipairs(t.items) do
+    if item.id == 7 then avail = item end
+end
+function GetMouseFocus() return f end
+t.onClick(avail, "RightButton")
+local zqMenu = {}
+for _, item in ipairs(f.menu.items) do
+    if item:IsShown() then zqMenu[item.text:GetText()] = item end
+end
+check("zone quests menu", f.menu:IsShown() and zqMenu.Focus and zqMenu["Show on Map"] ~= nil)
+zqMenu.Focus.scripts.OnClick(zqMenu.Focus)
+local saved = { GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel }
+local nzx, nzy = NS.Spawns.ToZone(NS.Spawns.MapArea(31), -8933, -136)
+function GetPlayerMapPosition() return nzx, nzy end
+function GetCurrentMapAreaID() return 31 end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+NS.RouteView.TravelChanged()
+local fx, fy, fmap, fkey = NS.Position.Player()
+local ft = NS.RouteView.Target(st, fx, fy, fmap, fkey)
+check("focus not taken", NS.Tracker.focus == avail.id and ft and ft.title == "Pick Up " .. avail.name,
+    ft and ft.title)
+NS.Tracker.SetFocus(nil)
+GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
+-- A completed quest's menu has only Show on Map
+Pick("completed")
+t.onClick(t.items[1], "RightButton")
+local shown = 0
+for _, item in ipairs(f.menu.items) do
+    if item:IsShown() then shown = shown + 1 end
+end
+check("completed menu", shown == 1 and f.menu.items[1].text:GetText() == "Show on Map", shown)
+f.menu:Hide()
 -- Sorting by quest name, then back by level; the choice is kept
 Pick("available")
 t.onSort("name", false)

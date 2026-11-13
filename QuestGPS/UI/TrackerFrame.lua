@@ -138,7 +138,22 @@ end
 ------------------------------------------------------------------------ menu
 
 local MENU_W = 150
-local function MenuItem(i)
+
+-- A right-click menu of { text, action, disabled, danger } options, opened beside a row with TF.OpenMenu: the
+-- tracker's, and Zone Quests' for its quests
+function TF.NewMenu(parent)
+    local m = CreateFrame("Frame", nil, parent)
+    m:SetFrameStrata("FULLSCREEN_DIALOG")
+    m:SetWidth(MENU_W)
+    S.Frame(m, "menu")
+    m:EnableMouse(true)
+    m:Hide()
+    m.items = {}
+    S.TrackPopup(m)
+    return m
+end
+
+local function MenuItem(menu, i)
     local item = menu.items[i]
     if not item then
         item = CreateFrame("Button", nil, menu)
@@ -314,10 +329,11 @@ function TF.RouteMenuOptions()
     }
 end
 
-local function OpenMenu(row, options)
+-- Opens `menu` on its right of `row` when `right`, else on its left
+function TF.OpenMenu(menu, row, options, right)
     local width = MENU_W
     for i, opt in ipairs(options) do
-        local item = MenuItem(i)
+        local item = MenuItem(menu, i)
         item.text:SetText(opt.text)
         item.text:SetTextColor(unpack(opt.disabled and C.disabled or opt.danger and C.bad or C.text))
         item.action = opt.action
@@ -336,13 +352,17 @@ local function OpenMenu(row, options)
     menu:SetHeight(#options * S.CONTROL_H + 2 * S.metrics.menuInset)
     menu.owner = row
     menu:ClearAllPoints()
-    if TF.Corner():find("LEFT") then
+    if right then
         menu:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 0)
     else
         menu:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 0)
     end
     S.CloseMenus()
     menu:Show()
+end
+
+local function OpenMenu(row, options)
+    TF.OpenMenu(menu, row, options, TF.Corner():find("LEFT") ~= nil)
 end
 
 ------------------------------------------------------------------------ rows
@@ -1145,14 +1165,7 @@ function TF.Build()
     scroll:HookScript("OnVerticalScroll", PlaceItems)
     scroll:HookScript("OnScrollRangeChanged", function() Toggle(scrollBar, barWanted) end)
 
-    menu = CreateFrame("Frame", nil, frame)
-    menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:SetWidth(MENU_W)
-    S.Frame(menu, "menu")
-    menu:EnableMouse(true)
-    menu:Hide()
-    menu.items = {}
-    S.TrackPopup(menu)
+    menu = TF.NewMenu(frame)
     TF.frame = frame
 end
 

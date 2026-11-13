@@ -103,6 +103,29 @@ local function Continents()
     return continents
 end
 
+-- Where a quest not taken yet starts: its givers, else what drops or holds the item that starts it, unless that
+-- item is in the bags already
+local function StartPoints(out, state, q, map)
+    for _, npc in ipairs(q[Q.START_NPCS] or {}) do
+        AddSpawns(out, "n", npc, map, state.events)
+    end
+    for _, obj in ipairs(q[Q.START_OBJECTS] or {}) do
+        AddSpawns(out, "o", obj, map, state.events)
+    end
+    for _, item in ipairs(#out == 0 and q[Q.START_ITEMS] or {}) do
+        local rec = NS.Data.items[item]
+        if rec and NS.Router.HeldCount(item) == 0 then
+            for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
+                for i = 1, #list, 2 do
+                    if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
+                        AddSpawns(out, gkind, list[i], map, state.events)
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- Where a quest done for another's item leads (NS.Objectives.Helper): its points while it's in the log; one handed
 -- in straight away (Gregan's elixir for an Evoroot) to the items it takes first, then its giver; else its giver
 local function HelperPoints(out, state, helper, map)
@@ -239,6 +262,10 @@ function T.Points(state, qid, map)
                     AddSpawns(out, "n", npc, map, state.events)
                 end
             end
+        elseif q and status == nil and not state.rewarded[qid] and NS.Availability.CanTake(state, qid) then
+            -- not taken yet (focused or routed from Zone Quests): where it starts, its giver or what drops the
+            -- item that starts it
+            StartPoints(out, state, q, map)
         end
         pointCache[key] = out
     end

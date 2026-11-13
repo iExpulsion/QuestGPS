@@ -70,6 +70,26 @@ local function ShowZoneMap(zone)
     end
 end
 
+-- Whether the arrow can lead to the quest: in the log, or one the character can take now
+local function Leads(id)
+    local state = NS.Player.state
+    return state.log[id] ~= nil or (not state.rewarded[id] and NS.Availability.CanTake(state, id) == true)
+end
+
+-- A quest's right-click menu: Focus (or Stop Focusing) and Route to Quest, for one in another zone, where the arrow
+-- can lead to it; Show on Map for any
+function ZF.MenuOptions(item)
+    local T, options = NS.Tracker, {}
+    if Leads(item.id) then
+        options[1] = { text = T.focus == item.id and "Stop Focusing" or "Focus", action = function()
+            T.SetFocus(T.focus ~= item.id and item.id or nil)
+        end }
+        options[#options + 1] = NS.TrackerFrame.RouteOption(item.id)
+    end
+    options[#options + 1] = { text = "Show on Map", action = function() ShowZoneMap(shownZone) end }
+    return options
+end
+
 local function Tooltip(tip, item)
     local q = NS.Data.quests[item.id]
     tip:AddLine(item.name, item.color[1], item.color[2], item.color[3])
@@ -98,6 +118,9 @@ local function Tooltip(tip, item)
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
     end
     tip:AddLine("Click: Show on Map", unpack(C.heading))
+    if Leads(item.id) then
+        tip:AddLine("Right-Click: Focus or Route", unpack(C.heading))
+    end
 end
 
 local function Cell(item, key)
@@ -271,7 +294,13 @@ local function Create()
         cell = Cell,
         tooltip = Tooltip,
         header = function(item) return item.header end,
-        onClick = function() ShowZoneMap(shownZone) end,
+        onClick = function(item, button)
+            if button == "RightButton" and item.id then
+                NS.TrackerFrame.OpenMenu(f.menu, GetMouseFocus(), ZF.MenuOptions(item), true)
+            else
+                ShowZoneMap(shownZone)
+            end
+        end,
         onSort = function(key, desc)
             Settings().sortKey, Settings().sortDesc = key, desc
             ZF.Refresh(true)
@@ -283,7 +312,8 @@ local function Create()
 
     local hint = S.Text(main, "small", C.muted)
     hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
-    hint:SetText("Click: Show on Map")
+    hint:SetText("Click: Show on Map   Right-Click: Focus or Route")
+    f.menu = NS.TrackerFrame.NewMenu(f)
     f.status = S.Text(main, "small")
     f.status:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + S.CONTROL_H / 2)
     return f

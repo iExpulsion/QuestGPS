@@ -661,6 +661,11 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             end
         end
     end
+    -- one quest not taken yet (Route to Quest or a focus from Zone Quests): its pickup, then the rest
+    if only and not planned[only] and NS.Data.quests[only] and not state.rewarded[only]
+        and NS.Availability.CanTake(state, only) then
+        AddNewQuest(stops, only, state, area, mapKey, px, py, nil)
+    end
     if opts.completionist and only == nil then
         local turnIns = {}
         for _, s in ipairs(stops) do
