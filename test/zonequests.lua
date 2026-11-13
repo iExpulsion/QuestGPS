@@ -128,8 +128,17 @@ local avail
 for _, item in ipairs(t.items) do
     if item.id == 7 then avail = item end
 end
-function GetMouseFocus() return f end
-t.onClick(avail, "RightButton")
+-- Right-clicks the table row showing a quest, as the game would
+local function RightClick(item)
+    for _, row in ipairs(t.rows) do
+        if row.item == item then
+            row:GetScript("OnClick")(row, "RightButton")
+            return row
+        end
+    end
+end
+local availRow = RightClick(avail)
+check("menu beside its row", availRow ~= nil and f.menu.owner == availRow)
 local zqMenu = {}
 for _, item in ipairs(f.menu.items) do
     if item:IsShown() then zqMenu[item.text:GetText()] = item end
@@ -151,7 +160,7 @@ NS.Tracker.SetFocus(nil)
 GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
 -- A completed quest's menu has only Show on Map
 Pick("completed")
-t.onClick(t.items[1], "RightButton")
+RightClick(t.items[1])
 local shown = 0
 for _, item in ipairs(f.menu.items) do
     if item:IsShown() then shown = shown + 1 end

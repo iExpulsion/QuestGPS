@@ -137,43 +137,6 @@ end
 
 ------------------------------------------------------------------------ menu
 
-local MENU_W = 150
-
--- A right-click menu of { text, action, disabled, danger } options, opened beside a row with TF.OpenMenu: the
--- tracker's, and Zone Quests' for its quests
-function TF.NewMenu(parent)
-    local m = CreateFrame("Frame", nil, parent)
-    m:SetFrameStrata("FULLSCREEN_DIALOG")
-    m:SetWidth(MENU_W)
-    S.Frame(m, "menu")
-    m:EnableMouse(true)
-    m:Hide()
-    m.items = {}
-    S.TrackPopup(m)
-    return m
-end
-
-local function MenuItem(menu, i)
-    local item = menu.items[i]
-    if not item then
-        item = CreateFrame("Button", nil, menu)
-        item:SetHeight(S.CONTROL_H)
-        local m = S.metrics.menuInset
-        item:SetPoint("TOPLEFT", m, -m - (i - 1) * S.CONTROL_H)
-        item:SetPoint("TOPRIGHT", -m, -m - (i - 1) * S.CONTROL_H)
-        S.Highlight(item)
-        item.text = S.Text(item, "small")
-        item.text:SetPoint("LEFT", 8, 0)
-        item.text:SetPoint("RIGHT", -8, 0)
-        item:SetScript("OnClick", function(self)
-            menu:Hide()
-            self.action()
-        end)
-        menu.items[i] = item
-    end
-    return item
-end
-
 -- Runs fn with the quest selected in the log, then puts the player's own selection back
 local function WithSelected(index, fn)
     local previous = GetQuestLogSelection()
@@ -329,40 +292,9 @@ function TF.RouteMenuOptions()
     }
 end
 
--- Opens `menu` on its right of `row` when `right`, else on its left
-function TF.OpenMenu(menu, row, options, right)
-    local width = MENU_W
-    for i, opt in ipairs(options) do
-        local item = MenuItem(menu, i)
-        item.text:SetText(opt.text)
-        item.text:SetTextColor(unpack(opt.disabled and C.disabled or opt.danger and C.bad or C.text))
-        item.action = opt.action
-        if opt.disabled then
-            item:Disable()
-        else
-            item:Enable()
-        end
-        item:Show()
-        width = math.max(width, item.text:GetStringWidth() + 16 + 2 * S.metrics.menuInset)
-    end
-    menu:SetWidth(width)
-    for i = #options + 1, #menu.items do
-        menu.items[i]:Hide()
-    end
-    menu:SetHeight(#options * S.CONTROL_H + 2 * S.metrics.menuInset)
-    menu.owner = row
-    menu:ClearAllPoints()
-    if right then
-        menu:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 0)
-    else
-        menu:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 0)
-    end
-    S.CloseMenus()
-    menu:Show()
-end
-
+-- The menu opens on the side away from the screen edge the tracker sits on
 local function OpenMenu(row, options)
-    TF.OpenMenu(menu, row, options, TF.Corner():find("LEFT") ~= nil)
+    menu:Open(row, options, TF.Corner():find("LEFT") and "RIGHT" or "LEFT")
 end
 
 ------------------------------------------------------------------------ rows
@@ -1165,7 +1097,8 @@ function TF.Build()
     scroll:HookScript("OnVerticalScroll", PlaceItems)
     scroll:HookScript("OnScrollRangeChanged", function() Toggle(scrollBar, barWanted) end)
 
-    menu = TF.NewMenu(frame)
+    menu = S.ContextMenu()
+    frame:HookScript("OnHide", function() menu:Hide() end)
     TF.frame = frame
 end
 

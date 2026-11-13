@@ -294,9 +294,9 @@ local function Create()
         cell = Cell,
         tooltip = Tooltip,
         header = function(item) return item.header end,
-        onClick = function(item, button)
+        onClick = function(item, button, row)
             if button == "RightButton" and item.id then
-                NS.TrackerFrame.OpenMenu(f.menu, GetMouseFocus(), ZF.MenuOptions(item), true)
+                f.menu:Open(row, ZF.MenuOptions(item), "RIGHT")
             else
                 ShowZoneMap(shownZone)
             end
@@ -313,7 +313,8 @@ local function Create()
     local hint = S.Text(main, "small", C.muted)
     hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
     hint:SetText("Click: Show on Map   Right-Click: Focus or Route")
-    f.menu = NS.TrackerFrame.NewMenu(f)
+    f.menu = S.ContextMenu()
+    f:HookScript("OnHide", function() f.menu:Hide() end)
     f.status = S.Text(main, "small")
     f.status:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + S.CONTROL_H / 2)
     return f
