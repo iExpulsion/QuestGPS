@@ -286,7 +286,9 @@ check("item button", #items == 1 and items[1].shown and items[1]:GetAttribute("i
 -- Phial) gets that item's button; without the phial in the bags it gets none
 function GetItemIcon() return "phial icon" end
 function GetItemCooldown() return 0, 0, 1 end
--- the only quest in the log, so its row is in view
+-- the only quest in the log, so its row is in view; no focus left on quest 18, which would get a card once it's
+-- out of the log
+T.focus = nil
 local savedLog, savedObjectives, savedEntries = st.log, st.objectives, st.entries
 st.log = { [1195] = S.INCOMPLETE }
 st.objectives = { [1195] = { { text = "Filled Etched Phial: 0/1", type = "item", done = false } } }

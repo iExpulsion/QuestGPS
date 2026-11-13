@@ -652,4 +652,16 @@ local lootStops = {}
 RT.LootStartStop(lootStops, 6922, NS.Data.quests[6922], NS.Spawns.MapArea(ASHENVALE), {}, bx, by, nil)
 check("loot stop at the entrance", lootStops[1] and lootStops[1].inside == "Blackfathom Deeps"
     and lootStops[1].note == "Inside: Loot Strange Water Globe", lootStops[1] and lootStops[1].note)
-NS.Tracker.SetFocus(nil)
+-- Not in the log, the focused quest gets a card on the tracker: where the arrow leads first, and how it starts
+local focusCard = NS.TrackerFrame.Cards()[1]
+check("focus card", focusCard and focusCard.title == "Baron Aquanis"
+    and focusCard.where == "Enter Blackfathom Deeps  ·  Baron Aquanis"
+    and focusCard.later == "Starts from Strange Water Globe", focusCard and focusCard.where)
+local cardMenu = focusCard and focusCard.menu()
+check("focus card menu", cardMenu and cardMenu[1].text == "Stop Focusing" and cardMenu[2].text == "Show on Map")
+-- Taken, it's in the log with an entry of its own, and the card goes; unfocused, so does any card
+st.log[6922], st.readAt = S.INCOMPLETE, 2002
+check("no card once taken", NS.TrackerFrame.Cards()[1] == nil)
+st.log[6922], st.readAt = nil, 2003
+cardMenu[1].action()
+check("no card unfocused", NS.Tracker.focus == nil and NS.TrackerFrame.Cards()[1] == nil)

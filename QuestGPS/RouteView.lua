@@ -64,13 +64,22 @@ function RV.FocusPlan(_, x, y, map, playerKey)
         if not focusPlan or focusPlan.quest ~= qid then
             focusPlan = RT.NewPlan(qid)
         end
-        if RT.Replan(focusPlan, false, x, y, map, playerKey) and WorldMapFrame:IsShown() and mapPath then
-            RV.DrawMap()
+        if RT.Replan(focusPlan, false, x, y, map, playerKey) then
+            if WorldMapFrame:IsShown() and mapPath then
+                RV.DrawMap()
+            end
+            -- the tracker's card for a focused quest not taken yet says where its plan leads first
+            NS.TrackerFrame.RefreshCards()
         end
     elseif not qid then
         focusPlan = nil
     end
     return focusPlan
+end
+
+-- The focused quest's own plan, once made, or nil
+function RV.FocusedPlan()
+    return NS.Tracker.focus and focusPlan and focusPlan.quest == NS.Tracker.focus and focusPlan or nil
 end
 
 -- The plan the arrow, the minimap dots and the map line show: the focused quest's, else the route's, or nil

@@ -124,11 +124,43 @@ function TF.AddCard(fn)
     TF.cardHooks[#TF.cardHooks + 1] = fn
 end
 
+-- A focused quest not in the log yet (focused from Zone Quests) has no entry of its own, so it gets a card: where
+-- the arrow leads first, and how the quest starts. It goes once the quest is taken.
+local focusCard = {}
+local function FocusCard()
+    local qid = T.focus
+    local state = NS.Player.state
+    local q = qid and state.log[qid] == nil and NS.Data.quests[qid]
+    local card
+    if q then
+        local plan = NS.RouteView.FocusedPlan()
+        local stop = plan and NS.Router.NextOf(plan)
+        local item = q[NS.Q.START_ITEMS] and NS.Data.items[q[NS.Q.START_ITEMS][1]]
+        local npc = q[NS.Q.START_NPCS] and NS.Data.npcs[q[NS.Q.START_NPCS][1]]
+        focusCard.title = q[NS.Q.NAME]
+        focusCard.right = "Focused"
+        focusCard.where = stop and (stop.place and (stop.label .. "  ·  " .. stop.place) or stop.label)
+            or "No Way There Found Yet"
+        focusCard.later = (item and ("Starts from " .. item[NS.ITEM.NAME]))
+            or (npc and ("Given by " .. npc[NS.NPC.NAME])) or ""
+        focusCard.menu = focusCard.menu or function()
+            local id = T.focus
+            return {
+                { text = "Stop Focusing", action = function() T.SetFocus(nil) end },
+                { text = "Show on Map", action = function() TF.ShowOnMap(id) end },
+            }
+        end
+        card = focusCard
+    end
+    return card
+end
+
 local cardList = {}
 function TF.Cards()
     for i = #cardList, 1, -1 do
         cardList[i] = nil
     end
+    cardList[1] = FocusCard()
     for _, fn in ipairs(TF.cardHooks) do
         cardList[#cardList + 1] = fn()
     end
