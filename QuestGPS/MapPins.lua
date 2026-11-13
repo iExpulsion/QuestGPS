@@ -489,6 +489,11 @@ NS.On("QGPS_FOCUS_CHANGED", function()
     Soon()
 end)
 
+-- a new route can mark a quest it plans before it's taken
+NS.On("QGPS_ROUTE_CHANGED", function()
+    Soon()
+end)
+
 NS.On("WORLD_MAP_UPDATE", function()
     if WorldMapFrame:IsShown() then
         P.Draw()

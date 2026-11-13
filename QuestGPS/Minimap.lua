@@ -177,6 +177,10 @@ end
 MM.frame = frame
 frame:SetScript("OnUpdate", MM.Tick)
 
+-- a new route can mark a quest it plans before it's taken
+NS.On("QGPS_ROUTE_CHANGED", function()
+    dirty = true
+end)
 NS.On("QGPS_MARKERS_CHANGED", function()
     dirty = true
 end)

@@ -1308,6 +1308,20 @@ function RT.RefreshLabels(state, plan)
     end
 end
 
+-- Adds to the set `out` the quests not in the log that the route, or the focused quest's plan, has objective stops
+-- of: their targets get markers like the log's quests do
+function RT.PlannedQuests(state, out)
+    local shown = NS.RouteView and NS.RouteView.ShownPlan()
+    for _, plan in ipairs({ RT.active and RT or NONE, shown or NONE }) do
+        for _, stop in ipairs(plan.route or NONE) do
+            if stop.kind == "objective" and stop.qid and state.log[stop.qid] == nil then
+                out[stop.qid] = true
+            end
+        end
+    end
+    return out
+end
+
 local function Relabel()
     RT.RefreshLabels(NS.Player.state)
     -- the focused quest's own plan shows its counts on the arrow just the same

@@ -856,6 +856,20 @@ RT.RefreshLabels(st, { route = { pelts } })
 ITEM_COUNTS[t.item] = nil
 check("planned objective counts up", pelts and pelts.label == ("%s: 2/%d"):format(t.name, t.count),
     pelts and pelts.label)
+-- ...and while the route has it, its targets get markers like a quest in the log
+local function Marked()
+    local found = false
+    for _, pin in ipairs(NS.Objectives.Collect(st, elwynn, KEY, st.events)) do
+        found = found or pin.qid == 33
+    end
+    return found
+end
+local unrouted = Marked()
+local wasActive, wasRoute = RT.active, RT.route
+RT.active, RT.route = true, { pelts }
+local routed = Marked()
+RT.active, RT.route = wasActive, wasRoute
+check("planned objective marked", not unrouted and routed)
 end
 
 local savedRecipes = NS.charDB.recipes

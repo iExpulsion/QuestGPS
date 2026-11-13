@@ -720,9 +720,18 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
         end
     end
     local hasBounds = area and area[4] ~= area[5] and area[6] ~= area[7]
-    for qid, status in pairs(hasBounds and state.log or {}) do
+    -- the quests in the log, and those the route has objectives of before they're taken (Salve via Hunting's soul
+    -- shards, collected before it's picked up)
+    local quests = {}
+    for qid, status in pairs(hasBounds and state.log or NONE) do
+        quests[qid] = status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.IsTracked(state, qid)) or nil
+    end
+    if hasBounds then
+        NS.Router.PlannedQuests(state, quests)
+    end
+    for qid in pairs(quests) do
         local q = NS.Data.quests[qid]
-        if q and status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.IsTracked(state, qid)) then
+        if q then
             local targets = O.Targets(qid)
             local covered = {}
             for i, t in ipairs(targets) do
