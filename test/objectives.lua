@@ -405,6 +405,41 @@ for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t
 check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
     and NS.Data.objects[bracers.sources[1][2]] ~= nil)
 
+-- Uniform Supplies' Mooncloth is made at a moonwell from Pattern: Mooncloth, which Qia sells in Everlook: a tailor
+-- whose profession window was seen without it needs the pattern first, from Qia, and has no stop at a moonwell in a
+-- zone that doesn't sell it; one holding the pattern uses it; one whose window wasn't seen yet is taken to know it
+local mooncloth
+for _, t in ipairs(O.Targets(8782)) do mooncloth = mooncloth or (t.item == 14342 and t) end
+local tailor = Char({ [8782] = S.INCOMPLETE }, { [8782] = { { text = "Mooncloth: 0/2", type = "item", done = false } } })
+tailor.skills[197] = 300
+local savedCharDB = NS.charDB
+NS.charDB = { recipes = { [197] = {} } }
+local needText, pattern, blocked = O.LockNeed(tailor, mooncloth)
+local fromQia = false
+for _, s in ipairs(pattern and pattern.sources or {}) do fromQia = fromQia or (s[1] == "n" and s[2] == 11189) end
+check("needs the pattern", needText == "Needs Pattern: Mooncloth" and fromQia and blocked == true, needText)
+ITEM_COUNTS[14526] = 1
+check("pattern held", O.LockNeed(tailor, mooncloth) == "Use Pattern: Mooncloth", (O.LockNeed(tailor, mooncloth)))
+ITEM_COUNTS[14526] = nil
+NS.charDB.recipes[197][mooncloth.craft[5]] = true
+check("pattern known", select(3, O.LockNeed(tailor, mooncloth)) == nil)
+NS.charDB.recipes = {}
+check("unseen profession known", select(3, O.LockNeed(tailor, mooncloth)) == nil)
+-- The profession window lists what's known; the learned message marks a recipe at once
+NS.charDB.recipes = {}
+function GetTradeSkillLine() return "Tailoring" end
+function GetNumTradeSkills() return 1 end
+function GetTradeSkillRecipeLink() return "|cffffd000|Henchant:3908|h[Tailoring: Frostweave Bolt]|h|r" end
+NS.Player.ReadRecipes()
+check("window read", NS.charDB.recipes[197][3908] == true and select(3, O.LockNeed(tailor, mooncloth)) == true)
+ERR_LEARN_RECIPE_S = ERR_LEARN_RECIPE_S or "You have learned how to create a new item: %s."
+local realSpellInfo = GetSpellInfo
+GetSpellInfo = function(id) return id == mooncloth.craft[5] and "Mooncloth" or (realSpellInfo and realSpellInfo(id)) end
+NS.Player.OnSystemMessage(ERR_LEARN_RECIPE_S:format("Mooncloth"))
+GetSpellInfo = realSpellInfo
+check("learned message", NS.charDB.recipes[197][mooncloth.craft[5]] == true)
+NS.charDB = savedCharDB
+
 -- Never-spawned sources: Murmur's heroic copy (difficulty_entry_1) takes his spawns in the Shadow Labyrinth;
 -- Majordomo Executus's script calls Ragnaros at a named spot in Molten Core (its header's NPC_RAGNAROS, the dungeon's
 -- map from its instance script); the Rugged Armor Kit, whose droppers never spawn, is crafted instead

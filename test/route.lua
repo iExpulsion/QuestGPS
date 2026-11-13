@@ -802,3 +802,25 @@ Kill("Kobold Vermin slain: 8/8", true)
 check("objective done: reworked once", classifies == 1 and builds == 1, classifies .. " " .. builds)
 NS.Markers.Classify, RT.Build = realClassify, realBuild
 RT.Stop()
+
+-- Uniform Supplies' Mooncloth, made at a moonwell: a tailor without the pattern (sold in Everlook, not Felwood) gets
+-- no stop at a Felwood moonwell; once the recipe is known the moonwell is a stop
+local felwoodKey
+for id, area in pairs(NS.Data.maps) do felwoodKey = area[2] == 361 and id + 1 or felwoodKey end
+local felwood = NS.Spawns.MapArea(felwoodKey)
+local tailor = { level = 60, race = NS.RACE_BIT.Orc, class = NS.CLASS_BIT.WARRIOR, rewarded = {},
+    log = { [8782] = S.INCOMPLETE }, skills = { [197] = 300 }, rep = {}, events = {}, dailyDone = {},
+    objectives = { [8782] = { { text = "Mooncloth: 0/2", type = "item", done = false } } } }
+local function MoonwellStop()
+    local found = false
+    for _, s in ipairs(RT.Build(tailor, felwood, felwoodKey, 5000, -800, { completionist = true })) do
+        found = found or (s.qid == 8782 and s.label == "Craft Mooncloth")
+    end
+    return found
+end
+local savedRecipes = NS.charDB.recipes
+NS.charDB.recipes = { [197] = {} }
+check("no moonwell stop without the pattern", not MoonwellStop())
+NS.charDB.recipes = { [197] = { [18560] = true } }
+check("moonwell stop with the recipe", MoonwellStop())
+NS.charDB.recipes = savedRecipes

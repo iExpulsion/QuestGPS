@@ -305,14 +305,15 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             end
             -- objects the character can't open yet: say what they take, and get their key first when it's known
             -- where the key comes from
-            local lockText, keyTarget = NS.Objectives.LockNeed(state, t)
+            local lockText, keyTarget, blocked = NS.Objectives.LockNeed(state, t)
             local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             -- crafted anywhere: the missing reagents are its stops; with all of them held, it's made where you stand
             local craftedAnywhere = t.craft ~= nil and #pts == 0
             local fetchKey = craftedAnywhere and keyTarget
                 and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             pts = Reachable(pts, area)
-            if #pts > 0 then
+            -- a recipe still to get elsewhere (Pattern: Mooncloth, sold in Everlook): no stop where it's made yet
+            if #pts > 0 and not (blocked and not keyStop) then
                 local x, y = RT.Camp(pts, px, py, area[1], area[2])
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
                 local phase = t.made and (sources == t.made.get and "get" or "use") or nil

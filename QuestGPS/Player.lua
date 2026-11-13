@@ -69,13 +69,75 @@ function P.ReadCompleted()
 end
 
 local skillIds
-function P.ReadSkills()
+local function SkillIds()
     if not skillIds then
         skillIds = {}
         for id, name in pairs(NS.Data.skills) do
             skillIds[name] = id
         end
     end
+    return skillIds
+end
+
+-- The recipes the character knows, by profession, from the profession window as it opens and changes: each
+-- recipe seen is kept, so one a search or a closed heading hides at one look still counts. A profession not yet
+-- seen there knows everything (P.KnowsRecipe).
+function P.ReadRecipes()
+    local skill = SkillIds()[GetTradeSkillLine() or ""]
+    local linked = IsTradeSkillLinked and IsTradeSkillLinked()
+    if skill and not linked and NS.charDB then
+        NS.charDB.recipes = NS.charDB.recipes or {}
+        local known = NS.charDB.recipes[skill]
+        local added = known == nil
+        known = known or {}
+        for i = 1, GetNumTradeSkills() do
+            local link = GetTradeSkillRecipeLink(i)
+            local spell = link and tonumber(link:match("enchant:(%d+)"))
+            if spell and not known[spell] then
+                known[spell], added = true, true
+            end
+        end
+        NS.charDB.recipes[skill] = known
+        if added then
+            NS.Tracker.InvalidatePoints()
+            NS.Fire("QGPS_STATE_CHANGED")
+        end
+    end
+end
+
+-- Whether the character knows the recipe of a craft (an item's craft field): true for one that comes with the
+-- profession, and for any while its profession hasn't been seen in the profession window
+function P.KnowsRecipe(craft)
+    local spell = craft[5] or 0
+    local known = spell ~= 0 and NS.charDB and NS.charDB.recipes and NS.charDB.recipes[craft[1]]
+    return not known or known[spell] == true
+end
+
+-- "You have learned how to create a new item: Mooncloth.": the crafts making an item of that name are known
+local learned
+function P.OnSystemMessage(text)
+    learned = learned or ERR_LEARN_RECIPE_S
+        and ("^" .. ERR_LEARN_RECIPE_S:gsub("%.", "%%."):gsub("%%s", "(.+)") .. "$")
+    local name = learned and text and text:match(learned)
+    local recipes = name and NS.charDB and NS.charDB.recipes
+    if recipes then
+        for _, item in pairs(NS.Data.items) do
+            local craft = item[NS.ITEM.CRAFT]
+            local spell = craft and craft[5] or 0
+            if spell ~= 0 and recipes[craft[1]] and GetSpellInfo(spell) == name then
+                recipes[craft[1]][spell] = true
+            end
+        end
+        NS.Tracker.InvalidatePoints()
+        NS.Fire("QGPS_STATE_CHANGED")
+    end
+end
+NS.On("CHAT_MSG_SYSTEM", P.OnSystemMessage)
+NS.On("TRADE_SKILL_SHOW", P.ReadRecipes)
+NS.On("TRADE_SKILL_UPDATE", P.ReadRecipes)
+
+function P.ReadSkills()
+    SkillIds()
     local skills = {}
     for i = 1, GetNumSkillLines() do
         local name, isHeader, _, rank = GetSkillLineInfo(i)

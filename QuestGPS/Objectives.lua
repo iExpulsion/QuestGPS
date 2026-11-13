@@ -384,14 +384,28 @@ local function Missing(state, ways)
 end
 
 -- What crafting an item takes that the character lacks: the profession at the recipe's rank ("Needs Alchemy 175"),
--- else the reagents and tools, the first missing one to get
+-- else the recipe ("Needs Pattern: Mooncloth", to get first; "Use Pattern: Mooncloth" once held; a trainer's), else
+-- the reagents and tools, the first missing one to get. Third, whether nothing can be done where it's made until
+-- that's got (an unknown recipe not held).
 local function CraftNeed(state, craft)
     local have = state.skills and state.skills[craft[1]]
+    local name = NS.Data.skills[craft[1]] or "a Profession"
+    local text, fetch, blocked
     if have == nil or have < craft[2] then
-        local name = NS.Data.skills[craft[1]] or "a Profession"
-        return "Needs " .. name .. (craft[2] > 0 and (" " .. craft[2]) or "")
+        text = "Needs " .. name .. (craft[2] > 0 and (" " .. craft[2]) or "")
+    elseif not NS.Player.KnowsRecipe(craft) then
+        local recipe = (craft[6] or 0) ~= 0 and NS.Data.items[craft[6]]
+        if recipe and NS.Router.HeldCount(craft[6]) > 0 then
+            text = "Use " .. recipe[ITEM.NAME]
+        elseif recipe then
+            text, fetch, blocked = "Needs " .. recipe[ITEM.NAME], KeyTarget(craft[6], 1), true
+        else
+            text, blocked = "Learn It From a " .. name .. " Trainer", true
+        end
+    else
+        text, fetch = NeedsOf(craft[3])
     end
-    return NeedsOf(craft[3])
+    return text, fetch, blocked
 end
 
 function O.LockNeed(state, t)

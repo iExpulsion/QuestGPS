@@ -790,16 +790,18 @@ def main():
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
     # the recipe's required skill and rank), the lowest rank first. Its reagents and tools (Spell.dbc) come into the
     # data with their sources, and its spell focus (an anvil, a forge) says where it's made.
-    recipe_skill = {}
+    recipe_skill, trained, recipe_item = {}, set(), {}
     trn, trc = T("npc_trainer")
     for r in trn:
         if r[trc["ReqSkillLine"]]:
             recipe_skill.setdefault(r[trc["SpellID"]], (r[trc["ReqSkillLine"]], r[trc["ReqSkillRank"]]))
-    for r in items_all.values():
+            trained.add(r[trc["SpellID"]])
+    for iid, r in items_all.items():
         for k in range(1, 6):
             spell = r[ic["spellid_%d" % k]]
             if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_LEARN and r[ic["RequiredSkill"]]:
                 recipe_skill.setdefault(spell, (r[ic["RequiredSkill"]], r[ic["RequiredSkillRank"]]))
+                recipe_item.setdefault(spell, iid)
     # and spells a profession has with no trainer or recipe rank in the data (Smelt Copper and Linen Bandage come with
     # the skill; quest-taught smithing plans): SkillLineAbility.dbc names the profession, its rank stays unknown (0)
     sla_path = os.path.join(a.dbc, "SkillLineAbility.dbc")
@@ -818,7 +820,10 @@ def main():
                 craft_of[item] = (spell, skill, rank)
     for spell, _, _ in craft_of.values():
         need_items.update(n[0] for n in spell_needs.get(spell, []))
-    report.append("objective items a profession makes: %d" % len(craft_of))
+        # the recipe item that teaches it, with its sources (Pattern: Mooncloth, sold in Everlook)
+        need_items.update([recipe_item[spell]] if spell in recipe_item and spell not in trained else [])
+    report.append("objective items a profession makes: %d (%d learned from a recipe item)" % (
+        len(craft_of), sum(1 for s, _, _ in craft_of.values() if s in recipe_item and s not in trained)))
 
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
@@ -1042,7 +1047,12 @@ def main():
             reward_only += bool(only_rewarded)
             spell, skill, rank = craft_of.get(iid, (0, 0, 0))
             focus = spell_focus.get(spell) if spell_focus.get(spell) in out_spell_focus else 0
-            craft = [skill, rank, spell_needs.get(spell) or [], focus] if spell else None
+            # the spell, for checking it's known, when a trainer or a recipe item teaches it (not one that comes
+            # with the profession), and the recipe item when no trainer does
+            learned = spell in trained or spell in recipe_item
+            recipe = recipe_item.get(spell, 0) if spell not in trained else 0
+            craft = [skill, rank, spell_needs.get(spell) or [], focus, spell if learned else 0, recipe] \
+                if spell else None
             skin, _ = top(skins.get(iid, []), need_npcs)
             gather = [skin, sorted(fish_zones.get(iid, ())), gather_skill.get(iid, 0)] \
                 if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
