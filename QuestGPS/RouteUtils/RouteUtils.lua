@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.2.0-1-gfdb6974. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.2.0-4-gb842142. Change it there, then run tools/sync_route.py.
 -- MIT License, Copyright (c) 2026 Expulsion.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
@@ -160,34 +160,70 @@ local function Copy(t)
 	return out
 end
 
+-- Distances between the stops and from the start (index 0), worked out once per ordering: the improvement passes
+-- try thousands of orders and each only changes a few legs
+local function Distances(stops, sx, sy)
+	local d = {}
+	for a = 0, #stops do
+		local ax, ay = a == 0 and sx or stops[a].x, a == 0 and sy or stops[a].y
+		local row = {}
+		for b = 1, #stops do
+			row[b] = R.Distance(ax, ay, stops[b].x, stops[b].y)
+		end
+		d[a] = row
+	end
+	return d
+end
+
+-- A try that saves less than this isn't taken; one whose quick reckoning comes within SLACK of it is checked in full
+-- (the quick sum can differ from the full one in the last digits)
+local SAVING, SLACK = 0.01, 1e-6
+
 -- One pass of improvements: move one stop elsewhere, then reverse a stretch (2-opt), keeping the rules.
--- Returns the better order and whether it changed.
-local function Improve(stops, order, sx, sy)
+-- Returns the better order and whether it changed. Each try is priced by the legs it changes, from the distance
+-- table `d`; only a try that looks cheaper is built, priced in full and checked against the rules, so the choices
+-- are those of pricing every try in full.
+local function Improve(stops, order, sx, sy, d)
 	local best, bestCost = order, Cost(stops, order, sx, sy)
 	local changed = false
 	local n = #order
 	for i = 1, n do
 		for j = 1, n do
 			if i ~= j then
-				local cand = Copy(best)
-				local v = table.remove(cand, i)
-				table.insert(cand, j, v)
-				local c = Cost(stops, cand, sx, sy)
-				if c < bestCost - 0.01 and Valid(stops, cand) then
-					best, bestCost, changed = cand, c, true
+				-- take the stop at i out, then put it back so it ends up at j
+				local o = best
+				local v, before, after = o[i], o[i - 1] or 0, o[i + 1]
+				local delta = -d[before][v] - (after and d[v][after] or 0) + (after and d[before][after] or 0)
+				-- the neighbors at j in the order with v taken out
+				local pj = j - 1
+				local a = pj >= 1 and (pj < i and o[pj] or o[pj + 1]) or 0
+				local b = j < n and (j < i and o[j] or o[j + 1]) or nil
+				delta = delta + d[a][v] + (b and d[v][b] or 0) - (b and d[a][b] or 0)
+				if delta < -SAVING + SLACK then
+					local cand = Copy(best)
+					table.insert(cand, j, table.remove(cand, i))
+					local c = Cost(stops, cand, sx, sy)
+					if c < bestCost - SAVING and Valid(stops, cand) then
+						best, bestCost, changed = cand, c, true
+					end
 				end
 			end
 		end
 	end
 	for i = 1, n - 1 do
 		for j = i + 1, n do
-			local cand = Copy(best)
-			for k = 0, (j - i - 1) / 2 do
-				cand[i + k], cand[j - k] = cand[j - k], cand[i + k]
-			end
-			local c = Cost(stops, cand, sx, sy)
-			if c < bestCost - 0.01 and Valid(stops, cand) then
-				best, bestCost, changed = cand, c, true
+			local o = best
+			local p, q = o[i - 1] or 0, o[j + 1]
+			local delta = d[p][o[j]] - d[p][o[i]] + (q and d[o[i]][q] - d[o[j]][q] or 0)
+			if delta < -SAVING + SLACK then
+				local cand = Copy(best)
+				for k = 0, (j - i - 1) / 2 do
+					cand[i + k], cand[j - k] = cand[j - k], cand[i + k]
+				end
+				local c = Cost(stops, cand, sx, sy)
+				if c < bestCost - SAVING and Valid(stops, cand) then
+					best, bestCost, changed = cand, c, true
+				end
 			end
 		end
 	end
@@ -199,10 +235,11 @@ end
 -- The route is open: it ends at its last stop. passes limits the improvement rounds (default 4).
 function R.Order(stops, sx, sy, passes)
 	local order = Greedy(stops, sx, sy)
+	local d = Distances(stops, sx, sy)
 	local changed = true
 	local round = 0
 	while changed and round < (passes or 4) do
-		order, changed = Improve(stops, order, sx, sy)
+		order, changed = Improve(stops, order, sx, sy, d)
 		round = round + 1
 	end
 	return order
