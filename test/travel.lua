@@ -153,6 +153,24 @@ TR.MarkTaxi()
 check("ring behind button", ringLevel and TaxiButton3.level > ringLevel, ringLevel)
 NS.Fire("TAXIMAP_CLOSED")
 check("ring gone", not mark.shown)
+-- The other faction's node of the same name is listed too, as unknown, and the game draws no button for it (both
+-- sides' Moonglade): the ring passes it over for the node the character knows, rather than sitting on that
+-- undrawn button in the corner
+local twin = CreateFrame()
+twin.level = 3
+twin.GetFrameLevel = function(self) return self.level end
+twin.SetFrameLevel = function(self, l) self.level = l end
+TaxiButton4 = twin
+local listed = { "Ironforge, Dun Morogh", "Sentinel Hill, Westfall", "Stormwind, Elwynn", "Sentinel Hill, Westfall" }
+local types = { "REACHABLE", "NONE", "REACHABLE", "REACHABLE" }
+local realNum, realName, realType = NumTaxiNodes, TaxiNodeName, TaxiNodeGetType
+function NumTaxiNodes() return #listed end
+function TaxiNodeName(i) return listed[i] end
+function TaxiNodeGetType(i) return types[i] end
+NS.Fire("TAXIMAP_OPENED")
+check("other side's twin passed over", TR.MarkTaxi() == TaxiButton4)
+NS.Fire("TAXIMAP_CLOSED")
+NumTaxiNodes, TaxiNodeName, TaxiNodeGetType = realNum, realName, realType
 -- Once in the air the flight is done and drops out when the plan is made again
 function UnitOnTaxi() return 1 end
 check("done in the air", RT.IsDone(first, st))

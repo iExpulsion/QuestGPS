@@ -273,11 +273,12 @@ function TR.NextFlight()
     return s and s.kind == "travel" and s.toNode or nil
 end
 
--- The flight map's button for a node, found by its name as the map lists it
+-- The flight map's button for a node, found by its name as the map lists it. The other faction's node of the same
+-- name is listed too, as unknown ("NONE"), with no button drawn (both sides' Moonglade): it's passed over.
 function TR.TaxiButton(id)
     local name = id and NS.Data.taxiNodes[id] and NS.Data.taxiNodes[id][NAME]
     for i = 1, name and NumTaxiNodes() or 0 do
-        if TaxiNodeName(i) == name then
+        if TaxiNodeName(i) == name and TaxiNodeGetType(i) ~= "NONE" then
             return _G["TaxiButton" .. i]
         end
     end
