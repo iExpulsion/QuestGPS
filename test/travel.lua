@@ -201,6 +201,18 @@ local px, py = ironforge[2], ironforge[3]
 local opts = Opts(2, 14, {})
 check("warp across the zone", TR.Plan(0, px, py, 0, px + 600, py, opts) ~= nil)
 check("ride a short way", TR.Plan(0, px, py, 0, px + 200, py, opts) == nil)
+-- A teleport that takes 40 seconds against about 56 seconds of riding saves too little to stop and cast, unless it
+-- says it needs no saving (a dungeon queue, started from anywhere)
+local slow = { { key = "slow", label = "Slow Way", seconds = 40, map = 0, x = px + 600, y = py, cast = function() end } }
+local function Slow() return slow end
+TR.AddTeleports(Slow)
+here = -1
+check("slow teleport rides", (TR.Plan(0, px, py, 0, px + 600, py, opts) or {}).teleport ~= slow[1])
+slow[1].saving = 0
+local quick = TR.Plan(0, px, py, 0, px + 600, py, opts)
+check("no saving needed", quick and quick.teleport == slow[1], quick and quick.teleport and quick.teleport.key)
+table.remove(TR.teleportHooks)
+here = 0
 
 -- A zone route warps to its first stop when that's far enough, and plans again from scratch once the warp is cast
 -- and has had time to land, though no stop was done

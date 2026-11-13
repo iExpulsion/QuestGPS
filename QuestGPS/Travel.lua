@@ -17,7 +17,8 @@ TR.RIDE_DETOUR = 1.3
 -- The same for riding straight into another zone, which has to find a pass between them: Tanaris to Un'Goro
 -- Crater's Gorishi hives goes around the crater wall the straight line runs over
 TR.RIDE_ACROSS = 1.8
--- Seconds a teleport has to save over riding or flying before a route asks you to stop and cast it
+-- Seconds a teleport has to save over riding or flying before a route asks you to stop and cast it, unless it says
+-- otherwise (its `saving`: a dungeon queue, started from anywhere, needs none)
 TR.TELEPORT_SAVING = 30
 local MAP, X, Y, NAME, SIDE = 1, 2, 3, 4, 5
 local NONE = {}
@@ -110,7 +111,8 @@ local function FlightSeconds(seconds)
 end
 
 -- fn(map, x, y) returns the teleports that land on continent `map` on the way to (x, y), each
--- { key, label, seconds (casting and loading), map, x, y (where it lands), cast = function, hint }, or nil
+-- { key, label, seconds (casting and loading), map, x, y (where it lands), cast = function, hint, saving (seconds
+-- it must save, default TR.TELEPORT_SAVING) }, or nil
 TR.teleportHooks = {}
 function TR.AddTeleports(fn)
     TR.teleportHooks[#TR.teleportHooks + 1] = fn
@@ -209,7 +211,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local plan = map == tmap and opts.flights
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
     best = plan and plan.seconds or best
-    local beat = best - TR.TELEPORT_SAVING
+    local chosen = math.huge
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
         local landZone = opts.across and opts.zone and NS.Spawns.GuessZone(t.map, t.x, t.y)
         local outside = landZone and landZone ~= opts.zone
@@ -218,8 +220,8 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
-        if t.map == tmap and total < beat then
-            beat, plan = total, { kind = "teleport", teleport = t, seconds = total }
+        if t.map == tmap and total < best - (t.saving or TR.TELEPORT_SAVING) and total < chosen then
+            chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
     end
     return plan
