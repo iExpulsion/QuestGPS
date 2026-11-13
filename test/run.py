@@ -62,13 +62,13 @@ def run(test):
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,
         "conns": [[32, 152, 1, 2], [104, 88, 2, 3]], "walks": [straight + 104], "heights": [40, 40, 0]}))
-    # The sample with a cave under cell (1, 1): region 3's floor 40 yards under region 1's ground, inside a cave
-    # map's bounds; a spawn on the cave floor and one on the ground above. Region 3 is ground no one walks to.
+    # The sample with a cave under cell (1, 1): region 3's floor 40 yards under region 1's ground; a spawn on the
+    # cave floor and one on the ground above. Region 3 is ground no one walks to.
     cave = {"zone": 361, "grid": [0, 0, 6, 4], "cells": [1, 1, 1, 3, 3, 3] + [1, 1, 1, 2, 2, 2] * 3,
             "conns": [[104, 88, 1, 2], [32, 152, 2, 3]], "walks": [straight + 104], "heights": [0, 40, 40],
             "layers": [[1, 1, 0.0, 3, 5, 40.0]], "cutoff": [3]}
     L.globals().REGION_CAVE = L.table(*regions.record(
-        cave, [(60, 30, 60, 30)], regions.spawn_cells([(40, 40, 1.0), (50, 50, 39.0)])))
+        cave, regions.spawn_cells([(40, 40, 1.0), (50, 50, 39.0)])))
     # ...and, with that numbering turned off so the numbers stay as written, region numbers taking two and three
     # characters, a run of 100 cells and rows ending early
     wide = regions.renumber

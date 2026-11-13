@@ -91,6 +91,8 @@ function HideUIPanel() end
 function PlaySound() end
 -- flight paths: on the ground, an Alliance character, no flight map open
 function UnitOnTaxi() return nil end
+INDOORS = nil
+function IsIndoors() return INDOORS end
 function IsInInstance() return nil, "none" end
 function GetRealZoneText() return "" end
 -- the world map's continent (0: none known) and zoom, and the clock; tests that need them set their own

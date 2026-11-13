@@ -23,6 +23,19 @@ check("position in the cave", map == 0 and key == ELWYNN and math.abs(x - (mine[
     and math.abs(y - (mine[4] + mine[5]) / 2) < 1, tostring(x) .. "," .. tostring(y) .. " " .. tostring(key))
 check("zone in the cave", NS.Position.Zone() == ELWYNN)
 
+-- On the zone's own map the player is in a cave while the game says they're indoors (a cave with no cave map)
+local caveFlag, realSetPlayer = nil, NS.Regions.SetPlayer
+NS.Regions.SetPlayer = function(px, py, inCave) caveFlag = inCave realSetPlayer(px, py, inCave) end
+function GetCurrentMapAreaID() return ELWYNN end
+INDOORS = 1
+NS.Position.Player()
+local indoors = caveFlag
+INDOORS = nil
+NS.Position.Player()
+check("indoors counts as a cave", indoors == true and caveFlag == false, tostring(indoors) .. " " .. tostring(caveFlag))
+NS.Regions.SetPlayer = realSetPlayer
+function GetCurrentMapAreaID() return MINE end
+
 -- Investigate Echo Ridge's Kobold Workers inside the mine get markers on the mine's map
 local st = {
     level = 5, race = NS.RACE_BIT.Human, class = NS.CLASS_BIT.WARRIOR, rewarded = {}, log = { [15] = S.INCOMPLETE },

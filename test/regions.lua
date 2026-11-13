@@ -268,11 +268,18 @@ if built and #built > 0 then
     local backNow = LeadsBack(6410, -949, 5621, -632)
     check("no lead back past a connection", backBefore > 10 and backNow == 0, backBefore .. " then " .. backNow)
     -- In Shadow Hold under Jaedenar (no cave map) the cell's top is rock no one walks to; the player there stands on
-    -- the cave floor, a few yards from the Brazier of Hatred
+    -- the cave floor, a few yards from the Brazier of Hatred: read from the cell's lower layer while indoors, and
+    -- from the ground nearby when the game doesn't say so
+    RG.Reset()
+    RG.SetPlayer(5023, -451, true)
+    local indoors = RG.Yards(1, 5023, -451, 5018, -456, FELWOOD)
+    local g, r = RG.At(1, 5023, -451, FELWOOD)
+    local fromLayer = g and RG.CaveCells(g)[(math.floor(5023 / 30) - g.x0) * g.w + math.floor(-451 / 30) - g.y0] == r
     RG.SetPlayer(5023, -451, false)
     local inHold = RG.Yards(1, 5023, -451, 5018, -456, FELWOOD)
     RG.SetPlayer(nil, nil, false)
-    check("player in shadow hold", inHold < 20 and RG.Yards(1, 5023, -451, 5018, -456, FELWOOD) > 500, inHold)
+    check("player in shadow hold", indoors < 20 and fromLayer and inHold < 20
+        and RG.Yards(1, 5023, -451, 5018, -456, FELWOOD) > 500, indoors .. " / " .. inHold)
 
     function GetQuestGreenRange() return 5 end
     WorldMapFrame = WorldMapFrame or CreateFrame()

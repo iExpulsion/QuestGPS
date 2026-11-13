@@ -158,19 +158,9 @@ local function Ready(g)
         g.regConn[g.regFirst[g.rb[c]] + g.pb[c]] = c
     end
     Link(g, rec[WALKS])
-    -- under the ground: cave floors' regions by cell (counted on from the last), and spawns standing on a lower
-    -- layer than their cell's top, by their yards from the grid's corner
-    g.caveCell, g.lowSpawn, g.ground = {}, {}, {}
-    local caves, index = rec[CAVE_CELLS] or "", 0
-    pos = 1
-    while pos <= #caves do
-        local step, region
-        step, pos = Num(caves, pos)
-        region, pos = Num(caves, pos)
-        index = index + step
-        -- region 0 only steps over a long gap
-        g.caveCell[index] = region > 0 and region or nil
-    end
+    -- under the ground: cave floors' regions by cell (CaveCells, read the first time the player is indoors there),
+    -- and spawns standing on a lower layer than their cell's top, by their yards from the grid's corner
+    g.caves, g.lowSpawn, g.ground = rec[CAVE_CELLS] or "", {}, {}
     local lows = rec[LOW_SPAWNS] or ""
     pos = 1
     while pos <= #lows do
@@ -188,6 +178,25 @@ local function Ready(g)
         region = region + step
         g.cutoff[region] = true
     end
+end
+
+-- Grid g's cave floors' regions by cell index (counted on from the last in the data), read once
+function RG.CaveCells(g)
+    local cells = g.caveCell
+    if not cells then
+        cells = {}
+        local caves, index, pos = g.caves, 0, 1
+        while pos <= #caves do
+            local step, region
+            step, pos = Num(caves, pos)
+            region, pos = Num(caves, pos)
+            index = index + step
+            -- region 0 only steps over a long gap
+            cells[index] = region > 0 and region or nil
+        end
+        g.caveCell = cells
+    end
+    return cells
 end
 
 -- The region of cell (i, j) of grid g, 0 for none: its row's runs, read in place
@@ -285,7 +294,7 @@ function RG.At(map, x, y, zone)
                 local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
                 local isPlayer = x == playerX and y == playerY
                 local under = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
-                    or (playerInCave and isPlayer and g.caveCell[i * g.w + j])
+                    or (playerInCave and isPlayer and RG.CaveCells(g)[i * g.w + j])
                 local r = under or CellOf(g, i, j)
                 if isPlayer and not under and r > 0 and g.cutoff[r] then
                     r = PlayerGround(g, i, j, rx, ry, r)

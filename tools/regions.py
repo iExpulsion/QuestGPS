@@ -433,20 +433,18 @@ def renumber(r):
             "cutoff": sorted(new[region] for region in r.get("cutoff", ()))}
 
 
-def below(r, caves=(), spawns=()):
-    """What lies under the tops of a zone's cells (raw()'s layers): {cell index: region} for cells inside a cave
-    map's bounds (`caves`, as (left, right, top, bottom) in WorldMapArea's order), each the region of its biggest
-    lower layer, the cave floor; and {(x, y): region} for the spawns nearer one of their cell's lower layers than its
-    top (`spawns`: {(cell x, cell y): [(x, y, z), ...]} in world cells, as spawn_cells() makes)."""
+def below(r, spawns=()):
+    """What lies under the tops of a zone's cells (raw()'s layers): {cell index: region} for every cell with a lower
+    layer, the region of its biggest one (a cave floor; the addon reads it for the player while the game says
+    they're indoors or shows a cave map); and {(x, y): region} for the spawns nearer one of their cell's lower layers
+    than its top (`spawns`: {(cell x, cell y): [(x, y, z), ...]} in world cells, as spawn_cells() makes)."""
     x0, y0, w, h = r["grid"]
     by_cell = collections.defaultdict(list)
     for i, j, z, region, n, top in r.get("layers", ()):
         by_cell[(i, j)].append((z, region, n, top))
     cells = {}
     for (i, j), layers in by_cell.items():
-        cx, cy = (x0 + i + 0.5) * CELL, (y0 + j + 0.5) * CELL
-        if any(bottom <= cx <= top_ and right <= cy <= left for left, right, top_, bottom in caves):
-            cells[i * w + j] = max(layers, key=lambda layer: layer[2])[1]
+        cells[i * w + j] = max(layers, key=lambda layer: layer[2])[1]
     points = {}
     for (i, j), layers in by_cell.items():
         for x, y, z in spawns.get((x0 + i, y0 + j), ()) if spawns else ():
@@ -467,10 +465,10 @@ def spawn_cells(points):
     return out
 
 
-def record(r, caves=(), spawns=(), served_points=()):
+def record(r, spawns=(), served_points=()):
     """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
-    walks, heights, cave cells, lower spawns, cut-off regions], from raw(); `caves` and `spawns` as below() takes
-    them, `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
+    walks, heights, cave cells, lower spawns, cut-off regions], from raw(); `spawns` as below() takes them,
+    `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
     r = renumber(r)
     x0, y0, w, h = r["grid"]
     cells = r["cells"]
@@ -503,7 +501,7 @@ def record(r, caves=(), spawns=(), served_points=()):
                     excess = max(0, round((d - math.dist(points[i], points[j])) / EXCESS_UNIT))
                     walks.append(luawrite.ALPHABET[excess] if excess < SMALL else "+" + _fixed(excess, 2))
     heights = "".join(_fixed(round((z - HEIGHT_FLOOR) / HEIGHT_UNIT), 2) for z in r["heights"])
-    cave_cells, low_spawns = below(r, caves, spawns)
+    cave_cells, low_spawns = below(r, spawns)
     caves_packed, last = [], 0
     biggest = SMALL + 64 + 4095
     for index in sorted(cave_cells):
@@ -643,7 +641,7 @@ def _settings():
             CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE]
 
 
-def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), spawns=None, served=(),
+def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None, served=(),
             pass_list=None, keep=None):
     """[record] for every zone of continent `mid`, sorted by zone, and with `pass_list` (the continent's passes)
     each pass's legs added (pass_legs); with `keep` (a dict), keep[mid] is {zone: raw()} for point_legs. With
@@ -674,7 +672,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), sp
             os.makedirs(cache, exist_ok=True)
             json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
                        "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
-    out = [record(zones[z], caves, spawns, served) for z in sorted(zones) if zones[z]]
+    out = [record(zones[z], spawns, served) for z in sorted(zones) if zones[z]]
     if pass_list is not None:
         pass_legs({z: r for z, r in zones.items() if r}, pass_list)
     if keep is not None:
