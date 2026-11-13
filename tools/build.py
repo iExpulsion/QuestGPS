@@ -1726,7 +1726,8 @@ def main():
                       if r[crc["map"]] == mid and (creature_tpl.get(r[crc["id1"]]) or [0] * (cc["npcflag"] + 1))
                       [cc["npcflag"]]]
             found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo,
-                                         cave_bounds, zone_regions.spawn_cells(points), served)
+                                         cave_bounds, zone_regions.spawn_cells(points), served,
+                                         out_passes.get(mid))
             if found:
                 out_regions[mid] = found
     else:

@@ -538,13 +538,98 @@ def record(r, caves=(), spawns=(), served_points=()):
             lows, "".join(cutoff)]
 
 
+class _Walker:
+    """A zone's ways on foot as the addon finds them from its packed record (NS.Regions' Spread and Reach): the
+    connections' points and walks as read back, so legs worked out here are the ones the addon would work out."""
+
+    def __init__(self, r):
+        r = renumber(r)
+        self.x0, self.y0, self.w, self.h = r["grid"]
+        self.cells = r["cells"]
+        self.points = conn_points(r)
+        self.own = collections.defaultdict(list)
+        for i, (_, _, ra, rb) in enumerate(r["conns"]):
+            self.own[ra].append(i)
+            self.own[rb].append(i)
+        self.adj = collections.defaultdict(list)
+        k = 0
+        for region in range(1, len(r["heights"]) + 1):
+            mine = self.own.get(region, [])
+            for a, i in enumerate(mine):
+                for j in mine[a + 1:]:
+                    d = r["walks"][k]
+                    k += 1
+                    if d is not None:
+                        straight = math.dist(self.points[i], self.points[j])
+                        walk = straight + max(0, round((d - straight) / EXCESS_UNIT)) * EXCESS_UNIT
+                        self.adj[i].append((j, walk))
+                        self.adj[j].append((i, walk))
+
+    def region(self, x, y):
+        i, j = math.floor(x / CELL) - self.x0, math.floor(y / CELL) - self.y0
+        return self.cells[i * self.w + j] if 0 <= i < self.h and 0 <= j < self.w else 0
+
+    def spread(self, x, y):
+        """The region at (x, y) and the walking yards from there to every connection."""
+        ra = self.region(x, y)
+        dist, heap = {}, []
+        for i in self.own.get(ra, ()) if ra else ():
+            dist[i] = math.dist((x, y), self.points[i])
+            heap.append((dist[i], i))
+        heapq.heapify(heap)
+        while heap:
+            d, u = heapq.heappop(heap)
+            if d <= dist[u]:
+                for v, w in self.adj[u]:
+                    if d + w < dist.get(v, math.inf):
+                        dist[v] = d + w
+                        heapq.heappush(heap, (d + w, v))
+        return ra, dist
+
+    def reach(self, ra, dist, ax, ay, bx, by):
+        """The walk from spread()'s point to (bx, by): the straight line where there's no way or no ground."""
+        rb = self.region(bx, by)
+        best = math.inf
+        if ra and rb and ra == rb:
+            best = math.dist((ax, ay), (bx, by))
+        elif ra and rb:
+            best = min((dist.get(j, math.inf) + math.dist(self.points[j], (bx, by)) for j in self.own.get(rb, ())),
+                       default=math.inf)
+        return best if best < math.inf else math.dist((ax, ay), (bx, by))
+
+
+def pass_legs(zones, pass_list):
+    """Adds to each pass of `pass_list` ([zoneA, zoneB, x, y, name], NS.Data.passes' order) its walks on foot to the
+    passes bordering each of its two zones, through that zone ({zone: raw()}): two lists, each in the order those
+    passes come in the list, whole yards."""
+    by_zone = collections.defaultdict(list)
+    for i, p in enumerate(pass_list):
+        by_zone[p[0]].append(i)
+        by_zone[p[1]].append(i)
+    walkers = {}
+    for p in pass_list:
+        legs = []
+        for zone in p[:2]:
+            r = zones.get(zone)
+            if r and zone not in walkers:
+                walkers[zone] = _Walker(r)
+            walker = walkers.get(zone)
+            ra, dist = walker.spread(p[2], p[3]) if walker else (0, {})
+            legs.append([round(walker.reach(ra, dist, p[2], p[3], pass_list[v][2], pass_list[v][3]) if walker
+                               else math.dist(p[2:4], pass_list[v][2:4])) for v in by_zone[zone]])
+        p.extend(legs)
+    return pass_list
+
+
 def _settings():
     return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
             CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE]
 
 
-def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), spawns=None, served=()):
-    """[record] for every zone of continent `mid`, sorted by zone. With `cache` (a folder), each zone's record is
+def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), spawns=None, served=(),
+            pass_list=None):
+    """[record] for every zone of continent `mid`, sorted by zone, and with `pass_list` (the continent's passes)
+    each pass's legs added (pass_legs). With `cache` (a folder), each zone's record is
     kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
     above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors) change."""
@@ -572,6 +657,8 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), sp
             json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
                        "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
     out = [record(zones[z], caves, spawns, served) for z in sorted(zones) if zones[z]]
+    if pass_list is not None:
+        pass_legs({z: r for z, r in zones.items() if r}, pass_list)
     if report is not None:
         report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground), "
                       "%d worked out again (%.0f s)" % (

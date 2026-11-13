@@ -127,6 +127,12 @@ check("order around the wall", RT.Order(stops, 60, 30, 1, FELWOOD)[1].key == "b"
 local realPoints = NS.Tracker.Points
 NS.Tracker.Points = function() return { 10, 150, zones = { [1] = FELWOOD } } end
 check("tracker around", near(NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD), AROUND))
+-- ...and is kept while the player stands about where it was worked out, then worked out again
+local onePoint = { 10, 150, zones = { [1] = FELWOOD } }
+NS.Tracker.Points = function() return onePoint end
+local kept = NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD)
+check("tracker distance kept nearby", NS.Tracker.Distance(NS.Player.state, 1, 1, 60 + NS.Tracker.MOVED / 2, 30,
+    FELWOOD) == kept and NS.Tracker.Distance(NS.Player.state, 1, 1, 60 + NS.Tracker.MOVED * 2, 30, FELWOOD) ~= kept)
 NS.Tracker.Points = realPoints
 
 -- The nearest of several points is the nearest on foot: the target across the wall loses to one farther in a
@@ -246,4 +252,56 @@ if built and #built > 0 then
     print("felwood stops", #route, ("straight %.3f s, around cliffs %.3f s"):format(plain, around))
     check("felwood route plans quickly", #route > 20 and around < plain * 2 + 0.05,
         ("%d stops: %.3f s against %.3f s"):format(#route, around, plain))
+
+    -- The build's walks between passes are the ones worked out here
+    NS.Data.regions = realRegions
+    RG.Reset()
+    local passes, worst, legs = NS.Data.passes[1], 0, 0
+    for _, p in ipairs(passes) do
+        for k = 1, 2 do
+            local n = 0
+            for _, q in ipairs(passes) do
+                if q[1] == p[k] or q[2] == p[k] then
+                    n = n + 1
+                    local built = p[5 + k] and p[5 + k][n]
+                    legs = legs + (built and 1 or 0)
+                    worst = math.max(worst, built and math.abs(built - RG.Yards(1, p[3], p[4], q[3], q[4], p[k])) or 0)
+                end
+            end
+        end
+    end
+    check("pass legs from the build", legs > 100 and worst < 1, ("%d legs, %.1f yd apart at most"):format(legs, worst))
+
+    -- A quest log's distances across Kalimdor, the first time: a few zones set up, no lasting stall
+    RG.Reset()
+    NS.Passes.Reset()
+    local log = {}
+    for qid, q in pairs(NS.Data.quests) do
+        if #log < 25 and (q[NS.Q.LEVEL] or 0) >= 45 and (q[NS.Q.LEVEL] or 0) <= 55 then
+            log[#log + 1] = qid
+            st.log[qid] = NS.STATUS.INCOMPLETE
+        end
+    end
+    local clock = os.clock()
+    collectgarbage("collect")
+    local before = collectgarbage("count")
+    for _, qid in ipairs(log) do
+        NS.Tracker.Distance(st, qid, 1, fx, fy, FELWOOD)
+    end
+    local took = os.clock() - clock
+    collectgarbage("collect")
+    check("log distances quickly", took < 0.3, ("%.3f s, %.0f KB kept, %d zones set up"):format(took,
+        collectgarbage("count") - before, RG.Built(1)))
+    -- every zone of Kalimdor set up takes about 1.3 MB
+    for _, rec in ipairs(realRegions[1]) do
+        local found = false
+        for i = 0, rec[5] - 1 do
+            for j = 0, rec[4] - 1 do
+                found = found or RG.At(1, (rec[2] + i) * 30 + 15, (rec[3] + j) * 30 + 15, rec[1]) ~= nil
+            end
+        end
+    end
+    collectgarbage("collect")
+    local all = collectgarbage("count") - before
+    check("kalimdor's zones in little memory", all < 2048, ("%.0f KB"):format(all))
 end

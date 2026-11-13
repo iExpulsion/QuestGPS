@@ -48,15 +48,19 @@ function PS.Applies(map)
     return map == 0 or map == 1 or not (IsFlyableArea and IsFlyableArea())
 end
 
--- Yards on foot from pass u to pass v through the zone they share, the k-th of u's two (around its cliffs,
--- NS.Regions), worked out the first time and kept
-local function Leg(g, map, u, v, k)
-    local key = (u * (#g.list + 1) + v) * 2 + k
-    local yards = g.legs[key]
+-- Yards on foot from pass u to pass v, the n-th pass bordering the k-th of u's two zones, through that zone: the
+-- build's walk around its cliffs, else worked out the first time (NS.Regions) and kept
+local function Leg(g, map, u, v, k, n)
+    local a = g.list[u]
+    local yards = a[5 + k] and a[5 + k][n]
     if not yards then
-        local a, b = g.list[u], g.list[v]
-        yards = NS.Regions.Yards(map, a[3], a[4], b[3], b[4], a[k])
-        g.legs[key] = yards
+        local key = (u * (#g.list + 1) + v) * 2 + k
+        yards = g.legs[key]
+        if not yards then
+            local b = g.list[v]
+            yards = NS.Regions.Yards(map, a[3], a[4], b[3], b[4], a[k])
+            g.legs[key] = yards
+        end
     end
     return yards
 end
@@ -97,9 +101,9 @@ function PS.Way(map, px, py, pzone, tx, ty, tzone)
                     end
                 end
                 for k = 1, 2 do
-                    for _, v in ipairs(g.byZone[p[k]]) do
+                    for n, v in ipairs(g.byZone[p[k]]) do
                         if not done[v] then
-                            local alt = best + Leg(g, map, u, v, k)
+                            local alt = best + Leg(g, map, u, v, k, n)
                             if alt < dist[v] then
                                 dist[v], prev[v] = alt, u
                             end

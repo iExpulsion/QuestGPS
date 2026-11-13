@@ -277,11 +277,7 @@ function T.AreaOnly(state, qid, map)
     return T.Points(state, qid, map).areaOnly == true
 end
 
--- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there. With
--- the player's zone `pzone`, a point in another zone is as far as the way there through the passes between zones
--- (NS.Passes), as the arrow leads, and one in the player's zone as far as the way around its cliffs (NS.Regions).
-function T.Distance(state, qid, map, px, py, pzone)
-    local pts = T.Points(state, qid, map)
+local function Distance(map, px, py, pzone, pts)
     local walk = pzone and NS.Passes.Applies(map)
     local bi, yards = NS.Regions.Nearest(walk and map or nil, px, py, pts, pzone)
     if yards and walk then
@@ -297,6 +293,25 @@ function T.Distance(state, qid, map, px, py, pzone)
         yards = way or yards
     end
     return yards
+end
+
+-- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there. With
+-- the player's zone `pzone`, a point in another zone is as far as the way there through the passes between zones
+-- (NS.Passes), as the arrow leads, and one in the player's zone as far as the way around its cliffs (NS.Regions).
+-- Kept until the player moves T.MOVED yards or the quest's points change: the tracker refreshes often.
+T.MOVED = 10
+local distanceOf = {}
+function T.Distance(state, qid, map, px, py, pzone)
+    local pts = T.Points(state, qid, map)
+    local d = distanceOf[qid]
+    if not (d and d.pts == pts and d.map == map and d.zone == pzone
+            and (px - d.x) ^ 2 + (py - d.y) ^ 2 < T.MOVED * T.MOVED) then
+        d = d or {}
+        distanceOf[qid] = d
+        d.pts, d.map, d.zone, d.x, d.y = pts, map, pzone, px, py
+        d.yards = Distance(map, px, py, pzone, pts)
+    end
+    return d.yards
 end
 
 local function TurnInName(q)
