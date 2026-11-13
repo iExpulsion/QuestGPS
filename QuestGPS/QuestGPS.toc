@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Title: QuestGPS
+## Title: |cffff9a2eQuestGPS|r
 ## Notes: A quest helper for AzerothCore servers: which quests you can pick up, where their objectives are, and the route to do them. /qgps
 ## Author: Expulsion
 ## Version: 0.1.0
