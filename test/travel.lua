@@ -225,13 +225,14 @@ for _, p in ipairs(NS.RouteView.mapStops.rings) do
 end
 check("warp not on map", firstRing and firstRing.stops[1] == firstStop and firstRing.state == "next"
     and firstRing.num:GetText():find("^1%+?$") ~= nil, firstRing and firstRing.num:GetText())
--- Having landed, nothing changed in the stops, so only a forced plan drops the warp
+-- While the warp is still the way to the first stop, planning again keeps the route as it is
+RT.Update(false)
+check("warp kept while still best", RT.route[1] == warpStop)
+-- Once the warp is no longer the way there (taken, or the player went another way, as riding from Valormok rather
+-- than taking a flight planned from Ashenvale), it drops on the next plan with no stop done
 table.remove(TR.teleportHooks)
 RT.Update(false)
-check("no replan without force", RT.route[1] == warpStop)
-RT.Soon(0, true)
-RT.timer:GetScript("OnUpdate")(RT.timer, 1)
-check("forced replan after warp", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
+check("stale travel dropped", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
 RT.Stop()
 
 -- Focus travels as Route to Quest does: from Ironforge's flight master, focusing The People's Militia points the

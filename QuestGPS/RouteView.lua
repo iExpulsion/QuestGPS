@@ -97,6 +97,7 @@ local lastShown
 local function PlanFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
         travelStale, travelX, travelY = false, x, y
+        RT.Update()
         planned = RV.FocusPlan(state, x, y, map, playerKey)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end

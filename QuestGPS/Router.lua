@@ -858,6 +858,16 @@ function RT.NewPlan(qid)
     return { quest = qid, skipped = {}, route = {} }
 end
 
+-- The first stop of a planned route still to do, past its travel
+local function FirstStop(plan, state)
+    for _, s in ipairs(plan.route or NONE) do
+        if s.kind ~= "travel" and not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            return s
+        end
+    end
+    return nil
+end
+
 -- Plans `plan` again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
 -- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks.
 -- Returns whether it did. Plans from the player's position, or from (x, y) on `map` in zone `playerKey` when given.
@@ -883,7 +893,13 @@ function RT.Replan(plan, force, x, y, map, playerKey)
     end
     if ox and area and area[1] == omap then
         local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest)
-        local keys = KeySet(stops, state, plan.skipped) .. (travel and ("," .. travel.key) or "")
+        local base = KeySet(stops, state, plan.skipped)
+        -- a zone route's way to its first stop is checked again from where the player is now, so a flight planned
+        -- from where the route started doesn't stay once the player has gone another way
+        local first = not plan.quest and FirstStop(plan, state)
+        travel = travel or (first and RT.TravelStop(state, map, x, y, map, first.x, first.y, mapKey ~= playerKey,
+            mapKey, playerKey, plan))
+        local keys = base .. (travel and ("," .. travel.key) or "")
         if force or keys ~= plan.keys or mapKey ~= plan.mapKey then
             local todo = {}
             for _, s in ipairs(stops) do
@@ -893,13 +909,15 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             end
             local route = RT.Order(todo, ox, oy)
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
-            travel = travel or (not plan.quest and route[1]
-                and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y, mapKey ~= playerKey, mapKey,
-                    playerKey, plan))
+            if not plan.quest then
+                travel = route[1] and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y,
+                    mapKey ~= playerKey, mapKey, playerKey, plan)
+            end
             if travel then
                 table.insert(route, 1, travel)
             end
-            plan.route, plan.keys, plan.mapKey, plan.area = route, keys, mapKey, area
+            plan.route, plan.mapKey, plan.area = route, mapKey, area
+            plan.keys = base .. (travel and ("," .. travel.key) or "")
             changed = true
         end
     end
