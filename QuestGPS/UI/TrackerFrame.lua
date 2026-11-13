@@ -124,6 +124,43 @@ function TF.AddCard(fn)
     TF.cardHooks[#TF.cardHooks + 1] = fn
 end
 
+-- The name of a creature or object that spawns inside the instance named `here`, or nil
+local function SpawnsIn(gkind, id, here)
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
+    for m in pairs(spawns) do
+        local inst = NS.Data.instances and NS.Data.instances[m]
+        if inst and inst[4] and inst[4]:find(here, 1, true) == 1 then
+            return rec[1]
+        end
+    end
+    return nil
+end
+
+-- What to do inside the instance named `here` to start a quest that starts in it: "Inside: Loot Strange Water
+-- Globe  ·  Baron Aquanis", or nil. Worked out from the data, not the focus's plan: QuestGPS has no position inside
+-- (InstanceGPS's arrow leads there), so after a /reload in here no plan is made.
+local function StartsInside(q, here)
+    for _, npc in ipairs(q[NS.Q.START_NPCS] or {}) do
+        local name = SpawnsIn("n", npc, here)
+        if name then return "Inside: Pick Up " .. q[NS.Q.NAME] .. "  ·  " .. name end
+    end
+    for _, obj in ipairs(q[NS.Q.START_OBJECTS] or {}) do
+        local name = SpawnsIn("o", obj, here)
+        if name then return "Inside: Pick Up " .. q[NS.Q.NAME] .. "  ·  " .. name end
+    end
+    for _, item in ipairs(q[NS.Q.START_ITEMS] or {}) do
+        local rec = NS.Data.items[item]
+        for gkind, drops in pairs(rec and { n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] } or {}) do
+            for i = 1, #drops, 2 do
+                local name = drops[i + 1] >= NS.Markers.ITEM_DROP_MIN and SpawnsIn(gkind, drops[i], here)
+                if name then return "Inside: Loot " .. rec[NS.ITEM.NAME] .. "  ·  " .. name end
+            end
+        end
+    end
+    return nil
+end
+
 -- A focused quest not in the log yet (focused from Zone Quests) has no entry of its own, so it gets a card: where
 -- the arrow leads first, and how the quest starts. It goes once the quest is taken.
 local focusCard = {}
@@ -135,19 +172,12 @@ local function FocusCard()
     if q then
         local plan = NS.RouteView.FocusedPlan()
         local stop = plan and NS.Router.NextOf(plan)
-        -- in the dungeon the plan leads into, its stop in there says what to do (the plan isn't made again inside:
-        -- QuestGPS has no position there, and InstanceGPS's arrow leads)
         local here = IsInInstance() and GetRealZoneText()
-        for _, s in ipairs(here and plan and plan.route or {}) do
-            if s.inside == here then
-                stop = s
-            end
-        end
         local item = q[NS.Q.START_ITEMS] and NS.Data.items[q[NS.Q.START_ITEMS][1]]
         local npc = q[NS.Q.START_NPCS] and NS.Data.npcs[q[NS.Q.START_NPCS][1]]
         focusCard.title = q[NS.Q.NAME]
         focusCard.right = "Focused"
-        focusCard.where = (stop and stop.inside == here and stop.note and (stop.note .. "  ·  " .. (stop.place or "")))
+        focusCard.where = (here and StartsInside(q, here))
             or (stop and (stop.place and (stop.label .. "  ·  " .. stop.place) or stop.label))
             or "No Way There Found Yet"
         focusCard.later = (item and ("Starts from " .. item[NS.ITEM.NAME]))
