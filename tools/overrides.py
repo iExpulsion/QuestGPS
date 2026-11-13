@@ -87,6 +87,12 @@ NPC_NOTES = {
     # On Nethery Wings: npc_taxi (World/npc_taxi.cpp:86) offers the Protectorate Nether Drake's flight, which credits
     # the Void Conduit, to a player on the quest with the Phase Disruptor it hands over
     20903: ("Talk to the Nether Drake and Fly", "Protectorate Nether Drake: the flight over the Void Conduit"),
+    # Cold Hearted: npc_freed_protodrake (Northrend/zone_storm_peaks.cpp:441) flies home once ridden into the Valley
+    # of Ancient Winters and credits the drake and the prisoners aboard there
+    29708: ("Ride It, Free Prisoners, Fly Back to Brunnhildar Village",
+        "Captive Proto-Drake: the ride the prisoners are freed from"),
+    29639: ("Free From a Captive Proto-Drake, Fly Back to Brunnhildar Village",
+        "Brunnhildar Prisoner: freed from the drake, credited at the village"),
 }
 
 # SCRIPT_NEEDS: items the server's C++ checks for before something a quest needs happens, which no table says (the

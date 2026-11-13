@@ -429,6 +429,19 @@ check("carrier used at the moonwell", atWell[2] == 9937 and useText == "Use Winn
 check("saber out: on foot to winna", atWinna[2] == 9996 and O.Escorting(catcher)
     and not O.Escorting(Char({}, {})))
 
+-- Cold Hearted's credits come from the server's code: the prisoners freed from a Captive Proto-Drake, credited once
+-- it's flown home, so the prisoners and the drakes are where to go, each saying how
+local function HasSource(t, id)
+    local found = false
+    for _, s in ipairs(t and t.sources or {}) do found = found or (s[1] == "n" and s[2] == id) end
+    return found
+end
+local cold = O.Targets(12856)
+local prisonerNote = NS.Data.npcs[29639] and NS.Data.npcs[29639][NS.NPC.NOTE]
+check("cold hearted prisoners and drakes", HasSource(cold[1], 29639) and HasSource(cold[2], 29708)
+    and NS.Data.npcs[29708] ~= nil and prisonerNote == "Free From a Captive Proto-Drake, Fly Back to Brunnhildar Village",
+    prisonerNote)
+
 -- Corrupted Soul Shards drop only while a Cenarion Beacon is held (a loot condition): the beacon first, from Maybess
 -- Riverbreeze, and nothing to kill for the shards until then; with it, the shards' droppers as usual
 local shard

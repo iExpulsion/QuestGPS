@@ -11186,7 +11186,7 @@ t[29626]={"Tormar Frostgut","",78,78,{[571]="GdQEdf"},0,nil,{[571]="E5j"},nil,ni
 t[29627]={"Grand Admiral Westwind Kill Credit Bunny","",1,1,{[571]="GtlGEh"},0,nil,{[571]="E7y"}}
 t[29628]={"Angelique Butler","First Aid Supplies",75,75,{[571]="GUBFEI"},0,nil,{[571]="F9L"}}
 t[29631]={"Awilo Lon'gomba","Grand Master Cooking Trainer",75,75,{[571]="GT7E/4"},1,nil,{[571]="F9L"},1}
-t[29639]={"Brunnhildar Prisoner","",80,80,{[571]="GsMENyGsXELhGsbENVGpnENOGrrENkGsXEObGq0ENhGp5EL6GsGEMcGq6ELn"},0,nil,{[571]="E5jE5jE5jE5jE5jE5jE5jE5jE5jE5j"}}
+t[29639]={"Brunnhildar Prisoner","",80,80,{[571]="GsMENyGsXELhGsbENVGpnENOGrrENkGsXEObGq0ENhGp5EL6GsGEMcGq6ELn"},0,nil,{[571]="E5jE5jE5jE5jE5jE5jE5jE5jE5jE5j"},nil,nil,nil,"Free From a Captive Proto-Drake, Fly Back to Brunnhildar Village"}
 t[29646]={"Banshee Soulclaimer","",75,76,{[571]="GOzEeSGO1EXaGS0EWrGRgEXLGQmEVJGO9EaUGQaEV8GQ5EWIGSnEVsGU+EdPGP/EW3GPiEZbGP9EZxGQREYhGPKEX5GUyEejGSWEbaGOjEcpGOzEdaGSbEdWGTGEbxGTxEcRGQOEboGRQEbwGQiEcnGP6EdHGRPEeEGQCEdMGQIEdxGUBEeAGOqEecGOaEcpGOnEdZ"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"}}
 t[29647]={"Gymer","King of Storm Giants",77,77,{[571]="GTEEfm"},1,nil,{[571]="E5i"}}
 t[29650]={"Archaeologist Andorin","Explorers' League",80,80,{[571]="Gg9E0c"},1,nil,{[571]="E5j"},2}
@@ -11210,6 +11210,7 @@ t[29696]={"Stormforged Pursuer","",79,80,nil,0}
 t[29697]={"Drakuru Prophet","",74,75,{[571]="GKxEVfGJ0EU7GGAEaqGMeEWNGJVET/GJ9EbKGKiEaOGLHEblGGIERxGHjEUZGCGETIGMaEZgGHUEUYGFsETMGLFEZjGKKEZgGKsEaCGLgEaLGLGEbcGDQETLGHdEVT"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"},0}
 t[29698]={"Drakuru Raptor","",74,75,{[571]="GNbEXhGFCEemGFjEfJGFUEbRGFhEadGFEEXkGFXEZ4GFgEYJGI7EYqGIIEYVGMPEcDGLdEZT"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"},0}
 t[29699]={"Drakuru Raptor Rider","",74,75,{[571]="GNbEXhGFCEemGFjEfJGFUEbRGFhEadGFEEXkGFXEZ4GFgEYJGI7EYqGIIEYV"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"},0}
+t[29708]={"Captive Proto-Drake","",80,80,{[571]="GoQEOzGpcEO8GprEO8GqOENwGrLEMUGraELQGr9EM+"},0,nil,{[571]="E5jE5jE5jE5jE5jE5jE5j"},nil,nil,nil,"Ride It, Free Prisoners, Fly Back to Brunnhildar Village"}
 t[29709]={"Freed Proto-Drake","",80,80,nil,0}
 t[29717]={"Shadow Cultist","Cult of the Damned",79,80,{[571]="G6vFkfG8BFirG6yFkUG6aFkTG7YFi4G7CFkWG7bFj6G7MFiuG89FhoG9BFhiG9HFhGG9CFhC"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[29719]={"Morbid Carcass","",79,80,{[571]="G5bFkFG8aFjQG66FiOG9BFicG8DFjLG8aFhAG6uFi6G7BFjxG5aFjuG5ZFkJG73FkJG8ZFjL"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
@@ -11257,9 +11258,9 @@ t[29845]={"Vile Kill Credit Bunny","",1,1,nil,0}
 t[29846]={"Lady Nightswood Kill Credit Bunny","",1,1,nil,0}
 t[29847]={"The Leaper Kill Credit Bunny","",1,1,nil,0}
 t[29851]={"General Lightsbane","",80,80,nil,0}
-t[29855]={"Khaliisi","",80,80,{[571]="Gx6En+"},1,nil,{[571]="E5j"},1}
 end f() end
 do local function f()
+t[29855]={"Khaliisi","",80,80,{[571]="Gx6En+"},1,nil,{[571]="E5j"},1}
 t[29856]={"Gooey Ghoul Drool","",75,76,{[571]="GJQEc2GKjEdUGKsEdzGGcEd7GGrEf5GIXEfvGI1EfPGG9EeOGKREe4GGnEggGILEgGGKXEeLGJ4EfbGGQEfoGHdEe3GHuEgHGH8EgXGKTEcxGI/EdTGKBEdXGKEEd1"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5iE5i"}}
 t[29861]={"Stormforged Eradicator","",79,79,nil,0}
 t[29862]={"Stormforged Monitor","",78,79,{[571]="GkXE5m"},0,nil,{[571]="E5j"}}
@@ -11659,9 +11660,9 @@ t[31068]={"Malykriss Blood Forge Bunny","",80,80,{[571]="GdeFUp"},0,nil,{[571]="
 t[31075]={"Scourge Bomb","",80,80,{[571]="GbgFShGbeFSiGbeFSkGblFUwGbmFUyGbjFUyGaOFVSGaQFVTGaLFVMGaNFVO"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[31080]={"Warden Alturas","",80,80,{[571]="GRyFBA"},1,nil,{[571]="F9L"}}
 t[31081]={"Officer Van Rossem","",80,80,{[571]="GTNFAK"},1,nil,{[571]="F9L"}}
-t[31082]={"Scourge Commander Thalanor","",80,80,{[609]="FewDob"},1,nil,{[609]="F7q"}}
 end f() end
 do local function f()
+t[31082]={"Scourge Commander Thalanor","",80,80,{[609]="FewDob"},1,nil,{[609]="F7q"}}
 t[31084]={"Highlord Darion Mograine","",83,83,{[0]="FdnDgN"},1,nil,{[0]="E6r"}}
 t[31085]={"Sky-Reaver Klum","",80,80,{[571]="GTyE/9"},1,nil,{[571]="F9L"}}
 t[31086]={"Quest - Wintergrasp - PvP Kill - Alliance","",80,80,nil,0}
@@ -12061,9 +12062,9 @@ t[32639]={"Gnimo","Adventurous Tinker",80,80,nil,0,nil,nil,2}
 t[32641]={"Drix Blackwrench","The Fixer",80,80,nil,0,nil,nil,1}
 t[32648]={"Tirion's Gambit Event Credit","",60,60,nil,0}
 t[32767]={"Frostbrood Sentry","",80,80,{[571]="GqnFKeGpfFKHGoAFM9GrKFRJGuDFOjGptFMmGn+FN+GoTFLbGqmFL5GrGFNlGpoFPCGsQFO9GuGFNq"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
-t[32769]={"Gargoyle Ambusher","",80,80,{[571]="GuDFVdGw3FU/Gx7FR7GxWFRKGw1FVqGvyFVoGxXFVAGyHFUXGy/FUBGxzFTIGwmFTNGxAFSEGvuFRiGunFQsGwvFQ2GwiFSEGwEFTbGxNFUHGyQFTM"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 end f() end
 do local function f()
+t[32769]={"Gargoyle Ambusher","",80,80,{[571]="GuDFVdGw3FU/Gx7FR7GxWFRKGw1FVqGvyFVoGxXFVAGyHFUXGy/FUBGxzFTIGwmFTNGxAFSEGvuFRiGunFQsGwvFQ2GwiFSEGwEFTbGxNFUHGyQFTM"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32770]={"Enraged Fleshrender","",80,80,{[571]="GxpFRwGygFXfGyhFXpGvhFRbGvsFRxGyhFVJGvAFVzGu+FVvGwyFUpGwwFUlGyDFTbGz/FVhG0lFWsG0fFWkGxTFWvG0MFVXGyYFSVGuqFU5GvAFU3GwDFV8GyAFTSGypFVJGyWFWBGyMFV+GwlFU3GwfFVFGv5FVg"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32771]={"Stitched Brute","",80,80,{[571]="Gx5FRxGvdFR1GuvFUyGwTFV6Gy1FVNGyJFV+Gz2FVkGwdFVM"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32797]={"Illidan Stormrage Kill Credit","",82,82,nil,0}
@@ -12463,9 +12464,9 @@ t[37372]={"Prospector Stonehewer (3)","",80,80,{[0]="E4vEy9"},1,nil,{[0]="E5E"},
 t[37374]={"Ravak Grimtotem (3)","Bounty Hunter",80,80,{[30]="EkrEzT"},1,nil,nil,1,{[30]="E5f"}}
 t[37383]={"Seasoned Defender (3)","",80,80,nil,0,nil,nil,2}
 t[37384]={"Seasoned Guardian (3)","",80,80,nil,0,nil,nil,1}
-t[37401]={"Smith Regzar (3)","",81,81,{[30]="Ek8Ezk"},1,nil,nil,1,{[30]="E5f"}}
 end f() end
 do local function f()
+t[37401]={"Smith Regzar (3)","",81,81,{[30]="Ek8Ezk"},1,nil,nil,1,{[30]="E5f"}}
 t[37402]={"Snowblind Ambusher (3)","",80,80,{[30]="E/ME2lE8LE52"},0,nil,nil,nil,{[30]="E4jE4y"}}
 t[37403]={"Snowblind Harpy (3)","",80,80,{[30]="E8jE5sE8qEzkE/KE3tE/kE3+FA1E3p"},0,nil,nil,nil,{[30]="E4zE4PE4aE4gE41"}}
 t[37404]={"Snowblind Windcaller (3)","",80,80,{[30]="E76E6PE8uE4nE9aEzhE/TE34E9bEzi"},0,nil,nil,nil,{[30]="E4wE41E4FE4gE4D"}}

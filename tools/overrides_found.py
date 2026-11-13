@@ -275,6 +275,12 @@ CREDIT_AT = {
     34806: [
         (('n', 32823), 'Bountiful Table; eating 5 of each dish casts 61849 Spirit of Sharing (Spell.dbc effect 90 KILL_CREDIT misc 34806): src/server/scripts/Events/pilgrims_bounty.cpp'),
     ],
+    29734: [
+        (('n', 29639), 'Cold Hearted: prisoners freed onto a Freed Proto-Drake cast 55144 (kill credit 29734) when it lands home: src/server/scripts/Northrend/zone_storm_peaks.cpp:441-511'),
+    ],
+    29709: [
+        (('n', 29708), 'Cold Hearted: a Captive Proto-Drake spell click (55028) summons the Freed Proto-Drake, whose landing casts 55143: data/sql/base/db_world/npc_spellclick_spells.sql:135; zone_storm_peaks.cpp:499'),
+    ],
 }
 
 TARGET_NOTES = {
