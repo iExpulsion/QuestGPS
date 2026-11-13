@@ -659,6 +659,30 @@ check("focus card", focusCard and focusCard.title == "Baron Aquanis"
     and focusCard.later == "Starts from Strange Water Globe", focusCard and focusCard.where)
 local cardMenu = focusCard and focusCard.menu()
 check("focus card menu", cardMenu and cardMenu[1].text == "Stop Focusing" and cardMenu[2].text == "Show on Map")
+-- Inside Blackfathom Deeps, InstanceGPS is told where the item drops (Baron Aquanis's spawn), and the card says what
+-- to do in there rather than the way in
+local BFD = 48
+local startEntry
+for _, e in ipairs(NS.Objectives.InInstance(st, BFD)) do
+    if e.id == "6922:start" then startEntry = e end
+end
+check("start inside for InstanceGPS", startEntry and startEntry.kind == "pickup"
+    and startEntry.text == "Loot Strange Water Globe" and #startEntry.points >= 2
+    and #startEntry.heights == #startEntry.points / 2, startEntry and startEntry.text)
+local realInInstance, realZoneText = IsInInstance, GetRealZoneText
+function IsInInstance() return 1, "party" end
+function GetRealZoneText() return "Blackfathom Deeps" end
+check("focus card inside", NS.TrackerFrame.Cards()[1].where == "Inside: Loot Strange Water Globe  ·  Baron Aquanis",
+    NS.TrackerFrame.Cards()[1].where)
+IsInInstance, GetRealZoneText = realInInstance, realZoneText
+-- Not focused, it isn't on InstanceGPS's list
+NS.Tracker.focus = nil
+local unfocused = true
+for _, e in ipairs(NS.Objectives.InInstance(st, BFD)) do
+    unfocused = unfocused and e.qid ~= 6922
+end
+check("no start inside unfocused", unfocused)
+NS.Tracker.focus = 6922
 -- Taken, it's in the log with an entry of its own, and the card goes; unfocused, so does any card
 st.log[6922], st.readAt = S.INCOMPLETE, 2002
 check("no card once taken", NS.TrackerFrame.Cards()[1] == nil)

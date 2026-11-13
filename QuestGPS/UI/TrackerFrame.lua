@@ -135,11 +135,20 @@ local function FocusCard()
     if q then
         local plan = NS.RouteView.FocusedPlan()
         local stop = plan and NS.Router.NextOf(plan)
+        -- in the dungeon the plan leads into, its stop in there says what to do (the plan isn't made again inside:
+        -- QuestGPS has no position there, and InstanceGPS's arrow leads)
+        local here = IsInInstance() and GetRealZoneText()
+        for _, s in ipairs(here and plan and plan.route or {}) do
+            if s.inside == here then
+                stop = s
+            end
+        end
         local item = q[NS.Q.START_ITEMS] and NS.Data.items[q[NS.Q.START_ITEMS][1]]
         local npc = q[NS.Q.START_NPCS] and NS.Data.npcs[q[NS.Q.START_NPCS][1]]
         focusCard.title = q[NS.Q.NAME]
         focusCard.right = "Focused"
-        focusCard.where = stop and (stop.place and (stop.label .. "  ·  " .. stop.place) or stop.label)
+        focusCard.where = (stop and stop.inside == here and stop.note and (stop.note .. "  ·  " .. (stop.place or "")))
+            or (stop and (stop.place and (stop.label .. "  ·  " .. stop.place) or stop.label))
             or "No Way There Found Yet"
         focusCard.later = (item and ("Starts from " .. item[NS.ITEM.NAME]))
             or (npc and ("Given by " .. npc[NS.NPC.NAME])) or ""
@@ -1188,8 +1197,15 @@ local function InInstance()
     return inside and (kind == "party" or kind == "raid") or false
 end
 
-NS.On("ZONE_CHANGED_NEW_AREA", function() TF.SetSituation(inCombat, InInstance()) end)
-NS.On("PLAYER_ENTERING_WORLD", function() TF.SetSituation(inCombat, InInstance()) end)
+-- entering or leaving a dungeon also changes what a focused quest's card says
+NS.On("ZONE_CHANGED_NEW_AREA", function()
+    TF.SetSituation(inCombat, InInstance())
+    TF.RefreshCards()
+end)
+NS.On("PLAYER_ENTERING_WORLD", function()
+    TF.SetSituation(inCombat, InInstance())
+    TF.RefreshCards()
+end)
 NS.On("PLAYER_REGEN_DISABLED", function() TF.SetSituation(true, inInstance) end)
 NS.On("PLAYER_REGEN_ENABLED", function()
     TF.SetSituation(false, inInstance)

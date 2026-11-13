@@ -450,7 +450,8 @@ end
 -- heights = { z1, ... } } }, the points in world yards on that map with one height per point. `index` is the
 -- objective's place among the quest's targets (0 for the turn-in), and `id` ("qid:index") stays the same while
 -- the quest is in the log. An objective's entry goes once it's done; a finished quest gets its turn-in if that's
--- inside.
+-- inside. A focused quest not taken yet that starts in here gets kind "pickup", index "start": its giver, or what
+-- drops the item that starts it ("Loot Strange Water Globe" at Baron Aquanis).
 function O.InInstance(state, m)
     local list = {}
     local function Add(gkind, id, pts, heights)
@@ -491,6 +492,29 @@ function O.InInstance(state, m)
                     Entry(qid, i, title, line and line.text or t.name, "objective", pts, heights)
                 end
             end
+        end
+    end
+    -- the focused quest, not taken yet, when it starts in here: its giver, or what drops the item that starts it
+    local focus = NS.Tracker and NS.Tracker.focus
+    local fq = focus and state.log[focus] == nil and not state.rewarded[focus] and NS.Data.quests[focus]
+    if fq and NS.Availability.CanTake(state, focus) then
+        local pts, heights = {}, {}
+        for _, npc in ipairs(fq[Q.START_NPCS] or NONE) do Add("n", npc, pts, heights) end
+        for _, obj in ipairs(fq[Q.START_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
+        local text = "Pick Up " .. fq[Q.NAME]
+        for _, item in ipairs(#pts == 0 and fq[Q.START_ITEMS] or NONE) do
+            local rec = NS.Data.items[item]
+            if rec and NS.Router.HeldCount(item) == 0 then
+                for gkind, drops in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
+                    for i = 1, #drops, 2 do
+                        if drops[i + 1] >= NS.Markers.ITEM_DROP_MIN then Add(gkind, drops[i], pts, heights) end
+                    end
+                end
+                text = "Loot " .. rec[NS.ITEM.NAME]
+            end
+        end
+        if #pts > 0 then
+            Entry(focus, "start", fq[Q.NAME], text, "pickup", pts, heights)
         end
     end
     return list

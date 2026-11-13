@@ -91,6 +91,8 @@ function HideUIPanel() end
 function PlaySound() end
 -- flight paths: on the ground, an Alliance character, no flight map open
 function UnitOnTaxi() return nil end
+function IsInInstance() return nil, "none" end
+function GetRealZoneText() return "" end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 PLAYER_GUID = "0x0000000000000001"
 function UnitGUID(unit) return unit == "player" and PLAYER_GUID or nil end
