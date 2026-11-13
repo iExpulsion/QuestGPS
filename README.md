@@ -84,4 +84,4 @@ See [docs/BUILDING.md](docs/BUILDING.md) for the data build and the tests, and [
 
 ## License
 
-GPL-2.0. The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0) and the 3.3.5a client. `QuestGPS/UI/Style.lua` and its skins are [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT. The Cognac art in `QuestGPS/UI/Skins/Cognac` is from [AttuneNext](https://github.com/speedyrulz/AttuneNext) and isn't covered by either license.
+GPL-2.0 or later, like AzerothCore. See [LICENSE](LICENSE). The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) and the 3.3.5a client; the game data in `QuestGPS/Data` that comes from the client isn't covered by this license. `QuestGPS/UI/Style.lua` and its skins are [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT. The Cognac art in `QuestGPS/UI/Skins/Cognac` is from [AttuneNext](https://github.com/speedyrulz/AttuneNext) and isn't covered by either license.
