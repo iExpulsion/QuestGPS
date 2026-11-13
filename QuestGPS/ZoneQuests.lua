@@ -42,7 +42,75 @@ function ZQ.Index()
     return index
 end
 
--- Which group a quest goes in for this character, or nil when it isn't for them
+-- Reasons a quest opens later by playing on: an earlier quest to do first, the one before it to turn in, or the quest
+-- its item needs in the log to take
+local OPENS_LATER = { [R.PREVIOUS] = true, [R.PREV_CHAIN] = true, [R.START_DURING] = true }
+local MAX_CHAIN = 12
+
+local Reachable
+-- The earlier quest this one waits on: nil when it waits on none, the quest's ID when that one can still be done (in
+-- the log, takeable now, or opening later itself), false when it can't (locked out, its chain's start out of reach)
+function ZQ.WaitsOn(state, id, depth)
+    local q = NS.Data.quests[id]
+    depth = depth or 0
+    local waits
+    -- previous quests: any one of them done (positive) or taken (negative) is enough
+    local prev = q and q[Q.PREV]
+    if prev and #prev > 0 then
+        local met = false
+        for _, p in ipairs(prev) do
+            local pid = math.abs(p)
+            met = met or (p > 0 and state.rewarded[pid] == true) or (p < 0 and A.Status(state, pid) ~= STATUS.NONE)
+        end
+        for _, p in ipairs(met and {} or prev) do
+            local pid = math.abs(p)
+            if not waits and Reachable(state, pid, depth + 1) then
+                waits = pid
+            end
+        end
+        if waits == nil and not met then
+            waits = false
+        end
+    end
+    -- the quest before it in the chain, still in the log
+    for _, c in ipairs(waits == nil and q and q[Q.PREV_CHAIN] or {}) do
+        if not waits and state.log[c] then
+            waits = c
+        end
+    end
+    -- the quest its starting item is only got during
+    local during = waits == nil and q and q[Q.START_DURING]
+    if during then
+        local open = false
+        for _, g in ipairs(during) do
+            open = open or state.log[g] ~= nil
+        end
+        for _, g in ipairs(open and {} or during) do
+            if not waits and not state.rewarded[g] and Reachable(state, g, depth + 1) then
+                waits = g
+            end
+        end
+        if waits == nil and not open then
+            waits = false
+        end
+    end
+    return waits
+end
+
+-- Whether the character can still get to a quest: in the log, takeable, opening at a higher level, or after a quest
+-- they can get to in turn (followed down at most MAX_CHAIN quests)
+Reachable = function(state, id, depth)
+    local reachable = state.log[id] ~= nil
+    if not reachable and depth <= MAX_CHAIN and NS.Data.quests[id] and state.rewarded[id] ~= true then
+        local ok, reason = A.CanTake(state, id)
+        reachable = ok or ((reason == R.LEVEL_LOW or OPENS_LATER[reason]) and ZQ.WaitsOn(state, id, depth) ~= false)
+    end
+    return reachable
+end
+
+-- Which group a quest goes in for this character, or nil when it isn't for them. Upcoming holds what opens by
+-- playing on: a higher level, or an earlier quest the character can still get to; the rest that can't be taken
+-- are Unavailable.
 function ZQ.GroupOf(state, id)
     local q = NS.Data.quests[id]
     local status = A.Status(state, id)
@@ -55,8 +123,8 @@ function ZQ.GroupOf(state, id)
         local ok, reason = A.CanTake(state, id)
         if ok then
             group = band(q[Q.FLAGS] or 0, REPEATS) ~= 0 and "repeatable" or "available"
-        elseif reason == R.LEVEL_LOW then
-            group = "upcoming"
+        elseif reason == R.LEVEL_LOW or OPENS_LATER[reason] then
+            group = ZQ.WaitsOn(state, id) == false and "unavailable" or "upcoming"
         elseif reason == R.DONE then
             group = "completed"
         elseif not NOT_FOR_YOU[reason] then
@@ -105,14 +173,20 @@ function ZQ.Zones(map)
     return out
 end
 
--- A short note for the quest's row: why it can't be taken yet, or the level it opens at
+-- A short note for the quest's row: what it opens after ("Level 58", "After Corrupted Sabers", or both), or why it
+-- can't be taken
 function ZQ.Note(state, id, group)
     local note = ""
     local q = NS.Data.quests[id]
     if group == "upcoming" then
-        note = ("Level %d"):format(q[Q.MIN_LEVEL] or 0)
+        local waits = ZQ.WaitsOn(state, id)
+        local level = state.level < (q[Q.MIN_LEVEL] or 0) and ("Level %d"):format(q[Q.MIN_LEVEL]) or nil
+        local after = waits and NS.Data.quests[waits] and ("After " .. NS.Data.quests[waits][Q.NAME]) or nil
+        note = (level and after and (level .. ", " .. after)) or level or after or ""
     elseif group == "unavailable" then
         local _, reason = A.CanTake(state, id)
+        -- below the level and after a quest out of reach: the quest is what keeps it closed
+        reason = reason == R.LEVEL_LOW and R.PREVIOUS or reason
         note = A.REASON_TEXT[reason] or ""
         note = note:sub(1, 1):upper() .. note:sub(2)
     end

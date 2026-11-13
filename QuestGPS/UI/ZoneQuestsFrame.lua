@@ -26,7 +26,7 @@ local EMPTY = {
     completed = "None Completed Yet",
 }
 -- The status column's heading for a group, and no column where there's nothing to say
-local NOTE_LABEL = { all = "Status", upcoming = "Opens At", unavailable = "Why" }
+local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why" }
 
 ZF.defaults = { group = "available", sortKey = "level", sortDesc = false }
 

@@ -648,9 +648,13 @@ local A, R = NS.Availability, NS.Availability.REASON
 check("start window from the data", NS.Data.quests[6922][NS.Q.START_DURING][1] == 6921)
 local _, waitReason = A.CanTake(st, 6922)
 check("needs the other quest first", waitReason == R.START_DURING, waitReason)
+-- Zone Quests lists it as upcoming, after Amongst the Ruins, while that can still be taken
+local ZQ = NS.ZoneQuests
+check("upcoming after its gate", ZQ.GroupOf(st, 6922) == "upcoming"
+    and ZQ.Note(st, 6922, "upcoming") == "After Amongst the Ruins", ZQ.Note(st, 6922, "upcoming"))
 st.rewarded[6921] = true
 local _, goneReason = A.CanTake(st, 6922)
-check("gone once it's turned in", goneReason == R.START_GONE, goneReason)
+check("gone once it's turned in", goneReason == R.START_GONE and ZQ.GroupOf(st, 6922) == "unavailable", goneReason)
 st.rewarded[6921] = nil
 st.log[6921] = S.INCOMPLETE
 check("open while it's in the log", A.CanTake(st, 6922))

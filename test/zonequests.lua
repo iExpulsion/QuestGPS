@@ -23,8 +23,8 @@ check("city quest", Has(THUNDER_BLUFF, 2968))
 check("dungeon quest at its entrance", Has(TIRISFAL, 1049))
 check("not elsewhere", not Has(WESTFALL, 783))
 
--- A level 1 human: A Threat Within is available, Kobold Camp Cleanup waits for it (unavailable, with why),
--- higher quests are upcoming, and the Horde's quests aren't listed at all
+-- A level 1 human: A Threat Within is available, Kobold Camp Cleanup waits for it (upcoming, after it), higher
+-- quests are upcoming at their level, and the Horde's quests aren't listed at all
 local st = NS.Player.state
 st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
 st.rewarded, st.log, st.objectives, st.entries = {}, {}, {}, {}
@@ -36,9 +36,23 @@ local function In(groups, key, id)
 end
 local g = ZQ.ForZone(st, ELWYNN)
 check("available", In(g, "available", 783))
-check("unavailable", In(g, "unavailable", 7) and ZQ.Note(st, 7, "unavailable") == "Needs an earlier quest first",
-    ZQ.Note(st, 7, "unavailable"))
-check("upcoming", #g.upcoming > 0 and ZQ.Note(st, g.upcoming[1], "upcoming"):find("^Level %d+$") ~= nil)
+check("after an earlier quest", In(g, "upcoming", 7) and ZQ.Note(st, 7, "upcoming") == "After A Threat Within",
+    ZQ.Note(st, 7, "upcoming"))
+local leveled
+for _, id in ipairs(g.upcoming) do
+    leveled = leveled or (ZQ.Note(st, id, "upcoming"):find("^Level %d+") and id)
+end
+check("upcoming at a level", leveled ~= nil)
+-- With A Threat Within out of reach (here: as if locked out), Kobold Camp Cleanup can't open: unavailable, and why
+local realCanTake = NS.Availability.CanTake
+NS.Availability.CanTake = function(state, id)
+    if id == 783 then return false, NS.Availability.REASON.EXCLUSIVE end
+    return realCanTake(state, id)
+end
+local blocked = ZQ.ForZone(st, ELWYNN)
+check("earlier quest out of reach", In(blocked, "unavailable", 7)
+    and ZQ.Note(st, 7, "unavailable") == "Needs an earlier quest first", ZQ.Note(st, 7, "unavailable"))
+NS.Availability.CanTake = realCanTake
 local horde = false
 for _, list in pairs(g) do
     for _, id in ipairs(list) do
