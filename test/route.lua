@@ -726,3 +726,39 @@ for _, k in ipairs(globe and globe.after or {}) do
 end
 check("gated quest after its gate", ruins ~= nil and globe ~= nil and afterRuins and globe.inside == "Blackfathom Deeps",
     tostring(ruins) .. " " .. tostring(globe))
+
+-- In Timbermaw Hold's tunnel, north of Felwood's map, the zone map gives 0, 0 but Kalimdor's map has the player:
+-- the position comes from there, the zone stays Felwood, and the continent is read again only after a second; in an
+-- instance with no map there's still no position
+local FELWOOD, KALIMDOR_KEY
+for id, a in pairs(NS.Data.maps) do
+    if a[2] == 361 then FELWOOD = id + 1 end
+    if a[1] == 1 and a[2] == 0 then KALIMDOR_KEY = id + 1 end
+end
+local tunnelX, tunnelY = 6950, -2250
+local kcx, kcy = NS.Spawns.ToZone(NS.Spawns.MapArea(KALIMDOR_KEY), tunnelX, tunnelY)
+local shownMap, zooms, now = FELWOOD, 0, 100
+WorldMapFrame:Hide()
+function GetCurrentMapAreaID() return shownMap end
+function GetCurrentMapZone() return shownMap == FELWOOD and 3 or 0 end
+function GetCurrentMapContinent() return 1 end
+function GetCurrentMapDungeonLevel() return 0 end
+function SetMapZoom() shownMap, zooms = KALIMDOR_KEY, zooms + 1 end
+function SetMapToCurrentZone() shownMap = FELWOOD end
+function GetPlayerMapPosition() if shownMap == FELWOOD then return 0, 0 end return kcx, kcy end
+function GetTime() return now end
+local tx, ty, tmap, tkey = NS.Position.Player()
+check("tunnel position from the continent", tx and math.abs(tx - tunnelX) < 1 and math.abs(ty - tunnelY) < 1
+    and tmap == 1 and tkey == FELWOOD and shownMap == FELWOOD, tx and (tx .. ", " .. ty) or "none")
+now = now + 0.5
+NS.Position.Player()
+check("continent read once a second", zooms == 1, zooms)
+now = now + 1
+NS.Position.Player()
+check("read again after a second", zooms == 2, zooms)
+local realInInstance = IsInInstance
+function IsInInstance() return 1, "party" end
+now = now + 2
+check("none in an instance", NS.Position.Player() == nil)
+IsInInstance = realInInstance
+function GetTime() return 0 end

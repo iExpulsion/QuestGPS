@@ -14,6 +14,31 @@ end
 -- The last position read from the player's own zone map
 local last = {}
 
+-- Outside every zone map's rectangle the zone map gives 0, 0 (Timbermaw Hold's tunnel runs north of Felwood's map),
+-- but the continent's map still has the player. Reading it turns the world map there and back, which every addon
+-- listening to WORLD_MAP_UPDATE hears, so it's read at most once every OFF_MAP_EVERY seconds; in between the last
+-- reading stands. Returns whether there's a position for the zone with map key `zoneKey`.
+Pos.OFF_MAP_EVERY = 1
+local offMapAt = -math.huge
+local function OffTheMap(zoneKey)
+    local now = GetTime()
+    local held = now - offMapAt < Pos.OFF_MAP_EVERY and last.key == zoneKey and last.x ~= nil
+    local continent = GetCurrentMapContinent()
+    if not held and continent and continent > 0 and not IsInInstance() then
+        offMapAt = now
+        SetMapZoom(continent)
+        local cx, cy = GetPlayerMapPosition("player")
+        local area = NS.Spawns.MapArea(GetCurrentMapAreaID(), 0)
+        SetMapToCurrentZone()
+        if area and area[2] == 0 and area[4] ~= area[5] and cx and (cx ~= 0 or cy ~= 0) then
+            last.x, last.y = Pos.ToWorld(area, cx, cy)
+            last.map, last.key = area[1], zoneKey
+            held = true
+        end
+    end
+    return held
+end
+
 -- x, y, continent map ID and the zone's map key, or nil when the game gives no position (instances
 -- without a map). Only a zone map the player is on counts: while the world map shows a continent or
 -- another zone, this is where the player was last seen on their own zone's map.
@@ -31,10 +56,11 @@ function Pos.Player()
     local area = NS.Spawns.MapArea(apiKey, floor)
     local onZone = area and area[2] ~= 0 and area[4] ~= area[5] and zx and (zx ~= 0 or zy ~= 0)
         and NS.Spawns.Placeable(apiKey, floor)
+    local offMap = not onZone and not mapShown and area and area[2] ~= 0 and zx == 0 and zy == 0
     if onZone then
         last.x, last.y = Pos.ToWorld(area, zx, zy)
         last.map, last.key = area[1], NS.Spawns.ZoneKey(apiKey)
-    elseif not mapShown then
+    elseif not (offMap and OffTheMap(NS.Spawns.ZoneKey(apiKey))) and not mapShown then
         last.x, last.y, last.map, last.key = nil, nil, nil, nil
     end
     return last.x, last.y, last.map, last.key

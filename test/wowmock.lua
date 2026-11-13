@@ -93,6 +93,10 @@ function PlaySound() end
 function UnitOnTaxi() return nil end
 function IsInInstance() return nil, "none" end
 function GetRealZoneText() return "" end
+-- the world map's continent (0: none known) and zoom, and the clock; tests that need them set their own
+function GetCurrentMapContinent() return 0 end
+function SetMapZoom() end
+function GetTime() return 0 end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 PLAYER_GUID = "0x0000000000000001"
 function UnitGUID(unit) return unit == "player" and PLAYER_GUID or nil end
