@@ -1709,9 +1709,10 @@ def main():
         report.append("zone passes blocked by hand: %d zone pairs" % len(overrides.PASS_BLOCKED))
         # Regions inside zones (tools/regions.py): ground cut apart by cliffs, joined at ramps and cave mouths
         import regions as zone_regions
-        wanted = "all" if os.environ.get("QGPS_REGIONS") == "all" else None
-        for mid in (0, 1):
-            found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), wanted)
+        # QGPS_REGION_ZONES=361,490 works those zones out again; the others come from the cache
+        redo = {int(z) for z in os.environ.get("QGPS_REGION_ZONES", "").split(",") if z.strip()}
+        for mid in zone_regions.MAPS:
+            found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo)
             if found:
                 out_regions[mid] = found
     else:

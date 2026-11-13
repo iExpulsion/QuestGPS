@@ -41,7 +41,6 @@ def draw(zone, out):
 
 if __name__ == "__main__":
     paths.need("AC_MMAPS")
-    c = passes.Continent(paths.AC_MMAPS, int(sys.argv[1]))
-    c.absorb_enclaves()
+    c = passes.load(paths.AC_MMAPS, int(sys.argv[1]), (), os.path.join(regions.areas.ROOT, "cache", "regions_tool"))
     z = int(sys.argv[2])
     draw(regions.zones_of(c, {z})[z], sys.argv[3])

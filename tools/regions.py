@@ -18,7 +18,8 @@ each zone:
    not a cave under it). A cave under a mountain has no ground above it and keeps its own region, reached through
    its mouth. Cells with no node take a neighbor's region, a few cells out.
 
-    py -I -X utf8 tools/regions.py <map> <zone> [...]|all    prints each zone's regions, connections and data size
+    py -I -X utf8 tools/regions.py <map> [zone ...]    prints each zone's regions, connections and data size,
+                                                       working the named zones out again
 """
 import collections, glob, heapq, json, math, os, sys, time
 
@@ -37,19 +38,27 @@ ANCHOR_GAP = 120.0
 MIN_REGION = 12
 # Meeting points this close together are one connection; a longer border gets one every CONN_SPACING yards
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
-# Zones given regions so far, per continent (a prototype: QGPS_REGIONS=all builds every zone of a continent)
-ZONES = {1: (361, 490)}
+# Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
+# count by themselves)
+REGIONS_VERSION = 2
+# Continents given regions: everywhere one walks (Outland and Northrend too, until the character can fly there)
+MAPS = (0, 1, 530, 571)
 # Walking distances are kept in units of this many yards, two characters each; the top value is "no way"
 WALK_UNIT, NO_WAY = 4, 4095
 # Cells out from the ground an empty cell takes a neighbor's region (polygons wider than a cell leave gaps)
 FILL_CELLS = 3
 
 
-def _dijkstra(adj, src, limit=math.inf):
+def _dijkstra(adj, src, limit=math.inf, targets=None):
+    """Walking distances from node `src` over `adj`, up to `limit` yards; with `targets`, stopping once all are
+    reached."""
     dist = {src: 0.0}
     heap = [(0.0, src)]
-    while heap:
+    left = set(targets) - {src} if targets is not None else None
+    while heap and left != set():
         d, u = heapq.heappop(heap)
+        if left is not None:
+            left.discard(u)
         if d <= dist.get(u, math.inf) and d <= limit:
             for v, w in adj[u]:
                 nd = d + w
@@ -212,11 +221,25 @@ class Zone:
             for x, y in kept[:MAX_PER_PAIR]:
                 conns.append((x, y, ra, rb, node_at[(x, y)]))
         self.conns = conns
+        # only between connections of one region: the addon searches over these
+        near = collections.defaultdict(set)
+        for own in self.region_conns():
+            for i in own:
+                near[i].update(own)
         walk = []
-        for x, y, _, _, node in conns:
-            geo = _dijkstra(self.adj, node)
-            walk.append([geo.get(o[4], math.inf) for o in conns])
+        for i, (x, y, _, _, node) in enumerate(conns):
+            want = {conns[j][4]: j for j in near[i] if j != i}
+            geo = _dijkstra(self.adj, node, targets=set(want))
+            walk.append({j: geo[n] for n, j in want.items() if n in geo})
         self.walk = walk
+
+    def region_conns(self):
+        """Each region's connections (indexes into self.conns, ascending), regions in order from 1."""
+        own = [[] for _ in range(self.regions)]
+        for i, c in enumerate(self.conns):
+            own[c[2] - 1].append(i)
+            own[c[3] - 1].append(i)
+        return own
 
     def grid(self):
         """(x0, y0, width, height, cells): the region of each CELL-yard cell from (x0, y0) (cell numbers, x rows of
@@ -292,10 +315,11 @@ def record(zone):
     conns = "".join(luawrite.pack_coord(x) + luawrite.pack_coord(y) + _b64(ra, 2) + _b64(rb, 2)
                     for x, y, ra, rb, _ in zone.conns)
     walk = []
-    for i in range(len(zone.conns)):
-        for j in range(i + 1, len(zone.conns)):
-            d = zone.walk[i][j]
-            walk.append(_b64(NO_WAY if d == math.inf else min(NO_WAY - 1, round(d / WALK_UNIT)), 2))
+    for own in zone.region_conns():
+        for a, i in enumerate(own):
+            for j in own[a + 1:]:
+                d = zone.walk[i].get(j, math.inf)
+                walk.append(_b64(NO_WAY if d == math.inf else min(NO_WAY - 1, round(d / WALK_UNIT)), 2))
     total, high = collections.Counter(), collections.Counter()
     for k, r in enumerate(zone.region):
         total[r] += zone.count[k]
@@ -304,53 +328,55 @@ def record(zone):
     return [zone.zone, x0, y0, w, h, "".join(runs), conns, "".join(walk), heights]
 
 
-def regions(mmaps, mid, report=None, cache=None, doors=(), wanted=None):
-    """[record] for the zones of continent `mid` given regions (ZONES, or `wanted`; "all" for every zone). With
-    `cache` (a folder), kept there until this file, tools/passes.py, the terrain zones, the tiles or the doors
-    change."""
-    wanted = wanted if wanted is not None else ZONES.get(mid, ())
-    if wanted == "all" or wanted:
-        files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
-        stamp = [os.path.getmtime(__file__), os.path.getmtime(passes.__file__),
-                 os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, len(files),
-                 max((os.path.getmtime(f) for f in files), default=0), [list(d) for d in doors],
-                 wanted if wanted == "all" else sorted(wanted)]
-        path = cache and os.path.join(cache, "regions_%03d.json" % mid)
-        kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else None
-        if kept and kept["stamp"] == json.loads(json.dumps(stamp)):
-            out, note = kept["regions"], kept["note"]
-        else:
-            t = time.time()
-            c = passes.Continent(mmaps, mid, doors)
-            c.absorb_enclaves()
-            zones = zones_of(c, None if wanted == "all" else set(wanted))
-            out = [record(z) for z in zones.values()]
-            note = "%d regions, %d connections, %.0f s" % (
-                sum(z.regions for z in zones.values()), sum(len(z.conns) for z in zones.values()), time.time() - t)
-            if path:
-                os.makedirs(cache, exist_ok=True)
-                json.dump({"stamp": stamp, "regions": out, "note": note}, open(path, "w", encoding="utf8"))
-        if report is not None:
-            report.append("zone regions on map %d: %d zones, %d KB (%s)" % (
-                mid, len(out), sum(len(r[5]) + len(r[6]) + len(r[7]) + len(r[8]) for r in out) // 1024, note))
-    else:
-        out = []
+def _settings():
+    return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
+            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, WALK_UNIT, NO_WAY]
+
+
+def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
+    """[record] for every zone of continent `mid`, sorted by zone. With `cache` (a folder), each zone's record is
+    kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
+    QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
+    above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors) change."""
+    files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
+    ground = [passes.NAVMESH_VERSION, len(files), max((os.path.getmtime(f) for f in files), default=0),
+              os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, [list(d) for d in doors]]
+    path = cache and os.path.join(cache, "regions_%03d.json" % mid)
+    kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else {}
+    same = kept.get("ground") == json.loads(json.dumps(ground)) and kept.get("settings") == _settings()
+    zones = {int(z): rec for z, rec in kept.get("zones", {}).items()} if same else {}
+    every = set(kept.get("every", ())) if same else set()
+    todo = (every - set(zones)) | (set(redo) & every) if every else None
+    t = time.time()
+    if todo is None or todo:
+        c = passes.load(mmaps, mid, doors, cache)
+        every = {z for z in set(c.zone) if z}
+        todo = (every - set(zones)) | (set(redo) & every)
+        for z, zone in zones_of(c, todo).items():
+            zones[z] = record(zone)
+        # zones whose ground is all scraps get no record, so they aren't worked out again either
+        for z in todo:
+            zones.setdefault(z, None)
+        if path:
+            os.makedirs(cache, exist_ok=True)
+            json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
+                       "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
+    out = [zones[z] for z in sorted(zones) if zones[z]]
+    if report is not None:
+        report.append("zone regions on map %d: %d zones, %d KB, %d worked out again (%.0f s)" % (
+            mid, len(out), sum(len(r[5]) + len(r[6]) + len(r[7]) + len(r[8]) for r in out) // 1024, len(todo),
+            time.time() - t))
     return out
 
 
 if __name__ == "__main__":
     paths.need("AC_MMAPS")
     mid = int(sys.argv[1])
-    wanted = "all" if sys.argv[2:] == ["all"] else {int(z) for z in sys.argv[2:]}
-    t = time.time()
-    c = passes.Continent(paths.AC_MMAPS, mid)
-    c.absorb_enclaves()
-    print("navmesh %.1f s" % (time.time() - t))
-    t = time.time()
-    size = 0
-    for z, zone in zones_of(c, None if wanted == "all" else wanted).items():
-        rec = record(zone)
-        size += sum(len(v) for v in rec[5:])
-        print("zone %d: %d nodes, %d regions, %d connections, %d bytes" % (
-            z, len(zone.count), zone.regions, len(zone.conns), sum(len(v) for v in rec[5:])))
-    print("%.1f s, %d KB" % (time.time() - t, size // 1024))
+    # a cache of its own: the build's has the locked gates cut out of the navmesh, which this doesn't read
+    tool_cache = os.path.join(areas.ROOT, "cache", "regions_tool")
+    rep = []
+    recs = regions(paths.AC_MMAPS, mid, rep, tool_cache, redo={int(z) for z in sys.argv[2:]})
+    for rec in recs:
+        print("zone %d: %d regions, %d connections, %d bytes (%d of walks)" % (
+            rec[0], len(rec[8]) // 3, len(rec[6]) // 10, sum(len(v) for v in rec[5:]), len(rec[7])))
+    print("\n".join(rep))

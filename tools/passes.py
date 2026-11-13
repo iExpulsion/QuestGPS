@@ -17,12 +17,14 @@ Recast coordinates, (y, z, x) of WoW's.
 
     py -I -X utf8 tools/passes.py [map] [zoneA zoneB]     prints a continent's passes, or one zone pair's
 """
-import array, collections, glob, json, math, os, re, struct, sys
+import array, collections, glob, json, math, os, pickle, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import areas, dbc, paths
 
 MMAP_HEADER = 56
+# Raise when Continent reads the navmesh differently, so load()'s pickles are made again
+NAVMESH_VERSION = 1
 EXT_LINK = 0x8000
 # Detour area types: 1 ground, 8 water; magma and slime are left out
 WALKABLE = {1, 8}
@@ -260,6 +262,31 @@ def _sample(group):
     return kept
 
 
+def load(mmaps, mid, doors=(), cache=None):
+    """Continent `mid`'s navmesh with each zone's enclaves absorbed (what passes and tools/regions.py work from).
+    With `cache` (a folder), pickled there as navmesh_<map>.pkl (about 2 s to load instead of 80) until the tiles,
+    the terrain zones, the doors or NAVMESH_VERSION change."""
+    files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
+    stamp = (NAVMESH_VERSION, STEEP_DEG, MAIN_SHARE, MAIN_SIZE, DOOR_REACH, DOOR_HEIGHT, len(files),
+             max((os.path.getmtime(f) for f in files), default=0),
+             os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, tuple(tuple(d) for d in doors))
+    path = cache and os.path.join(cache, "navmesh_%03d.pkl" % mid)
+    c = None
+    if path and os.path.exists(path):
+        with open(path, "rb") as f:
+            kept_stamp, kept = pickle.load(f)
+        c = kept if kept_stamp == stamp else None
+    if c is None:
+        c = Continent(mmaps, mid, doors)
+        c.absorb_enclaves()
+        c.zone_cache = {}
+        if path:
+            os.makedirs(cache, exist_ok=True)
+            with open(path, "wb") as f:
+                pickle.dump((stamp, c), f, protocol=pickle.HIGHEST_PROTOCOL)
+    return c
+
+
 def passes(mmaps, mid, report=None, cache=None, doors=(), lifts=()):
     """[(zoneA, zoneB, x, y, area)] for continent `mid`, zoneA < zoneB; `area` is the subzone at the point. `doors`:
     locked gates as (x, y, z), cut out of the navmesh; `lifts`: elevators and gondolas as (bottom x, y, z, top x, y, z), each a pass
@@ -274,8 +301,7 @@ def passes(mmaps, mid, report=None, cache=None, doors=(), lifts=()):
     if kept and kept["stamp"] == json.loads(json.dumps(stamp)):
         out, note = [tuple(p) for p in kept["passes"]], kept["note"]
     else:
-        c = Continent(mmaps, mid, doors)
-        c.absorb_enclaves()
+        c = load(mmaps, mid, doors, cache)
         out = passes_of(c, c.main_ground())
         added = lift_passes(c, lifts)
         out += added

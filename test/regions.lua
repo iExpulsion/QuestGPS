@@ -53,6 +53,19 @@ check("one connection", first == 1 and near(yards, Dist(60, 30, 105, 90) + Dist(
 -- Two regions away it adds the walk between the connections
 check("two connections", near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), Dist(60, 30, 105, 90) + 200 + 20),
     RG.Yards(1, 60, 30, 10, 150, FELWOOD))
+-- One search from a point prices its ways to every region as Between does, and to its own region straight
+local row = RG.Spread(g, 1, 60, 30, {})
+check("spread and reach", near(RG.Reach(g, row, 1, 60, 30, 3, 10, 150), Dist(60, 30, 105, 90) + 220)
+    and near(RG.Reach(g, row, 1, 60, 30, 1, 10, 10), Dist(60, 30, 10, 10)))
+-- With one kept search, ways from alternating connections search again and still agree
+RG.ROWS = 1
+local agree = true
+for _ = 1, 3 do
+    agree = agree and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), 295)
+        and near(RG.Yards(1, 10, 150, 60, 30, FELWOOD), 295)
+end
+check("kept searches give their table on", agree)
+RG.ROWS = 32
 -- A region with no connections has no way, and Yards falls back to the straight line
 check("no way", RG.Between(g, 1, 60, 30, 4, 10, 150) == nil)
 
@@ -117,6 +130,11 @@ if built and #built > 0 then
         local walk, straight = RG.Yards(1, ax, ay, bx, by, zoneId), Dist(ax, ay, bx, by)
         check(name, walk > straight * 1.5, ("%.0f yd on foot, %.0f straight"):format(walk, straight))
     end
+    -- Only the zones looked up are set up: Felwood alone of Kalimdor's
+    RG.Reset()
+    RG.At(1, 5475, -823, FELWOOD)
+    local ready, zones = RG.Built(1)
+    check("zones set up when visited", ready == 1 and zones > 20, ready .. " of " .. zones)
     -- a ridge in central Felwood, 114 yards higher on the far side (about 1,330 yards' walk on the navmesh)
     Cliff("felwood cliff", FELWOOD, 5475, -823, 5755, -889)
     -- Un'Goro's crater floor below the western wall and a ledge above it (about 680 yards' walk)

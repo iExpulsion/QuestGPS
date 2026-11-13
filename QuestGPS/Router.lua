@@ -868,10 +868,17 @@ local function RegionLegs(list, px, py, map, zone)
         at[i] = g == grid and r or nil
         found = found or at[i] ~= nil
     end
+    -- one search from each stop, to every connection, prices all its legs
+    local spread = {}
     return found and grid and function(a, b)
         local ra, ax, ay = a == 0 and start or at[a], a == 0 and px or list[a].x, a == 0 and py or list[a].y
         local rb, s = at[b], list[b]
-        return ra and rb and RG.Between(grid, ra, ax, ay, rb, s.x, s.y) or nil
+        local yards
+        if ra and rb then
+            spread[a] = spread[a] or RG.Spread(grid, ra, ax, ay, {})
+            yards = RG.Reach(grid, spread[a], ra, ax, ay, rb, s.x, s.y)
+        end
+        return yards
     end or nil
 end
 

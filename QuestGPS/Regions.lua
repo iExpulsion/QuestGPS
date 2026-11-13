@@ -31,45 +31,74 @@ local function Coord(s, i)
 end
 
 -- Per continent, built at first use: each zone's grid { zone, x0, y0, w, h, cells, rows (where each row starts in
--- cells), n connections with their x, y and two regions, byRegion (the connections each region has), walks,
--- heights }
+-- cells), n connections with their x, y and two regions, byRegion (the connections each region has, ascending),
+-- nbr and len (each connection's neighbors, those sharing a region with it, and the walk to each), heights,
+-- rowSlot (RowOf's cache) }
 local grids = {}
+
+-- The walks the build keeps: for each region in turn, between every two of its connections
+local function Link(g, walks)
+    local pos = 1
+    for r = 1, #g.heights / 3 do
+        local own = g.byRegion[r]
+        for a = 1, own and #own or 0 do
+            for b = a + 1, #own do
+                local walk = Two(walks, pos)
+                pos = pos + 2
+                if walk ~= NO_WAY then
+                    local i, j = own[a], own[b]
+                    local k = #g.nbr[i] + 1
+                    g.nbr[i][k], g.len[i][k] = j, walk * WALK_UNIT
+                    k = #g.nbr[j] + 1
+                    g.nbr[j][k], g.len[j][k] = i, walk * WALK_UNIT
+                end
+            end
+        end
+    end
+end
 local function Grids(map)
     local list = grids[map]
     if list == nil then
         list = {}
         for _, rec in ipairs(NS.Data.regions and NS.Data.regions[map] or {}) do
-            local g = { zone = rec[ZONE], x0 = rec[X0], y0 = rec[Y0], w = rec[WIDTH], h = rec[HEIGHT],
-                cells = rec[CELLS], walks = rec[WALKS], heights = rec[HEIGHTS], rows = {}, cx = {}, cy = {},
-                ra = {}, rb = {}, byRegion = {} }
-            local pos, col, row = 1, 0, 1
-            g.rows[1] = 1
-            while pos <= #g.cells do
-                col = col + VALUE[byte(g.cells, pos + 2)] + 1
-                pos = pos + 3
-                if col >= g.w then
-                    row, col = row + 1, 0
-                    g.rows[row] = pos
-                end
-            end
-            local conns = rec[CONNS]
-            g.n = #conns / 10
-            for i = 1, g.n do
-                local at = (i - 1) * 10 + 1
-                g.cx[i], g.cy[i] = Coord(conns, at), Coord(conns, at + 3)
-                g.ra[i], g.rb[i] = Two(conns, at + 6), Two(conns, at + 8)
-                for k = 1, 2 do
-                    local r = k == 1 and g.ra[i] or g.rb[i]
-                    local own = g.byRegion[r] or {}
-                    own[#own + 1] = i
-                    g.byRegion[r] = own
-                end
-            end
-            list[#list + 1] = g
+            list[#list + 1] = { zone = rec[ZONE], x0 = rec[X0], y0 = rec[Y0], w = rec[WIDTH], h = rec[HEIGHT],
+                rec = rec }
         end
         grids[map] = list
     end
     return list
+end
+
+-- The rest of a grid, made the first time a point is looked up in it, so only zones the player goes to take memory
+local function Ready(g)
+    local rec = g.rec
+    g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb = rec[CELLS], rec[HEIGHTS], {}, {}, {}, {}, {}
+    g.byRegion, g.nbr, g.len, g.rowSlot = {}, {}, {}, {}
+    local pos, col, row = 1, 0, 1
+    g.rows[1] = 1
+    while pos <= #g.cells do
+        col = col + VALUE[byte(g.cells, pos + 2)] + 1
+        pos = pos + 3
+        if col >= g.w then
+            row, col = row + 1, 0
+            g.rows[row] = pos
+        end
+    end
+    local conns = rec[CONNS]
+    g.n = #conns / 10
+    for i = 1, g.n do
+        local at = (i - 1) * 10 + 1
+        g.cx[i], g.cy[i] = Coord(conns, at), Coord(conns, at + 3)
+        g.ra[i], g.rb[i] = Two(conns, at + 6), Two(conns, at + 8)
+        g.nbr[i], g.len[i] = {}, {}
+        for k = 1, 2 do
+            local r = k == 1 and g.ra[i] or g.rb[i]
+            local own = g.byRegion[r] or {}
+            own[#own + 1] = i
+            g.byRegion[r] = own
+        end
+    end
+    Link(g, rec[WALKS])
 end
 
 -- The region of cell (i, j) of grid g, 0 for none: its row's runs, read in place
@@ -96,6 +125,9 @@ function RG.At(map, x, y, zone)
         if zone == nil or g.zone == zone then
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
             if i >= 0 and i < g.h and j >= 0 and j < g.w then
+                if not g.rows then
+                    Ready(g)
+                end
                 local r = CellOf(g, i, j)
                 if r > 0 then
                     return g, r
@@ -111,32 +143,115 @@ local function Dist(ax, ay, bx, by)
     return sqrt(dx * dx + dy * dy)
 end
 
+-- A shortest-path search over a grid's connections: `row` holds each connection's starting yards (huge for none)
+-- and ends with its walking yards. The heap's arrays are kept and reused, so a search makes no garbage.
+local heapD, heapV, heapN = {}, {}, 0
+
+local function Push(d, v)
+    heapN = heapN + 1
+    local i = heapN
+    local p = floor(i / 2)
+    while i > 1 and heapD[p] > d do
+        heapD[i], heapV[i] = heapD[p], heapV[p]
+        i, p = p, floor(p / 2)
+    end
+    heapD[i], heapV[i] = d, v
+end
+
+local function Pop()
+    local d, v = heapD[1], heapV[1]
+    local lastD, lastV = heapD[heapN], heapV[heapN]
+    heapN = heapN - 1
+    local i, c = 1, 2
+    if c < heapN and heapD[c + 1] < heapD[c] then
+        c = c + 1
+    end
+    while c <= heapN and heapD[c] < lastD do
+        heapD[i], heapV[i] = heapD[c], heapV[c]
+        i, c = c, c * 2
+        if c < heapN and heapD[c + 1] < heapD[c] then
+            c = c + 1
+        end
+    end
+    if heapN > 0 then
+        heapD[i], heapV[i] = lastD, lastV
+    end
+    return d, v
+end
+
+local function Search(g, row)
+    heapN = 0
+    for i = 1, g.n do
+        if row[i] < huge then
+            Push(row[i], i)
+        end
+    end
+    local nbr, len = g.nbr, g.len
+    while heapN > 0 do
+        local d, u = Pop()
+        if d <= row[u] then
+            local to, yards = nbr[u], len[u]
+            for e = 1, #to do
+                local v, alt = to[e], d + yards[e]
+                if alt < row[v] then
+                    row[v] = alt
+                    Push(alt, v)
+                end
+            end
+        end
+    end
+end
+
+-- The walking yards from connection `src` of grid g to all the others, searched once and kept: the last RG.ROWS
+-- searched, the least recently used giving its table to the next
+RG.ROWS = 32
+local slotRow, slotGrid, slotSrc, slotUsed, slots, clock = {}, {}, {}, {}, 0, 0
+local function RowOf(g, src)
+    clock = clock + 1
+    local s = g.rowSlot[src]
+    if not s then
+        if slots < RG.ROWS then
+            slots = slots + 1
+            s = slots
+            slotRow[s] = {}
+        else
+            s = 1
+            for k = 2, slots do
+                if slotUsed[k] < slotUsed[s] then
+                    s = k
+                end
+            end
+            slotGrid[s].rowSlot[slotSrc[s]] = nil
+        end
+        local row = slotRow[s]
+        for i = 1, g.n do
+            row[i] = huge
+        end
+        row[src] = 0
+        Search(g, row)
+        slotGrid[s], slotSrc[s] = g, src
+        g.rowSlot[src] = s
+    end
+    slotUsed[s] = clock
+    return slotRow[s]
+end
+
 -- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb: its yards and the first connection on it
--- (nil in one region). Nil yards when no connection joins them. The walk between two connections is read in place
--- (few nested calls: the route planner calls this thousands of times, deep in other code).
+-- (nil in one region). Nil yards when no connection joins them.
 function RG.Between(g, ra, ax, ay, rb, bx, by)
     local yards, first
     if ra == rb then
         yards = Dist(ax, ay, bx, by)
     else
-        local from, to, walks, n, cx, cy = g.byRegion[ra], g.byRegion[rb], g.walks, g.n, g.cx, g.cy
+        local from, to, cx, cy = g.byRegion[ra], g.byRegion[rb], g.cx, g.cy
         local best = huge
         for a = 1, from and to and #from or 0 do
             local i = from[a]
-            local dx, dy = ax - cx[i], ay - cy[i]
-            local lead = sqrt(dx * dx + dy * dy)
+            local row = RowOf(g, i)
+            local lead = Dist(ax, ay, cx[i], cy[i])
             for b = 1, #to do
                 local j = to[b]
-                local walk = 0
-                if i ~= j then
-                    local lo, hi = i < j and i or j, i < j and j or i
-                    local pos = ((lo - 1) * n - (lo - 1) * lo / 2 + (hi - lo)) * 2 - 1
-                    local c1, c2 = byte(walks, pos, pos + 1)
-                    walk = VALUE[c1] * 64 + VALUE[c2]
-                    walk = walk == NO_WAY and huge or walk * WALK_UNIT
-                end
-                dx, dy = cx[j] - bx, cy[j] - by
-                local total = lead + walk + sqrt(dx * dx + dy * dy)
+                local total = lead + row[j] + Dist(cx[j], cy[j], bx, by)
                 if total < best then
                     best, first = total, i
                 end
@@ -145,6 +260,35 @@ function RG.Between(g, ra, ax, ay, rb, bx, by)
         yards = best < huge and best or nil
     end
     return yards, first
+end
+
+-- Fills `row` with the walking yards from (ax, ay) in region ra of grid g to each of its connections, for many ways
+-- from one point (a route's legs): RG.Reach then reads one. Returns row.
+function RG.Spread(g, ra, ax, ay, row)
+    for i = 1, g.n do
+        row[i] = huge
+    end
+    local own = g.byRegion[ra]
+    for a = 1, own and #own or 0 do
+        local i = own[a]
+        row[i] = Dist(ax, ay, g.cx[i], g.cy[i])
+    end
+    Search(g, row)
+    return row
+end
+
+-- The way from RG.Spread's point (in region ra) to (bx, by) in region rb, or nil when no connection joins them
+function RG.Reach(g, row, ra, ax, ay, rb, bx, by)
+    local best = ra == rb and Dist(ax, ay, bx, by) or huge
+    local to = ra ~= rb and g.byRegion[rb]
+    for b = 1, to and #to or 0 do
+        local j = to[b]
+        local total = row[j] + Dist(g.cx[j], g.cy[j], bx, by)
+        if total < best then
+            best = total
+        end
+    end
+    return best < huge and best or nil
 end
 
 -- Walking yards from (ax, ay) to (bx, by) on continent `map` inside zone `zone` (nil: whichever zone grid holds
@@ -190,7 +334,20 @@ end
 -- Yards between two regions' mean heights that make a way between them a way up or down
 RG.CLIMB = 15
 
+-- For tests: how many of continent `map`'s zone grids are set up, of how many
+function RG.Built(map)
+    local list, built = Grids(map), 0
+    for k = 1, #list do
+        built = built + (list[k].rows and 1 or 0)
+    end
+    return built, #list
+end
+
 -- For tests: forget the grids built so far
 function RG.Reset()
     grids = {}
+    for s = 1, slots do
+        slotGrid[s], slotSrc[s] = nil, nil
+    end
+    slots = 0
 end
