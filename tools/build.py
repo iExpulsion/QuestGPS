@@ -341,8 +341,16 @@ def main():
     ss_from = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["link"]]): r[ssc_["id"]]
                for r in ss_rows if r[ssc_["link"]]}
     scripted_for = collections.defaultdict(list)
+    # A creature whose script acts only once it's near another (event 75, its param2 the other's entry) does its
+    # part there: the summoned Common Kitten, following the player, offers its gossip only beside Winna Hazzard
+    SAI_NEAR_CREATURE = 75
+    near_of = {r[ssc_["entryorguid"]]: r[ssc_["event_param2"]] for r in ss_rows
+               if r[ssc_["source_type"]] == 0 and r[ssc_["event_type"]] == SAI_NEAR_CREATURE and r[ssc_["event_param2"]]}
+    scripted_near = {}
     for r in ss_rows:
         src, entry, rid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]
+        if r[ssc_["action_type"]] in SMART_COMPLETE and src == 0 and entry in near_of:
+            scripted_near[(r[ssc_["action_param1"]], entry)] = near_of[entry]
         if r[ssc_["action_type"]] in SMART_COMPLETE and src in (0, 1) and entry > 0:
             event, seen = r[ssc_["event_type"]], 0
             while event == SMART_LINK and (src, entry, rid) in ss_from and seen < 10:
@@ -481,6 +489,8 @@ def main():
                 need_npcs.add(sid)
             else:
                 need_objects.add(-sid)
+            if (qid, sid) in scripted_near:
+                need_npcs.add(scripted_near[(qid, sid)])
         st, en = starters.get(qid, ([], [])), enders.get(qid, ([], []))
         need_npcs.update(st[0], en[0])
         need_objects.update(st[1], en[1])
@@ -1663,7 +1673,9 @@ def main():
     report.append("quest zones: %d from their sort, %d from givers or turn-ins, %d with none" % (
         zoned["sort"], zoned["spawns"], zoned["none"]))
     for qid, rec in out_quests.items():
-        rec.append(scripted_for.get(qid) or None)
+        # each [creature or -object, killed], and the creature it's done beside when its script acts only there
+        rec.append([t + [scripted_near[(qid, t[0])]] if (qid, t[0]) in scripted_near else t
+                    for t in scripted_for[qid]] if scripted_for.get(qid) else None)
     report.append("quests a script completes, with its creature or object: %d"
                   % sum(1 for q in out_quests if scripted_for.get(q)))
 
@@ -1973,6 +1985,14 @@ def main():
         text = next((t for t in options if name in t.lower()), options[0] if len(options) == 1 else None)
         if text and cid in out_npcs and step.quest in out_quests:
             out_gossip[step.quest]["n"].setdefault(cid, text)
+    # an option offered only beside another creature (the Corrupted Saber's, beside Winna Hazzard) is chosen there,
+    # on the creature that offers it: {text, whom to talk to} under the one it's beside
+    for (qid, entry), near in sorted(scripted_near.items()):
+        own = out_gossip[qid]["n"] if qid in out_gossip else {}
+        text = own.get(entry)
+        whom = next((c for c in sorted(own) if c != entry), entry)
+        if text and near in out_npcs:
+            own.setdefault(near, [text, creature_tpl[whom][cc["name"]]])
     report.append("quests with a gossip option to choose: %d" % len(out_gossip))
     out_emotes = {}
     for qid, by_npc in emote_steps.items():

@@ -408,6 +408,13 @@ for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t
 check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
     and NS.Data.objects[bracers.sources[1][2]] ~= nil)
 
+-- Corrupted Sabers is done by talking to the saber that follows you, which offers its option only beside Winna
+-- Hazzard (its script's near-a-creature event): the step is at Winna, saying whom to talk to
+local saber = O.Targets(4506)[1]
+local saberNote = saber and NS.Router.GossipNote(4506, saber.sources)
+check("saber released beside winna", saber and saber.sources[1][1] == "n" and saber.sources[1][2] == 9996
+    and saberNote == 'Talk to Corrupted Saber, Choose "I want to release the saber to Winna."', saberNote)
+
 -- Corrupted Soul Shards drop only while a Cenarion Beacon is held (a loot condition): the beacon first, from Maybess
 -- Riverbreeze, and nothing to kill for the shards until then; with it, the shards' droppers as usual
 local shard

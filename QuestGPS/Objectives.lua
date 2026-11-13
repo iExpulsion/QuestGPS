@@ -213,11 +213,13 @@ function O.Targets(qid)
                 targets[#targets + 1] = { kind = K.EXPLORE, name = q[Q.NAME], point = trigger }
             end
         end
-        -- the creature or object whose script completes the quest: one to use or talk to, or to kill
+        -- the creature or object whose script completes the quest: one to use or talk to, or to kill; done beside
+        -- another creature when its script acts only there (the Corrupted Saber, following you, beside Winna Hazzard)
         for _, s in ipairs(q[Q.SCRIPTED] or {}) do
             local gkind, id = s[1] > 0 and "n" or "o", math.abs(s[1])
+            local at = s[3] and { "n", s[3] } or { gkind, id }
             targets[#targets + 1] = { kind = s[2] == 1 and K.KILL or K.OBJECT, slot = SCRIPTED_SLOT,
-                name = Name(gkind, id), sources = { { gkind, id } }, scripted = true }
+                name = Name(at[1], at[2]), sources = { at }, scripted = true }
         end
         -- what to do where no place is known (NS.Data.targetNotes: "Win Arathi Basin"), by the target's item, its
         -- creature or object, or its first source
