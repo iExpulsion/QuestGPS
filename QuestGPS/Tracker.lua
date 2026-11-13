@@ -280,7 +280,7 @@ end
 
 -- Yards from (px, py) to the quest's nearest next point on the same continent, or nil when it has none there. With
 -- the player's zone `pzone`, a point in another zone is as far as the way there through the passes between zones
--- (NS.Passes), as the arrow leads.
+-- (NS.Passes), as the arrow leads, and one in the player's zone as far as the way around its cliffs (NS.Regions).
 function T.Distance(state, qid, map, px, py, pzone)
     local pts = T.Points(state, qid, map)
     local best, bi
@@ -302,7 +302,7 @@ function T.Distance(state, qid, map, px, py, pzone)
         end
         local way = known ~= 0 and known ~= pzone
             and NS.Passes.Way(map, px, py, pzone, pts[bi], pts[bi + 1], known) or nil
-        yards = way or yards
+        yards = way or (known == pzone and NS.Regions.Yards(map, px, py, pts[bi], pts[bi + 1], pzone)) or yards
     end
     return yards
 end

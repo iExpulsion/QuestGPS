@@ -58,8 +58,10 @@ end
 -- The way from (px, py) in zone `pzone` to (tx, ty) in zone `tzone` on continent `map`, over the pass points: its
 -- length in yards and the first pass on it (an index into NS.Data.passes[map]), or nil when the two are in one zone
 -- or no passes join them. A shortest-path search between pass points, a pair joined when they border a zone in
--- common, walked in a straight line through it.
+-- common, walked in a straight line through it; from the player to the first pass and from the last to the target,
+-- around their zones' cliffs (NS.Regions).
 function PS.Way(map, px, py, pzone, tx, ty, tzone)
+    local Yards = NS.Regions.Yards
     local g = pzone ~= tzone and pzone and tzone and Graph(map)
     local bestYards, bestFirst
     if g and g.byZone[pzone] and g.byZone[tzone] then
@@ -68,7 +70,7 @@ function PS.Way(map, px, py, pzone, tx, ty, tzone)
             dist[i], prev[i], done[i] = math.huge, 0, false
         end
         for _, i in ipairs(g.byZone[pzone]) do
-            dist[i] = Dist(px, py, list[i][3], list[i][4])
+            dist[i] = Yards(map, px, py, list[i][3], list[i][4], pzone)
         end
         local u = 0
         while u do
@@ -83,7 +85,7 @@ function PS.Way(map, px, py, pzone, tx, ty, tzone)
                 done[u] = true
                 local p = list[u]
                 if (p[1] == tzone or p[2] == tzone) then
-                    local total = best + Dist(p[3], p[4], tx, ty)
+                    local total = best + Yards(map, tx, ty, p[3], p[4], tzone)
                     if not bestYards or total < bestYards then
                         bestYards, bestFirst = total, u
                     end

@@ -857,8 +857,27 @@ function RT.IsDone(stop, state)
     return done
 end
 
--- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule
-function RT.Order(stops, px, py)
+-- RT.Order's legs between the stops (index 0 the start): the way around cliffs where the zone has regions
+-- (NS.Regions), else nil for the straight line
+local function RegionLegs(list, px, py, map, zone)
+    local RG = NS.Regions
+    local grid, start = RG.At(map, px, py, zone)
+    local at, found = {}, start ~= nil
+    for i, s in ipairs(list) do
+        local g, r = RG.At(map, s.x, s.y, zone)
+        at[i] = g == grid and r or nil
+        found = found or at[i] ~= nil
+    end
+    return found and grid and function(a, b)
+        local ra, ax, ay = a == 0 and start or at[a], a == 0 and px or list[a].x, a == 0 and py or list[a].y
+        local rb, s = at[b], list[b]
+        return ra and rb and RG.Between(grid, ra, ax, ay, rb, s.x, s.y) or nil
+    end or nil
+end
+
+-- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule. With
+-- the continent `map` and AreaTable `zone`, legs go around the zone's cliffs (NS.Regions).
+function RT.Order(stops, px, py, map, zone)
     local index = {}
     for i, s in ipairs(stops) do index[s.key] = i end
     local list = {}
@@ -870,7 +889,8 @@ function RT.Order(stops, px, py)
         list[i] = { x = s.x, y = s.y, stay = s.stay, after = after }
     end
     local out = {}
-    for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4)) do
+    local legs = map and zone and NS.Passes.Applies(map) and RegionLegs(list, px, py, map, zone) or nil
+    for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4, legs)) do
         out[#out + 1] = stops[i]
     end
     return out
@@ -898,7 +918,8 @@ end
 -- the player stands, by clicking the arrow (stop.cast). Nil in flight. `across`: the target is in another zone,
 -- the one with map key `zoneKey`; the player is in the one with `playerKey`. Riding there goes through the passes
 -- between zones (NS.Passes): when riding is quickest, the first pass on the way is the stop ("To Winterspring",
--- "Through Timbermaw Hold"), done once the player is in the zone past it. `owner`: the plan it's for (RT.NewPlan),
+-- "Through Timbermaw Hold"), done once the player is in the zone past it; inside one zone it goes around the zone's
+-- cliffs (NS.Regions). `owner`: the plan it's for (RT.NewPlan),
 -- the route by default.
 function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner)
     owner = owner or RT
@@ -909,8 +930,12 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local pzone = here and here[2] or nil
     local flying = UnitOnTaxi("player") == 1
     local yards, pass
-    if not flying and across and map == tmap and NS.Passes.Applies(map) then
-        yards, pass = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+    if not flying and map == tmap and NS.Passes.Applies(map) then
+        if across then
+            yards, pass = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+        else
+            yards = NS.Regions.Yards(map, x, y, tx, ty, pzone)
+        end
     end
     local plan = not flying and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
@@ -989,7 +1014,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
                     todo[#todo + 1] = s
                 end
             end
-            local route = RT.Order(todo, ox, oy)
+            local route = RT.Order(todo, ox, oy, omap, area[2])
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
             if not plan.quest then
                 travel = route[1] and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y,

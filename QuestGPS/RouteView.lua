@@ -25,8 +25,24 @@ local found = {}
 -- `here`: the player is already where the stop is done (in an objective's area), so the arrow points down at them
 local function Found(x, y, radius, title, place, left, stop, done, here)
     found.x, found.y, found.radius, found.title, found.place = x, y, radius, title, place
-    found.left, found.stop, found.done, found.here = left, stop, done, here
+    found.left, found.stop, found.done, found.here, found.way = left, stop, done, here, nil
     return found
+end
+
+-- A target across a cliff from the player leads first to the way up, down or around it (NS.Regions): the arrow
+-- points there (t.x, t.y) and says so (t.way); the stop's title stays
+RV.WAY_TEXT = { Up = "Path Up", Down = "Path Down" }
+function RV.AroundCliffs(t, x, y, map, playerKey)
+    local area = t and t.x and not t.done and not t.here and not (t.stop and t.stop.cast) and playerKey
+        and NS.Passes.Applies(map) and NS.Spawns.MapArea(playerKey)
+    local lx, ly, climb
+    if area then
+        lx, ly, climb = NS.Regions.Lead(map, x, y, t.x, t.y, area[2])
+    end
+    if lx then
+        t.x, t.y, t.radius, t.way = lx, ly, NS.Regions.REACHED, RV.WAY_TEXT[climb] or "Way Around"
+    end
+    return t
 end
 
 -- The focused quest's nearest place to go on this continent, or nil
@@ -178,7 +194,7 @@ function RV.Target(state, x, y, map, playerKey)
     elseif plan then
         t = Found(nil, nil, nil, nil, nil, nil, nil, true)
     end
-    return t
+    return RV.AroundCliffs(t, x, y, map, playerKey)
 end
 
 -- A stop cast where you stand (a server's teleport) says how to cast it in place of a distance
@@ -193,6 +209,9 @@ function RV.ArrowText(t, dist)
     elseif t.place then
         hint = t.place
     end
+    if t.way then
+        hint = t.way .. (hint ~= "" and "  ·  " or "") .. hint
+    end
     local useHere = t.stop and t.stop.useHere
     return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")
         or (t.here and "In the Area") or R.FormatDistance(dist),
@@ -204,7 +223,7 @@ end
 local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
 local drawnX, drawnY, drawnFacing, drawnCount
-local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere
+local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay
 local shortcutButton, shownShortcut
 
 function RV.ShowShortcut(s)
@@ -250,9 +269,10 @@ local function Tick(_, elapsed)
             end
             local yards = dist >= 1000 and math.floor(dist / 100) * 100 or math.floor(dist)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
-                or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere then
+                or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere
+                or target.way ~= shownWay then
                 shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
-                shownLeft, shownStop, shownHere = target.left, target.stop, target.here
+                shownLeft, shownStop, shownHere, shownWay = target.left, target.stop, target.here, target.way
                 arrow:SetText(RV.ArrowText(target, dist))
             end
         end

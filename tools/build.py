@@ -1673,7 +1673,7 @@ def main():
     report.append("cave maps (WDM): %d" % len(out_caves))
     # Zone passes from the server's navmesh (tools/passes.py): where the ground leads from one zone into the next,
     # each { zoneA, zoneB, x, y, the subzone's name }
-    out_passes = {}
+    out_passes, out_regions = {}, {}
     if paths.AC_MMAPS:
         import passes as zone_passes
         # The navmesh is built without game objects. Gates the server keeps shut (spawned closed, with the locked
@@ -1707,6 +1707,13 @@ def main():
                                    paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), sorted(lifts[mid]))
                                if (mid, za, zb) not in overrides.PASS_BLOCKED]
         report.append("zone passes blocked by hand: %d zone pairs" % len(overrides.PASS_BLOCKED))
+        # Regions inside zones (tools/regions.py): ground cut apart by cliffs, joined at ramps and cave mouths
+        import regions as zone_regions
+        wanted = "all" if os.environ.get("QGPS_REGIONS") == "all" else None
+        for mid in (0, 1):
+            found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), wanted)
+            if found:
+                out_regions[mid] = found
     else:
         report.append("zone passes: none, AC_MMAPS isn't set (tools/paths.py)")
     # WorldMapContinent: where each continent map sits on the world map (offset in tiles, scale), keyed by the
@@ -1943,7 +1950,7 @@ def main():
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "battlegrounds": out_battlegrounds,
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
-                                "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
+                                "regions": out_regions, "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
                                 "spellFocus": out_spell_focus, "targetNotes": out_notes})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))

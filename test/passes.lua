@@ -71,16 +71,18 @@ check("tracker distance same zone", math.abs(NS.Tracker.Distance(NS.Player.state
     - straight) < 1 and math.abs(NS.Tracker.Distance(NS.Player.state, 1, 1, fx, fy) - straight) < 1)
 NS.Tracker.Points = realPoints
 
--- Searching again makes no garbage
+-- Searching again makes no garbage. A collection can shrink Lua's stack, and the first search after it, whose region
+-- lookups (NS.Regions) call deeper, grows it back by about 2 KB once, however many searches follow; garbage would
+-- grow with them (a table a search would be some 800 KB here)
 collectgarbage("collect")
 collectgarbage("stop")
 local before = collectgarbage("count")
-for _ = 1, 2000 do
+for _ = 1, 20000 do
     PS.Way(1, fx, fy, FELWOOD, dx, dy, WINTERSPRING)
 end
 local made = collectgarbage("count") - before
 collectgarbage("restart")
-check("search makes none", made < 1, ("%.2f KB"):format(made))
+check("search makes none", made < 4, ("%.2f KB"):format(made))
 
 NS.Data.passes = realPasses
 PS.Reset()

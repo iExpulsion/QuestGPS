@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.2.0-4-gb842142. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.2.0-5-g7a1388a. Change it there, then run tools/sync_route.py.
 -- MIT License, Copyright (c) 2026 Expulsion.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
@@ -101,13 +101,14 @@ end
 
 -------------------------------------------------------------------------------- ordering
 
--- Total cost of visiting `order` from (sx, sy): walking distance plus each stop's stay
-local function Cost(stops, order, sx, sy)
-	local total, x, y = 0, sx, sy
+-- Total cost of visiting `order` from (sx, sy): walking distance plus each stop's stay. With a distance table `d`
+-- (Distances), its legs instead of straight lines.
+local function Cost(stops, order, sx, sy, d)
+	local total, x, y, prev = 0, sx, sy, 0
 	for _, i in ipairs(order) do
 		local s = stops[i]
-		total = total + R.Distance(x, y, s.x, s.y) + (s.stay or 0)
-		x, y = s.x, s.y
+		total = total + (d and d[prev][i] or R.Distance(x, y, s.x, s.y)) + (s.stay or 0)
+		x, y, prev = s.x, s.y, i
 	end
 	return total
 end
@@ -126,9 +127,9 @@ local function Valid(stops, order)
 end
 R.Valid = Valid
 
-local function Greedy(stops, sx, sy)
+local function Greedy(stops, sx, sy, d)
 	local placed, order = {}, {}
-	local x, y = sx, sy
+	local x, y, prev = sx, sy, 0
 	for _ = 1, #stops do
 		local best, bestCost
 		for i, s in ipairs(stops) do
@@ -137,7 +138,7 @@ local function Greedy(stops, sx, sy)
 				ready = ready and (placed[before] or not stops[before])
 			end
 			if ready then
-				local c = R.Distance(x, y, s.x, s.y) + (s.stay or 0)
+				local c = (d and d[prev][i] or R.Distance(x, y, s.x, s.y)) + (s.stay or 0)
 				if not bestCost or c < bestCost then best, bestCost = i, c end
 			end
 		end
@@ -149,7 +150,7 @@ local function Greedy(stops, sx, sy)
 		end
 		placed[best] = true
 		order[#order + 1] = best
-		x, y = stops[best].x, stops[best].y
+		x, y, prev = stops[best].x, stops[best].y, best
 	end
 	return order
 end
@@ -161,14 +162,15 @@ local function Copy(t)
 end
 
 -- Distances between the stops and from the start (index 0), worked out once per ordering: the improvement passes
--- try thousands of orders and each only changes a few legs
-local function Distances(stops, sx, sy)
+-- try thousands of orders and each only changes a few legs. `dist(a, b)`, when given, is the leg from stop a (0 for
+-- the start) to stop b, else the straight line.
+local function Distances(stops, sx, sy, dist)
 	local d = {}
 	for a = 0, #stops do
 		local ax, ay = a == 0 and sx or stops[a].x, a == 0 and sy or stops[a].y
 		local row = {}
 		for b = 1, #stops do
-			row[b] = R.Distance(ax, ay, stops[b].x, stops[b].y)
+			row[b] = dist and dist(a, b) or R.Distance(ax, ay, stops[b].x, stops[b].y)
 		end
 		d[a] = row
 	end
@@ -184,7 +186,7 @@ local SAVING, SLACK = 0.01, 1e-6
 -- table `d`; only a try that looks cheaper is built, priced in full and checked against the rules, so the choices
 -- are those of pricing every try in full.
 local function Improve(stops, order, sx, sy, d)
-	local best, bestCost = order, Cost(stops, order, sx, sy)
+	local best, bestCost = order, Cost(stops, order, sx, sy, d)
 	local changed = false
 	local n = #order
 	for i = 1, n do
@@ -202,7 +204,7 @@ local function Improve(stops, order, sx, sy, d)
 				if delta < -SAVING + SLACK then
 					local cand = Copy(best)
 					table.insert(cand, j, table.remove(cand, i))
-					local c = Cost(stops, cand, sx, sy)
+					local c = Cost(stops, cand, sx, sy, d)
 					if c < bestCost - SAVING and Valid(stops, cand) then
 						best, bestCost, changed = cand, c, true
 					end
@@ -220,7 +222,7 @@ local function Improve(stops, order, sx, sy, d)
 				for k = 0, (j - i - 1) / 2 do
 					cand[i + k], cand[j - k] = cand[j - k], cand[i + k]
 				end
-				local c = Cost(stops, cand, sx, sy)
+				local c = Cost(stops, cand, sx, sy, d)
 				if c < bestCost - SAVING and Valid(stops, cand) then
 					best, bestCost, changed = cand, c, true
 				end
@@ -232,10 +234,12 @@ end
 
 -- The order to visit stops in, as a list of their indexes, starting from (sx, sy). A stop is { x, y, stay =
 -- extra cost of being there (same units as distance), after = { indexes of stops that must come first } }.
--- The route is open: it ends at its last stop. passes limits the improvement rounds (default 4).
-function R.Order(stops, sx, sy, passes)
-	local order = Greedy(stops, sx, sy)
-	local d = Distances(stops, sx, sy)
+-- The route is open: it ends at its last stop. passes limits the improvement rounds (default 4). dist(a, b), when
+-- given, prices the leg from stop a (0 for the start) to stop b in place of the straight line: the way around a
+-- cliff, say. It's asked once per pair.
+function R.Order(stops, sx, sy, passes, dist)
+	local d = Distances(stops, sx, sy, dist)
+	local order = Greedy(stops, sx, sy, d)
 	local changed = true
 	local round = 0
 	while changed and round < (passes or 4) do
