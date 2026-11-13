@@ -121,8 +121,8 @@ end
 check("search", matches and RailEntry("all").count > 0 and RailEntry("all").count < total, RailEntry("all").count)
 f.search:SetText("")
 ZF.Refresh()
--- Right-clicking an available quest (Kobold Camp Cleanup, A Threat Within done) opens its menu; Focus points the
--- arrow at its pickup, though it isn't in the log
+-- Right-clicking an available quest (Kobold Camp Cleanup, A Threat Within done) focuses it, with no menu between;
+-- the arrow points at its pickup, though it isn't in the log
 Pick("available")
 local avail
 for _, item in ipairs(t.items) do
@@ -137,14 +137,7 @@ local function RightClick(item)
         end
     end
 end
-local availRow = RightClick(avail)
-check("menu beside its row", availRow ~= nil and f.menu.owner == availRow)
-local zqMenu = {}
-for _, item in ipairs(f.menu.items) do
-    if item:IsShown() then zqMenu[item.text:GetText()] = item end
-end
-check("zone quests menu", f.menu:IsShown() and zqMenu.Focus and zqMenu["Show on Map"] ~= nil)
-zqMenu.Focus.scripts.OnClick(zqMenu.Focus)
+check("right-click row found", RightClick(avail) ~= nil and NS.Tracker.focus == avail.id)
 local saved = { GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel }
 local nzx, nzy = NS.Spawns.ToZone(NS.Spawns.MapArea(31), -8933, -136)
 function GetPlayerMapPosition() return nzx, nzy end
@@ -156,17 +149,14 @@ local fx, fy, fmap, fkey = NS.Position.Player()
 local ft = NS.RouteView.Target(st, fx, fy, fmap, fkey)
 check("focus not taken", NS.Tracker.focus == avail.id and ft and ft.title == "Pick Up " .. avail.name,
     ft and ft.title)
-NS.Tracker.SetFocus(nil)
 GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
--- A completed quest's menu has only Show on Map
+-- Right-clicking it again stops focusing it
+RightClick(avail)
+check("right-click unfocuses", NS.Tracker.focus == nil)
+-- A completed quest can't be led to, so right-clicking it focuses nothing
 Pick("completed")
 RightClick(t.items[1])
-local shown = 0
-for _, item in ipairs(f.menu.items) do
-    if item:IsShown() then shown = shown + 1 end
-end
-check("completed menu", shown == 1 and f.menu.items[1].text:GetText() == "Show on Map", shown)
-f.menu:Hide()
+check("completed not focused", NS.Tracker.focus == nil)
 -- Sorting by quest name, then back by level; the choice is kept
 Pick("available")
 t.onSort("name", false)

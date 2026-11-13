@@ -76,16 +76,14 @@ local function Leads(id)
     return state.log[id] ~= nil or (not state.rewarded[id] and NS.Availability.CanTake(state, id) == true)
 end
 
--- A quest's right-click menu: Focus (or Stop Focusing) where the arrow can lead to it; Show on Map for any
-function ZF.MenuOptions(item)
-    local T, options = NS.Tracker, {}
-    if Leads(item.id) then
-        options[1] = { text = T.focus == item.id and "Stop Focusing" or "Focus", action = function()
-            T.SetFocus(T.focus ~= item.id and item.id or nil)
-        end }
+-- Right-click focuses a quest the arrow can lead to, or stops focusing it; it does nothing for the others
+function ZF.ToggleFocus(id)
+    local T = NS.Tracker
+    if T.focus == id then
+        T.SetFocus(nil)
+    elseif Leads(id) then
+        T.SetFocus(id)
     end
-    options[#options + 1] = { text = "Show on Map", action = function() ShowZoneMap(shownZone) end }
-    return options
 end
 
 local function Tooltip(tip, item)
@@ -116,7 +114,9 @@ local function Tooltip(tip, item)
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
     end
     tip:AddLine("Click: Show on Map", unpack(C.heading))
-    if Leads(item.id) then
+    if NS.Tracker.focus == item.id then
+        tip:AddLine("Right-Click: Stop Focusing", unpack(C.heading))
+    elseif Leads(item.id) then
         tip:AddLine("Right-Click: Focus", unpack(C.heading))
     end
 end
@@ -292,9 +292,9 @@ local function Create()
         cell = Cell,
         tooltip = Tooltip,
         header = function(item) return item.header end,
-        onClick = function(item, button, row)
-            if button == "RightButton" and item.id then
-                f.menu:Open(row, ZF.MenuOptions(item), "RIGHT")
+        onClick = function(item, button)
+            if button == "RightButton" then
+                ZF.ToggleFocus(item.id)
             else
                 ShowZoneMap(shownZone)
             end
@@ -311,8 +311,6 @@ local function Create()
     local hint = S.Text(main, "small", C.muted)
     hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
     hint:SetText("Click: Show on Map   Right-Click: Focus")
-    f.menu = S.ContextMenu()
-    f:HookScript("OnHide", function() f.menu:Hide() end)
     f.status = S.Text(main, "small")
     f.status:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + S.CONTROL_H / 2)
     return f
