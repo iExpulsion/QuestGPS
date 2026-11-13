@@ -325,7 +325,12 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local phase = t.made and (sources == t.made.get and "get" or "use") or nil
                 local key = "o" .. qid .. ":" .. i .. (phase or "")
                 local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
-                local label = line and line.text or t.name
+                -- a quest not taken yet has no log line: its count as the log would show it, items already held
+                -- counted ("Corrupted Soul Shard: 2/6")
+                local label = line and line.text
+                    or (not line and t.item and (t.count or 0) > 1
+                        and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count))
+                    or t.name
                 if phase then
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
@@ -340,7 +345,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
                         or lockText
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
-                        or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
+                        or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
+                        -- and which quest it's for, when that's not in the log ("For Salve via Hunting")
+                        or (not line and ("For " .. q[Q.NAME])),
                     inside = instance,
                     wing = wing,
                     -- the profession's spell, opening its window from a button beside the arrow
@@ -1291,21 +1298,25 @@ function RT.RefreshLabels(state, plan)
     local route = plan and plan.route or (RT.active and RT.route) or NONE
     for _, stop in ipairs(route) do
         local targets = stop.kind == "objective" and stop.target and not stop.phase and not stop.inside
-            and state.log[stop.qid]
             and NS.Objectives.Targets(stop.qid)
-        local line = targets and targets[stop.target] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
-        stop.label = line and line.text or stop.label
+        local t = targets and targets[stop.target]
+        local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
+        -- a quest not taken yet counts the items held ("Corrupted Soul Shard: 3/6")
+        local held = t and not state.log[stop.qid] and t.item and (t.count or 0) > 1 and not t.craft
+            and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count)
+        stop.label = line and line.text or held or stop.label
     end
 end
 
-NS.On("QGPS_STATE_CHANGED", function()
+local function Relabel()
     RT.RefreshLabels(NS.Player.state)
     -- the focused quest's own plan shows its counts on the arrow just the same
     local shown = NS.RouteView and NS.RouteView.ShownPlan()
     if shown and shown ~= RT then
         RT.RefreshLabels(NS.Player.state, shown)
     end
-end)
+end
+NS.On("QGPS_STATE_CHANGED", Relabel)
 NS.On("QGPS_MARKERS_CHANGED", function()
     -- a module may have placed spawns
     giverArea = nil
@@ -1314,6 +1325,8 @@ end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
 NS.On("BAG_UPDATE", function()
     local state = NS.Player.state
+    -- items for a quest not taken yet count up as they're looted
+    Relabel()
     for _, stop in ipairs(RT.active and RT.route or {}) do
         if stop.kind == "objective" and state.log[stop.qid] == nil and RT.IsDone(stop, state) then
             RT.Soon()

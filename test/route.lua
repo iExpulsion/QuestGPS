@@ -529,6 +529,7 @@ check("craft at an anvil", craftStop and craftStop.label == "Craft Patterned Bro
 check("craft stop opens blacksmithing", craftStop and craftStop.craftSpell == "Blacksmithing",
     craftStop and craftStop.craftSpell)
 -- that button is a secure spell button, changed only out of combat
+do
 local realLockdown = InCombatLockdown
 local arrowFrame = NS.RouteView.arrow
 arrowFrame.GetRight = function() return 500 end
@@ -544,6 +545,7 @@ InCombatLockdown = function() return false end
 NS.RouteView.ShowCraft(nil)
 InCombatLockdown = realLockdown
 check("profession button", shownWith == "Blacksmithing" and keptInCombat and not craftButton:IsShown(), shownWith)
+end
 ITEM_COUNTS[2841], ITEM_COUNTS[3478] = nil, nil
 NS.charDB.recipes = recipesBefore
 
@@ -842,6 +844,20 @@ local function MoonwellStop()
     end
     return found
 end
+-- An objective of a quest not taken yet says how many and what for, and counts what's held as it's looted: Wolves
+-- Across the Border's wolf pelts, planned two steps down Elwynn's chain
+do
+local pelts = byKey["o33:1"]
+local t = NS.Objectives.Targets(33)[1]
+check("planned objective says what for", pelts and pelts.label == ("%s: 0/%d"):format(t.name, t.count)
+    and pelts.note == "For Wolves Across the Border", pelts and (pelts.label .. " / " .. tostring(pelts.note)))
+ITEM_COUNTS[t.item] = 2
+RT.RefreshLabels(st, { route = { pelts } })
+ITEM_COUNTS[t.item] = nil
+check("planned objective counts up", pelts and pelts.label == ("%s: 2/%d"):format(t.name, t.count),
+    pelts and pelts.label)
+end
+
 local savedRecipes = NS.charDB.recipes
 NS.charDB.recipes = { [197] = {} }
 check("no moonwell stop without the pattern", not MoonwellStop())
