@@ -258,14 +258,17 @@ for _, p in ipairs(NS.RouteView.mapStops.rings) do
 end
 check("warp not on map", firstRing and firstRing.stops[1] == firstStop and firstRing.state == "next"
     and firstRing.num:GetText():find("^1%+?$") ~= nil, firstRing and firstRing.num:GetText())
--- While the warp is still the way to the first stop, planning again keeps the route as it is
-RT.Update(false)
-check("warp kept while still best", RT.route[1] == warpStop)
+-- As the player moves, only the way to the first stop is checked: while the warp is still it, the route stays as
+-- it is and no plan is made (a whole plan takes a noticeable moment, and this runs every 100 yards)
+local builds, realBuild = 0, RT.Build
+RT.Build = function(...) builds = builds + 1 return realBuild(...) end
+check("warp kept while still best", RT.CheckWay() == false and RT.route[1] == warpStop and builds == 0, builds)
 -- Once the warp is no longer the way there (taken, or the player went another way, as riding from Valormok rather
--- than taking a flight planned from Ashenvale), it drops on the next plan with no stop done
+-- than taking a flight planned from Ashenvale), the route is planned again and it drops, with no stop done
 table.remove(TR.teleportHooks)
-RT.Update(false)
-check("stale travel dropped", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
+check("stale travel dropped", RT.CheckWay() == true and builds == 1 and RT.route[1] and RT.route[1].kind ~= "travel",
+    RT.route[1] and RT.route[1].kind)
+RT.Build = realBuild
 RT.Stop()
 
 -- The arrow follows the focus's plan: from Ironforge's flight master, focusing The People's Militia points it at the

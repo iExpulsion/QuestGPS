@@ -650,6 +650,29 @@ local PICK_FIELD = { Event = "pickEvent", PvP = "pickPvP", Dungeon = "pickDungeo
 -- Whether a follow-up can be taken once the route's quests are done (`sim`). A quest whose starting item is only got
 -- while another is in the log (Q.START_DURING) counts that one as in the log when the route plans it: the route does
 -- it while it's there, though `sim` has it turned in already.
+-- The quests naming a quest as a previous one (either sign) or as the one their starting item needs in the log,
+-- indexed once: a route's follow-ups are looked for among them
+local followersOf
+local function FollowersOf(qid)
+    if not followersOf then
+        followersOf = {}
+        local function Add(of, id)
+            local list = followersOf[of] or {}
+            list[#list + 1] = id
+            followersOf[of] = list
+        end
+        for id, q in pairs(NS.Data.quests) do
+            for _, p in ipairs(q[Q.PREV] or NONE) do
+                Add(math.abs(p), id)
+            end
+            for _, g in ipairs(q[Q.START_DURING] or NONE) do
+                Add(g, id)
+            end
+        end
+    end
+    return followersOf[qid] or NONE
+end
+
 local function SimCanTake(sim, qid, q, planned)
     local saved = {}
     for _, g in ipairs(q[Q.START_DURING] or NONE) do
@@ -737,7 +760,15 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             end
             sim.rewarded, sim.log = rewarded, log
             local added = false
-            for qid, q in pairs(NS.Data.quests) do
+            -- only a quest following a planned one can open up: its previous quest, or the one its item needs
+            local candidates = {}
+            for p in pairs(planned) do
+                for _, id in ipairs(FollowersOf(p)) do
+                    candidates[id] = true
+                end
+            end
+            for qid in pairs(candidates) do
+                local q = NS.Data.quests[qid]
                 if not planned[qid] and (q[Q.PREV] or q[Q.START_DURING]) and NS.Availability.IsOffered(q)
                     and not Repeatable(q)
                     and Wanted(qid, opts, NS.Markers.IsLow(q, state.level, GetQuestGreenRange()))
@@ -969,10 +1000,27 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             end
             plan.route, plan.mapKey, plan.area = route, mapKey, area
             plan.keys = base .. (travel and ("," .. travel.key) or "")
+            plan.leadKey = travel and travel.key or nil
             changed = true
         end
     end
     return changed
+end
+
+-- As the player moves, whether the way to the zone route's first stop (a flight, a warp, a pass) is still the one
+-- planned: a flight planned from where the route started drops once the player has gone another way. Only that way
+-- is worked out, not the stops (a whole plan takes a noticeable moment); the route is planned again when it changed.
+function RT.CheckWay()
+    local state = NS.Player.state
+    local x, y, map, playerKey = NS.Position.Player()
+    local first = RT.active and x and FirstStop(RT, state)
+    local travel = first and RT.TravelStop(state, map, x, y, map, first.x, first.y, RT.mapKey ~= playerKey,
+        RT.mapKey, playerKey, RT)
+    local changed = first and (travel and travel.key or nil) ~= RT.leadKey
+    if changed then
+        RT.Update(true)
+    end
+    return changed or false
 end
 
 function RT.Update(force)
