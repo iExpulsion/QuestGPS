@@ -397,16 +397,68 @@ if built and #built > 0 then
     collectgarbage("collect")
     check("log distances quickly", took < 0.3, ("%.3f s, %.0f KB kept, %d zones set up"):format(took,
         collectgarbage("count") - before, RG.Built(1)))
-    -- every zone of Kalimdor set up takes about 1.3 MB
-    for _, rec in ipairs(realRegions[1]) do
+    -- going through every zone of Kalimdor a minute apart keeps only those looked up in within RG.IDLE seconds (all
+    -- of them took about 1.3 MB), and a zone let go is set up again when looked up in
+    local realGetTime, clockNow = GetTime, 0
+    function GetTime() return clockNow end
+    local function Visit(rec)
         local found = false
         for i = 0, rec[5] - 1 do
             for j = 0, rec[4] - 1 do
                 found = found or RG.At(1, (rec[2] + i) * 30 + 15, (rec[3] + j) * 30 + 15, rec[1]) ~= nil
             end
         end
+        return found
+    end
+    for _, rec in ipairs(realRegions[1]) do
+        clockNow = clockNow + 60
+        RG.SetPlayer(nil, nil, false)
+        Visit(rec)
     end
     collectgarbage("collect")
     local all = collectgarbage("count") - before
-    check("kalimdor's zones in little memory", all < 2048, ("%.0f KB"):format(all))
+    local kept = RG.Built(1)
+    local fresh = math.floor(RG.IDLE / 60) + 1
+    check("kalimdor's zones in little memory", all < 700 and kept == fresh, ("%.0f KB, %d zones"):format(all, kept))
+    local felwoodWalk = RG.Yards(1, 5475, -823, 5755, -889, FELWOOD)
+    check("zone set up again", felwoodWalk > Dist(5475, -823, 5755, -889) * 1.5 and RG.Built(1) == fresh + 1,
+        felwoodWalk)
+    -- a quest log across many zones looks them all up on every refresh: none is let go and set up again, so walking
+    -- on makes no more garbage than keeping every zone would
+    local wide, zonesSeen = {}, {}
+    for qid, q in pairs(NS.Data.quests) do
+        local z, poi = q[NS.Q.ZONES] and q[NS.Q.ZONES][1], q[NS.Q.POI]
+        if z and not zonesSeen[z] and #wide < 25 and poi and poi[1] and poi[1][2] == 1 then
+            zonesSeen[z] = true
+            wide[#wide + 1] = qid
+            st.log[qid] = NS.STATUS.INCOMPLETE
+        end
+    end
+    local function Refreshes()
+        RG.Reset()
+        NS.Passes.Reset()
+        for _, qid in ipairs(wide) do NS.Tracker.Distance(st, qid, 1, 5000, -800, FELWOOD) end
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local start = collectgarbage("count")
+        for step = 1, 5 do
+            clockNow = clockNow + 1
+            RG.SetPlayer(nil, nil, false)
+            for _, qid in ipairs(wide) do NS.Tracker.Distance(st, qid, 1, 5000 + step * 20, -800, FELWOOD) end
+        end
+        local made = collectgarbage("count") - start
+        collectgarbage("restart")
+        return made
+    end
+    local idle = RG.IDLE
+    Refreshes()
+    RG.IDLE = 1e9
+    local keepingAll = Refreshes()
+    RG.IDLE = idle
+    local withRelease = Refreshes()
+    check("wide log keeps its zones", withRelease < keepingAll + 20,
+        ("%.0f KB against %.0f KB, %d zones set up"):format(withRelease, keepingAll, RG.Built(1)))
+    for _, qid in ipairs(wide) do st.log[qid] = nil end
+    GetTime = realGetTime
+    RG.SetPlayer(nil, nil, false)
 end

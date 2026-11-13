@@ -57,6 +57,11 @@ end
 -- rowSlot (RowOf's cache) }. Flat arrays and a string rather than a table per connection: a zone takes a fifth of
 -- the memory.
 local grids = {}
+-- The zones set up and when each was last looked up in (the game time of the player's last position, RG.SetPlayer):
+-- as another is set up, those not looked up in for RG.IDLE seconds are let go (Settle, below), set up again from
+-- their data if needed. Not a count: a quest log's distances look up a dozen zones on every refresh.
+RG.IDLE = 300
+local readyGrids, now, Settle = {}, 0, nil
 local NO_WAY = 65535
 
 -- The walks the build keeps, for each region in turn between every two of its connections (the straight line
@@ -275,7 +280,7 @@ local playerX, playerY, playerInCave
 local passedGrid, passedConn, passedFrom, passedTo
 RG.PASSED = 250
 function RG.SetPlayer(x, y, inCave)
-    playerX, playerY, playerInCave = x, y, inCave
+    playerX, playerY, playerInCave, now = x, y, inCave, GetTime()
 end
 
 -- The zone grid holding (x, y) on continent `map` and its region there, or nil. With `zone` (an AreaTable zone),
@@ -288,8 +293,10 @@ function RG.At(map, x, y, zone)
         if zone == nil or g.zone == zone then
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
             if i >= 0 and i < g.h and j >= 0 and j < g.w then
+                g.used = now
                 if not g.rows then
                     Ready(g)
+                    Settle(g)
                 end
                 local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
                 local isPlayer = x == playerX and y == playerY
@@ -413,7 +420,10 @@ local function RowOf(g, src)
                     s = k
                 end
             end
-            slotGrid[s].rowSlot[slotSrc[s]] = nil
+            local old = slotGrid[s]
+            if old then
+                old.rowSlot[slotSrc[s]] = nil
+            end
         end
         local row = slotRow[s]
         for i = 1, g.n do
@@ -674,6 +684,36 @@ local function Crossed(g, r, x, y)
     lastGrid, lastRegion = g, r
 end
 
+-- Lets grid g go: its unpacked tables and the searches kept for it, back to what Grids made
+local function Release(g)
+    g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb, g.n = nil, nil, nil, nil, nil, nil, nil, nil
+    g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair, g.rowSlot = nil, nil, nil, nil, nil, nil, nil
+    g.walk, g.caves, g.caveCell, g.lowSpawn, g.ground, g.cutoff = nil, nil, nil, nil, nil, nil
+    for s = 1, slots do
+        if slotGrid[s] == g then
+            slotGrid[s], slotSrc[s], slotUsed[s] = nil, nil, 0
+        end
+    end
+    for s = 1, froms do
+        if fromGrid[s] == g then
+            fromGrid[s], fromUsed[s] = nil, 0
+        end
+    end
+    passedGrid = passedGrid ~= g and passedGrid or nil
+    lastGrid = lastGrid ~= g and lastGrid or nil
+end
+
+-- A grid just set up joins those kept, and those not looked up in for RG.IDLE seconds are let go
+Settle = function(g)
+    for k = #readyGrids, 1, -1 do
+        local old = readyGrids[k]
+        if now - old.used > RG.IDLE then
+            Release(table.remove(readyGrids, k))
+        end
+    end
+    readyGrids[#readyGrids + 1] = g
+end
+
 function RG.Lead(map, px, py, tx, ty, zone)
     local g, ra = RG.At(map, px, py, zone)
     if g and px == playerX and py == playerY then
@@ -720,6 +760,7 @@ end
 -- For tests: forget the grids built so far
 function RG.Reset()
     grids = {}
+    readyGrids = {}
     for s = 1, slots do
         slotGrid[s], slotSrc[s] = nil, nil
     end
