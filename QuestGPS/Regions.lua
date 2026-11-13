@@ -12,6 +12,9 @@ local floor, sqrt, byte, huge = math.floor, math.sqrt, string.byte, math.huge
 -- The packing's constants, as tools/regions.py writes them
 local CELL, CONN_UNIT, EXCESS_UNIT, HEIGHT_UNIT, HEIGHT_FLOOR = 30, 4, 8, 2, -2000
 local ZONE, X0, Y0, WIDTH, HEIGHT, CELLS, CONNS, WALKS, HEIGHTS = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local CAVE_CELLS, LOW_SPAWNS, CUT_OFF = 10, 11, 12
+-- A spawn's key in a grid's lowSpawn: its yards from the grid's corner, x times this plus y
+local LOW_KEY = 262144
 local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
 
 local VALUE = {}
@@ -138,6 +141,36 @@ local function Ready(g)
     end
     g.n = i
     Link(g, rec[WALKS])
+    -- under the ground: cave floors' regions by cell (counted on from the last), and spawns standing on a lower
+    -- layer than their cell's top, by their yards from the grid's corner
+    g.caveCell, g.lowSpawn = {}, {}
+    local caves, index = rec[CAVE_CELLS] or "", 0
+    pos = 1
+    while pos <= #caves do
+        local step, region
+        step, pos = Num(caves, pos)
+        region, pos = Num(caves, pos)
+        index = index + step
+        -- region 0 only steps over a long gap
+        g.caveCell[index] = region > 0 and region or nil
+    end
+    local lows = rec[LOW_SPAWNS] or ""
+    pos = 1
+    while pos <= #lows do
+        local rx = VALUE[byte(lows, pos)] * 4096 + Two(lows, pos + 1)
+        local ry = VALUE[byte(lows, pos + 3)] * 4096 + Two(lows, pos + 4)
+        g.lowSpawn[rx * LOW_KEY + ry], pos = Num(lows, pos + 6)
+    end
+    -- regions no one walks to (a mesa top), each counted on from the last
+    g.cutoff = {}
+    local cut, region = rec[CUT_OFF] or "", 0
+    pos = 1
+    while pos <= #cut do
+        local step
+        step, pos = Num(cut, pos)
+        region = region + step
+        g.cutoff[region] = true
+    end
 end
 
 -- The region of cell (i, j) of grid g, 0 for none: its row's runs, read in place
@@ -174,8 +207,16 @@ local function CellOf(g, i, j)
     return 0
 end
 
+-- Where the player is, and whether they're in a cave (on one of WDM's cave maps): their own position reads the cave
+-- floor's region where the cell has one. NS.Position sets it.
+local playerX, playerY, playerInCave
+function RG.SetPlayer(x, y, inCave)
+    playerX, playerY, playerInCave = x, y, inCave
+end
+
 -- The zone grid holding (x, y) on continent `map` and its region there, or nil. With `zone` (an AreaTable zone),
--- only that zone's grid; otherwise the first with ground at the point.
+-- only that zone's grid; otherwise the first with ground at the point. A spawn the build found standing under its
+-- cell's top (in a cave, under a bridge) has the region it stands in, and so has the player in a cave.
 function RG.At(map, x, y, zone)
     local list = map and x and Grids(map)
     for k = 1, list and #list or 0 do
@@ -186,7 +227,10 @@ function RG.At(map, x, y, zone)
                 if not g.rows then
                     Ready(g)
                 end
-                local r = CellOf(g, i, j)
+                local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
+                local r = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
+                    or (playerInCave and x == playerX and y == playerY and g.caveCell[i * g.w + j])
+                    or CellOf(g, i, j)
                 if r > 0 then
                     return g, r
                 end
@@ -292,7 +336,7 @@ end
 -- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb: its yards and the first connection on it
 -- (nil in one region). Nil yards when no connection joins them.
 function RG.Between(g, ra, ax, ay, rb, bx, by)
-    local yards, first
+    local yards, first, last
     if ra == rb then
         yards = Dist(ax, ay, bx, by)
     else
@@ -306,13 +350,55 @@ function RG.Between(g, ra, ax, ay, rb, bx, by)
                 local j = to[b]
                 local total = lead + row[j] + Dist(cx[j], cy[j], bx, by)
                 if total < best then
-                    best, first = total, i
+                    best, first, last = total, i, j
                 end
             end
         end
         yards = best < huge and best or nil
     end
-    return yards, first
+    return yards, first, last
+end
+
+-- The connection before j on the shortest way searched in `row`: the neighbor whose walk plus the step to j gives
+-- j's (the search added them up the same way)
+local function Back(g, row, j)
+    local to, yards = g.nbr[j], g.len[j]
+    local before
+    for e = 1, #to do
+        if not before and math.abs(row[to[e]] + yards[e] - row[j]) < 1e-6 then
+            before = to[e]
+        end
+    end
+    return before
+end
+
+-- Writes into `out` from index n + 1 the connection points on the way from (ax, ay) to (bx, by) in zone `zone`
+-- (none in one region), as x, y pairs in order, and returns the new n: for drawing the way, not just its start
+function RG.Path(map, ax, ay, bx, by, zone, out, n)
+    local g, ra = RG.At(map, ax, ay, zone)
+    local gb, rb = nil, nil
+    if g then
+        gb, rb = RG.At(map, bx, by, g.zone)
+    end
+    local first, last
+    if g and gb == g and ra ~= rb then
+        local _, f, l = RG.Between(g, ra, ax, ay, rb, bx, by)
+        first, last = f, l
+    end
+    if first then
+        local row = RowOf(g, first)
+        local count, j = 1, last
+        while j and j ~= first and count <= g.n do
+            j, count = Back(g, row, j), count + 1
+        end
+        j = j == first and last or nil
+        for k = j and count or 0, 1, -1 do
+            out[n + 2 * k - 1], out[n + 2 * k] = g.cx[j], g.cy[j]
+            j = k > 1 and Back(g, row, j) or j
+        end
+        n = j and n + 2 * count or n
+    end
+    return n
 end
 
 -- Fills `row` with the walking yards from (ax, ay) in region ra of grid g to each of its connections, for many ways
@@ -351,6 +437,78 @@ function RG.Yards(map, ax, ay, bx, by, zone)
     local gb, rb = RG.At(map, bx, by, g and g.zone)
     local yards = g and g == gb and RG.Between(g, ra, ax, ay, rb, bx, by)
     return yards or Dist(ax, ay, bx, by)
+end
+
+-- Yards on foot from (px, py) in grid g's region ra (g nil: the straight line) to (x, y)
+local function FromPlayer(map, g, ra, px, py, x, y)
+    local gb, rb = nil, nil
+    if g then
+        gb, rb = RG.At(map, x, y, g.zone)
+    end
+    return gb == g and g and RG.Between(g, ra, px, py, rb, x, y) or Dist(px, py, x, y)
+end
+
+-- Of the points in the flat list pts (x1, y1, x2, y2, ...), the one nearest (px, py) on foot in zone `zone`: its
+-- index (of its x) and yards, or nil for no points. Walking is never shorter than the straight line, so only points
+-- nearer in a straight line than the best walk so far are measured on foot.
+function RG.Nearest(map, px, py, pts, zone)
+    local bi, best = nil, huge
+    for i = 1, #pts, 2 do
+        local d = Dist(px, py, pts[i], pts[i + 1])
+        if d < best then
+            bi, best = i, d
+        end
+    end
+    if bi then
+        local g, ra = RG.At(map, px, py, zone)
+        best = FromPlayer(map, g, ra, px, py, pts[bi], pts[bi + 1])
+        for i = 1, #pts, 2 do
+            if i ~= bi and Dist(px, py, pts[i], pts[i + 1]) < best then
+                local walk = FromPlayer(map, g, ra, px, py, pts[i], pts[i + 1])
+                if walk < best then
+                    bi, best = i, walk
+                end
+            end
+        end
+    end
+    return bi, bi and best or nil
+end
+
+-- Whether (x, y) in zone `zone` is on ground no one walks to (a mesa top, a ledge: the build's cut-off regions)
+function RG.CutOff(map, x, y, zone)
+    local g, r = RG.At(map, x, y, zone)
+    return g ~= nil and g.cutoff[r] == true
+end
+
+-- The points of the flat list pts that someone can walk to, as a new list, when some are on cut-off ground and
+-- some aren't; otherwise pts itself (all reachable, or none: better a mesa top than nothing). For planning, not
+-- every frame.
+function RG.Reachable(map, pts, zone)
+    local cut, kept = 0, nil
+    for i = 1, #pts, 2 do
+        cut = cut + (RG.CutOff(map, pts[i], pts[i + 1], zone) and 1 or 0)
+    end
+    if cut > 0 and cut < #pts / 2 then
+        kept = {}
+        for i = 1, #pts, 2 do
+            if not RG.CutOff(map, pts[i], pts[i + 1], zone) then
+                kept[#kept + 1], kept[#kept + 2] = pts[i], pts[i + 1]
+            end
+        end
+    end
+    return kept or pts
+end
+
+-- For /qgps debug regions: at (x, y) in zone `zone`, the region, how many the zone has, whether it's ground no one
+-- walks to, how many connections the region has, and whether a cave floor or a spawn's layer gave it; nil without one
+function RG.Describe(map, x, y, zone)
+    local g, r = RG.At(map, x, y, zone)
+    local under
+    if g then
+        local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
+        under = r ~= CellOf(g, i, j)
+    end
+    return r, g and #g.heights / 2, g and g.cutoff[r] == true, g and g.byRegion[r] and #g.byRegion[r] or 0, under
 end
 
 -- Yards within which the arrow counts a connection as reached and leads on past it

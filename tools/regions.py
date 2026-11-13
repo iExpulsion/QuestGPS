@@ -40,7 +40,14 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 3
+REGIONS_VERSION = 5
+# Ground this many yards under a cell's top is a layer of its own (a cave floor, a road under a bridge)
+BELOW_GAP = 8.0
+# A spawn stands on a lower layer only within this many yards of its height
+LOW_NEAR = 10.0
+# A piece of the continent's ground with fewer polygons than this, apart from a zone's main piece, is ground no one
+# walks to (a mesa top); a bigger one is an island reached by boat or flight
+CUT_OFF_SIZE = 3000
 # Continents given regions: everywhere one walks (Outland and Northrend too, until the character can fly there)
 MAPS = (0, 1, 530, 571)
 # Cells out from the ground an empty cell takes a neighbor's region (polygons wider than a cell leave gaps)
@@ -70,7 +77,8 @@ class Zone:
     """One zone's nodes, regions and connection points, from the continent `c` (passes.Continent), its polygons
     `polys` and the links between them `links` ((a, b) pairs, both in the zone)."""
 
-    def __init__(self, c, zone, polys, links):
+    def __init__(self, c, zone, polys, links, pieces=None, piece_size=None):
+        self.piece_size = piece_size or {}
         self.zone = zone
         pos = {p: k for k, p in enumerate(polys)}
         cells = [(int(c.x[p] // CELL), int(c.y[p] // CELL)) for p in polys]
@@ -100,13 +108,15 @@ class Zone:
                     union(a, b)
         node_of = {}
         sx, sy, sz, cnt, cell = [], [], [], [], []
-        self.node = []
+        self.node, self.piece = [], []
         for k, p in enumerate(polys):
             r = find(k)
             n = node_of.get(r)
             if n is None:
                 n = node_of[r] = len(cnt)
                 sx.append(0.0); sy.append(0.0); sz.append(0.0); cnt.append(0); cell.append(cells[k])
+                # the continent's piece of ground the node is on (pieces), its first polygon's
+                self.piece.append(pieces[p] if pieces else 0)
             sx[n] += c.x[p]; sy[n] += c.y[p]; sz[n] += c.z[p]; cnt[n] += 1
             self.node.append(n)
         self.x = [sx[n] / cnt[n] for n in range(len(cnt))]
@@ -283,9 +293,11 @@ def zones_of(c, wanted=None):
         z = c.zone[a]
         if z == c.zone[b] and z in polys:
             links[z].append((a, b))
+    # the continent's connected pieces of ground (across zones), for telling ground no one reaches
+    pieces, piece_size = c.pieces() if polys else (None, None)
     out = {}
     for z in sorted(polys):
-        zone = Zone(c, z, polys[z], links[z])
+        zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
         zone.grow()
         zone.connect()
         out[z] = zone
@@ -311,9 +323,34 @@ def raw(zone):
     for k, r in enumerate(zone.region):
         total[r] += zone.count[k]
         high[r] += zone.z[k] * zone.count[k]
+    # the ground under each cell's top, where it's another region (a cave under the hills, a road under a bridge)
+    top = {}
+    for k, c in enumerate(zone.cell):
+        if zone.region[k] and (c not in top or zone.z[k] > zone.z[top[c]]):
+            top[c] = k
+    layers = []
+    for k, c in enumerate(zone.cell):
+        t = top.get(c)
+        if zone.region[k] and t is not None and zone.z[t] - zone.z[k] > BELOW_GAP \
+                and zone.region[k] != zone.region[t]:
+            layers.append([c[0] - x0, c[1] - y0, round(zone.z[k], 1), zone.region[k], zone.count[k],
+                           round(zone.z[t], 1)])
+    # ground no one walks to: regions wholly on small pieces of the continent's ground other than the zone's main one
+    # (a mesa top, a ledge); an island the zone is on (Teldrassil) is its main piece
+    weight = collections.Counter()
+    for k, r in enumerate(zone.region):
+        if r:
+            weight[zone.piece[k]] += zone.count[k]
+    main = weight.most_common(1)[0][0] if weight else None
+    reached = set()
+    for k, r in enumerate(zone.region):
+        if r and (zone.piece[k] == main or zone.piece_size.get(zone.piece[k], 0) >= CUT_OFF_SIZE):
+            reached.add(r)
+    cutoff = sorted(set(r for r in zone.region if r) - reached)
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
             "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
-            "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)]}
+            "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
+            "cutoff": cutoff}
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -391,12 +428,49 @@ def renumber(r):
     walks = [walk_of[(back[i], back[j])] for mine in own for a, i in enumerate(mine) for j in mine[a + 1:]]
     return {"zone": r["zone"], "grid": r["grid"], "cells": [new[v] for v in r["cells"]],
             "conns": [[x, y, ra, rb] for ra, rb, x, y, _ in conns], "walks": walks,
-            "heights": [r["heights"][old - 1] for old in order]}
+            "heights": [r["heights"][old - 1] for old in order],
+            "layers": [[i, j, z, new[region], n, top] for i, j, z, region, n, top in r.get("layers", ())],
+            "cutoff": sorted(new[region] for region in r.get("cutoff", ()))}
 
 
-def record(r):
+def below(r, caves=(), spawns=()):
+    """What lies under the tops of a zone's cells (raw()'s layers): {cell index: region} for cells inside a cave
+    map's bounds (`caves`, as (left, right, top, bottom) in WorldMapArea's order), each the region of its biggest
+    lower layer, the cave floor; and {(x, y): region} for the spawns nearer one of their cell's lower layers than its
+    top (`spawns`: {(cell x, cell y): [(x, y, z), ...]} in world cells, as spawn_cells() makes)."""
+    x0, y0, w, h = r["grid"]
+    by_cell = collections.defaultdict(list)
+    for i, j, z, region, n, top in r.get("layers", ()):
+        by_cell[(i, j)].append((z, region, n, top))
+    cells = {}
+    for (i, j), layers in by_cell.items():
+        cx, cy = (x0 + i + 0.5) * CELL, (y0 + j + 0.5) * CELL
+        if any(bottom <= cx <= top_ and right <= cy <= left for left, right, top_, bottom in caves):
+            cells[i * w + j] = max(layers, key=lambda layer: layer[2])[1]
+    points = {}
+    for (i, j), layers in by_cell.items():
+        for x, y, z in spawns.get((x0 + i, y0 + j), ()) if spawns else ():
+            z_, region, _, top = min(layers, key=lambda layer: abs(layer[0] - z))
+            # standing on it: nearer it than the top, and close to its height (a placeholder height of 0 isn't)
+            if abs(z - z_) < abs(z - top) and abs(z - z_) < LOW_NEAR:
+                points[(int(round(x)), int(round(y)))] = region
+    return cells, points
+
+
+def spawn_cells(points):
+    """(x, y, z) spawn points bucketed by world cell, for below(), at the whole yards the addon reads them at (a
+    spawn at x 1919.9 is in the cell of 1920)."""
+    out = collections.defaultdict(list)
+    for x, y, z in points:
+        x, y = int(round(x)), int(round(y))
+        out[(math.floor(x / CELL), math.floor(y / CELL))].append((x, y, z))
+    return out
+
+
+def record(r, caves=(), spawns=(), served_points=()):
     """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
-    walks, heights], from raw()."""
+    walks, heights, cave cells, lower spawns, cut-off regions], from raw(); `caves` and `spawns` as below() takes
+    them, `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
     r = renumber(r)
     x0, y0, w, h = r["grid"]
     cells = r["cells"]
@@ -429,15 +503,47 @@ def record(r):
                     excess = max(0, round((d - math.dist(points[i], points[j])) / EXCESS_UNIT))
                     walks.append(luawrite.ALPHABET[excess] if excess < SMALL else "+" + _fixed(excess, 2))
     heights = "".join(_fixed(round((z - HEIGHT_FLOOR) / HEIGHT_UNIT), 2) for z in r["heights"])
-    return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights]
+    cave_cells, low_spawns = below(r, caves, spawns)
+    caves_packed, last = [], 0
+    biggest = SMALL + 64 + 4095
+    for index in sorted(cave_cells):
+        # a step past the biggest packed number goes in steps of region 0, which the addon passes over
+        while index - last > biggest:
+            caves_packed.append(_num(biggest) + _num(0))
+            last += biggest
+        caves_packed.append(_num(index - last) + _num(cave_cells[index]))
+        last = index
+    ox, oy = int(x0 * CELL), int(y0 * CELL)
+    lows = "".join(_fixed(x - ox, 3) + _fixed(y - oy, 3) + _num(region)
+                   for (x, y), region in sorted(low_spawns.items())
+                   if 0 <= x - ox < 64 ** 3 and 0 <= y - oy < 64 ** 3)
+    # ground where an NPC players deal with stands (a trainer, a vendor, a quest giver) is reached, whatever the
+    # navmesh says: steps steeper than STEEP_DEG cut stairs and ramps (Orgrimmar's Cleft of Shadow)
+    layered = collections.defaultdict(list)
+    for i, j, z, region, _, top in r.get("layers", ()):
+        layered[(i, j)].append((z, region, top))
+    served = set()
+    for x, y, z in served_points or ():
+        i, j = math.floor(round(x) / CELL) - x0, math.floor(round(y) / CELL) - y0
+        if 0 <= i < h and 0 <= j < w:
+            region = cells[i * w + j]
+            for z_, lower, top in layered.get((i, j), ()):
+                region = lower if abs(z - z_) < abs(z - top) and abs(z - z_) < LOW_NEAR else region
+            served.add(region)
+    cutoff, last = [], 0
+    for region in (c for c in r.get("cutoff", ()) if c not in served):
+        cutoff.append(_num(region - last))
+        last = region
+    return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
+            lows, "".join(cutoff)]
 
 
 def _settings():
     return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
-            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS]
+            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE]
 
 
-def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
+def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), caves=(), spawns=None, served=()):
     """[record] for every zone of continent `mid`, sorted by zone. With `cache` (a folder), each zone's record is
     kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
@@ -465,11 +571,12 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=()):
             os.makedirs(cache, exist_ok=True)
             json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
                        "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
-    out = [record(zones[z]) for z in sorted(zones) if zones[z]]
+    out = [record(zones[z], caves, spawns, served) for z in sorted(zones) if zones[z]]
     if report is not None:
-        report.append("zone regions on map %d: %d zones, %d KB, %d worked out again (%.0f s)" % (
-            mid, len(out), sum(len(r[5]) + len(r[6]) + len(r[7]) + len(r[8]) for r in out) // 1024, len(todo),
-            time.time() - t))
+        report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground), "
+                      "%d worked out again (%.0f s)" % (
+                          mid, len(out), sum(sum(len(v) for v in r[5:]) for r in out) // 1024,
+                          sum(len(r[9]) + len(r[10]) for r in out) // 1024, len(todo), time.time() - t))
     return out
 
 

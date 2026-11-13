@@ -142,4 +142,30 @@ for qid, q in pairs(NS.Data.quests) do
         C.full, row.full = C.full + (full and 1 or 0), row.full + (full and 1 or 0)
     end
 end
+
+-- creatures and objects every one of whose open-world spawns stands on ground no one walks to (a mesa top: the
+-- regions' cut-off ground), which routes can only lead to when there's nowhere else
+C.cutOff, C.cutOffList = 0, {}
+for kind, recs in pairs({ n = NS.Data.npcs, o = NS.Data.objects }) do
+    local spawnsField = kind == "n" and NPC.SPAWNS or OBJ.SPAWNS
+    local zonesField = kind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES
+    for id, rec in pairs(recs) do
+        local total, cut = 0, 0
+        for m, packed in pairs(rec[spawnsField] or {}) do
+            if NS.Spawns.CONTINENTS[m] then
+                local pts = NS.Spawns.Unpack(packed)
+                local zones = rec[zonesField] and rec[zonesField][m] and NS.Spawns.Unpack(rec[zonesField][m]) or {}
+                for i = 1, #pts, 2 do
+                    local z = zones[(i + 1) / 2]
+                    total = total + 1
+                    cut = cut + ((z and z ~= 0 and NS.Regions.CutOff(m, pts[i], pts[i + 1], z)) and 1 or 0)
+                end
+            end
+        end
+        if total > 0 and cut == total then
+            C.cutOff = C.cutOff + 1
+            C.cutOffList[#C.cutOffList + 1] = { kind, id, rec[kind == "n" and NPC.NAME or OBJ.NAME] or "?" }
+        end
+    end
+end
 COVERAGE = C

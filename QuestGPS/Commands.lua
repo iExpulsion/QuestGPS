@@ -193,6 +193,31 @@ local function Events()
     end
 end
 
+-- /qgps debug regions: the player's region of the zone (NS.Regions) and where the arrow leads around a cliff, for
+-- checking the regions in game
+local function DebugRegions()
+    local x, y, map, key = NS.Position.Player()
+    local area = key and NS.Spawns.MapArea(key)
+    local region, count, cut, ways, under
+    if area and NS.Passes.Applies(map) then
+        region, count, cut, ways, under = NS.Regions.Describe(map, x, y, area[2])
+    end
+    if region then
+        NS.Print(("Region %d of %d in %s, %d ways out%s%s, at %d, %d.")
+            :format(region, count, area[8] or "this zone", ways, under and ", under the ground" or "",
+                cut and ", ground no one walks to" or "", x, y))
+        local t = NS.RouteView.ShownTarget()
+        if t and t.way then
+            NS.Print(("  The arrow leads first to %d, %d (%s), %d yards on foot to the stop.")
+                :format(t.x, t.y, t.way, t.yards or 0))
+        elseif t and t.x then
+            NS.Print(("  The arrow's target, %d, %d, is straight ahead on foot."):format(t.x, t.y))
+        end
+    else
+        NS.Print("No regions here: no zone map, flying allowed, or no ground data for this zone.")
+    end
+end
+
 -- /qgps debug mouse: while the world map is open, says which frame has the mouse, how often the map redraws,
 -- and the error a QuestGPS marker's tooltip hits, if any
 local mapUpdates, mouseWatch = 0, nil
@@ -269,6 +294,8 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.ZoneQuestsFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
+    elseif cmd == "debug" and arg == "regions" then
+        DebugRegions()
     elseif cmd == "debug" and arg == "map" then
         local d = NS.MapPins.lastDraw
         NS.Print(("Last map draw: map %s (%s), %d quests classified, %d objective markers, %d giver and turn-in markers, %d drawn in all, markers %s.")

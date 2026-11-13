@@ -118,7 +118,10 @@ local function Options()
             if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label,
                     place = stop.kind ~= "objective" and stop.place or stop.note,
-                    distance = not stop.useHere and x and NS.Route.Distance(x, y, stop.x, stop.y) or nil,
+                    -- on foot, around the cliffs of the player's zone (NS.Regions)
+                    distance = not stop.useHere and x and (here and NS.Passes.Applies(map)
+                        and NS.Regions.Yards(map, x, y, stop.x, stop.y, here[2])
+                        or NS.Route.Distance(x, y, stop.x, stop.y)) or nil,
                     qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
             end
         end
@@ -621,7 +624,7 @@ local function DrawCard(card, r)
         card.later:SetText("")
     else
         card.title:SetText(r.text)
-        card.distance:SetText(T.FormatDistance(r.distance))
+        card.distance:SetText(T.FormatTrip(r.distance, NS.Player.state.level))
         card.where:SetText(r.place and (r.place .. "  ·  " .. StopsLeft(r.left)) or StopsLeft(r.left))
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end

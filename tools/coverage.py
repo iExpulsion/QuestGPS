@@ -2,7 +2,8 @@
 each objective (from data, or only from Blizzard's objective areas) and turn-ins, for every quest anyone can do.
 build.py runs it after writing the data and puts the summary in its report, with the change since the last build;
 the objectives it can't place are listed in cache/coverage_unplaced.txt (kind of quest, quest, title, objective, item,
-and its first source's kind and id).
+and its first source's kind and id). Creatures and objects whose every open-world spawn stands on ground no one walks
+to (the regions' cut-off ground) are counted too and listed in cache/coverage_cutoff.txt.
 
     py -I -X utf8 tools/coverage.py
 """
@@ -16,6 +17,7 @@ import paths
 
 LAST = os.path.join(ROOT, "cache", "coverage.json")
 UNPLACED = os.path.join(ROOT, "cache", "coverage_unplaced.txt")
+CUT_OFF = os.path.join(ROOT, "cache", "coverage_cutoff.txt")
 
 
 def measure():
@@ -32,6 +34,8 @@ def measure():
     out["categories"] = {name: {k: row[k] for k in ("quests", "full", "objectives", "nowhere")}
                          for name, row in c["categories"].items()}
     out["unplaced"] = [[u[i] for i in range(1, 8)] for u in c["unplaced"].values()]
+    out["cutOff"] = c["cutOff"]
+    out["cutOffList"] = [[u[1], u[2], u[3]] for u in c["cutOffList"].values()]
     return out
 
 
@@ -52,6 +56,8 @@ def lines(now, before):
             now["byArea"], delta("byArea"), now["noted"], delta("noted"), now["nowhere"], delta("nowhere")),
         "coverage: givers unplaced %d%s, turn-ins unplaced %d%s" % (
             now["giverMissing"], delta("giverMissing"), now["turnInMissing"], delta("turnInMissing")),
+        "coverage: creatures and objects only on ground no one walks to %d%s (cache/coverage_cutoff.txt)" % (
+            now.get("cutOff", 0), delta("cutOff")),
     ]
     for name, row in sorted(now["categories"].items()):
         prev = (before or {}).get("categories", {}).get(name, {})
@@ -72,6 +78,9 @@ def report():
     with open(UNPLACED, "w", encoding="utf8") as f:
         for u in sorted(now.pop("unplaced"), key=lambda u: (u[0], u[1])):
             f.write("%s\t%d\t%s\t%s\t%d\t%s\t%d\n" % tuple(u))
+    with open(CUT_OFF, "w", encoding="utf8") as f:
+        for kind, eid, name in sorted(now.pop("cutOffList")):
+            f.write("%s\t%d\t%s\n" % (kind, eid, name))
     json.dump(now, open(LAST, "w", encoding="utf8"), indent=1)
     return out
 

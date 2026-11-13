@@ -55,23 +55,30 @@ local function GiverPoints(gkind, id, area, events, out)
     return out
 end
 
-local function Nearest(pts, x, y)
-    local bx, by, best
-    for i = 1, #pts, 2 do
-        local dx, dy = pts[i] - x, pts[i + 1] - y
-        local d = dx * dx + dy * dy
-        if not best or d < best then
-            bx, by, best = pts[i], pts[i + 1], d
-        end
-    end
-    return bx, by
+-- The points of pts in the zone `area` someone can walk to, leaving out ground no one reaches (a mesa top) when
+-- there's other ground (NS.Regions)
+local function Reachable(pts, area)
+    return NS.Passes.Applies(area[1]) and NS.Regions.Reachable(area[1], pts, area[2]) or pts
 end
 
--- The densest camp of points: the grid cell with the most, nearest the player on a tie, at its points' center
-function RT.Camp(pts, px, py)
+-- The point of pts nearest (x, y) on foot in the zone `area`, around its cliffs (NS.Regions), and its yards; points
+-- no one walks to only when there are no others
+local function Nearest(pts, x, y, area)
+    local walk = NS.Passes.Applies(area[1])
+    pts = Reachable(pts, area)
+    local i, yards = NS.Regions.Nearest(walk and area[1] or nil, x, y, pts, area[2])
+    return i and pts[i], i and pts[i + 1], yards
+end
+
+-- The densest camp of points: the grid cell with the most, nearest the player on a tie, at its points' center. With
+-- the continent `map` and AreaTable `zone`, a camp keeps to one region of the zone (NS.Regions), so it never spans a
+-- cliff with its middle on the cliff face, and a tie goes to the camp nearer on foot.
+function RT.Camp(pts, px, py, map, zone)
+    local walk = map and zone and NS.Passes.Applies(map)
     local cells, list = {}, {}
     for i = 1, #pts, 2 do
-        local key = math.floor(pts[i] / RT.CELL) .. ":" .. math.floor(pts[i + 1] / RT.CELL)
+        local region = walk and select(2, NS.Regions.At(map, pts[i], pts[i + 1], zone)) or 0
+        local key = math.floor(pts[i] / RT.CELL) .. ":" .. math.floor(pts[i + 1] / RT.CELL) .. ":" .. region
         local c = cells[key]
         if not c then
             c = { n = 0, sx = 0, sy = 0 }
@@ -83,7 +90,7 @@ function RT.Camp(pts, px, py)
     local best, bestDist
     for _, c in ipairs(list) do
         local cx, cy = c.sx / c.n, c.sy / c.n
-        local d = (cx - px) ^ 2 + (cy - py) ^ 2
+        local d = walk and NS.Regions.Yards(map, px, py, cx, cy, zone) or math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2)
         if not best or c.n > best.n or (c.n == best.n and d < bestDist) then
             best, bestDist = c, d
         end
@@ -200,8 +207,9 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
         GiverPoints(s[1], s[2], area, state.events, pts)
     end
     local key
+    pts = Reachable(pts, area)
     if #pts > 0 then
-        local x, y = RT.Camp(pts, px, py)
+        local x, y = RT.Camp(pts, px, py, area[1], area[2])
         key = "k" .. qid .. ":" .. i
         stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, count = keyTarget.count,
             x = x, y = y, radius = 40, stay = 0, after = after, points = pts,
@@ -277,8 +285,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             local craftedAnywhere = t.craft ~= nil and #pts == 0
             local fetchKey = craftedAnywhere and keyTarget
                 and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+            pts = Reachable(pts, area)
             if #pts > 0 then
-                local x, y = RT.Camp(pts, px, py)
+                local x, y = RT.Camp(pts, px, py, area[1], area[2])
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
                 local phase = t.made and (sources == t.made.get and "get" or "use") or nil
                 local key = "o" .. qid .. ":" .. i .. (phase or "")
@@ -423,7 +432,7 @@ local function TurnInStop(stops, qid, area, events, near, after)
     end
     local key
     if #pts > 0 then
-        local x, y = Nearest(pts, near[1], near[2])
+        local x, y = Nearest(pts, near[1], near[2], area)
         key = "t" .. qid
         local label = "Turn In " .. q[Q.NAME]
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = instance and 40 or 6,
@@ -457,7 +466,7 @@ function RT.DeadUseStop(stops, qid, state, area, px, py)
         GiverPoints("o", at[i], area, state.events, pts)
     end
     if #pts > 0 then
-        local x, y = Nearest(pts, px, py)
+        local x, y = Nearest(pts, px, py, area)
         key = "u" .. qid
         stops[#stops + 1] = { key = key, kind = "use", qid = qid, x = x, y = y, radius = 30, stay = 0,
             label = "Use " .. NS.Data.items[item][NS.ITEM.NAME], place = "Then Turn In " .. NS.Data.quests[qid][Q.NAME] }
@@ -480,7 +489,7 @@ local function PickupStop(stops, qid, area, events, px, py, after)
     end
     local key
     if #pts > 0 then
-        local x, y = Nearest(pts, px, py)
+        local x, y = Nearest(pts, px, py, area)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
             label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
@@ -534,8 +543,7 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                                 end
                             end
                         end
-                        local x, y = Nearest(pts, px, py)
-                        local d = x and (x - px) ^ 2 + (y - py) ^ 2
+                        local x, y, d = Nearest(pts, px, py, area)
                         if d and (not best or d < best) then
                             local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]

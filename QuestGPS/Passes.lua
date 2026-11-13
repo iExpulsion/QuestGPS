@@ -7,8 +7,6 @@ local _, NS = ...
 local PS = {}
 NS.Passes = PS
 
-local sqrt = math.sqrt
-
 -- Per continent, built at first use: its points, which points border each zone, and the search's tables, reused
 local graphs = {}
 local function Graph(map)
@@ -17,7 +15,7 @@ local function Graph(map)
         local list = NS.Data.passes and NS.Data.passes[map]
         g = false
         if list and #list > 0 then
-            g = { list = list, byZone = {}, dist = {}, prev = {}, done = {} }
+            g = { list = list, byZone = {}, dist = {}, prev = {}, done = {}, legs = {} }
             for i, p in ipairs(list) do
                 for k = 1, 2 do
                     local zone = g.byZone[p[k]] or {}
@@ -50,16 +48,24 @@ function PS.Applies(map)
     return map == 0 or map == 1 or not (IsFlyableArea and IsFlyableArea())
 end
 
-local function Dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return sqrt(dx * dx + dy * dy)
+-- Yards on foot from pass u to pass v through the zone they share, the k-th of u's two (around its cliffs,
+-- NS.Regions), worked out the first time and kept
+local function Leg(g, map, u, v, k)
+    local key = (u * (#g.list + 1) + v) * 2 + k
+    local yards = g.legs[key]
+    if not yards then
+        local a, b = g.list[u], g.list[v]
+        yards = NS.Regions.Yards(map, a[3], a[4], b[3], b[4], a[k])
+        g.legs[key] = yards
+    end
+    return yards
 end
 
 -- The way from (px, py) in zone `pzone` to (tx, ty) in zone `tzone` on continent `map`, over the pass points: its
 -- length in yards and the first pass on it (an index into NS.Data.passes[map]), or nil when the two are in one zone
 -- or no passes join them. A shortest-path search between pass points, a pair joined when they border a zone in
--- common, walked in a straight line through it; from the player to the first pass and from the last to the target,
--- around their zones' cliffs (NS.Regions).
+-- common, walked through it around its cliffs (NS.Regions), as are the legs from the player to the first pass and
+-- from the last to the target.
 function PS.Way(map, px, py, pzone, tx, ty, tzone)
     local Yards = NS.Regions.Yards
     local g = pzone ~= tzone and pzone and tzone and Graph(map)
@@ -93,7 +99,7 @@ function PS.Way(map, px, py, pzone, tx, ty, tzone)
                 for k = 1, 2 do
                     for _, v in ipairs(g.byZone[p[k]]) do
                         if not done[v] then
-                            local alt = best + Dist(p[3], p[4], list[v][3], list[v][4])
+                            local alt = best + Leg(g, map, u, v, k)
                             if alt < dist[v] then
                                 dist[v], prev[v] = alt, u
                             end

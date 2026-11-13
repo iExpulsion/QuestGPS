@@ -25,7 +25,7 @@ local found = {}
 -- `here`: the player is already where the stop is done (in an objective's area), so the arrow points down at them
 local function Found(x, y, radius, title, place, left, stop, done, here)
     found.x, found.y, found.radius, found.title, found.place = x, y, radius, title, place
-    found.left, found.stop, found.done, found.here, found.way = left, stop, done, here, nil
+    found.left, found.stop, found.done, found.here, found.way, found.yards = left, stop, done, here, nil, nil
     return found
 end
 
@@ -40,6 +40,8 @@ function RV.AroundCliffs(t, x, y, map, playerKey)
         lx, ly, climb = NS.Regions.Lead(map, x, y, t.x, t.y, area[2])
     end
     if lx then
+        -- the distance said is the whole walk to the stop, not to the way up
+        t.yards = NS.Regions.Yards(map, x, y, t.x, t.y, area[2])
         t.x, t.y, t.radius, t.way = lx, ly, NS.Regions.REACHED, RV.WAY_TEXT[climb] or "Way Around"
     end
     return t
@@ -47,17 +49,19 @@ end
 
 -- The focused quest's nearest place to go on this continent, or nil
 local NONE = {}
-local function FocusTarget(state, x, y, map)
+-- The point of `pts` nearest (x, y) on foot, around the cliffs of the player's zone `zone` where one walks
+-- (NS.Regions): its index and yards
+local function Nearest(pts, x, y, map, zone)
+    local walk = zone and NS.Passes.Applies(map)
+    return NS.Regions.Nearest(walk and map or nil, x, y, pts, zone)
+end
+
+local function FocusTarget(state, x, y, map, zone)
     local t
     local qid = map and NS.Tracker.focus
     local pts = qid and NS.Tracker.Points(state, qid, map) or NONE
-    local best, bx, by
-    for i = 1, #pts, 2 do
-        local d = R.Distance(x, y, pts[i], pts[i + 1])
-        if not best or d < best then
-            best, bx, by = d, pts[i], pts[i + 1]
-        end
-    end
+    local bi, best = Nearest(pts, x, y, map, zone)
+    local bx, by = bi and pts[bi], bi and pts[bi + 1]
     if bx then
         local entry = state.entries[qid]
         local turnIn = state.log[qid] == STATUS.COMPLETE
@@ -141,6 +145,11 @@ function RV.Shortcut()
     return shortcut
 end
 
+-- What the arrow points at now (RV.Target's table), for /qgps debug regions
+function RV.ShownTarget()
+    return target
+end
+
 function RV.TravelChanged()
     travelStale = true
 end
@@ -150,17 +159,13 @@ end
 -- back to the route. A focused quest its plan has no stop for (an objective in another zone it can't place) points
 -- at its nearest point.
 -- A plan's next stop as the arrow's target: inside a camp, or with one of its targets close by on the way there, the
--- nearest target rather than the camp's middle
-local function StopTarget(s, left, x, y)
+-- nearest target rather than the camp's middle; near and nearest on foot, around cliffs
+local function StopTarget(s, left, x, y, map, zone)
     local tx, ty = s.x, s.y
-    local best, bx, by
-    for i = 1, s.points and #s.points or 0, 2 do
-        local d = R.Distance(x, y, s.points[i], s.points[i + 1])
-        if not best or d < best then
-            best, bx, by = d, s.points[i], s.points[i + 1]
-        end
-    end
-    local toCamp = R.Distance(x, y, s.x, s.y)
+    local bi, best = Nearest(s.points or NONE, x, y, map, zone)
+    local bx, by = bi and s.points[bi], bi and s.points[bi + 1]
+    local walk = zone and NS.Passes.Applies(map)
+    local toCamp = walk and NS.Regions.Yards(map, x, y, s.x, s.y, zone) or R.Distance(x, y, s.x, s.y)
     if best and (best < RV.NEAR_TARGET or toCamp < s.radius + 40) then
         tx, ty = bx, by
     end
@@ -179,18 +184,20 @@ function RV.Target(state, x, y, map, playerKey)
         s, left = RT.NextOf(plan)
     end
     local t
+    local area = playerKey and NS.Spawns.MapArea(playerKey)
+    local zone = area and area[2] or nil
     -- a focused quest whose stops were all skipped is done, as a route is
     if not s and NS.Tracker.focus and not (plan and next(plan.skipped)) then
-        t = FocusTarget(state, x, y, map)
+        t = FocusTarget(state, x, y, map, zone)
         local routeStop, routeLeft
         if not t and RT.active then
             routeStop, routeLeft = RT.NextOf(RT)
         end
         if routeStop then
-            t = StopTarget(routeStop, routeLeft, x, y)
+            t = StopTarget(routeStop, routeLeft, x, y, map, zone)
         end
     elseif s then
-        t = StopTarget(s, left, x, y)
+        t = StopTarget(s, left, x, y, map, zone)
     elseif plan then
         t = Found(nil, nil, nil, nil, nil, nil, nil, true)
     end
@@ -214,7 +221,7 @@ function RV.ArrowText(t, dist)
     end
     local useHere = t.stop and t.stop.useHere
     return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")
-        or (t.here and "In the Area") or R.FormatDistance(dist),
+        or (t.here and "In the Area") or NS.Tracker.FormatTrip(dist, NS.Player.state.level),
         hint
 end
 
@@ -222,6 +229,26 @@ end
 -- (the target, or the distance it shows), and the route's minimap dots only when the player or the stops moved.
 local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
+
+-- Adds to pts (n numbers so far) the connection points on the way from (ax, ay) to (bx, by) in zone `zone`, so a
+-- line bends around the cliffs as the arrow leads (NS.Regions), each through `project` when given (a map's
+-- projection; points off it are left out). Returns the new n and whether any number changed. Makes no garbage.
+local way = {}
+local function AddWay(pts, n, map, zone, ax, ay, bx, by, project)
+    local m = zone and NS.Passes.Applies(map) and NS.Regions.Path(map, ax, ay, bx, by, zone, way, 0) or 0
+    local changed = false
+    for k = 1, m, 2 do
+        local x, y = way[k], way[k + 1]
+        if project then
+            x, y = project(x, y)
+        end
+        if x then
+            changed = changed or pts[n + 1] ~= x or pts[n + 2] ~= y
+            pts[n + 1], pts[n + 2], n = x, y, n + 2
+        end
+    end
+    return n, changed
+end
 local drawnX, drawnY, drawnFacing, drawnCount
 local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay
 local shortcutButton, shownShortcut
@@ -267,13 +294,15 @@ local function Tick(_, elapsed)
             else
                 arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
             end
-            local yards = dist >= 1000 and math.floor(dist / 100) * 100 or math.floor(dist)
+            -- led around a cliff, the arrow says the whole walk to the stop
+            local said = target.yards or dist
+            local yards = said >= 1000 and math.floor(said / 100) * 100 or math.floor(said)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
                 or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere
                 or target.way ~= shownWay then
                 shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
                 shownLeft, shownStop, shownHere, shownWay = target.left, target.stop, target.here, target.way
-                arrow:SetText(RV.ArrowText(target, dist))
+                arrow:SetText(RV.ArrowText(target, said))
             end
         end
     else
@@ -288,11 +317,17 @@ local function Tick(_, elapsed)
         if plan and px and NS.db.markers.minimap then
             count = 2
             local state, shown = NS.Player.state, 0
+            -- the dots follow the way around cliffs in the plan's zone, from the player on
+            local zone = plan.area and plan.area[1] == pmap and plan.area[2] or nil
+            local lx, ly = px, py
             for _, s in ipairs(plan.route) do
                 if shown < MINIMAP_STOPS and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                     shown = shown + 1
-                    changed = changed or pts[count + 1] ~= s.x or pts[count + 2] ~= s.y
+                    local bent
+                    count, bent = AddWay(pts, count, pmap, zone, lx, ly, s.x, s.y)
+                    changed = changed or bent or pts[count + 1] ~= s.x or pts[count + 2] ~= s.y
                     pts[count + 1], pts[count + 2], count = s.x, s.y, count + 2
+                    lx, ly = s.x, s.y
                 end
             end
         end
@@ -447,15 +482,22 @@ function RV.DrawMap()
         if x then
             pts[1], pts[2], n = x, y, 2
         end
+        -- each leg bends around the cliffs of the plan's zone (NS.Regions), as the arrow leads
+        local zone, map = plan.area[2], plan.area[1]
         local nx, ny
         if nextStop then
             nx, ny = project(nextStop.x, nextStop.y)
         end
         if nx then
+            if x then
+                n = AddWay(pts, n, map, zone, px, py, nextStop.x, nextStop.y, project)
+            end
             pts[n + 1], pts[n + 2], n = nx, ny, n + 2
         end
+        local active = x and nx and n or 0
         local order = 0
         local groups = {}
+        local lastStop = nx and nextStop or nil
         for _, s in ipairs(plan.route) do
             if not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
                 order = order + 1
@@ -463,13 +505,17 @@ function RV.DrawMap()
                 if zx then
                     Group(groups, s, order, s == nextStop and "next" or "stop", zx * w, zy * h)
                     if s ~= nextStop then
+                        if lastStop then
+                            n = AddWay(pts, n, map, zone, lastStop.x, lastStop.y, s.x, s.y, project)
+                        end
                         pts[n + 1], pts[n + 2], n = zx, zy, n + 2
+                        lastStop = s
                     end
                 end
             end
         end
         Rings(groups)
-        mapPath:Draw(pts, n, x and nx and 4 or 0)
+        mapPath:Draw(pts, n, active)
     else
         mapPath:Clear()
     end

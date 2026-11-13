@@ -4,7 +4,6 @@ local _, NS = ...
 -- each with its objective lines and the distance to its nearest unfinished goal. TrackerFrame.lua draws it.
 
 local Q, NPC, OBJ, STATUS = NS.Q, NS.NPC, NS.OBJ, NS.STATUS
-local sqrt = math.sqrt
 
 local T = {}
 NS.Tracker = T
@@ -283,16 +282,9 @@ end
 -- (NS.Passes), as the arrow leads, and one in the player's zone as far as the way around its cliffs (NS.Regions).
 function T.Distance(state, qid, map, px, py, pzone)
     local pts = T.Points(state, qid, map)
-    local best, bi
-    for i = 1, #pts, 2 do
-        local dx, dy = pts[i] - px, pts[i + 1] - py
-        local d = dx * dx + dy * dy
-        if not best or d < best then
-            best, bi = d, i
-        end
-    end
-    local yards = best and sqrt(best)
-    if yards and pzone and NS.Passes.Applies(map) then
+    local walk = pzone and NS.Passes.Applies(map)
+    local bi, yards = NS.Regions.Nearest(walk and map or nil, px, py, pts, pzone)
+    if yards and walk then
         -- each point's zone, from its spawn's terrain zone or guessed from the zone maps, kept with the points
         local known = pts.zones and pts.zones[bi]
         if not known then
@@ -302,7 +294,7 @@ function T.Distance(state, qid, map, px, py, pzone)
         end
         local way = known ~= 0 and known ~= pzone
             and NS.Passes.Way(map, px, py, pzone, pts[bi], pts[bi + 1], known) or nil
-        yards = way or (known == pzone and NS.Regions.Yards(map, px, py, pts[bi], pts[bi + 1], pzone)) or yards
+        yards = way or yards
     end
     return yards
 end
@@ -506,6 +498,14 @@ end
 -- "12 yd", "1.2k yd" (distances past a thousand yards don't need the precision)
 function T.FormatDistance(d)
     return d and (d >= 1000 and ("%.1fk yd"):format(d / 1000) or ("%d yd"):format(d)) or ""
+end
+
+-- "1.2k yd  ·  3 min": the distance, and how long riding it takes at the character's speed when that's a minute or
+-- more (distances are on foot, around cliffs; the detour is the planner's own)
+function T.FormatTrip(d, level)
+    local text = T.FormatDistance(d)
+    local seconds = d and d * NS.Travel.RIDE_DETOUR / NS.Travel.RideSpeed(level or 1)
+    return seconds and seconds >= 60 and ("%s  ·  %d min"):format(text, math.floor(seconds / 60 + 0.5)) or text
 end
 
 function T.FormatTime(seconds)

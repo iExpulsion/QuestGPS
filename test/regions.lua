@@ -79,6 +79,21 @@ RG.Reset()
 local slx, sly, sclimb = RG.Lead(1, 60, 30, 115, 170, FELWOOD)
 check("renumbered", RegionAt(60, 30) == 1 and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND)
     and slx == C1X and sly == C1Y and sclimb == "Up")
+-- Under the ground: a spawn on a cave floor has the cave's region, one on the ground above has the ground's, and
+-- the player has the cave's only while on a cave map
+NS.Data.regions = { [1] = { REGION_CAVE } }
+RG.Reset()
+check("spawn in a cave", RegionAt(40, 40) == 3 and RegionAt(50, 50) == 1)
+RG.SetPlayer(45.5, 45.5, true)
+local inCave = RegionAt(45.5, 45.5)
+RG.SetPlayer(45.5, 45.5, false)
+check("player in a cave", inCave == 3 and RegionAt(45.5, 45.5) == 1, tostring(inCave))
+-- Ground no one walks to: its points are left out while others remain, and kept when they're all there is
+check("cut off", RG.CutOff(1, 10, 150, FELWOOD) and not RG.CutOff(1, 60, 30, FELWOOD))
+local reach = RG.Reachable(1, { 10, 150, 60, 30, 40, 40 }, FELWOOD)
+check("reachable points", #reach == 2 and reach[1] == 60 and reach[2] == 30, table.concat(reach, ","))
+local only = { 10, 150 }
+check("only cut-off points kept", RG.Reachable(1, only, FELWOOD) == only)
 NS.Data.regions = { [1] = { REGION_SAMPLE } }
 RG.Reset()
 
@@ -94,6 +109,11 @@ local t = RV.AroundCliffs({ x = 115, y = 170, radius = 10, title = "Deadwood Cam
 check("arrow leads up", t.x == C1X and t.way == "Path Up" and t.title == "Deadwood Camp", t.way)
 local _, _, hint = RV.ArrowText(t, 75)
 check("arrow says the way", hint:find("^Path Up") ~= nil, hint)
+-- ...and the whole walk to the stop, not the way to the ramp
+check("arrow says the whole walk", near(t.yards, Dist(60, 30, C1X, C1Y) + Dist(C1X, C1Y, 115, 170)), t.yards)
+-- Distances say how long riding them takes, from a minute up
+check("trip time", NS.Tracker.FormatTrip(1200, 80) == "1.2k yd  ·  2 min" and NS.Tracker.FormatTrip(300, 80) == "300 yd",
+    NS.Tracker.FormatTrip(1200, 80))
 -- A stop cast where the player stands, or one they're already at, isn't led around
 check("no lead for a cast", RV.AroundCliffs({ x = 115, y = 170, stop = { cast = true } }, 60, 30, 1, key).way == nil)
 
@@ -108,6 +128,44 @@ local realPoints = NS.Tracker.Points
 NS.Tracker.Points = function() return { 10, 150, zones = { [1] = FELWOOD } } end
 check("tracker around", near(NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD), AROUND))
 NS.Tracker.Points = realPoints
+
+-- The nearest of several points is the nearest on foot: the target across the wall loses to one farther in a
+-- straight line that the way reaches sooner, here, for the tracker and for the arrow
+local twoPoints = { 10, 150, 115, 170 }
+local bi, walked = RG.Nearest(1, 60, 30, twoPoints, FELWOOD)
+check("nearest on foot", bi == 3 and near(walked, Dist(60, 30, C1X, C1Y) + Dist(C1X, C1Y, 115, 170)), walked)
+check("nearest in a straight line without regions", RG.Nearest(nil, 60, 30, twoPoints) == 1)
+NS.Tracker.Points = function() return { 10, 150, 115, 170, zones = { [1] = FELWOOD, [3] = FELWOOD } } end
+check("tracker nearest on foot", near(NS.Tracker.Distance(NS.Player.state, 1, 1, 60, 30, FELWOOD), walked))
+NS.Tracker.Points = realPoints
+
+-- A camp keeps to one region: of three points in one 80-yard cell, the two east of the wall are the camp, not a
+-- middle on the wall
+local cx, cy = RT.Camp({ 60, 85, 60, 95, 65, 100 }, 0, 0, 1, FELWOOD)
+check("camp keeps to a region", cx == 62.5 and cy == 97.5, cx and (cx .. ", " .. cy))
+cx, cy = RT.Camp({ 60, 85, 60, 95, 65, 100 }, 0, 0)
+check("camp without regions", math.abs(cx - 61.67) < 0.01 and math.abs(cy - 93.33) < 0.01)
+
+-- The way's connection points, for drawing it: both connections in order across two regions, appended after what's
+-- there; none in one region
+local out = { 1, 2 }
+local n = RG.Path(1, 60, 30, 10, 150, FELWOOD, out, 2)
+check("path points", n == 6 and out[3] == C1X and out[4] == C1Y and out[5] == C2X and out[6] == C2Y,
+    table.concat(out, ","))
+check("path in one region", RG.Path(1, 10, 10, 100, 60, FELWOOD, out, 0) == 0)
+check("path one connection", RG.Path(1, 60, 30, 115, 170, FELWOOD, out, 0) == 2 and out[1] == C1X)
+
+-- Between two passes the way through the zone they share goes around its cliffs too: from Winterspring at one pass
+-- to Moonglade at the other, it's the walk around the wall
+local PS = NS.Passes
+local WINTERSPRING, MOONGLADE = 618, 493
+local realPasses = NS.Data.passes
+NS.Data.passes = { [1] = { { FELWOOD, WINTERSPRING, 60, 30, "" }, { FELWOOD, MOONGLADE, 10, 150, "" } } }
+PS.Reset()
+check("pass to pass around", near(PS.Way(1, 60, 30, WINTERSPRING, 10, 150, MOONGLADE), AROUND),
+    PS.Way(1, 60, 30, WINTERSPRING, 10, 150, MOONGLADE))
+NS.Data.passes = realPasses
+PS.Reset()
 
 -- Riding inside the zone is timed by the way around: a warp landing beside the target now saves enough
 TR.AddTeleports(function()
@@ -127,6 +185,8 @@ local before = collectgarbage("count")
 for _ = 1, 2000 do
     RG.Yards(1, 60, 30, 10, 150, FELWOOD)
     RG.Lead(1, 60, 30, 115, 170, FELWOOD)
+    RG.Path(1, 60, 30, 10, 150, FELWOOD, out, 0)
+    RG.Nearest(1, 60, 30, twoPoints, FELWOOD)
 end
 local made = collectgarbage("count") - before
 collectgarbage("restart")
@@ -148,6 +208,16 @@ if built and #built > 0 then
     RG.At(1, 5475, -823, FELWOOD)
     local ready, zones = RG.Built(1)
     check("zones set up when visited", ready == 1 and zones > 20, ready .. " of " .. zones)
+    -- /qgps debug regions says the player's region in Felwood, and that there are none where there's no zone
+    local said, realPrint, realPlayer = {}, NS.Print, NS.Position.Player
+    NS.Print = function(text) said[#said + 1] = text end
+    NS.Position.Player = function() return 5475, -823, 1, key end
+    SlashCmdList.QUESTGPS("debug regions")
+    NS.Position.Player = function() return nil end
+    SlashCmdList.QUESTGPS("debug regions")
+    NS.Print, NS.Position.Player = realPrint, realPlayer
+    check("debug regions", (said[1] or ""):find("^Region %d+ of %d+ in Felwood") ~= nil
+        and (said[#said] or ""):find("^No regions here") ~= nil, said[1])
     -- a ridge in central Felwood, 114 yards higher on the far side (about 1,330 yards' walk on the navmesh)
     Cliff("felwood cliff", FELWOOD, 5475, -823, 5755, -889)
     -- Un'Goro's crater floor below the western wall and a ledge above it (about 680 yards' walk)
@@ -160,7 +230,11 @@ if built and #built > 0 then
     st.level, st.race, st.class = 50, NS.RACE_BIT.NightElf, NS.CLASS_BIT.WARRIOR
     st.rewarded, st.log, st.objectives = {}, {}, {}
     local fx, fy = 5000, -800
+    -- building the stops looks up the region of every spawn (camps, nearest givers): still quick
+    local clock = os.clock()
     local route = RT.Build(st, felwood, key, fx, fy, { completionist = true })
+    local buildTime = os.clock() - clock
+    check("felwood route builds quickly", buildTime < 0.5, ("%.3f s"):format(buildTime))
     local function Plan(withRegions)
         NS.Data.regions = withRegions and realRegions or nil
         RG.Reset()

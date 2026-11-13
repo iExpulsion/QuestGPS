@@ -1712,7 +1712,21 @@ def main():
         # QGPS_REGION_ZONES=361,490 works those zones out again; the others come from the cache
         redo = {int(z) for z in os.environ.get("QGPS_REGION_ZONES", "").split(",") if z.strip()}
         for mid in zone_regions.MAPS:
-            found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo)
+            # what's under the ground: cells in WDM's cave maps, and spawns nearer a lower layer than the top
+            cave_bounds = [tuple(c[3:7]) for c in out_caves.values() if c[0] == mid]
+            points = []
+            for by_kind, heights in ((npc_spawns, npc_heights), (obj_spawns, obj_heights)):
+                for eid, by_map in by_kind.items():
+                    pts, zs = by_map.get(mid, ()), heights.get(eid, {}).get(mid, ())
+                    # only heights that line up with their points (copied spawns can come with none)
+                    if len(pts) == len(zs):
+                        points += [(x, y, z) for (x, y), z in zip(pts, zs)]
+            # NPCs players deal with (any NPC flag: quest givers, vendors, trainers) stand where players can walk
+            served = [(r[crc["position_x"]], r[crc["position_y"]], r[crc["position_z"]]) for r in cr
+                      if r[crc["map"]] == mid and (creature_tpl.get(r[crc["id1"]]) or [0] * (cc["npcflag"] + 1))
+                      [cc["npcflag"]]]
+            found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo,
+                                         cave_bounds, zone_regions.spawn_cells(points), served)
             if found:
                 out_regions[mid] = found
     else:

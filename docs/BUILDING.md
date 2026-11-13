@@ -65,6 +65,8 @@ The build ends with a coverage report (`tools/coverage.py`, which can also run a
 
 ## Debugging in Game
 
+`/qgps debug regions` prints the player's region of the zone (`NS.Regions`): its number and how many the zone has, how many ways lead out of it, whether a cave floor gave it (on one of WDM's cave maps) or it's ground no one walks to; and, while the arrow leads around a cliff, the connection it leads to and the walk to the stop. For checking a zone's regions in game.
+
 `/qgps debug mouse` (run it again to stop): while the world map is open, it prints the frame under the mouse, runs a QuestGPS marker's tooltip and reports the tooltip's state or error, and counts world map updates every 5 seconds.
 
 ## Data Cache

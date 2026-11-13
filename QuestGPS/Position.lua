@@ -60,8 +60,11 @@ function Pos.Player()
     if onZone then
         last.x, last.y = Pos.ToWorld(area, zx, zy)
         last.map, last.key = area[1], NS.Spawns.ZoneKey(apiKey)
+        -- on one of WDM's cave maps the player is in the cave, under the ground the terrain shows
+        NS.Regions.SetPlayer(last.x, last.y, NS.Data.caves ~= nil and NS.Data.caves[apiKey - 1] ~= nil)
     elseif not (offMap and OffTheMap(NS.Spawns.ZoneKey(apiKey))) and not mapShown then
         last.x, last.y, last.map, last.key = nil, nil, nil, nil
+        NS.Regions.SetPlayer(nil, nil, false)
     end
     return last.x, last.y, last.map, last.key
 end
