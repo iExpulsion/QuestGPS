@@ -1,5 +1,6 @@
 -- Flight paths: the flight map's known nodes are learned by name and faction, the planner flies only when that
--- beats riding and only between known nodes, and Route to Quest puts the flight first, dropping it once in the air
+-- beats riding and only between known nodes, and a focused quest's plan puts the flight first, dropping it once in
+-- the air
 
 local RT, TR, S = NS.Router, NS.Travel, NS.STATUS
 NS.Fire("ADDON_LOADED", "QuestGPS")
@@ -106,8 +107,8 @@ local refuge, bluff = nodes[79], nodes[22]
 local ungoro = TR.Plan(1, refuge[2] + 20, refuge[3] + 20, 1, bluff[2], bluff[3], Opts(1, TR.RideSpeed(80), horde))
 check("fly from where you stand", ungoro and ungoro.from == 79 and ungoro.to == 22, ungoro and ungoro.from)
 
--- From Stormwind the Defias camps are quicker to ride to; from Ironforge's flight master, Route to Quest for The
--- People's Militia in Westfall starts with the flight to Sentinel Hill (by way of Stormwind, as the game flies)
+-- From Stormwind the Defias camps are quicker to ride to; from Ironforge's flight master, focusing The People's
+-- Militia in Westfall starts its plan with the flight to Sentinel Hill (by way of Stormwind, as the game flies)
 local KEY
 for id, area in pairs(NS.Data.maps) do
     if area[8] == "Dun Morogh" then KEY = id + 1 end
@@ -121,11 +122,14 @@ function GetCurrentMapDungeonLevel() return 0 end
 local st = NS.Player.state
 st.level, st.race, st.class = 10, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
 st.rewarded, st.log, st.objectives, st.readAt = {}, { [12] = S.INCOMPLETE }, {}, 400
-RT.StartQuest(12)
-local first = RT.route[1]
+NS.Tracker.focus = 12
+NS.Fire("QGPS_FOCUS_CHANGED")
+NS.RouteView.Target(st, ironforge[2], ironforge[3], 0, KEY)
+local plan = NS.RouteView.ShownPlan()
+local first = plan and plan.route[1]
 check("flight first", first and first.kind == "travel" and first.label == "Fly to Sentinel Hill"
     and first.place == "Ironforge", first and first.label)
-check("arrow at flight master", RT.Next() == first)
+check("arrow at flight master", RT.NextOf(plan) == first)
 -- Opening the flight map rings Sentinel Hill's button, the flight the route takes; closing it takes the ring away
 TaxiFrame = CreateFrame()
 local taxiNames = { "Ironforge, Dun Morogh", "Stormwind, Elwynn", "Sentinel Hill, Westfall" }
@@ -149,42 +153,41 @@ TR.MarkTaxi()
 check("ring behind button", ringLevel and TaxiButton3.level > ringLevel, ringLevel)
 NS.Fire("TAXIMAP_CLOSED")
 check("ring gone", not mark.shown)
--- Once in the air the flight is done and drops out when the route is planned again
+-- Once in the air the flight is done and drops out when the plan is made again
 function UnitOnTaxi() return 1 end
 check("done in the air", RT.IsDone(first, st))
-RT.Update(false)
-check("dropped in the air", RT.route[1] and RT.route[1].kind ~= "travel")
+RT.Replan(plan, false)
+check("dropped in the air", plan.route[1] and plan.route[1].kind ~= "travel")
 function UnitOnTaxi() return nil end
--- With Use Flight Paths off, the route rides, through the passes between zones (Dun Morogh's first)
+-- With Use Flight Paths off, the plan rides, through the passes between zones (Dun Morogh's first)
 NS.db.route.flights = false
-RT.Update(true)
-local ride = RT.route[1]
+RT.Replan(plan, true)
+local ride = plan.route[1]
 check("option off", ride and (ride.kind ~= "travel" or ride.toZone ~= nil) and not (ride.label or ""):find("^Fly"),
     ride and ride.label)
 NS.db.route.flights = true
 -- Skipping the flight rides instead
-RT.Update(true)
-RT.Skip()
-check("skip flight", RT.route[1] and RT.route[1].kind ~= "travel")
-RT.Stop()
+local skipPlan = RT.NewPlan(12)
+RT.Replan(skipPlan, true)
+RT.Skip(skipPlan)
+check("skip flight", skipPlan.route[1] and skipPlan.route[1].kind ~= "travel")
+NS.Tracker.focus = nil
+NS.Fire("QGPS_FOCUS_CHANGED")
 
--- With the teleport to Kalimdor, a Durotar quest gets Route to Quest from Dun Morogh: the route starts with the
--- teleport, cast where the player stands, then the quest's stops in Durotar, ordered from where it lands
+-- With the teleport to Kalimdor, a focused Durotar quest's plan from Dun Morogh starts with the teleport, cast where
+-- the player stands, then the quest's stops in Durotar, ordered from where it lands
 TR.AddTeleports(Warps)
 st.log[790] = S.INCOMPLETE
 st.readAt = 401
-local option = NS.TrackerFrame.RouteOption(790)
-check("route across continents", option and option.text == "Route to Quest")
-option.action()
-local tp, after = RT.route[1], RT.route[2]
+local warpPlan = RT.NewPlan(790)
+RT.Replan(warpPlan, true)
+local tp, after = warpPlan.route[1], warpPlan.route[2]
 check("teleport first", tp and tp.kind == "travel" and tp.key == "warp36" and tp.cast ~= nil
     and tp.label == "Warp to Thunder Bluff", tp and tp.key)
-check("stops after landing", after and after.qid == 790 and RT.area[1] == 1, after and after.label)
+check("stops after landing", after and after.qid == 790 and warpPlan.area[1] == 1, after and after.label)
 tp.cast()
 check("cast", cast == 1)
-RT.Stop()
 table.remove(TR.teleportHooks)
-check("no route without it", NS.TrackerFrame.RouteOption(790) == nil)
 
 -- A teleport within the zone (a warp landing across it) has to save 30 seconds over riding: 600 yards
 -- at a 100% mount is worth a 12-second cast, 200 yards isn't
@@ -235,8 +238,8 @@ RT.Update(false)
 check("stale travel dropped", RT.route[1] and RT.route[1].kind ~= "travel", RT.route[1] and RT.route[1].kind)
 RT.Stop()
 
--- Focus travels as Route to Quest does: from Ironforge's flight master, focusing The People's Militia points the
--- arrow at the flight to Sentinel Hill, with no route running
+-- The arrow follows the focus's plan: from Ironforge's flight master, focusing The People's Militia points it at the
+-- flight to Sentinel Hill, with no route running
 local RV = NS.RouteView
 local ifx, ify = ironforge[2], ironforge[3]
 st.log, st.entries, st.readAt = { [12] = S.INCOMPLETE }, {}, 403

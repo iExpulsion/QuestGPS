@@ -661,7 +661,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             end
         end
     end
-    -- one quest not taken yet (Route to Quest or a focus from Zone Quests): its pickup, then the rest
+    -- one quest not taken yet (a focus from Zone Quests): its pickup, then the rest
     if only and not planned[only] and NS.Data.quests[only] and not state.rewarded[only]
         and NS.Availability.CanTake(state, only) then
         AddNewQuest(stops, only, state, area, mapKey, px, py, nil)
@@ -857,8 +857,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     return stop and not owner.skipped[stop.key] and stop or nil
 end
 
--- A plan of its own for one quest, planned as Route to Quest plans it: the focused quest's (RouteView). The route
--- is a plan too, RT itself: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
+-- A plan of its own for one quest, zone after zone to its turn-in: the focused quest's (RouteView). The zone route
+-- is a plan too, RT itself, with no quest: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
 function RT.NewPlan(qid)
     return { quest = qid, skipped = {}, route = {} }
 end
@@ -1057,20 +1057,13 @@ end
 -- for wherever the player goes
 function RT.Start(zoneKey)
     zoneKey = zoneKey or NS.Position.Zone()
-    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, zoneKey, nil, nil
-    Unfocus()
-    RT.Update(true)
-end
-
--- Starts a route through one quest's stops, zone after zone, ending at its turn-in
-function RT.StartQuest(qid)
-    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, nil, qid, nil
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, zoneKey, nil
     Unfocus()
     RT.Update(true)
 end
 
 function RT.Stop()
-    RT.active, RT.route, RT.keys, RT.zoneKey, RT.quest, RT.picked = false, {}, nil, nil, nil, nil
+    RT.active, RT.route, RT.keys, RT.zoneKey, RT.picked = false, {}, nil, nil, nil
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
 

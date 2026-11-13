@@ -76,15 +76,13 @@ local function Leads(id)
     return state.log[id] ~= nil or (not state.rewarded[id] and NS.Availability.CanTake(state, id) == true)
 end
 
--- A quest's right-click menu: Focus (or Stop Focusing) and Route to Quest, for one in another zone, where the arrow
--- can lead to it; Show on Map for any
+-- A quest's right-click menu: Focus (or Stop Focusing) where the arrow can lead to it; Show on Map for any
 function ZF.MenuOptions(item)
     local T, options = NS.Tracker, {}
     if Leads(item.id) then
         options[1] = { text = T.focus == item.id and "Stop Focusing" or "Focus", action = function()
             T.SetFocus(T.focus ~= item.id and item.id or nil)
         end }
-        options[#options + 1] = NS.TrackerFrame.RouteOption(item.id)
     end
     options[#options + 1] = { text = "Show on Map", action = function() ShowZoneMap(shownZone) end }
     return options
@@ -119,7 +117,7 @@ local function Tooltip(tip, item)
     end
     tip:AddLine("Click: Show on Map", unpack(C.heading))
     if Leads(item.id) then
-        tip:AddLine("Right-Click: Focus or Route", unpack(C.heading))
+        tip:AddLine("Right-Click: Focus", unpack(C.heading))
     end
 end
 
@@ -312,7 +310,7 @@ local function Create()
 
     local hint = S.Text(main, "small", C.muted)
     hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
-    hint:SetText("Click: Show on Map   Right-Click: Focus or Route")
+    hint:SetText("Click: Show on Map   Right-Click: Focus")
     f.menu = S.ContextMenu()
     f:HookScript("OnHide", function() f.menu:Hide() end)
     f.status = S.Text(main, "small")

@@ -134,7 +134,7 @@ check("route done", NS.RouteView.Target(st, wx, wy, 0).done == true)
 RT.Stop()
 check("stopped", not RT.active and NS.RouteView.Target(st, wx, wy, 0) == nil)
 
--- With no route, the arrow follows the focused quest, planned as Route to Quest plans it: its stop is the kobold
+-- With no route, the arrow follows the focused quest's own plan: its stop is the kobold
 -- camp, named for the log line, then the turn-in
 st.log[7] = S.INCOMPLETE
 st.objectives[7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } }
@@ -274,8 +274,7 @@ end
 check("shared ring", #shown == 2 and shared and shared.orders[1] == 1 and shared.orders[2] == 2
     and shared.num:GetText() == "1+", #shown)
 
--- A quest's menu offers Route to Quest for quests in another zone on this continent; Elwynn's own quest and one
--- in Durotar get no item
+-- Which zone a quest leads to: Westfall's on this continent, Durotar's on another
 RT.Stop()
 st.log = { [7] = S.INCOMPLETE, [12] = S.INCOMPLETE, [790] = S.INCOMPLETE }
 st.objectives, st.readAt = {}, 200
@@ -286,12 +285,9 @@ local key790, same790 = RT.QuestZone(st, 790, 0, wx, wy)
 local DUROTAR = 5
 check("durotar other continent", key790 == DUROTAR and same790 == false, key790)
 local TF = NS.TrackerFrame
-check("menu this zone", TF.RouteOption(7) == nil)
-check("menu westfall", TF.RouteOption(12).text == "Route to Quest")
-check("menu durotar", TF.RouteOption(790) == nil)
--- The full menu has no hole where the route item is left out
-local menu790 = TF.MenuOptions(790)
-check("menu without route", menu790[2].text == "Show on Map", menu790[2].text)
+-- A quest's menu offers Focus and no single-quest route
+local menu12 = TF.MenuOptions(12)
+check("menu focus, no route", menu12[1].text == "Focus" and menu12[2].text == "Show on Map", menu12[2].text)
 -- Show on Map finds Westfall by name in the Eastern Kingdoms' zone list with one zoom (each zoom redraws every
 -- addon's map markers), opens the map there, and remembers it; with no continent listing it, the player's zone
 local zoomed, current, zooms
@@ -311,21 +307,20 @@ check("map remembered", zoomed == 202 and zooms == 1, zooms)
 TF.ShowOnMap(790)
 check("map fallback", current == true)
 GetMapContinents, GetMapZones, SetMapZoom, GetCurrentMapAreaID, SetMapToCurrentZone = unpack(saved, 1, 5)
--- Routing the Westfall quest from Elwynn plans its stops in Westfall alone, none of Elwynn's quest or pickups,
+-- Focusing the Westfall quest from Elwynn plans its stops in Westfall alone, none of Elwynn's quest or pickups,
 -- and stays there while the player is in Elwynn
-TF.RouteOption(12).action()
+local plan12 = RT.NewPlan(12)
+RT.Replan(plan12, true)
 local westfall = NS.Spawns.MapArea(WESTFALL)
-local onlyQuest = #RT.route > 0
-for _, s in ipairs(RT.route) do
-    onlyQuest = onlyQuest and s.qid == 12 and NS.Spawns.ToZone(westfall, s.x, s.y) ~= nil
+local onlyQuest = #plan12.route > 0
+for _, s in ipairs(plan12.route) do
+    onlyQuest = onlyQuest and s.qid == 12 and (s.kind == "travel" or NS.Spawns.ToZone(westfall, s.x, s.y) ~= nil)
 end
-check("quest route in westfall", RT.mapKey == WESTFALL and onlyQuest, RT.mapKey .. " " .. #RT.route)
-RT.Update(true)
-check("stays on westfall", RT.mapKey == WESTFALL)
--- The routed quest's menu has no item
-check("no item for routed quest", TF.RouteOption(12) == nil)
+check("quest plan in westfall", plan12.mapKey == WESTFALL and onlyQuest, plan12.mapKey .. " " .. #plan12.route)
+RT.Replan(plan12, true)
+check("stays on westfall", plan12.mapKey == WESTFALL)
 RT.Stop()
-check("stop clears quest", RT.zoneKey == nil and RT.quest == nil)
+check("stop clears zone", RT.zoneKey == nil)
 
 -- Frostmaw's mane comes from Alterac: routing Thunder Bluff with it unfinished leaves out its turn-in to Melor
 -- Stonehoof, and puts it back once the quest is done
@@ -343,7 +338,7 @@ local function HasTurnIn(stopList)
 end
 check("no turn-in while unfinished", not HasTurnIn(RT.Build(frostmaw, bluff, bluffKey, -1280, 130, {})))
 -- Unfinished, it has nowhere to go on Kalimdor (its mane is in Alterac, not its turn-in), so it leads to the
--- Eastern Kingdoms and gets no Route to Quest from Kalimdor
+-- Eastern Kingdoms and isn't on Kalimdor's plans
 frostmaw.readAt = 301
 local KALIMDOR, EASTERN_KINGDOMS = 1, 0
 local _, sameFrostmaw = RT.QuestZone(frostmaw, 1136, KALIMDOR, -1280, 130)

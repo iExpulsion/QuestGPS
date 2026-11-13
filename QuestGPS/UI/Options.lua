@@ -181,7 +181,6 @@ local CLICK_CHOICES = {
     { value = "map", text = "Show on Map" },
     { value = "log", text = "Open in Quest Log" },
     { value = "track", text = "Track or Untrack" },
-    { value = "route", text = "Route to Quest" },
     { value = "none", text = "Nothing" },
 }
 
@@ -383,7 +382,7 @@ O.PAGES = {
             Indent(Check("World Event Quests", "Holiday and world event quests are picked up too.", Route,
                 "pickEvent", RouteChanged, Completionist)),
             Check("Use Flight Paths",
-                "Route to Quest flies when that's quicker than riding there, between flight paths your character "
+                "Routes and focused quests fly when that's quicker than riding, between flight paths your character "
                     .. "knows. Open any flight master's map once per continent so QuestGPS learns them.", Route,
                 "flights", RouteChanged),
             Section("Arrow"),

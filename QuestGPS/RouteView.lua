@@ -51,7 +51,7 @@ local function FocusTarget(state, x, y, map)
     return t
 end
 
--- The focused quest is planned as Route to Quest plans it, in a plan of its own (RT.NewPlan): its travel (a flight,
+-- The focused quest is planned in a plan of its own (RT.NewPlan): its travel (a flight,
 -- a warp, the passes into its zone), then its objectives by camp in route order, then its turn-in. Planned again
 -- when it may have changed (a new focus, the quest's progress, a flight taken or ended, a zone entered, or the
 -- player 100 yards from where it was last planned, as after a warp), not on every look; the order only changes
