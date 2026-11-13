@@ -148,11 +148,19 @@ end
 
 ------------------------------------------------------------------------ planning
 
+-- Yards riding from (x, y) to (tx, ty) in the target's zone `zone`: the way around its cliffs (NS.Regions, searched
+-- once from the target for many starts), the straight line from outside the zone or without one. The ride from the
+-- player is reckoned that way too (opts.rideYards), so a flight or warp landing where the player stands never looks
+-- quicker than riding from there.
+local function RideYards(map, x, y, tx, ty, zone)
+    return zone and NS.Passes.Applies(map) and NS.Regions.Yards(map, tx, ty, x, y, zone) or R.Distance(x, y, tx, ty)
+end
+
 -- The quickest flight from (px, py) to (tx, ty) on continent `map` from the nearest known flight master, as
 -- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Straight lines can't tell a road
 -- from a cliff, so riding to a farther flight master to save a connection is never planned: players take the
 -- one they're at.
-local function Flight(map, px, py, tx, ty, side, speed, known, best)
+local function Flight(map, px, py, tx, ty, side, speed, known, best, zone)
     local nodes = NS.Data.taxiNodes
     local all = Edges()
     local time, origin, done = {}, {}, {}
@@ -186,7 +194,7 @@ local function Flight(map, px, py, tx, ty, side, speed, known, best)
     local ride = TR.RIDE_DETOUR / speed
     for id, t in pairs(time) do
         local n = nodes[id]
-        local total = t + R.Distance(n[X], n[Y], tx, ty) * ride
+        local total = t + RideYards(map, n[X], n[Y], tx, ty, zone) * ride
         if origin[id] ~= id and total < best then
             best, plan = total, { kind = "flight", from = origin[id], to = id, seconds = total }
         end
@@ -209,16 +217,17 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local best = map == tmap and (opts.rideYards and opts.rideYards * ride or R.Distance(px, py, tx, ty) * direct)
         or math.huge
     local plan = map == tmap and opts.flights
-        and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best) or nil
+        and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best, opts.zone) or nil
     best = plan and plan.seconds or best
     local chosen = math.huge
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
         local landZone = opts.across and opts.zone and NS.Spawns.GuessZone(t.map, t.x, t.y)
         local outside = landZone and landZone ~= opts.zone
         local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
-        local onward = way and way * ride or R.Distance(t.x, t.y, tx, ty) * (outside and direct or ride)
+        local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * direct)
+            or RideYards(tmap, t.x, t.y, tx, ty, t.map == tmap and opts.zone or nil) * ride
         local fly = opts.flights and t.map == tmap
-            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward) or nil
+            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
         if t.map == tmap and total < best - (t.saving or TR.TELEPORT_SAVING) and total < chosen then
             chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }

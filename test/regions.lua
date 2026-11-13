@@ -183,6 +183,15 @@ check("straight ride beats the warp", TR.Plan(1, 60, 30, 1, 10, 150, opts) == ni
 opts.rideYards = RG.Yards(1, 60, 30, 10, 150, FELWOOD)
 check("riding around loses to the warp", (TR.Plan(1, 60, 30, 1, 10, 150, opts) or {}).kind == "teleport")
 table.remove(TR.teleportHooks)
+-- ...and riding on from a landing is timed the same way: a warp putting the player where they stand never looks
+-- quicker than riding from there (a warp and a flight back to the flight master the player stood at, looping)
+TR.AddTeleports(function()
+    return { { key = "warpHere", label = "Warp", seconds = 0, saving = 0, map = 1, x = 60, y = 30,
+        cast = function() end } }
+end)
+opts.zone = FELWOOD
+check("no warp to where you stand around a cliff", TR.Plan(1, 60, 30, 1, 10, 150, opts) == nil)
+table.remove(TR.teleportHooks)
 
 -- Looking up, measuring and leading make no garbage
 collectgarbage("collect")
@@ -261,6 +270,26 @@ if built and #built > 0 then
     print("felwood stops", #route, ("straight %.3f s, around cliffs %.3f s"):format(plain, around))
     check("felwood route plans quickly", #route > 20 and around < plain * 2 + 0.05,
         ("%d stops: %.3f s against %.3f s"):format(#route, around, plain))
+
+    -- At Bloodvenom Post's flight master with instant flights, a moonwell 230 yards off but 1,100 on foot: warping
+    -- to Orgrimmar and flying back here isn't quicker than riding from here (it looped: warp, fly back, warp again)
+    local bv, org
+    for id, n in pairs(NS.Data.taxiNodes) do
+        bv = tostring(n[4]):find("^Bloodvenom Post") and id or bv
+        org = n[4] == "Orgrimmar, Durotar" and id or org
+    end
+    local bvNode, orgNode = NS.Data.taxiNodes[bv], NS.Data.taxiNodes[org]
+    TR.AddFlightTime(function() return 0 end)
+    TR.AddTeleports(function()
+        return { { key = "warpOrg", label = "Warp to Orgrimmar", seconds = 12, map = 1, x = orgNode[2] + 30,
+            y = orgNode[3] + 30, cast = function() end } }
+    end)
+    local wellX, wellY = 4841, -379
+    local atPost = { speed = TR.RideSpeed(80), known = { [bv] = true, [org] = true }, side = 1, flights = true,
+        zone = FELWOOD, rideYards = RG.Yards(1, bvNode[2], bvNode[3], wellX, wellY, FELWOOD) }
+    check("no warp and flight back to where you stand", TR.Plan(1, bvNode[2], bvNode[3], 1, wellX, wellY, atPost) == nil)
+    table.remove(TR.teleportHooks)
+    table.remove(TR.flightTimeHooks)
 
     -- The build's walks between passes are the ones worked out here
     NS.Data.regions = realRegions
