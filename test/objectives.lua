@@ -394,12 +394,15 @@ for _, t in ipairs(O.Targets(515)) do elixir = elixir or (t.item == 3388 and t) 
 check("elixir is crafted", elixir and elixir.craft ~= nil)
 check("needs alchemy", O.LockNeed({ skills = {} }, elixir) == "Needs Alchemy 125", (O.LockNeed({ skills = {} }, elixir)))
 local alchemist = { skills = { [171] = 150 } }
+local charDBBefore = NS.charDB
+NS.charDB = { recipes = { [171] = { [elixir.craft[5]] = true } } }
 local reagentText, reagent = O.LockNeed(alchemist, elixir)
 check("first reagent to get", reagentText ~= nil and reagentText:find("^Needs 2 ") ~= nil and reagent ~= nil
     and reagent.item == elixir.craft[3][1][1], reagentText)
 for _, n in ipairs(elixir.craft[3]) do ITEM_COUNTS[n[1]] = n[2] end
 check("reagents held", O.LockNeed(alchemist, elixir) == nil)
 for _, n in ipairs(elixir.craft[3]) do ITEM_COUNTS[n[1]] = nil end
+NS.charDB = charDBBefore
 local bracers
 for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t) end
 check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
@@ -423,15 +426,27 @@ check("pattern held", O.LockNeed(tailor, mooncloth) == "Use Pattern: Mooncloth",
 ITEM_COUNTS[14526] = nil
 NS.charDB.recipes[197][mooncloth.craft[5]] = true
 check("pattern known", select(3, O.LockNeed(tailor, mooncloth)) == nil)
+-- A profession never seen in its window knows nothing yet, and the chat asks once to open it
 NS.charDB.recipes = {}
-check("unseen profession known", select(3, O.LockNeed(tailor, mooncloth)) == nil)
--- The profession window lists what's known; the learned message marks a recipe at once
-NS.charDB.recipes = {}
+local said, realPrint = {}, NS.Print
+NS.Print = function(text) said[#said + 1] = text end
+local unseen = select(3, O.LockNeed(tailor, mooncloth))
+O.LockNeed(tailor, mooncloth)
+NS.Print = realPrint
+check("unseen profession unknown, asked once", unseen == true and #said == 1
+    and said[1]:find("Open your Tailoring window") ~= nil, said[1])
+-- The profession window lists what's known, and the route and the focused quest are planned again at once; the
+-- learned message marks a recipe at once
+local replans, realSoon = 0, NS.Router.Soon
+NS.Router.Soon = function(_, force) replans = replans + (force and 1 or 0) end
 function GetTradeSkillLine() return "Tailoring" end
 function GetNumTradeSkills() return 1 end
 function GetTradeSkillRecipeLink() return "|cffffd000|Henchant:3908|h[Tailoring: Frostweave Bolt]|h|r" end
 NS.Player.ReadRecipes()
+NS.Player.ReadRecipes()
+NS.Router.Soon = realSoon
 check("window read", NS.charDB.recipes[197][3908] == true and select(3, O.LockNeed(tailor, mooncloth)) == true)
+check("replanned once on a new recipe", replans == 1, replans)
 ERR_LEARN_RECIPE_S = ERR_LEARN_RECIPE_S or "You have learned how to create a new item: %s."
 local realSpellInfo = GetSpellInfo
 GetSpellInfo = function(id) return id == mooncloth.craft[5] and "Mooncloth" or (realSpellInfo and realSpellInfo(id)) end

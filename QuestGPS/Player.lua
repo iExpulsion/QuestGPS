@@ -3,6 +3,7 @@ local _, NS = ...
 -- Builds the character state NS.Availability reads, from the game's quest, skill and reputation APIs.
 
 local STATUS = NS.STATUS
+local NONE = {}
 local P = {}
 NS.Player = P
 
@@ -79,9 +80,17 @@ local function SkillIds()
     return skillIds
 end
 
+-- A change to the known recipes: routes, the focused quest's plan and the tracker are worked out again
+local function RecipesChanged()
+    NS.Tracker.InvalidatePoints()
+    NS.Fire("QGPS_STATE_CHANGED")
+    NS.RouteView.TravelChanged()
+    NS.Router.Soon(nil, true)
+end
+
 -- The recipes the character knows, by profession, from the profession window as it opens and changes: each
 -- recipe seen is kept, so one a search or a closed heading hides at one look still counts. A profession not yet
--- seen there knows everything (P.KnowsRecipe).
+-- seen there knows none (P.KnowsRecipe).
 function P.ReadRecipes()
     local skill = SkillIds()[GetTradeSkillLine() or ""]
     local linked = IsTradeSkillLinked and IsTradeSkillLinked()
@@ -99,18 +108,25 @@ function P.ReadRecipes()
         end
         NS.charDB.recipes[skill] = known
         if added then
-            NS.Tracker.InvalidatePoints()
-            NS.Fire("QGPS_STATE_CHANGED")
+            RecipesChanged()
         end
     end
 end
 
 -- Whether the character knows the recipe of a craft (an item's craft field): true for one that comes with the
--- profession, and for any while its profession hasn't been seen in the profession window
+-- profession; false while its profession hasn't been seen in the profession window, which the chat asks to open
+-- once a session
+local asked = {}
 function P.KnowsRecipe(craft)
     local spell = craft[5] or 0
-    local known = spell ~= 0 and NS.charDB and NS.charDB.recipes and NS.charDB.recipes[craft[1]]
-    return not known or known[spell] == true
+    local recipes = NS.charDB and NS.charDB.recipes or NONE
+    local known = spell == 0 or (recipes[craft[1]] and recipes[craft[1]][spell] == true)
+    if not known and not recipes[craft[1]] and not asked[craft[1]] then
+        asked[craft[1]] = true
+        NS.Print(("Open your %s window once so routes know which recipes you have."):format(
+            NS.Data.skills[craft[1]] or "profession"))
+    end
+    return known == true
 end
 
 -- "You have learned how to create a new item: Mooncloth.": the crafts making an item of that name are known
@@ -128,8 +144,7 @@ function P.OnSystemMessage(text)
                 recipes[craft[1]][spell] = true
             end
         end
-        NS.Tracker.InvalidatePoints()
-        NS.Fire("QGPS_STATE_CHANGED")
+        RecipesChanged()
     end
 end
 NS.On("CHAT_MSG_SYSTEM", P.OnSystemMessage)

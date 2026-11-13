@@ -264,6 +264,50 @@ function RV.ShowShortcut(s)
         shortcutButton:Hide()
     end
 end
+-- A craft stop's profession beside the arrow (Tailoring at a moonwell), where a warp's shortcut goes: casting the
+-- profession's spell is protected, so it's a secure button on UIParent, placed over that spot and changed only out
+-- of combat (it stays as it was during a fight)
+local craftButton, shownCraft, craftX, craftY
+local function CraftButton()
+    if not craftButton then
+        craftButton = CreateFrame("Button", "QuestGPSArrowCraft", UIParent, "SecureActionButtonTemplate")
+        craftButton:SetSize(30, 30)
+        craftButton:SetAttribute("type", "spell")
+        craftButton.icon = craftButton:CreateTexture(nil, "ARTWORK")
+        craftButton.icon:SetAllPoints()
+        craftButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        craftButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Open " .. (shownCraft or ""))
+            GameTooltip:Show()
+        end)
+        craftButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        craftButton:Hide()
+        RV.craftButton = craftButton
+    end
+    return craftButton
+end
+
+function RV.ShowCraft(spell)
+    local x, y = arrow:GetRight(), select(2, arrow:GetCenter())
+    if not InCombatLockdown() and (spell ~= shownCraft or (spell and (x ~= craftX or y ~= craftY))) then
+        local b = CraftButton()
+        shownCraft, craftX, craftY = spell, x, y
+        if spell and x then
+            local scale = arrow:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            b:SetAttribute("spell", spell)
+            b.icon:SetTexture(select(3, GetSpellInfo(spell)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * scale + 6, y * scale)
+            b:SetFrameStrata(arrow:GetFrameStrata())
+            b:SetFrameLevel(arrow:GetFrameLevel() + 1)
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+end
+
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
@@ -276,6 +320,7 @@ local function Tick(_, elapsed)
     if wanted ~= shownShortcut then
         RV.ShowShortcut(wanted)
     end
+    RV.ShowCraft(show and not target.done and not wanted and target.stop and target.stop.craftSpell or nil)
     if show then
         arrow:Show()
         if target.done then

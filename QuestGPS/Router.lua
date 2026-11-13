@@ -55,6 +55,12 @@ local function UnpackGiver(gkind, id, area, events, out)
     return out
 end
 
+-- The spell that opens a profession's window: its name, but Smelting for Mining
+local PROFESSION_SPELL = { [186] = "Smelting" }
+function RT.ProfessionSpell(skill)
+    return PROFESSION_SPELL[skill] or NS.Data.skills[skill]
+end
+
 -- A source's dungeon doors, for ObjectiveStops: reused
 local doors = {}
 
@@ -337,6 +343,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession"))),
                     inside = instance,
                     wing = wing,
+                    -- the profession's spell, opening its window from a button beside the arrow
+                    craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
                 keys[#keys + 1] = key
                 if t.slot then

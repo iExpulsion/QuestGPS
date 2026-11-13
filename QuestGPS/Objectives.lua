@@ -400,7 +400,7 @@ local function CraftNeed(state, craft)
         elseif recipe then
             text, fetch, blocked = "Needs " .. recipe[ITEM.NAME], KeyTarget(craft[6], 1), true
         else
-            text, blocked = "Learn It From a " .. name .. " Trainer", true
+            text, blocked = "Learn It From a Trainer", true
         end
     else
         text, fetch = NeedsOf(craft[3])

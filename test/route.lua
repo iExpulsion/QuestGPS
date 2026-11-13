@@ -503,6 +503,10 @@ local function Crafter(qid, line, skill)
         log = { [qid] = S.INCOMPLETE }, objectives = { [qid] = { { text = line, type = "item", done = false } } },
         entries = {}, skills = skill, rep = {}, dailyDone = {} }
 end
+-- both crafters have seen their professions' recipes
+local function SpellOf(item) return NS.Data.items[item][NS.ITEM.CRAFT][5] end
+local recipesBefore = NS.charDB.recipes
+NS.charDB.recipes = { [171] = { [SpellOf(3388)] = true }, [164] = { [SpellOf(2868)] = true } }
 local hillsKey = KeyOfZone(267)
 local hwx, hwy = NS.Position.ToWorld(NS.Spawns.MapArea(hillsKey), 0.5, 0.5)
 local alchemistSt = Crafter(515, "Strong Troll's Blood Elixir: 0/1", { [171] = 150 })
@@ -521,7 +525,27 @@ for _, s in ipairs(RT.Build(smithSt, NS.Spawns.MapArea(badKey), badKey, bwx, bwy
 end
 check("craft at an anvil", craftStop and craftStop.label == "Craft Patterned Bronze Bracers"
     and craftStop.note == "With Blacksmithing", craftStop and (craftStop.label .. " / " .. tostring(craftStop.note)))
+-- the arrow offers the profession beside it, as it does a warp
+check("craft stop opens blacksmithing", craftStop and craftStop.craftSpell == "Blacksmithing",
+    craftStop and craftStop.craftSpell)
+-- that button is a secure spell button, changed only out of combat
+local realLockdown = InCombatLockdown
+local arrowFrame = NS.RouteView.arrow
+arrowFrame.GetRight = function() return 500 end
+arrowFrame.GetCenter = function() return 480, 300 end
+GetSpellInfo = GetSpellInfo or function(name) return name, nil, "Interface\\Icons\\Trade_BlackSmithing" end
+NS.RouteView.ShowCraft("Blacksmithing")
+local craftButton = NS.RouteView.craftButton
+local shownWith = craftButton and craftButton:IsShown() and craftButton:GetAttribute("spell")
+InCombatLockdown = function() return true end
+NS.RouteView.ShowCraft(nil)
+local keptInCombat = craftButton and craftButton:IsShown()
+InCombatLockdown = function() return false end
+NS.RouteView.ShowCraft(nil)
+InCombatLockdown = realLockdown
+check("profession button", shownWith == "Blacksmithing" and keptInCombat and not craftButton:IsShown(), shownWith)
 ITEM_COUNTS[2841], ITEM_COUNTS[3478] = nil, nil
+NS.charDB.recipes = recipesBefore
 
 -- A turn-in at a creature no one spawns that an item summons: Children's Week is turned in to the Human Orphan,
 -- whom the whistle the quest hands over calls, so with the whistle held the turn-in is where the player stands
