@@ -139,7 +139,8 @@ local function StopTarget(s, left, x, y)
         tx, ty = bx, by
     end
     local objective = s.kind == "objective"
-    local here = objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA))
+    -- an item to use from the bags is used where the player stands
+    local here = s.useHere or (objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA)))
     return Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
 end
 
@@ -182,7 +183,9 @@ function RV.ArrowText(t, dist)
     elseif t.place then
         hint = t.place
     end
-    return t.title, cast and (t.stop.hint or "Click to Travel") or (t.here and "In the Area") or R.FormatDistance(dist),
+    local useHere = t.stop and t.stop.useHere
+    return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")
+        or (t.here and "In the Area") or R.FormatDistance(dist),
         hint
 end
 

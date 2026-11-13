@@ -492,12 +492,31 @@ local function PickupStop(stops, qid, area, events, px, py, after)
 end
 
 -- A quest only an item starts is picked up by looting the item: the nearest creature or object here that drops it
--- as often as the item-starter markers ask (NS.Markers.ITEM_DROP_MIN). None while the item is already in the bags.
+-- as often as the item-starter markers ask (NS.Markers.ITEM_DROP_MIN). With the item already in the bags, by using
+-- it where the player is (QuestGPS uses it on its own when it can: NS.Automation.UseStartItems), the item on the
+-- route card's button.
 function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+    local held
+    for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+        held = held or ((GetItemCount(item) or 0) > 0 and NS.Data.items[item] and item)
+    end
+    local key
+    if held then
+        key = "p" .. qid
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = px, y = py, radius = 30, stay = 0,
+            after = after, label = "Use " .. NS.Data.items[held][NS.ITEM.NAME], item = held, useHere = true,
+            note = "Starts " .. q[Q.NAME] }
+    else
+        key = RT.LootStartStop(stops, qid, q, area, events, px, py, after)
+    end
+    return key
+end
+
+function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     local best, bx, by, bitem, bname
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
-        if rec and (GetItemCount(item) or 0) == 0 then
+        if rec then
             for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                 for i = 1, #list, 2 do
                     if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then

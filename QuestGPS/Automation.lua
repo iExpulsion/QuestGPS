@@ -1,7 +1,8 @@
 local _, NS = ...
 
 -- Accepts quests and turns them in on their own when the options say so. Holding the Skip key leaves an NPC to
--- you; a reward with a choice always waits for you to pick; quests shared by players are never accepted.
+-- you; a reward with a choice always waits for you to pick; quests shared by players are never accepted. Items
+-- that start a quest the route picks up are used, and their quest taken.
 
 local Q, QF = NS.Q, NS.QF
 local band = bit.band
@@ -9,7 +10,8 @@ local band = bit.band
 local AU = {}
 NS.Automation = AU
 
-AU.defaults = { accept = false, turnIn = false, skipKey = "shift", repeatable = true, low = false }
+AU.defaults = { accept = false, turnIn = false, skipKey = "shift", repeatable = true, low = false,
+    useStartItems = true }
 
 local function Settings()
     return NS.db.automation
@@ -71,11 +73,86 @@ local function NpcId()
     return NS.Tooltips.NpcId(UnitGUID("npc"))
 end
 
--- Accepting runs for quests from NPCs and objects, not from players sharing theirs
+-- Accepting runs for quests from NPCs and objects, not from players sharing theirs (a quest an item starts has no
+-- other player behind it)
 local function CanAccept()
     local s = Settings()
-    return s.accept and not AU.Skipping() and not UnitIsPlayer("npc")
+    return s.accept and not AU.Skipping() and not (UnitIsPlayer("npc") and not UnitIsUnit("npc", "player"))
 end
+
+-------------------------------------------------------------------------------- quests from items
+
+-- Seconds before an item QuestGPS used is tried again, when its quest didn't come into the log
+AU.RETRY_SECONDS = 10
+-- Windows open while using an item would do something else with it (sell, bank, trade or mail it)
+AU.BUSY_FRAMES = { "MerchantFrame", "BankFrame", "GuildBankFrame", "TradeFrame", "SendMailFrame", "AuctionFrame" }
+
+-- Quests QuestGPS opened from an item (taken without asking, as the route planned them), and when
+AU.started = {}
+
+local function Busy()
+    local busy = InCombatLockdown() and true or false
+    for _, name in ipairs(AU.BUSY_FRAMES) do
+        local f = _G[name]
+        busy = busy or (f ~= nil and f:IsVisible() == 1)
+    end
+    return busy
+end
+
+-- The quest an item in the bags starts, by QuestGPS's data
+local function StartsQuest(bag, slot)
+    local link = select(7, GetContainerItemInfo(bag, slot))
+    local item = link and tonumber(link:match("item:(%d+)"))
+    local rec = item and NS.Data.items[item]
+    local qid = rec and rec[NS.ITEM.STARTS_QUEST]
+    return qid and qid > 0 and qid or nil
+end
+
+-- Uses an item in the bags that starts a quest the route picks up (Ursangous's Paw, looted on the way), as though
+-- the player had: the quest window opens, and QuestGPS takes the quest (AU.OnDetail). Not in combat or with a
+-- window open that would do something else with the item; once per quest until it's had RETRY_SECONDS to arrive.
+function AU.UseStartItems()
+    local state, now = NS.Player.state, GetTime()
+    local used = false
+    for bag = 0, Settings().useStartItems and not Busy() and (NUM_BAG_SLOTS or 4) or -1 do
+        for slot = 1, GetContainerNumSlots(bag) do
+            local qid = not used and StartsQuest(bag, slot)
+            local tried = qid and AU.started[qid]
+            if qid and not state.log[qid] and not state.rewarded[qid] and NS.Router.IsPlannedPickup(qid)
+                and not (tried and now - tried < AU.RETRY_SECONDS) then
+                AU.started[qid] = now
+                UseContainerItem(bag, slot)
+                used = true
+            end
+        end
+    end
+    return used
+end
+
+-- Bags change in bursts (BAG_UPDATE once per bag), and the route plans again after them: checked once they settle
+local pendingUse = 0
+local useTimer = CreateFrame("Frame")
+useTimer:Hide()
+useTimer:SetScript("OnUpdate", function(self, elapsed)
+    pendingUse = pendingUse - elapsed
+    if pendingUse <= 0 then
+        self:Hide()
+        AU.UseStartItems()
+    end
+end)
+
+function AU.UseSoon()
+    pendingUse = 0.5
+    useTimer:Show()
+end
+
+NS.On("BAG_UPDATE", AU.UseSoon)
+NS.On("QGPS_ROUTE_CHANGED", AU.UseSoon)
+NS.On("PLAYER_REGEN_ENABLED", AU.UseSoon)
+NS.On("MERCHANT_CLOSED", AU.UseSoon)
+NS.On("BANKFRAME_CLOSED", AU.UseSoon)
+NS.On("TRADE_CLOSED", AU.UseSoon)
+NS.On("MAIL_CLOSED", AU.UseSoon)
 
 local function CanTurnIn()
     return Settings().turnIn and not AU.Skipping()
@@ -135,8 +212,12 @@ function AU.OnGreeting()
     end
 end
 
+-- A quest QuestGPS just opened from an item is taken whatever Auto-Accept says: the route planned it
 function AU.OnDetail()
-    if CanAccept() and AU.Wanted(AU.QuestByTitle(GetTitleText(), NpcId())) then
+    local qid = AU.QuestByTitle(GetTitleText(), NpcId())
+    local opened = qid and AU.started[qid]
+    local ours = opened and GetTime() - opened < AU.RETRY_SECONDS and not AU.Skipping()
+    if ours or (CanAccept() and AU.Wanted(qid)) then
         AcceptQuest()
     end
 end

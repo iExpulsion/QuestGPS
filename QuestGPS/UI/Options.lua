@@ -412,6 +412,10 @@ O.PAGES = {
                     { value = "alt", text = "Alt" },
                     { value = "none", text = "None" },
                 }, "shift", function() end),
+            Section("Items"),
+            Check("Start Route Quests from Items",
+                "An item you loot that starts a quest your route picks up (Ursangous's Paw) is used at once, and its quest taken, out of combat.",
+                Automation, "useStartItems", function() NS.Automation.UseSoon() end),
         },
     },
     {

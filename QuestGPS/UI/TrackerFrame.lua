@@ -75,8 +75,8 @@ local function Options()
             if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label,
                     place = stop.kind ~= "objective" and stop.place or stop.note,
-                    distance = x and NS.Route.Distance(x, y, stop.x, stop.y),
-                    qid = stop.kind == "objective" and stop.qid or nil }
+                    distance = not stop.useHere and x and NS.Route.Distance(x, y, stop.x, stop.y) or nil,
+                    qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
             end
         end
     end
@@ -757,17 +757,22 @@ local function PlaceItems()
         local below = CARD_GAP + 3 + Settings().titleSize + 4 + ITEM_GAP + ITEM_SIZE / 2
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
             local r = b.row
-            local onRoute = r.kind == "route" and r.qid ~= nil
+            -- the route card's next stop: an objective's quest item, or an item to use from the bags (one that
+            -- starts a quest)
+            local onRoute = r.kind == "route" and (r.qid ~= nil or r.item ~= nil)
             local mid = b.y - (onRoute and ROUTE_ITEM_Y or below) + scrolled
-            local entry = (r.kind == "quest" or onRoute) and mid <= 0 and mid >= -viewH and NS.Player.state.entries[r.qid]
+            local inView = mid <= 0 and mid >= -viewH
+            local entry = (r.kind == "quest" or onRoute) and inView and r.qid and NS.Player.state.entries[r.qid]
             local link, icon, itemId = nil, nil, nil
             if entry then
                 link, icon, itemId = QuestItem(r.qid)
+            elseif onRoute and inView and r.item then
+                link, icon, itemId = "item:" .. r.item, GetItemIcon(r.item), r.item
             end
             if link then
                 n = n + 1
                 local ib = ItemButton(n)
-                ib.logIndex, ib.itemId = entry.index, itemId
+                ib.logIndex, ib.itemId = entry and entry.index, itemId
                 ib:SetAttribute("item", link:match("(item:[%d:%-]+)") or link)
                 ib.icon:SetTexture(icon)
                 local start, duration, enable

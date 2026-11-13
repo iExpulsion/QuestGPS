@@ -428,7 +428,7 @@ function T.Rows(state, opts)
             later[#later + 1] = opts.route.stops[i].label
         end
         rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
-            qid = first and first.qid,
+            qid = first and first.qid, item = first and first.item,
             distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
     end
     for _, section in ipairs(opts.sections or {}) do

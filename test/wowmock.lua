@@ -102,6 +102,18 @@ function GetItemCount(id) return ITEM_COUNTS[id] or 0 end
 function UnitIsDeadOrGhost() return nil end
 -- no quest gives an item of its own unless a test says so
 function GetQuestLogSpecialItemInfo() return nil end
+-- the bags hold BAGS = { [bag] = { [slot] = itemId } }; USED lists the "bag:slot" of each item used
+BAGS, USED = {}, {}
+NUM_BAG_SLOTS = 4
+function GetContainerNumSlots(bag) return BAGS[bag] and 16 or 0 end
+function GetContainerItemInfo(bag, slot)
+    local id = BAGS[bag] and BAGS[bag][slot]
+    if id then
+        return "icon", 1, nil, 1, nil, nil, "|Hitem:" .. id .. ":0:0:0|h[x]|h"
+    end
+end
+function UseContainerItem(bag, slot) USED[#USED + 1] = bag .. ":" .. slot end
+function UnitIsUnit(a, b) return a == b end
 -- the quest log entries the game tracks, by log index (the Quest Log's Track button)
 WATCHED = {}
 MAX_WATCHABLE_QUESTS = 25

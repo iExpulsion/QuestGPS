@@ -1,5 +1,6 @@
 -- Automation: quest dialogs accept by the rules (repeatable and low-level ones only when allowed, never from
--- players), finished quests are handed in, a reward choice waits, and the Skip key stops it all
+-- players), finished quests are handed in, a reward choice waits, and the Skip key stops it all; items that start a
+-- quest the route picks up are used and their quest taken
 
 NS.Fire("ADDON_LOADED", "QuestGPS")
 local AU, S = NS.Automation, NS.STATUS
@@ -100,3 +101,51 @@ Reset()
 choices = 3
 AU.OnComplete()
 check("choice waits", #did == 0)
+
+-- Quests from items: Shadumbra's Head, looted on the way, starts a quest the route picks up, so it's used from the
+-- bags at once and its quest taken, with Accept Quests off
+s.accept = false
+st.log, st.rewarded = {}, {}
+function GetTime() return 100 end
+function InCombatLockdown() return false end
+BAGS[0] = { [3] = 16304 }
+local planned = { [24] = true }
+local isPlanned = NS.Router.IsPlannedPickup
+NS.Router.IsPlannedPickup = function(qid) return planned[qid] == true end
+AU.UseStartItems()
+check("start item used", USED[1] == "0:3", table.concat(USED, ","))
+title = "Shadumbra's Head"
+AU.OnDetail()
+check("item quest taken", did[1] == "accept", table.concat(did, ","))
+Reset()
+-- used once: not again while its quest is on its way
+AU.UseStartItems()
+check("used once", #USED == 1)
+-- an item for a quest the route doesn't pick up stays in the bags
+AU.started, USED, planned = {}, {}, {}
+AU.UseStartItems()
+check("not planned, not used", #USED == 0)
+planned[24] = true
+-- not in combat, nor with a vendor open (using it there would sell it)
+function InCombatLockdown() return true end
+AU.UseStartItems()
+check("not in combat", #USED == 0)
+function InCombatLockdown() return false end
+MerchantFrame = CreateFrame()
+MerchantFrame.IsVisible = function() return 1 end
+AU.UseStartItems()
+check("not at a vendor", #USED == 0)
+MerchantFrame = nil
+-- nor with the option off, nor once the quest is in the log
+s.useStartItems = false
+AU.UseStartItems()
+check("option off", #USED == 0)
+s.useStartItems = true
+st.log[24] = S.INCOMPLETE
+AU.UseStartItems()
+check("already in the log", #USED == 0)
+-- a quest window opened some other way is left alone with Accept Quests off
+st.log, AU.started = {}, {}
+AU.OnDetail()
+check("other windows left alone", #did == 0)
+NS.Router.IsPlannedPickup, BAGS, USED = isPlanned, {}, {}
