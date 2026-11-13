@@ -642,6 +642,18 @@ function GetCurrentMapZone() return 1 end
 st.level, st.race, st.class = 30, NS.RACE_BIT.Orc, NS.CLASS_BIT.WARRIOR
 st.rewarded, st.log, st.objectives, st.entries, st.readAt = {}, {}, {}, {}, 2001
 NS.MapPins.Invalidate()
+-- The Fathom Stone opens only for a player who needs its Fathom Core (Amongst the Ruins), and opening it calls up
+-- the Baron: so Baron Aquanis waits for Amongst the Ruins in the log, and can't be started once that's turned in
+local A, R = NS.Availability, NS.Availability.REASON
+check("start window from the data", NS.Data.quests[6922][NS.Q.START_DURING][1] == 6921)
+local _, waitReason = A.CanTake(st, 6922)
+check("needs the other quest first", waitReason == R.START_DURING, waitReason)
+st.rewarded[6921] = true
+local _, goneReason = A.CanTake(st, 6922)
+check("gone once it's turned in", goneReason == R.START_GONE, goneReason)
+st.rewarded[6921] = nil
+st.log[6921] = S.INCOMPLETE
+check("open while it's in the log", A.CanTake(st, 6922))
 NS.Tracker.SetFocus(6922)
 NS.RouteView.TravelChanged()
 local bx, by, bmap, bkey = NS.Position.Player()
@@ -697,3 +709,20 @@ check("no card once taken", NS.TrackerFrame.Cards()[1] == nil)
 st.log[6922], st.readAt = nil, 2003
 cardMenu[1].action()
 check("no card unfocused", NS.Tracker.focus == nil and NS.TrackerFrame.Cards()[1] == nil)
+
+-- With neither taken, a Completionist route through Ashenvale picks up Amongst the Ruins and plans Baron Aquanis
+-- after that pickup, its globe got at Blackfathom Deeps' entrance
+st.log, st.rewarded, st.readAt = {}, {}, 2004
+NS.MapPins.Invalidate()
+local ashStops = RT.Build(st, NS.Spawns.MapArea(ASHENVALE), ASHENVALE, bx, by, { completionist = true })
+local ruins, globe
+for _, s in ipairs(ashStops) do
+    if s.key == "p6921" then ruins = s end
+    if s.key == "p6922" then globe = s end
+end
+local afterRuins = false
+for _, k in ipairs(globe and globe.after or {}) do
+    afterRuins = afterRuins or k == "p6921"
+end
+check("gated quest after its gate", ruins ~= nil and globe ~= nil and afterRuins and globe.inside == "Blackfathom Deeps",
+    tostring(ruins) .. " " .. tostring(globe))

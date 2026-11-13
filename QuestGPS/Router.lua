@@ -647,6 +647,24 @@ end
 -- The Routes page's say: which quest types (NS.Markers.Type) Completionist Assist picks up, by their opts field
 local PICK_FIELD = { Event = "pickEvent", PvP = "pickPvP", Dungeon = "pickDungeon", Profession = "pickProfession" }
 
+-- Whether a follow-up can be taken once the route's quests are done (`sim`). A quest whose starting item is only got
+-- while another is in the log (Q.START_DURING) counts that one as in the log when the route plans it: the route does
+-- it while it's there, though `sim` has it turned in already.
+local function SimCanTake(sim, qid, q, planned)
+    local saved = {}
+    for _, g in ipairs(q[Q.START_DURING] or NONE) do
+        if planned[g] then
+            saved[#saved + 1] = { g, sim.log[g], sim.rewarded[g] }
+            sim.log[g], sim.rewarded[g] = STATUS.INCOMPLETE, nil
+        end
+    end
+    local ok = NS.Availability.CanTake(sim, qid)
+    for _, s in ipairs(saved) do
+        sim.log[s[1]], sim.rewarded[s[1]] = s[2], s[3]
+    end
+    return ok
+end
+
 local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
     local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
@@ -720,13 +738,18 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
             sim.rewarded, sim.log = rewarded, log
             local added = false
             for qid, q in pairs(NS.Data.quests) do
-                if not planned[qid] and q[Q.PREV] and NS.Availability.IsOffered(q) and not Repeatable(q)
+                if not planned[qid] and (q[Q.PREV] or q[Q.START_DURING]) and NS.Availability.IsOffered(q)
+                    and not Repeatable(q)
                     and Wanted(qid, opts, NS.Markers.IsLow(q, state.level, GetQuestGreenRange()))
-                    and NS.Availability.HasGiver(sim, q) and NS.Availability.CanTake(sim, qid) then
+                    and NS.Availability.HasGiver(sim, q) and SimCanTake(sim, qid, q, planned) then
                     local after = {}
-                    for _, p in ipairs(q[Q.PREV]) do
+                    for _, p in ipairs(q[Q.PREV] or NONE) do
                         local key = p > 0 and turnIns[p] or (p < 0 and ("p" .. -p))
                         if key then after[#after + 1] = key end
+                    end
+                    -- its starting item is only got while that quest is in the log: after its pickup
+                    for _, g in ipairs(q[Q.START_DURING] or NONE) do
+                        if planned[g] then after[#after + 1] = "p" .. g end
                     end
                     if #after > 0 then
                         planned[qid] = true

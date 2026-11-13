@@ -22,7 +22,7 @@ A.REASON = {
     LEVEL_LOW = "levelLow", LEVEL_HIGH = "levelHigh", SKILL = "skill", REPUTATION = "reputation",
     PREVIOUS = "previous", TIMED = "timed", NEXT_CHAIN = "nextChain", PREV_CHAIN = "prevChain",
     BREADCRUMB = "breadcrumb", PERIOD = "period", EVENT = "event", CONDITIONS = "conditions",
-    NOT_OFFERED = "notOffered",
+    NOT_OFFERED = "notOffered", START_DURING = "startDuring", START_GONE = "startGone",
     -- reasons a server module's verdict can give: the server turned the quest off, or counts it as done
     SERVER = "server", DONE = "done",
 }
@@ -47,6 +47,8 @@ A.REASON_TEXT = {
     event = "is only offered during a world event",
     conditions = "has a requirement you don't meet",
     notOffered = "isn't offered by anyone",
+    startDuring = "needs another quest in your log first",
+    startGone = "can't be started any more",
     server = "is turned off on this server",
     done = "is already done, by the server's count",
 }
@@ -273,6 +275,22 @@ local function ExclusiveGroup(state, id, q)
 end
 
 -- Player::SatisfyQuestBreadcrumb
+-- A quest whose starting item can only be got while another quest is in the log (Q.START_DURING: Baron Aquanis's
+-- globe, from the Baron the Fathom Stone calls up only for Amongst the Ruins): nil when one of those is in the log;
+-- else START_GONE once they're all turned in, START_DURING while one can still be taken
+local function StartWindow(state, during)
+    local reason
+    if during then
+        local open, gone = false, true
+        for _, g in ipairs(during) do
+            open = open or state.log[g] ~= nil
+            gone = gone and state.rewarded[g] == true
+        end
+        reason = not open and (gone and R.START_GONE or R.START_DURING) or nil
+    end
+    return reason
+end
+
 local function Breadcrumb(state, id, q)
     local target = q[Q.BREADCRUMB_FOR] or 0
     local ok = not (target ~= 0 and (Status(state, target) ~= STATUS.NONE or state.rewarded[target]))
@@ -394,6 +412,8 @@ function A.CanTake(state, id)
             reason = R.EVENT
         elseif conditions and not Conditions(state, conditions) then
             reason = R.CONDITIONS
+        else
+            reason = StartWindow(state, q[Q.START_DURING])
         end
         for _, verdict in ipairs(A.verdicts) do
             reason = verdict(state, id, reason)

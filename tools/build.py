@@ -1204,6 +1204,8 @@ def main():
                 (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]]))
     script_summoned = 0
     go_names = {r[goc["entry"]]: r[goc["name"]] for r in got}
+    # the objects whose use calls each creature up (for the quests whose item it drops, below)
+    object_summoners = collections.defaultdict(set)
     for r in summon_rows:
         src, entry, cid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
         owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
@@ -1221,6 +1223,8 @@ def main():
         # Aquanis in Blackfathom Deeps)
         if stands and owner[0] == "o" and not npc_bait.get(cid):
             npc_bait[cid] = [go_names.get(entry, "?")]
+        if stands and owner[0] == "o":
+            object_summoners[cid].add(entry)
     for cid, (oid, _) in overrides.SUMMONED_AT.items():
         for r in (gr if cid in unspawned else []):
             if r[grc["id"]] == oid:
@@ -1279,6 +1283,7 @@ def main():
                 npc_spawns[cid][m].append((x, y))
                 npc_heights[cid][m].append(z)
         npc_bait[cid] = npc_bait.get(cid) or sorted({object_tpl[o][goc["name"]] for o in owner_ids}) or None
+        object_summoners[cid].update(owner_ids)
     report.append("creatures placed where an object's script summons them: %d" % object_placed)
 
     # Creatures and objects a battleground's or Wintergrasp's code spawns from its own position tables, which no
@@ -1427,6 +1432,8 @@ def main():
                 owner_objects = [o for (k, o), _, _ in ways if k == "o"]
                 if kind == "n" and spots and owner_objects and not npc_bait.get(eid):
                     npc_bait[eid] = sorted({object_tpl[o][goc["name"]] for o in owner_objects if o in object_tpl})
+                if kind == "n" and spots:
+                    object_summoners[eid].update(owner_objects)
     report.append("creatures and objects placed where whatever summons them stands: %d" % chained)
     # heroic copies of creatures placed only now, as summons (Nazan (1), once Nazan is placed where Vazruden calls him)
     late_copies = 0
@@ -1585,6 +1592,36 @@ def main():
         rec.append(scripted_for.get(qid) or None)
     report.append("quests a script completes, with its creature or object: %d"
                   % sum(1 for q in out_quests if scripted_for.get(q)))
+
+    # Quests that start from an item only a creature drops that an object calls up, where the object opens only for
+    # a player who needs what's in it (gameobject_template_addon flag 4): the item can only be got while a quest
+    # needing that loot is in the log. The Fathom Stone holds Amongst the Ruins' Fathom Core, and opening it calls
+    # Baron Aquanis, whose Strange Water Globe starts Baron Aquanis. Field 34: those quests, one of which has to be
+    # in the log.
+    GO_FLAG_INTERACT_COND = 4
+    gat_, gatc_ = T("gameobject_template_addon")
+    cond_objects = {r[gatc_["entry"]] for r in gat_ if (r[gatc_["flags"]] or 0) & GO_FLAG_INTERACT_COND}
+    loot_of_object = collections.defaultdict(set)
+    for r in sqlparse.rows("gameobject_loot_template", a.cache):
+        for oid in loot_objects.get(r[0], []):
+            loot_of_object[oid].add(r[1])
+    needed_by = collections.defaultdict(set)
+    for qid, rec in out_quests.items():
+        for o in rec[24] or []:
+            needed_by[o[0]].add(qid)
+    during = 0
+    for qid, rec in out_quests.items():
+        windows, free = set(), False
+        for item in rec[10] or []:
+            for _, cid in drops.get(item, []):
+                gates = {q for o in object_summoners.get(cid, ()) if o in cond_objects
+                         for i in loot_of_object.get(o, ()) for q in needed_by.get(i, ()) if q != qid}
+                windows |= gates if cid not in spawned_ids else set()
+                free = free or not gates or cid in spawned_ids
+        gated = sorted(windows) if windows and not free else None
+        rec.append(gated)
+        during += 1 if gated else 0
+    report.append("quests starting from an item got only while another quest is in the log: %d" % during)
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")

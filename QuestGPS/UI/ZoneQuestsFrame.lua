@@ -109,6 +109,13 @@ local function Tooltip(tip, item)
             tip:AddLine("Starts from " .. rec[1] .. from, unpack(C.muted))
         end
     end
+    -- its item only got while another quest is in the log (Baron Aquanis's globe, during Amongst the Ruins)
+    for _, g in ipairs(q[Q.START_DURING] or {}) do
+        local gq = NS.Data.quests[g]
+        if gq then
+            tip:AddLine("Only got while " .. gq[Q.NAME] .. " is in your log", unpack(C.muted))
+        end
+    end
     local _, reason = NS.Availability.CanTake(NS.Player.state, item.id)
     if item.group == "unavailable" and reason then
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
