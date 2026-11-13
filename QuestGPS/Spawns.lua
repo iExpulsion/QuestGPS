@@ -12,6 +12,7 @@ end
 
 local S = {}
 NS.Spawns = S
+local NONE = {}
 
 -- "xxxyyy..." -> { x1, y1, x2, y2, ... } in world yards
 function S.Unpack(packed)
@@ -90,11 +91,17 @@ S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = tru
 -- A wing with no inside point (0, 0) doesn't compete.
 function S.WingOf(m, packed)
     local wings = NS.Data.wings and NS.Data.wings[m]
-    local pts = wings and packed and S.Unpack(packed) or {}
+    -- only the first spawn counts: read it in place rather than unpacking them all
+    local x, y = nil, nil
+    if wings and packed and #packed >= 6 then
+        local a, b, c, d, e, f = byte(packed, 1, 6)
+        x = VALUE[a] * 4096 + VALUE[b] * 64 + VALUE[c] - OFFSET
+        y = VALUE[d] * 4096 + VALUE[e] * 64 + VALUE[f] - OFFSET
+    end
     local best, wing = nil, wings and wings[1]
-    for _, w in ipairs(#pts > 0 and wings or {}) do
+    for _, w in ipairs(x and wings or NONE) do
         if w[3] ~= 0 or w[4] ~= 0 then
-            local dx, dy = w[3] - pts[1], w[4] - pts[2]
+            local dx, dy = w[3] - x, w[4] - y
             local d = dx * dx + dy * dy
             if not best or d < best then
                 best, wing = d, w
@@ -110,13 +117,13 @@ end
 -- than an instance to enter.
 function S.AddEntrances(out, gkind, id, map)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
-    local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
+    local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or NONE
     local outside = false
     for m in pairs(spawns) do
         outside = outside or S.CONTINENTS[m] == true
     end
     local name, wingOf, board
-    for m, packed in pairs(outside and {} or spawns) do
+    for m, packed in pairs(outside and NONE or spawns) do
         local inst = NS.Data.instances and NS.Data.instances[m]
         local wing = S.WingOf(m, packed)
         local dm, dx, dy, dn = inst and inst[1], inst and inst[2], inst and inst[3], inst and inst[4]

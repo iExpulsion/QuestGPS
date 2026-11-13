@@ -241,6 +241,15 @@ if built and #built > 0 then
     local route = RT.Build(st, felwood, key, fx, fy, { completionist = true })
     local buildTime = os.clock() - clock
     check("felwood route builds quickly", buildTime < 0.5, ("%.3f s"):format(buildTime))
+    -- planning it again, as every quest log change does, keeps the givers' points and the tries' tables: about
+    -- 1 MB of garbage, not 6
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    RT.Order(RT.Build(st, felwood, key, fx + 1, fy, { completionist = true }), fx, fy, 1, FELWOOD)
+    local made = collectgarbage("count") - before
+    collectgarbage("restart")
+    check("felwood replan makes little garbage", made < 2048, ("%.0f KB"):format(made))
     local function Plan(withRegions)
         NS.Data.regions = withRegions and realRegions or nil
         RG.Reset()

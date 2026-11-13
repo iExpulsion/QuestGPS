@@ -28,7 +28,7 @@ local function InZone(area, x, y)
 end
 
 -- World points of an NPC's or object's spawns in the zone: on its map, and not put in another zone by the terrain
-local function GiverPoints(gkind, id, area, events, out)
+local function UnpackGiver(gkind, id, area, events, out)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local lists, zoneLists = {}, {}
     if rec then
@@ -51,6 +51,28 @@ local function GiverPoints(gkind, id, area, events, out)
                 out[#out + 1] = pts[i + 1]
             end
         end
+    end
+    return out
+end
+
+-- A source's dungeon doors, for ObjectiveStops: reused
+local doors = {}
+
+-- GiverPoints' lists, kept for the zone planned last and the world events running then: a route is planned again
+-- on every quest log change, and unpacking every source's spawns each time made megabytes of garbage
+local giverPoints, giverArea, giverEvents = {}, nil, nil
+local function GiverPoints(gkind, id, area, events, out)
+    if area ~= giverArea or events ~= giverEvents then
+        giverPoints, giverArea, giverEvents = {}, area, events
+    end
+    local key = gkind == "n" and id or -id
+    local pts = giverPoints[key]
+    if not pts then
+        pts = UnpackGiver(gkind, id, area, events, {})
+        giverPoints[key] = pts
+    end
+    for i = 1, #pts do
+        out[#out + 1] = pts[i]
     end
     return out
 end
@@ -78,7 +100,9 @@ function RT.Camp(pts, px, py, map, zone)
     local cells, list = {}, {}
     for i = 1, #pts, 2 do
         local region = walk and select(2, NS.Regions.At(map, pts[i], pts[i + 1], zone)) or 0
-        local key = math.floor(pts[i] / RT.CELL) .. ":" .. math.floor(pts[i + 1] / RT.CELL) .. ":" .. region
+        -- a number rather than a string: cells across a continent, regions below 2^13
+        local key = ((math.floor(pts[i] / RT.CELL) + 4096) * 8192 + math.floor(pts[i + 1] / RT.CELL) + 4096) * 8192
+            + region
         local c = cells[key]
         if not c then
             c = { n = 0, sx = 0, sy = 0 }
@@ -267,7 +291,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
                 -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone
-                local doors = {}
+                for d = #doors, 1, -1 do
+                    doors[d] = nil
+                end
                 local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
                 for d = 1, #doors, 2 do
                     if InZone(area, doors[d], doors[d + 1]) then
@@ -1271,7 +1297,11 @@ NS.On("QGPS_STATE_CHANGED", function()
         RT.RefreshLabels(NS.Player.state, shown)
     end
 end)
-NS.On("QGPS_MARKERS_CHANGED", RT.Soon)
+NS.On("QGPS_MARKERS_CHANGED", function()
+    -- a module may have placed spawns
+    giverArea = nil
+    RT.Soon()
+end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
 NS.On("BAG_UPDATE", function()
     local state = NS.Player.state

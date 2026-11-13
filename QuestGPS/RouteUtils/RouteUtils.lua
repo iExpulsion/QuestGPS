@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.2.0-5-g7a1388a. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.2.0-6-g354ce48. Change it there, then run tools/sync_route.py.
 -- MIT License, Copyright (c) 2026 Expulsion.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
@@ -114,16 +114,21 @@ local function Cost(stops, order, sx, sy, d)
 end
 R.Cost = Cost
 
--- Whether every stop comes after the stops in its `after` list (those not in the order don't count)
+local NONE = {}
+
+-- Whether every stop comes after the stops in its `after` list (those not in the order don't count). Its table of
+-- places is reused: ordering checks thousands of orders.
+local at = {}
 local function Valid(stops, order)
-	local at = {}
 	for p, i in ipairs(order) do at[i] = p end
+	local valid = true
 	for p, i in ipairs(order) do
-		for _, before in ipairs(stops[i].after or {}) do
-			if at[before] and at[before] > p then return false end
+		for _, before in ipairs(valid and stops[i].after or NONE) do
+			valid = valid and not (at[before] and at[before] > p)
 		end
 	end
-	return true
+	for _, i in ipairs(order) do at[i] = nil end
+	return valid
 end
 R.Valid = Valid
 
@@ -134,7 +139,7 @@ local function Greedy(stops, sx, sy, d)
 		local best, bestCost
 		for i, s in ipairs(stops) do
 			local ready = not placed[i]
-			for _, before in ipairs(ready and s.after or {}) do
+			for _, before in ipairs(ready and s.after or NONE) do
 				ready = ready and (placed[before] or not stops[before])
 			end
 			if ready then
@@ -155,9 +160,9 @@ local function Greedy(stops, sx, sy, d)
 	return order
 end
 
-local function Copy(t)
-	local out = {}
+local function CopyInto(out, t)
 	for i = 1, #t do out[i] = t[i] end
+	for i = #t + 1, #out do out[i] = nil end
 	return out
 end
 
@@ -184,8 +189,9 @@ local SAVING, SLACK = 0.01, 1e-6
 -- One pass of improvements: move one stop elsewhere, then reverse a stretch (2-opt), keeping the rules.
 -- Returns the better order and whether it changed. Each try is priced by the legs it changes, from the distance
 -- table `d`; only a try that looks cheaper is built, priced in full and checked against the rules, so the choices
--- are those of pricing every try in full.
-local function Improve(stops, order, sx, sy, d)
+-- are those of pricing every try in full. Tries are built in `spare`, which swaps with the best order when taken, so
+-- a pass makes no tables; returns the spare after.
+local function Improve(stops, order, sx, sy, d, spare)
 	local best, bestCost = order, Cost(stops, order, sx, sy, d)
 	local changed = false
 	local n = #order
@@ -202,11 +208,11 @@ local function Improve(stops, order, sx, sy, d)
 				local b = j < n and (j < i and o[j] or o[j + 1]) or nil
 				delta = delta + d[a][v] + (b and d[v][b] or 0) - (b and d[a][b] or 0)
 				if delta < -SAVING + SLACK then
-					local cand = Copy(best)
+					local cand = CopyInto(spare, best)
 					table.insert(cand, j, table.remove(cand, i))
 					local c = Cost(stops, cand, sx, sy, d)
 					if c < bestCost - SAVING and Valid(stops, cand) then
-						best, bestCost, changed = cand, c, true
+						spare, best, bestCost, changed = best, cand, c, true
 					end
 				end
 			end
@@ -218,18 +224,18 @@ local function Improve(stops, order, sx, sy, d)
 			local p, q = o[i - 1] or 0, o[j + 1]
 			local delta = d[p][o[j]] - d[p][o[i]] + (q and d[o[i]][q] - d[o[j]][q] or 0)
 			if delta < -SAVING + SLACK then
-				local cand = Copy(best)
+				local cand = CopyInto(spare, best)
 				for k = 0, (j - i - 1) / 2 do
 					cand[i + k], cand[j - k] = cand[j - k], cand[i + k]
 				end
 				local c = Cost(stops, cand, sx, sy, d)
 				if c < bestCost - SAVING and Valid(stops, cand) then
-					best, bestCost, changed = cand, c, true
+					spare, best, bestCost, changed = best, cand, c, true
 				end
 			end
 		end
 	end
-	return best, changed
+	return best, changed, spare
 end
 
 -- The order to visit stops in, as a list of their indexes, starting from (sx, sy). A stop is { x, y, stay =
@@ -240,10 +246,10 @@ end
 function R.Order(stops, sx, sy, passes, dist)
 	local d = Distances(stops, sx, sy, dist)
 	local order = Greedy(stops, sx, sy, d)
-	local changed = true
+	local changed, spare = true, {}
 	local round = 0
 	while changed and round < (passes or 4) do
-		order, changed = Improve(stops, order, sx, sy, d)
+		order, changed, spare = Improve(stops, order, sx, sy, d, spare)
 		round = round + 1
 	end
 	return order
