@@ -422,6 +422,33 @@ ITEM_COUNTS[11511] = 1
 check("beacon held", O.LockNeed(hunter, shard) == nil)
 ITEM_COUNTS[11511] = nil
 
+-- Other loot conditions: Scourgestones only drop while the Argent Dawn Commission (or its Seal or Rune) is worn; one
+-- held but not worn is equipped where you stand. The Ashenvale Hunt's trophies drop once it's turned in, and
+-- Unfired Plate Gauntlets only for a blacksmith of 225.
+local function LootOf(item) return NS.Data.items[item][NS.ITEM.LOOT_NEEDS] end
+local commission = O.LootNeed(hunter, LootOf(12840))
+ITEM_COUNTS[12846] = 1
+local equipText, _, equipBlocked = O.LootNeed(hunter, LootOf(12840))
+IsEquippedItem = function(id) return id == 12846 and 1 or nil end
+local worn = O.LootNeed(hunter, LootOf(12840))
+IsEquippedItem, ITEM_COUNTS[12846] = nil, nil
+check("scourgestones need the commission", commission == "Needs Argent Dawn Commission"
+    and equipText == "Equip Argent Dawn Commission" and equipBlocked == false and worn == nil,
+    commission .. " / " .. tostring(equipText))
+hunter.rewarded[6383] = nil
+local hunt = O.LootNeed(hunter, LootOf(16303))
+hunter.rewarded[6383] = true
+check("trophies after the hunt", hunt == "After The Ashenvale Hunt" and O.LootNeed(hunter, LootOf(16303)) == nil, hunt)
+hunter.skills[164] = 200
+local smith = O.LootNeed(hunter, LootOf(12812))
+hunter.skills[164] = 225
+check("gauntlets for a smith", smith == "Needs Blacksmithing 225" and O.LootNeed(hunter, LootOf(12812)) == nil, smith)
+-- of several ways (an OR group), any one met is enough: Gurf's Dignity drops with Murlocs... Why Here? Why Now?
+-- taken or turned in
+hunter.log[9562] = S.INCOMPLETE
+check("one way of several", O.LootNeed(hunter, LootOf(23850)) == nil)
+hunter.log[9562] = nil
+
 -- Uniform Supplies' Mooncloth is made at a moonwell from Pattern: Mooncloth, which Qia sells in Everlook: a tailor
 -- whose profession window was seen without it needs the pattern first, from Qia, and has no stop at a moonwell in a
 -- zone that doesn't sell it; one holding the pattern uses it; one whose window wasn't seen yet is taken to know it

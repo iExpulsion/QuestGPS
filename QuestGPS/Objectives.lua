@@ -408,6 +408,68 @@ local function CraftNeed(state, craft)
     return text, fetch, blocked
 end
 
+-- Loot needs' kinds (tools/build.py LOOT_*): an item held {item, count}, an aura one of these items worn gives
+-- {items...}, a quest turned in, taken, taken or done {quest}, a skill {skill, rank}
+O.LOOT = { HELD = 1, AURA = 2, REWARDED = 3, TAKEN = 4, TAKEN_OR_DONE = 5, SKILL = 6 }
+local LOOT = O.LOOT
+
+local function QuestName(qid)
+    local q = NS.Data.quests[qid]
+    return q and q[Q.NAME] or "Another Quest"
+end
+
+-- One loot need's lack: what to say, an item to get first, and whether nothing drops until then (wearing an item
+-- held is done where you stand); nil when it's met
+local function LootLack(state, need)
+    local kind, text, fetch, blocked = need[1], nil, nil, true
+    if kind == LOOT.HELD and NS.Router.HeldCount(need[2]) < need[3] then
+        local item = NS.Data.items[need[2]]
+        text, fetch = "Needs " .. (item and item[ITEM.NAME] or "an Item"), KeyTarget(need[2], need[3])
+    elseif kind == LOOT.AURA then
+        local worn, held = false, nil
+        for i = 2, #need do
+            worn = worn or (IsEquippedItem and IsEquippedItem(need[i])) == 1
+            held = held or (NS.Router.HeldCount(need[i]) > 0 and need[i]) or nil
+        end
+        local item = NS.Data.items[held or need[2]]
+        local name = item and item[ITEM.NAME] or "an Item"
+        if not worn and held then
+            text, blocked = "Equip " .. name, false
+        elseif not worn then
+            text, fetch = "Needs " .. name, KeyTarget(need[2], 1)
+        end
+    elseif kind == LOOT.REWARDED and not state.rewarded[need[2]] then
+        text = "After " .. QuestName(need[2])
+    elseif kind == LOOT.TAKEN and state.log[need[2]] == nil then
+        text = "With " .. QuestName(need[2]) .. " Taken"
+    elseif kind == LOOT.TAKEN_OR_DONE and state.log[need[2]] == nil and not state.rewarded[need[2]] then
+        text = "With " .. QuestName(need[2]) .. " Taken"
+    elseif kind == LOOT.SKILL and ((state.skills or NONE)[need[2]] or 0) < math.max(need[3], 1) then
+        text = "Needs " .. (NS.Data.skills[need[2]] or "a Profession") .. (need[3] > 1 and (" " .. need[3]) or "")
+    end
+    return text, fetch, text ~= nil and blocked
+end
+
+-- What a character lacks for loot to drop (an item's LOOT_NEEDS, OR groups of needs, any group met being enough):
+-- the first lack of the first group, an item to get first, and whether nothing drops until then; nil when met
+function O.LootNeed(state, groups)
+    local met = groups == nil
+    for g = 1, groups and #groups or 0 do
+        local lacks = false
+        for _, need in ipairs(groups[g]) do
+            lacks = lacks or LootLack(state, need) ~= nil
+        end
+        met = met or not lacks
+    end
+    local text, fetch, blocked
+    for _, need in ipairs(not met and groups[1] or NONE) do
+        if not text then
+            text, fetch, blocked = LootLack(state, need)
+        end
+    end
+    return text, fetch, blocked
+end
+
 function O.LockNeed(state, t)
     if t.craft then
         return CraftNeed(state, t.craft)
@@ -417,12 +479,12 @@ function O.LockNeed(state, t)
     if made and NS.Router.HeldCount(made.item) > 0 then
         return O.UseNeed(made.item)
     end
-    -- loot that drops only while another item is held (Corrupted Soul Shards, with a Cenarion Beacon): that first,
-    -- and nothing to kill for it until then
+    -- loot that drops only for a character meeting conditions (Corrupted Soul Shards with a Cenarion Beacon held):
+    -- what's missing first, and nothing to kill for it until then
     local rec = t.item and NS.Data.items[t.item]
-    local lootText, lootFetch = NeedsOf(rec and rec[ITEM.LOOT_NEEDS])
+    local lootText, lootFetch, lootBlocked = O.LootNeed(state, rec and rec[ITEM.LOOT_NEEDS])
     if lootText then
-        return lootText, lootFetch, true
+        return lootText, lootFetch, lootBlocked
     end
     local sources = O.Sources(t)
     -- a target the server's code lets happen only for items held (Terokk, summoned for a Time-Lost Offering)

@@ -13,8 +13,13 @@ import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
 QSF_REPEATABLE, QSF_EXPLORE, QSF_AUTO_ACCEPT, QSF_DF, QSF_MONTHLY, QSF_CAST = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
-# conditions.SourceTypeOrReferenceId for creature and gameobject loot, and ConditionTypeOrReference for an item held
-LOOT_COND_CREATURE, LOOT_COND_OBJECT, COND_ITEM = 1, 4, 2
+# conditions.SourceTypeOrReferenceId for creature and gameobject loot, and the ConditionTypeOrReference values loot
+# needs are read from (ConditionMgr.h)
+LOOT_COND_CREATURE, LOOT_COND_OBJECT = 1, 4
+COND_AURA, COND_ITEM, COND_SKILL, COND_QUEST_REWARDED, COND_QUEST_TAKEN, COND_QUEST_NONE, COND_QUEST_COMPLETE = \
+    1, 2, 7, 8, 9, 14, 28
+# the kinds of loot needs in the data (docs/DATA.md, items' LOOT_NEEDS; Objectives.lua reads them)
+LOOT_HELD, LOOT_AURA, LOOT_REWARDED, LOOT_TAKEN, LOOT_TAKEN_OR_DONE, LOOT_SKILL = 1, 2, 3, 4, 5, 6
 # QuestSort IDs that make a quest seasonal (Quest::IsSeasonal)
 SEASONAL_SORTS = {22, 284, 366, 369, 370, 376, 374}
 
@@ -46,7 +51,7 @@ GO_DOOR, GO_TRANSPORT, GO_FLAG_LOCKED, LIFT_MIN_CLIMB = 0, 11, 0x2, 10.0
 LOCK_KEY_ITEM, LOCK_KEY_SKILL = 1, 2
 LOCK_SKILL_LINE = {1: 633, 2: 182, 3: 186, 19: 356, 20: 773}
 LOCK_FIELD = {0: "Data1", 1: "Data1", 2: "Data0", 3: "Data0", 10: "Data0", 25: "Data4"}
-ITEM_SPELL_ON_USE, ITEM_SPELL_LEARN = 0, 6
+ITEM_SPELL_ON_USE, ITEM_SPELL_ON_EQUIP, ITEM_SPELL_LEARN = 0, 1, 6
 GO_SPELL_FOCUS = 8
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
 LFG_HOLIDAY = 4
@@ -264,15 +269,24 @@ def main():
                 if not kept:
                     skipped_conds[ctype] += 1
     report.append("quest conditions for %d quests; types passed as unknown: %s" % (len(quest_conds), dict(skipped_conds)))
-    # Loot that drops only while an item is held (creature and object loot conditions of the item type): Corrupted
-    # Soul Shards only with a Cenarion Beacon in the bags. {item: {(needed item, count): loot entries}}
+    # Loot that drops only for a character meeting conditions (creature and object loot conditions): Corrupted Soul
+    # Shards only with a Cenarion Beacon in the bags, Scourgestones only with the Argent Dawn Commission's aura, the
+    # Ashenvale Hunt's trophies only once it's turned in. Each as (kind, value...) by its OR group (ElseGroup):
+    # {item: {(group, need): loot entries}}, kinds as docs/DATA.md says (items, LOOT_NEEDS)
     loot_cond = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in conds:
-        if (r[condc["SourceTypeOrReferenceId"]] in (LOOT_COND_CREATURE, LOOT_COND_OBJECT)
-                and r[condc["ConditionTypeOrReference"]] == COND_ITEM and not r[condc["NegativeCondition"]]):
-            need = (r[condc["ConditionValue1"]], max(r[condc["ConditionValue2"]] or 1, 1))
-            loot_cond[r[condc["SourceEntry"]]][need].add((r[condc["SourceTypeOrReferenceId"]],
-                                                          r[condc["SourceGroup"]]))
+        ctype, neg = r[condc["ConditionTypeOrReference"]], r[condc["NegativeCondition"]]
+        v1, v2 = r[condc["ConditionValue1"]], r[condc["ConditionValue2"]]
+        need = (None if neg and ctype != COND_QUEST_NONE else
+                (LOOT_HELD, v1, max(v2 or 1, 1)) if ctype == COND_ITEM else
+                (LOOT_AURA, v1) if ctype == COND_AURA else
+                (LOOT_REWARDED, v1) if ctype == COND_QUEST_REWARDED else
+                (LOOT_TAKEN, v1) if ctype in (COND_QUEST_TAKEN, COND_QUEST_COMPLETE) else
+                (LOOT_TAKEN_OR_DONE, v1) if ctype == COND_QUEST_NONE and neg else
+                (LOOT_SKILL, v1, v2 or 0) if ctype == COND_SKILL else None)
+        if need and r[condc["SourceTypeOrReferenceId"]] in (LOOT_COND_CREATURE, LOOT_COND_OBJECT):
+            loot_cond[r[condc["SourceEntry"]]][(r[condc["ElseGroup"]], need)].add(
+                (r[condc["SourceTypeOrReferenceId"]], r[condc["SourceGroup"]]))
 
     poi_rows, poic = T("quest_poi")
     pts_rows, ptc = T("quest_poi_points")
@@ -836,8 +850,17 @@ def main():
     report.append("objective items a profession makes: %d (%d learned from a recipe item)" % (
         len(craft_of), sum(1 for s, _, _ in craft_of.values() if s in recipe_item and s not in trained)))
 
-    # what a needed item's loot needs held comes into the data with its sources (the Cenarion Beacon)
-    need_items.update(n[0] for iid in list(need_items) for n in loot_cond.get(iid, {}))
+    # the items whose wearer has an aura (an on-equip spell): the Argent Dawn Commission's, for the Scourgestones
+    aura_items = collections.defaultdict(list)
+    for iid, r in sorted(items_all.items()):
+        for k in range(1, 6):
+            if r[ic["spellid_%d" % k]] and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_EQUIP:
+                aura_items[r[ic["spellid_%d" % k]]].append(iid)
+    # what a needed item's loot needs held or worn comes into the data with its sources (the Cenarion Beacon)
+    for iid in list(need_items):
+        for _, need in loot_cond.get(iid, {}):
+            need_items.update([need[1]] if need[0] == LOOT_HELD else aura_items.get(need[1], [])
+                              if need[0] == LOOT_AURA else [])
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
@@ -1039,6 +1062,31 @@ def main():
                 + ["StartItem"]:
             if r[qc[k]] and qid not in rewarded_by[r[qc[k]]]:
                 rewarded_by[r[qc[k]]].append(qid)
+    # the quests an item is an objective of: the loot needs of having one of those in the log go without saying
+    item_needers = collections.defaultdict(set)
+    for qid, r in quests.items():
+        for k in range(1, 7):
+            if r[qc["RequiredItemId%d" % k]]:
+                item_needers[r[qc["RequiredItemId%d" % k]]].add(qid)
+
+    def LootNeeds(iid):
+        """What a character needs for the item to drop at all, as OR groups of needs, or None: the conditions every
+        loot entry with it has, each group of them met for the drop. A need of its own quest in the log, or of the
+        item itself (not looting a second), goes without saying, and a group left with none means no need."""
+        looted = {(LOOT_COND_CREATURE, e) for e, its in creature_loot.items() if iid in its} \
+            | {(LOOT_COND_OBJECT, e) for e, its in object_loot.items() if iid in its}
+        groups, seen = collections.defaultdict(list), set()
+        for (group, need), entries in sorted(loot_cond.get(iid, {}).items()):
+            if looted and looted <= entries:
+                seen.add(group)
+                implied = (need[0] in (LOOT_TAKEN, LOOT_TAKEN_OR_DONE) and need[1] in item_needers[iid]) \
+                    or (need[0] == LOOT_HELD and need[1] == iid)
+                worn = aura_items.get(need[1], []) if need[0] == LOOT_AURA else None
+                if not implied and worn != []:
+                    groups[group].append(list(need[:1]) + (worn or list(need[1:])))
+        free = any(not groups[g] for g in seen)
+        return None if free or not groups else [groups[g] for g in sorted(groups)]
+
     out_items, capped, reward_only, loot_held = {}, 0, 0, 0
     for iid in sorted(need_items):
         r = items_all.get(iid)
@@ -1069,11 +1117,7 @@ def main():
             skin, _ = top(skins.get(iid, []), need_npcs)
             gather = [skin, sorted(fish_zones.get(iid, ())), gather_skill.get(iid, 0)] \
                 if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
-            # what has to be held for it to drop at all: a condition on every loot entry that has it
-            looted = {(LOOT_COND_CREATURE, e) for e, its in creature_loot.items() if iid in its} \
-                | {(LOOT_COND_OBJECT, e) for e, its in object_loot.items() if iid in its}
-            loot_needs = [list(n) for n, entries in sorted(loot_cond.get(iid, {}).items())
-                          if looted and looted <= entries and n[0] != iid] or None
+            loot_needs = LootNeeds(iid)
             loot_held += bool(loot_needs)
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
                               only_rewarded or None, use_needs(iid), craft, gather,
