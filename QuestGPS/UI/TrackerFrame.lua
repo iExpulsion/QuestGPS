@@ -54,6 +54,43 @@ local function Settings()
     return NS.db.tracker
 end
 
+-- With Nearest First, the zone groups' order by their nearest quest (heading -> place), worked out on entering a
+-- zone, on choosing the setting, and when a heading appears that has no place yet; held in between, so the groups
+-- don't swap while the player walks
+local groupRank, rankStale = {}, true
+local function RankGroups(state, distances)
+    local nearest, headers = {}, {}
+    for qid, entry in pairs(state.entries) do
+        local header = entry.header ~= "" and entry.header or "Other"
+        local d = distances[qid] or math.huge
+        if not nearest[header] then
+            headers[#headers + 1] = header
+        end
+        nearest[header] = math.min(nearest[header] or math.huge, d)
+    end
+    table.sort(headers, function(a, b)
+        return nearest[a] ~= nearest[b] and nearest[a] < nearest[b] or (nearest[a] == nearest[b] and a < b)
+    end)
+    groupRank = {}
+    for i, h in ipairs(headers) do
+        groupRank[h] = i
+    end
+    rankStale = false
+end
+
+local function RankMissing(state)
+    local missing = false
+    for _, entry in pairs(state.entries) do
+        missing = missing or groupRank[entry.header ~= "" and entry.header or "Other"] == nil
+    end
+    return missing
+end
+
+-- The groups are placed again on entering a zone (as the tracker's settings change, TrackerChanged refreshes it)
+function TF.RankStale()
+    rankStale = true
+end
+
 -- Mode, pins, collapsed headings and the order they're shown in
 local function Options()
     local s = Settings()
@@ -65,6 +102,12 @@ local function Options()
         for qid in pairs(state.entries) do
             distances[qid] = T.Distance(state, qid, map, x, y, here and here[2] or nil)
         end
+    end
+    local nearestFirst = s.sort == "distance"
+    if nearestFirst and x and (rankStale or RankMissing(state)) then
+        RankGroups(state, distances)
+    elseif not nearestFirst then
+        rankStale = true
     end
     local route
     local RT = NS.Router
@@ -83,6 +126,7 @@ local function Options()
     return {
         mode = s.mode, zone = GetRealZoneText(), collapsed = NS.charDB.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
+        groupRank = nearestFirst and groupRank or nil,
         finished = s.finished,
         route = route, cards = TF.Cards(), sections = TF.Sections(),
     }
@@ -1231,13 +1275,16 @@ local function InInstance()
 end
 
 -- entering or leaving a dungeon also changes what a focused quest's card says
+-- a new zone also places the zone groups again for Nearest First
 NS.On("ZONE_CHANGED_NEW_AREA", function()
     TF.SetSituation(inCombat, InInstance())
-    TF.RefreshCards()
+    TF.RankStale()
+    TF.Refresh()
 end)
 NS.On("PLAYER_ENTERING_WORLD", function()
     TF.SetSituation(inCombat, InInstance())
-    TF.RefreshCards()
+    TF.RankStale()
+    TF.Refresh()
 end)
 NS.On("PLAYER_REGEN_DISABLED", function() TF.SetSituation(true, inInstance) end)
 NS.On("PLAYER_REGEN_ENABLED", function()

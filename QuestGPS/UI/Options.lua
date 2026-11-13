@@ -288,7 +288,7 @@ O.PAGES = {
                 { value = "zone", text = "This Zone's Quests" },
                 { value = "tracked", text = "Tracked Quests" },
             }, "all", TrackerChanged, TrackerOn),
-            Dropdown("Order", "How quests are ordered under each zone.", Tracker, "sort", {
+            Dropdown("Order", "How the zones and the quests under each are ordered. With Nearest First, the zones are placed as you enter one, so they don't swap while you walk; the zone you're in always comes first.", Tracker, "sort", {
                 { value = "log", text = "Quest Log Order" },
                 { value = "distance", text = "Nearest First" },
             }, "log", TrackerChanged, TrackerOn),

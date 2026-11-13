@@ -431,15 +431,23 @@ function T.Rows(state, opts)
             group.quests[#group.quests + 1] = qid
         end
     end
-    -- The current zone first, the rest in log order (table.sort isn't stable, so keep the position)
+    -- The current zone first, the rest in log order, or with Nearest First by opts.groupRank (heading -> place, set
+    -- when the player enters a zone); table.sort isn't stable, so keep the position
     for i, g in ipairs(groups) do
         g.at = i
     end
+    local rank = opts.groupRank
     table.sort(groups, function(a, b)
+        local ra, rb = rank and rank[a.header] or math.huge, rank and rank[b.header] or math.huge
+        local before
         if a.here ~= b.here then
-            return a.here
+            before = a.here
+        elseif ra ~= rb then
+            before = ra < rb
+        else
+            before = a.at < b.at
         end
-        return a.at < b.at
+        return before
     end)
     local distances = opts.distances or {}
     local rows = {}

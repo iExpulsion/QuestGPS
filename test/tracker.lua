@@ -65,6 +65,22 @@ check("turn-in line", turnIn and turnIn.turnIn and turnIn.text == "Turn In to Ma
 check("finished title only", Kinds(T.Rows(st, Opts({ finished = "title", collapsed = { Westfall = true } })))
     == "#Elwynn Forest 7 18 . 33 . #Westfall", Kinds(T.Rows(st, Opts({ finished = "title" }))))
 check("finished hidden", not Kinds(T.Rows(st, Opts({ finished = "hide" }))):find(" 7 ", 1, true))
+-- Zone groups follow the order setting: in log order away from both zones; with Nearest First by their places
+-- (worked out on entering a zone), the zone the player is in still first
+local function Headers(rowList)
+    local out = {}
+    for _, r in ipairs(rowList) do
+        if r.kind == "header" then out[#out + 1] = r.text end
+    end
+    return table.concat(out, ",")
+end
+local rank = { Westfall = 1, ["Elwynn Forest"] = 2 }
+check("groups in log order", Headers(T.Rows(st, Opts({ zone = "Duskwood" }))) == "Elwynn Forest,Westfall",
+    Headers(T.Rows(st, Opts({ zone = "Duskwood" }))))
+check("groups nearest first", Headers(T.Rows(st, Opts({ zone = "Duskwood", sort = "distance", groupRank = rank })))
+    == "Westfall,Elwynn Forest")
+check("own zone still first", Headers(T.Rows(st, Opts({ sort = "distance", groupRank = rank })))
+    == "Elwynn Forest,Westfall")
 -- A timed quest counts down from when the log was read: 600 seconds read at 1 are 591 at 10, and 0 once past
 st.entries[18].timeLeft = 600
 local function TimeLeft(now)
@@ -170,6 +186,28 @@ function IsControlKeyDown() return nil end
 
 NS.TrackerFrame.Build()
 local tf = NS.TrackerFrame.frame
+
+-- With Nearest First the tracker places the zone groups by their nearest quest when it's set, and holds that order
+-- while the player walks (the groups don't swap); entering a zone places them again
+do
+    local realRows, realDistance, seen = T.Rows, T.Distance, nil
+    T.Rows = function(state, o) seen = o.groupRank return realRows(state, o) end
+    local near = { Westfall = 100, ["Elwynn Forest"] = 900 }
+    T.Distance = function(state, qid) return near[st.entries[qid].header] end
+    NS.db.tracker.sort = "distance"
+    NS.TrackerFrame.Refresh()
+    local placed = seen and seen.Westfall == 1 and seen["Elwynn Forest"] == 2
+    near = { Westfall = 900, ["Elwynn Forest"] = 100 }
+    NS.TrackerFrame.Refresh()
+    local held = seen and seen.Westfall == 1
+    NS.Fire("ZONE_CHANGED_NEW_AREA")
+    local moved = seen and seen["Elwynn Forest"] == 1
+    check("groups placed, held, placed again", placed and held and moved)
+    NS.db.tracker.sort = "log"
+    NS.TrackerFrame.Refresh()
+    check("no places in log order", seen == nil)
+    T.Rows, T.Distance = realRows, realDistance
+end
 tf.GetLeft = function() return 1500 end
 tf.GetTop = function() return 800 end
 tf.GetEffectiveScale = function() return 1 end
