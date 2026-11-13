@@ -249,6 +249,17 @@ function GetCurrentMapAreaID() return KEY end
 function GetCurrentMapZone() return 12 end
 function GetPlayerMapPosition() return zx, zy end
 RT.Start()
+-- A route through this zone keeps it when the player steps into another zone on the way (Westfall here)
+check("route pins its zone", RT.zoneKey == KEY, RT.zoneKey)
+function GetCurrentMapAreaID() return 40 end
+function GetCurrentMapZone() return 11 end
+function GetPlayerMapPosition() return 0.5, 0.5 end
+RT.Update(true)
+check("route kept across zones", RT.mapKey == KEY, RT.mapKey)
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapZone() return 12 end
+function GetPlayerMapPosition() return zx, zy end
+RT.Update(true)
 
 -- Two stops on the same spot share one ring, numbered by the first, and its tooltip lists both
 local copy = {}

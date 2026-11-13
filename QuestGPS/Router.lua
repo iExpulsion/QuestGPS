@@ -1030,7 +1030,10 @@ local function Unfocus()
     end
 end
 
+-- A route through "this zone" keeps that zone: a stop out of it (a door, a city) would otherwise replan the route
+-- for wherever the player goes
 function RT.Start(zoneKey)
+    zoneKey = zoneKey or NS.Position.Zone()
     RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.quest, RT.picked = true, {}, nil, zoneKey, nil, nil
     Unfocus()
     RT.Update(true)
