@@ -124,14 +124,14 @@ function TF.AddCard(fn)
     TF.cardHooks[#TF.cardHooks + 1] = fn
 end
 
--- The name of a creature or object that spawns inside the instance named `here`, or nil
+-- The name and record of a creature or object that spawns inside the instance named `here`, or nil
 local function SpawnsIn(gkind, id, here)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or {}
     for m in pairs(spawns) do
         local inst = NS.Data.instances and NS.Data.instances[m]
         if inst and inst[4] and inst[4]:find(here, 1, true) == 1 then
-            return rec[1]
+            return rec[1], rec
         end
     end
     return nil
@@ -153,8 +153,11 @@ local function StartsInside(q, here)
         local rec = NS.Data.items[item]
         for gkind, drops in pairs(rec and { n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] } or {}) do
             for i = 1, #drops, 2 do
-                local name = drops[i + 1] >= NS.Markers.ITEM_DROP_MIN and SpawnsIn(gkind, drops[i], here)
-                if name then return "Inside: Loot " .. rec[NS.ITEM.NAME] .. "  ·  " .. name end
+                local name, source
+                if drops[i + 1] >= NS.Markers.ITEM_DROP_MIN then
+                    name, source = SpawnsIn(gkind, drops[i], here)
+                end
+                if name then return "Inside: " .. NS.Router.LootText(rec, source) .. "  ·  " .. name end
             end
         end
     end

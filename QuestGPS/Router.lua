@@ -515,7 +515,7 @@ end
 -- Where the item that starts a quest drops: the nearest creature or object in the zone, or, for one found only
 -- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
-    local best, bx, by, bitem, bname, binstance, bwing
+    local best, bx, by, bitem, bname, binstance, bwing, bsource
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
         if rec then
@@ -539,7 +539,7 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                         if d and (not best or d < best) then
                             local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
-                            binstance, bwing = instance, wing
+                            binstance, bwing, bsource = instance, wing, giver
                         end
                     end
                 end
@@ -549,13 +549,20 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     local key
     if best then
         key = "p" .. qid
-        local label = "Loot " .. bitem[NS.ITEM.NAME]
+        local label = RT.LootText(bitem, bsource)
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = binstance and 40 or 30,
             stay = 0, after = after, label = binstance and ("Enter " .. binstance) or label, place = bname,
             note = binstance and ("Inside: " .. label) or ("Use it to start " .. q[Q.NAME]),
             inside = binstance, wing = bwing }
     end
     return key
+end
+
+-- "Loot Strange Water Globe", or with the creature called up by using something first (its bait), "Use Fathom
+-- Stone, Then Loot Strange Water Globe"; `source` is the creature's or object's record
+function RT.LootText(item, source)
+    local bait = source and source[NPC.BAIT]
+    return (bait and ("Use " .. table.concat(bait, ", Then ") .. ", Then ") or "") .. "Loot " .. item[NS.ITEM.NAME]
 end
 
 local function Center(stops, keys, fallback)

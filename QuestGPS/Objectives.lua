@@ -505,12 +505,16 @@ function O.InInstance(state, m)
         for _, item in ipairs(#pts == 0 and fq[Q.START_ITEMS] or NONE) do
             local rec = NS.Data.items[item]
             if rec and NS.Router.HeldCount(item) == 0 then
+                local source
                 for gkind, drops in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                     for i = 1, #drops, 2 do
+                        local before = #pts
                         if drops[i + 1] >= NS.Markers.ITEM_DROP_MIN then Add(gkind, drops[i], pts, heights) end
+                        source = source or (#pts > before and (gkind == "n" and NS.Data.npcs or NS.Data.objects)[drops[i]])
+                            or nil
                     end
                 end
-                text = "Loot " .. rec[NS.ITEM.NAME]
+                text = NS.Router.LootText(rec, source)
             end
         end
         if #pts > 0 then

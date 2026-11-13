@@ -650,8 +650,10 @@ check("item from a dungeon: its entrance", baron and baron.title == "Enter Black
     and baron.place == "Baron Aquanis", baron and baron.title)
 local lootStops = {}
 RT.LootStartStop(lootStops, 6922, NS.Data.quests[6922], NS.Spawns.MapArea(ASHENVALE), {}, bx, by, nil)
+-- Baron Aquanis comes when the Fathom Stone is used (its script summons him), so the stop says so
+local GLOBE = "Use Fathom Stone, Then Loot Strange Water Globe"
 check("loot stop at the entrance", lootStops[1] and lootStops[1].inside == "Blackfathom Deeps"
-    and lootStops[1].note == "Inside: Loot Strange Water Globe", lootStops[1] and lootStops[1].note)
+    and lootStops[1].note == "Inside: " .. GLOBE, lootStops[1] and lootStops[1].note)
 -- Not in the log, the focused quest gets a card on the tracker: where the arrow leads first, and how it starts
 local focusCard = NS.TrackerFrame.Cards()[1]
 check("focus card", focusCard and focusCard.title == "Baron Aquanis"
@@ -667,14 +669,14 @@ for _, e in ipairs(NS.Objectives.InInstance(st, BFD)) do
     if e.id == "6922:start" then startEntry = e end
 end
 check("start inside for InstanceGPS", startEntry and startEntry.kind == "pickup"
-    and startEntry.text == "Loot Strange Water Globe" and #startEntry.points >= 2
+    and startEntry.text == GLOBE and #startEntry.points >= 2
     and #startEntry.heights == #startEntry.points / 2, startEntry and startEntry.text)
 -- (with no plan for the focus, as after a /reload in there: QuestGPS has no position inside)
 local realInInstance, realZoneText, realFocusedPlan = IsInInstance, GetRealZoneText, NS.RouteView.FocusedPlan
 function IsInInstance() return 1, "party" end
 function GetRealZoneText() return "Blackfathom Deeps" end
 NS.RouteView.FocusedPlan = function() return nil end
-check("focus card inside", NS.TrackerFrame.Cards()[1].where == "Inside: Loot Strange Water Globe  ·  Baron Aquanis",
+check("focus card inside", NS.TrackerFrame.Cards()[1].where == "Inside: " .. GLOBE .. "  ·  Baron Aquanis",
     NS.TrackerFrame.Cards()[1].where)
 -- In another dungeon it says nothing of Blackfathom Deeps
 function GetRealZoneText() return "The Deadmines" end

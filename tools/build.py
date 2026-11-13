@@ -1203,6 +1203,7 @@ def main():
             owners[("o", r[grc["id"]])].append(
                 (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]]))
     script_summoned = 0
+    go_names = {r[goc["entry"]]: r[goc["name"]] for r in got}
     for r in summon_rows:
         src, entry, cid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
         owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
@@ -1216,7 +1217,10 @@ def main():
                 npc_spawns[cid][m].append((x, y))
                 npc_heights[cid][m].append(z)
                 script_summoned += 1
-    go_names = {r[goc["entry"]]: r[goc["name"]] for r in got}
+        # an object's script summons it when the object is used: using it is the bait (the Fathom Stone calls Baron
+        # Aquanis in Blackfathom Deeps)
+        if stands and owner[0] == "o" and not npc_bait.get(cid):
+            npc_bait[cid] = [go_names.get(entry, "?")]
     for cid, (oid, _) in overrides.SUMMONED_AT.items():
         for r in (gr if cid in unspawned else []):
             if r[grc["id"]] == oid:
