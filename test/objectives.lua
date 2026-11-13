@@ -408,6 +408,20 @@ for _, t in ipairs(O.Targets(716)) do bracers = bracers or (t.item == 2868 and t
 check("bracers at an anvil", bracers and bracers.craft and #bracers.sources > 0 and bracers.sources[1][1] == "o"
     and NS.Data.objects[bracers.sources[1][2]] ~= nil)
 
+-- Corrupted Soul Shards drop only while a Cenarion Beacon is held (a loot condition): the beacon first, from Maybess
+-- Riverbreeze, and nothing to kill for the shards until then; with it, the shards' droppers as usual
+local shard
+for _, t in ipairs(O.Targets(5882)) do shard = shard or (t.item == 11515 and t) end
+local hunter = Char({}, {})
+local beaconText, beacon, beaconBlocked = O.LockNeed(hunter, shard)
+local fromMaybess = false
+for _, s in ipairs(beacon and beacon.sources or {}) do fromMaybess = fromMaybess or (s[1] == "n" and s[2] == 9529) end
+check("shards need the beacon", beaconText == "Needs Cenarion Beacon" and fromMaybess and beaconBlocked == true,
+    beaconText)
+ITEM_COUNTS[11511] = 1
+check("beacon held", O.LockNeed(hunter, shard) == nil)
+ITEM_COUNTS[11511] = nil
+
 -- Uniform Supplies' Mooncloth is made at a moonwell from Pattern: Mooncloth, which Qia sells in Everlook: a tailor
 -- whose profession window was seen without it needs the pattern first, from Qia, and has no stop at a moonwell in a
 -- zone that doesn't sell it; one holding the pattern uses it; one whose window wasn't seen yet is taken to know it

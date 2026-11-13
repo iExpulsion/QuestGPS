@@ -13,6 +13,8 @@ import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
 QSF_REPEATABLE, QSF_EXPLORE, QSF_AUTO_ACCEPT, QSF_DF, QSF_MONTHLY, QSF_CAST = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
+# conditions.SourceTypeOrReferenceId for creature and gameobject loot, and ConditionTypeOrReference for an item held
+LOOT_COND_CREATURE, LOOT_COND_OBJECT, COND_ITEM = 1, 4, 2
 # QuestSort IDs that make a quest seasonal (Quest::IsSeasonal)
 SEASONAL_SORTS = {22, 284, 366, 369, 370, 376, 374}
 
@@ -262,6 +264,15 @@ def main():
                 if not kept:
                     skipped_conds[ctype] += 1
     report.append("quest conditions for %d quests; types passed as unknown: %s" % (len(quest_conds), dict(skipped_conds)))
+    # Loot that drops only while an item is held (creature and object loot conditions of the item type): Corrupted
+    # Soul Shards only with a Cenarion Beacon in the bags. {item: {(needed item, count): loot entries}}
+    loot_cond = collections.defaultdict(lambda: collections.defaultdict(set))
+    for r in conds:
+        if (r[condc["SourceTypeOrReferenceId"]] in (LOOT_COND_CREATURE, LOOT_COND_OBJECT)
+                and r[condc["ConditionTypeOrReference"]] == COND_ITEM and not r[condc["NegativeCondition"]]):
+            need = (r[condc["ConditionValue1"]], max(r[condc["ConditionValue2"]] or 1, 1))
+            loot_cond[r[condc["SourceEntry"]]][need].add((r[condc["SourceTypeOrReferenceId"]],
+                                                          r[condc["SourceGroup"]]))
 
     poi_rows, poic = T("quest_poi")
     pts_rows, ptc = T("quest_poi_points")
@@ -825,6 +836,8 @@ def main():
     report.append("objective items a profession makes: %d (%d learned from a recipe item)" % (
         len(craft_of), sum(1 for s, _, _ in craft_of.values() if s in recipe_item and s not in trained)))
 
+    # what a needed item's loot needs held comes into the data with its sources (the Cenarion Beacon)
+    need_items.update(n[0] for iid in list(need_items) for n in loot_cond.get(iid, {}))
     creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
@@ -1026,7 +1039,7 @@ def main():
                 + ["StartItem"]:
             if r[qc[k]] and qid not in rewarded_by[r[qc[k]]]:
                 rewarded_by[r[qc[k]]].append(qid)
-    out_items, capped, reward_only = {}, 0, 0
+    out_items, capped, reward_only, loot_held = {}, 0, 0, 0
     for iid in sorted(need_items):
         r = items_all.get(iid)
         if r is not None:
@@ -1056,10 +1069,17 @@ def main():
             skin, _ = top(skins.get(iid, []), need_npcs)
             gather = [skin, sorted(fish_zones.get(iid, ())), gather_skill.get(iid, 0)] \
                 if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
+            # what has to be held for it to drop at all: a condition on every loot entry that has it
+            looted = {(LOOT_COND_CREATURE, e) for e, its in creature_loot.items() if iid in its} \
+                | {(LOOT_COND_OBJECT, e) for e, its in object_loot.items() if iid in its}
+            loot_needs = [list(n) for n, entries in sorted(loot_cond.get(iid, {}).items())
+                          if looted and looted <= entries and n[0] != iid] or None
+            loot_held += bool(loot_needs)
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
                               only_rewarded or None, use_needs(iid), craft, gather,
-                              1 if iid in mailed_items and not elsewhere else None]
+                              1 if iid in mailed_items and not elsewhere else None, loot_needs]
     report.append("objective items only quests reward: %d" % reward_only)
+    report.append("items dropping only while another is held: %d" % loot_held)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
     report.append("objective items got by using a quest's item at a place: %d (%d with no other source)" % (
         len(used_at_place), len(sourceless)))

@@ -417,6 +417,13 @@ function O.LockNeed(state, t)
     if made and NS.Router.HeldCount(made.item) > 0 then
         return O.UseNeed(made.item)
     end
+    -- loot that drops only while another item is held (Corrupted Soul Shards, with a Cenarion Beacon): that first,
+    -- and nothing to kill for it until then
+    local rec = t.item and NS.Data.items[t.item]
+    local lootText, lootFetch = NeedsOf(rec and rec[ITEM.LOOT_NEEDS])
+    if lootText then
+        return lootText, lootFetch, true
+    end
     local sources = O.Sources(t)
     -- a target the server's code lets happen only for items held (Terokk, summoned for a Time-Lost Offering)
     for _, s in ipairs(sources) do
