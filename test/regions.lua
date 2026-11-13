@@ -238,6 +238,42 @@ if built and #built > 0 then
     -- Un'Goro's crater floor below the western wall and a ledge above it (about 680 yards' walk)
     Cliff("un'goro cliff", UNGORO, -7815, -595, -7974, -790)
 
+    -- Walking a Felwood way past a connection crosses cells of the region left behind for over 150 yards; the arrow
+    -- never leads back to a connection already passed
+    local function LeadsBack(ax, ay, bx, by)
+        local pts = { ax, ay }
+        local n = RG.Path(1, ax, ay, bx, by, FELWOOD, pts, 2)
+        pts[n + 1], pts[n + 2] = bx, by
+        local back = 0
+        for k = 1, n, 2 do
+            local sx, sy, ex, ey = pts[k], pts[k + 1], pts[k + 2], pts[k + 3]
+            local len = Dist(sx, sy, ex, ey)
+            for d = 0, len, 5 do
+                local px, py = sx + (ex - sx) * d / len, sy + (ey - sy) * d / len
+                RG.SetPlayer(px, py, false)
+                local lx, ly = RG.Lead(1, px, py, bx, by, FELWOOD)
+                for q = 3, k, 2 do
+                    local passed = lx == pts[q] and ly == pts[q + 1] and Dist(px, py, lx, ly) > RG.REACHED
+                    back = back + (passed and 1 or 0)
+                end
+            end
+        end
+        return back
+    end
+    local passedYards = RG.PASSED
+    RG.PASSED = 0
+    local backBefore = LeadsBack(6410, -949, 5621, -632)
+    RG.PASSED = passedYards
+    RG.Reset()
+    local backNow = LeadsBack(6410, -949, 5621, -632)
+    check("no lead back past a connection", backBefore > 10 and backNow == 0, backBefore .. " then " .. backNow)
+    -- In Shadow Hold under Jaedenar (no cave map) the cell's top is rock no one walks to; the player there stands on
+    -- the cave floor, a few yards from the Brazier of Hatred
+    RG.SetPlayer(5023, -451, false)
+    local inHold = RG.Yards(1, 5023, -451, 5018, -456, FELWOOD)
+    RG.SetPlayer(nil, nil, false)
+    check("player in shadow hold", inHold < 20 and RG.Yards(1, 5023, -451, 5018, -456, FELWOOD) > 500, inHold)
+
     function GetQuestGreenRange() return 5 end
     WorldMapFrame = WorldMapFrame or CreateFrame()
     local felwood = NS.Spawns.MapArea(key)

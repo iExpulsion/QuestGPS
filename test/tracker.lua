@@ -286,6 +286,18 @@ questRow.scripts.OnClick(questRow, "LeftButton")
 check("ctrl-click tracks", WATCHED[3] ~= nil and T.focus == 18)
 questRow.scripts.OnClick(questRow, "LeftButton")
 check("ctrl-click untracks", WATCHED[3] == nil)
+-- A focused quest stays focused while it's out of the log untaken, and focus ends once it's turned in
+do
+    local logBefore, rewardedBefore = st.log, st.rewarded
+    st.log, st.rewarded = {}, {}
+    NS.Fire("QGPS_STATE_CHANGED")
+    local kept = T.focus == 18
+    st.rewarded = { [18] = true }
+    NS.Fire("QGPS_STATE_CHANGED")
+    check("focus ends on turn-in", kept and T.focus == nil)
+    st.log, st.rewarded = logBefore, rewardedBefore
+    T.focus = 18
+end
 -- at the game's limit it says so and tracks nothing more
 for i = 100, 99 + MAX_WATCHABLE_QUESTS do WATCHED[i] = 1 end
 local errors = {}

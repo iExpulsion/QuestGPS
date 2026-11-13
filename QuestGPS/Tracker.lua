@@ -544,3 +544,11 @@ function T.SetFocus(qid)
     T.focus = qid
     NS.Fire("QGPS_FOCUS_CHANGED", qid)
 end
+
+-- A focused quest turned in is done: focus ends (a quest not in the log can be focused, so leaving the log isn't it)
+NS.On("QGPS_STATE_CHANGED", function()
+    local state = NS.Player.state
+    if T.focus and state.rewarded[T.focus] and not state.log[T.focus] then
+        T.SetFocus(nil)
+    end
+end)

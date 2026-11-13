@@ -160,7 +160,7 @@ local function Ready(g)
     Link(g, rec[WALKS])
     -- under the ground: cave floors' regions by cell (counted on from the last), and spawns standing on a lower
     -- layer than their cell's top, by their yards from the grid's corner
-    g.caveCell, g.lowSpawn = {}, {}
+    g.caveCell, g.lowSpawn, g.ground = {}, {}, {}
     local caves, index = rec[CAVE_CELLS] or "", 0
     pos = 1
     while pos <= #caves do
@@ -224,9 +224,47 @@ local function CellOf(g, i, j)
     return 0
 end
 
+-- The player's region where their cell's top is ground no one walks to (rock over a cave with no cave map, such as
+-- Shadow Hold under Jaedenar): the region of the nearest spawn standing under its cell's top within RG.GROUND
+-- yards, else the nearest cell's around that isn't cut off. Kept per cell; `r` when there's none.
+RG.GROUND = 60
+local function PlayerGround(g, i, j, rx, ry, r)
+    local key = i * g.w + j
+    local ground = g.ground[key]
+    if not ground then
+        local best = RG.GROUND
+        ground = r
+        for k, lr in pairs(g.lowSpawn) do
+            local d = Dist(rx, ry, floor(k / LOW_KEY), k % LOW_KEY)
+            if d < best and not g.cutoff[lr] then
+                best, ground = d, lr
+            end
+        end
+        local reach = ground == r and floor(RG.GROUND / CELL) or 0
+        best = huge
+        for di = -reach, reach do
+            for dj = -reach, reach do
+                local ci, cj = i + di, j + dj
+                local cr = ci >= 0 and ci < g.h and cj >= 0 and cj < g.w and CellOf(g, ci, cj) or 0
+                local d = di * di + dj * dj
+                if cr > 0 and not g.cutoff[cr] and d < best then
+                    best, ground = d, cr
+                end
+            end
+        end
+        g.ground[key] = ground
+    end
+    return ground
+end
+
 -- Where the player is, and whether they're in a cave (on one of WDM's cave maps): their own position reads the cave
 -- floor's region where the cell has one. NS.Position sets it.
 local playerX, playerY, playerInCave
+-- The connection the player last reached (RG.Lead) and the regions it joins: a walk on past it often crosses cells
+-- of the region left behind, which would lead back to it, so the player counts as across it while within
+-- RG.PASSED yards of it and the cells read the side they came from
+local passedGrid, passedConn, passedFrom, passedTo
+RG.PASSED = 250
 function RG.SetPlayer(x, y, inCave)
     playerX, playerY, playerInCave = x, y, inCave
 end
@@ -245,9 +283,17 @@ function RG.At(map, x, y, zone)
                     Ready(g)
                 end
                 local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
-                local r = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
-                    or (playerInCave and x == playerX and y == playerY and g.caveCell[i * g.w + j])
-                    or CellOf(g, i, j)
+                local isPlayer = x == playerX and y == playerY
+                local under = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
+                    or (playerInCave and isPlayer and g.caveCell[i * g.w + j])
+                local r = under or CellOf(g, i, j)
+                if isPlayer and not under and r > 0 and g.cutoff[r] then
+                    r = PlayerGround(g, i, j, rx, ry, r)
+                end
+                if isPlayer and g == passedGrid and r == passedFrom
+                    and Dist(x, y, g.cx[passedConn], g.cy[passedConn]) < RG.PASSED then
+                    r = passedTo
+                end
                 if r > 0 then
                     return g, r
                 end
@@ -597,14 +643,42 @@ RG.REACHED = 25
 -- Where the arrow leads first from the player at (px, py) toward (tx, ty), both in zone `zone`: the connection
 -- point's x, y and whether it climbs ("Up"), drops ("Down") or neither, or nil when the straight line is the way. A
 -- connection already reached leads on from its far side.
+local lastGrid, lastRegion
+-- The player's cells reading another region than last time: crossed at the nearest connection joining the two,
+-- when one is within RG.PASSED yards (cells can turn before the connection is reached)
+local function Crossed(g, r, x, y)
+    if g == lastGrid and r ~= lastRegion then
+        local best, conn = RG.PASSED, nil
+        local first = g.regFirst[r]
+        for a = first, first + (g.regCount[r] or 0) - 1 do
+            local i = g.regConn[a]
+            local other = g.ra[i] == r and g.rb[i] or g.ra[i]
+            local d = other == lastRegion and Dist(x, y, g.cx[i], g.cy[i]) or huge
+            if d < best then
+                best, conn = d, i
+            end
+        end
+        if conn then
+            passedGrid, passedConn, passedFrom, passedTo = g, conn, lastRegion, r
+        end
+    end
+    lastGrid, lastRegion = g, r
+end
+
 function RG.Lead(map, px, py, tx, ty, zone)
     local g, ra = RG.At(map, px, py, zone)
+    if g and px == playerX and py == playerY then
+        Crossed(g, ra, px, py)
+    end
     local gb, rb = RG.At(map, tx, ty, g and g.zone)
     local lx, ly, climb
     if g and g == gb and ra ~= rb then
         local _, first = RG.Between(g, ra, px, py, rb, tx, ty)
         if first and Dist(px, py, g.cx[first], g.cy[first]) < RG.REACHED then
             local beyond = g.ra[first] == ra and g.rb[first] or g.ra[first]
+            if px == playerX and py == playerY then
+                passedGrid, passedConn, passedFrom, passedTo = g, first, ra, beyond
+            end
             ra = beyond
             if beyond ~= rb then
                 _, first = RG.Between(g, beyond, g.cx[first], g.cy[first], rb, tx, ty)
@@ -645,4 +719,5 @@ function RG.Reset()
         fromGrid[s] = nil
     end
     froms = 0
+    passedGrid = nil
 end
