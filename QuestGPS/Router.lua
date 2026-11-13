@@ -512,8 +512,10 @@ function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
     return key
 end
 
+-- Where the item that starts a quest drops: the nearest creature or object in the zone, or, for one found only
+-- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
-    local best, bx, by, bitem, bname
+    local best, bx, by, bitem, bname, binstance, bwing
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
         if rec then
@@ -521,11 +523,23 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                 for i = 1, #list, 2 do
                     if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
                         local pts = GiverPoints(gkind, list[i], area, events, {})
+                        local instance, wing
+                        if #pts == 0 then
+                            local doors = {}
+                            local dn, w = NS.Spawns.AddEntrances(doors, gkind, list[i], area[1])
+                            for d = 1, #doors, 2 do
+                                if InZone(area, doors[d], doors[d + 1]) then
+                                    pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                                    instance, wing = dn, w
+                                end
+                            end
+                        end
                         local x, y = Nearest(pts, px, py)
                         local d = x and (x - px) ^ 2 + (y - py) ^ 2
                         if d and (not best or d < best) then
                             local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
+                            binstance, bwing = instance, wing
                         end
                     end
                 end
@@ -535,9 +549,11 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     local key
     if best then
         key = "p" .. qid
-        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = 30, stay = 0,
-            after = after, label = "Loot " .. bitem[NS.ITEM.NAME], place = bname,
-            note = "Use it to start " .. q[Q.NAME] }
+        local label = "Loot " .. bitem[NS.ITEM.NAME]
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = binstance and 40 or 30,
+            stay = 0, after = after, label = binstance and ("Enter " .. binstance) or label, place = bname,
+            note = binstance and ("Inside: " .. label) or ("Use it to start " .. q[Q.NAME]),
+            inside = binstance, wing = bwing }
     end
     return key
 end

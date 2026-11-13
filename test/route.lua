@@ -629,3 +629,27 @@ RT.Stop()
 RT.Start()
 check("route start clears focus", NS.Tracker.focus == nil and NS.RouteView.ShownPlan() == RT)
 RT.Stop()
+
+-- Baron Aquanis, not taken yet, starts from an item only Baron Aquanis drops, inside Blackfathom Deeps: focused from
+-- Zoram'gar Outpost, the arrow leads to the dungeon's entrance, and a route's loot stop is that entrance too
+local ASHENVALE
+for id, a in pairs(NS.Data.maps) do
+    if a[2] == 331 then ASHENVALE = id + 1 end
+end
+function GetPlayerMapPosition() return 0.115, 0.34 end
+function GetCurrentMapAreaID() return ASHENVALE end
+function GetCurrentMapZone() return 1 end
+st.level, st.race, st.class = 30, NS.RACE_BIT.Orc, NS.CLASS_BIT.WARRIOR
+st.rewarded, st.log, st.objectives, st.entries, st.readAt = {}, {}, {}, {}, 2001
+NS.MapPins.Invalidate()
+NS.Tracker.SetFocus(6922)
+NS.RouteView.TravelChanged()
+local bx, by, bmap, bkey = NS.Position.Player()
+local baron = NS.RouteView.Target(st, bx, by, bmap, bkey)
+check("item from a dungeon: its entrance", baron and baron.title == "Enter Blackfathom Deeps"
+    and baron.place == "Baron Aquanis", baron and baron.title)
+local lootStops = {}
+RT.LootStartStop(lootStops, 6922, NS.Data.quests[6922], NS.Spawns.MapArea(ASHENVALE), {}, bx, by, nil)
+check("loot stop at the entrance", lootStops[1] and lootStops[1].inside == "Blackfathom Deeps"
+    and lootStops[1].note == "Inside: Loot Strange Water Globe", lootStops[1] and lootStops[1].note)
+NS.Tracker.SetFocus(nil)

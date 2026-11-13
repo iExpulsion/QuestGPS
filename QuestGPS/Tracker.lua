@@ -119,6 +119,7 @@ local function StartPoints(out, state, q, map)
                 for i = 1, #list, 2 do
                     if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
                         AddSpawns(out, gkind, list[i], map, state.events)
+                        NS.Spawns.AddEntrances(out, gkind, list[i], map)
                     end
                 end
             end
