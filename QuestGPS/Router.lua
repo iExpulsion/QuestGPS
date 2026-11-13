@@ -994,7 +994,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
             yards = NS.Regions.Yards(map, x, y, tx, ty, pzone)
         end
     end
-    local plan = not flying and TR.Plan(map, x, y, tmap, tx, ty, {
+    -- a follower out with the character (a summoned saber) is left behind by a warp or a flight: on foot
+    local plan = not flying and not NS.Objectives.Escorting(state) and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
         known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards }) or nil
     local stop
@@ -1337,10 +1338,19 @@ NS.On("QGPS_MARKERS_CHANGED", function()
     RT.Soon()
 end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
+local escorting = false
 NS.On("BAG_UPDATE", function()
     local state = NS.Player.state
     -- items for a quest not taken yet count up as they're looted
     Relabel()
+    -- a follower summoned (its item used up) moves its step to where it's taken, and travel goes on foot
+    local now = NS.Objectives.Escorting(state)
+    if now ~= escorting then
+        escorting = now
+        NS.Tracker.InvalidatePoints()
+        NS.RouteView.TravelChanged()
+        RT.Soon(nil, true)
+    end
     for _, stop in ipairs(RT.active and RT.route or {}) do
         if stop.kind == "objective" and state.log[stop.qid] == nil and RT.IsDone(stop, state) then
             RT.Soon()

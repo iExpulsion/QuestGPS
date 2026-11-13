@@ -116,7 +116,9 @@ local shortcut
 function RV.ShortcutFor(state, x, y, map, playerKey)
     local qid = NS.Tracker.focus
     local zoneKey = qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey) or nil
-    local s = zoneKey and zoneKey ~= playerKey and NS.Travel.Shortcut(zoneKey) or nil
+    -- none while a follower is out with the character, which a warp would leave behind
+    local s = zoneKey and zoneKey ~= playerKey and not NS.Objectives.Escorting(state) and NS.Travel.Shortcut(zoneKey)
+        or nil
     local plan = RV.ShownPlan()
     local own = plan and RT.NextOf(plan) or nil
     return s and not (own and (own.key == s.key or own.cast)) and s or nil

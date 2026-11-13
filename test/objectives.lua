@@ -414,6 +414,20 @@ local saber = O.Targets(4506)[1]
 local saberNote = saber and NS.Router.GossipNote(4506, saber.sources)
 check("saber released beside winna", saber and saber.sources[1][1] == "n" and saber.sources[1][2] == 9996
     and saberNote == 'Talk to Corrupted Saber, Choose "I want to release the saber to Winna."', saberNote)
+-- With Winna's Kitten Carrier still held, the step is at the moonwell where it's used; once it's used up the saber
+-- follows you, the step is at Winna, and travel goes on foot (a warp or a flight would leave the saber behind)
+local catcher = Char({ [4506] = S.INCOMPLETE },
+    { [4506] = { { text = "Return the corrupted cat to Winna Hazzard", type = "event", done = false } } })
+ITEM_COUNTS[12565] = 1
+local atWell = O.Sources(saber)[1]
+local useText = O.LockNeed(catcher, saber)
+local beforeUse = O.Escorting(catcher)
+ITEM_COUNTS[12565] = nil
+local atWinna = O.Sources(saber)[1]
+check("carrier used at the moonwell", atWell[2] == 9937 and useText == "Use Winna's Kitten Carrier" and not beforeUse,
+    useText)
+check("saber out: on foot to winna", atWinna[2] == 9996 and O.Escorting(catcher)
+    and not O.Escorting(Char({}, {})))
 
 -- Corrupted Soul Shards drop only while a Cenarion Beacon is held (a loot condition): the beacon first, from Maybess
 -- Riverbreeze, and nothing to kill for the shards until then; with it, the shards' droppers as usual

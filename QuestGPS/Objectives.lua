@@ -218,8 +218,13 @@ function O.Targets(qid)
         for _, s in ipairs(q[Q.SCRIPTED] or {}) do
             local gkind, id = s[1] > 0 and "n" or "o", math.abs(s[1])
             local at = s[3] and { "n", s[3] } or { gkind, id }
+            -- a follower an item summons (Winna's Kitten Carrier, used up at the moonwell): summoned first, where
+            -- the item is used, while it's held (O.Sources)
+            local rec = s[3] and gkind == "n" and NS.Data.npcs[id]
+            local summon = rec and rec[NPC.SUMMONED_BY] and rec[NPC.SUMMONED_BY][1]
             targets[#targets + 1] = { kind = s[2] == 1 and K.KILL or K.OBJECT, slot = SCRIPTED_SLOT,
-                name = Name(at[1], at[2]), sources = { at }, scripted = true }
+                name = Name(at[1], at[2]), sources = { at }, scripted = true,
+                follower = summon and { { gkind, id } }, summon = summon }
         end
         -- what to do where no place is known (NS.Data.targetNotes: "Win Arathi Basin"), by the target's item, its
         -- creature or object, or its first source
@@ -270,7 +275,25 @@ function O.Sources(t)
     if made then
         sources = (not made.anywhere and GetItemCount(made.item) > 0) and (made.use or NONE) or made.get
     end
+    -- a follower not summoned yet: where its item summons it
+    if t.summon and GetItemCount(t.summon) > 0 then
+        sources = t.follower
+    end
     return sources
+end
+
+-- Whether a follower is out with the character: an item that summons one (Winna's Kitten Carrier) used up while its
+-- quest's step with it is still open. Warps and flights would leave it behind, so travel goes on foot.
+function O.Escorting(state)
+    local escorting = false
+    for qid, status in pairs(state.log) do
+        local targets = status == STATUS.INCOMPLETE and O.Targets(qid) or NONE
+        for i, t in ipairs(targets) do
+            local open = t.summon and not escorting and not (O.Line(state, qid, targets, i) or NONE).done
+            escorting = escorting or (open and GetItemCount(t.summon) == 0)
+        end
+    end
+    return escorting
 end
 
 -- For an objective item only quests reward (Venomhide Baby Teeth): those quests the character's race can do, one
@@ -473,6 +496,11 @@ function O.LootNeed(state, groups)
 end
 
 function O.LockNeed(state, t)
+    -- a follower still to summon: its item, used where it's summoned
+    local summon = t.summon and GetItemCount(t.summon) > 0 and NS.Data.items[t.summon]
+    if summon then
+        return "Use " .. summon[ITEM.NAME]
+    end
     if t.craft then
         return CraftNeed(state, t.craft)
     end
