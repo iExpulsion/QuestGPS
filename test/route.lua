@@ -762,3 +762,39 @@ now = now + 2
 check("none in an instance", NS.Position.Player() == nil)
 IsInInstance = realInInstance
 function GetTime() return 0 end
+
+-- A kill that only moves an objective's count (several quest log updates come with each) works out neither the
+-- markers nor the route again: both take a noticeable moment. One that finishes an objective does.
+NS.Position.Player = realPlayer or NS.Position.Player
+st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
+st.rewarded, st.readAt = {}, 3001
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
+st.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", level = 2, header = "Elwynn Forest" } }
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return KEY end
+function GetCurrentMapZone() return 12 end
+NS.Fire("QGPS_STATE_CHANGED")
+RT.Start(KEY)
+local classifies, builds = 0, 0
+local realClassify, realBuild = NS.Markers.Classify, RT.Build
+NS.Markers.Classify = function(...) classifies = classifies + 1 return realClassify(...) end
+RT.Build = function(...) builds = builds + 1 return realBuild(...) end
+local function Kill(text, done)
+    st.objectives[7][1].text, st.objectives[7][1].done = text, done
+    st.readAt = st.readAt + 1
+    NS.Fire("QGPS_STATE_CHANGED")
+    NS.Fire("QGPS_STATE_CHANGED")
+    NS.MapPins.Classified()
+    -- the route's plan runs from its timer, only when something armed it
+    if RT.timer:IsShown() then
+        RT.timer:GetScript("OnUpdate")(RT.timer, 1)
+    end
+end
+RT.timer:Hide()
+Kill("Kobold Vermin slain: 3/8", false)
+check("count change: nothing reworked", classifies == 0 and builds == 0, classifies .. " " .. builds)
+Kill("Kobold Vermin slain: 8/8", true)
+check("objective done: reworked once", classifies == 1 and builds == 1, classifies .. " " .. builds)
+NS.Markers.Classify, RT.Build = realClassify, realBuild
+RT.Stop()

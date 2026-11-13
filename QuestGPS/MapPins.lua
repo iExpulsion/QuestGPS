@@ -422,8 +422,65 @@ NS.On("QGPS_DB_READY", function()
     end
 end)
 
+-- What the markers depend on, as a string: the level, quests turned in, each quest in the log with its status and
+-- which objectives are done, running events, skills, each reputation's standing (not its points: every kill in
+-- Felwood raises Timbermaw Hold's without changing what's offered), and what's been done this day, week and month.
+-- An objective's count going up changes none of it. Built only when the state changes, never while idle.
+local REP_STEPS = { -6000, -3000, 0, 3000, 9000, 21000, 42000 }
+local keyParts, keyIds = {}, {}
+local function Standing(points)
+    local step = 0
+    for i, t in ipairs(REP_STEPS) do
+        if points >= t then step = i end
+    end
+    return step
+end
+local function SortedKeys(t)
+    for i = #keyIds, 1, -1 do keyIds[i] = nil end
+    for k in pairs(t or {}) do keyIds[#keyIds + 1] = k end
+    table.sort(keyIds)
+    return keyIds
+end
+local function Count(t)
+    local n = 0
+    for _ in pairs(t or {}) do n = n + 1 end
+    return n
+end
+function P.StateKey(state)
+    for i = #keyParts, 1, -1 do keyParts[i] = nil end
+    keyParts[1] = state.level or 0
+    keyParts[2] = Count(state.rewarded)
+    for _, field in ipairs({ "dailyDone", "weeklyDone", "monthlyDone", "seasonalDone" }) do
+        keyParts[#keyParts + 1] = Count(state[field])
+    end
+    for _, id in ipairs(SortedKeys(state.log)) do
+        local done = ""
+        for _, line in ipairs(state.objectives and state.objectives[id] or {}) do
+            done = done .. (line.done and "d" or "-")
+        end
+        keyParts[#keyParts + 1] = id .. ":" .. tostring(state.log[id]) .. done
+    end
+    for _, id in ipairs(SortedKeys(state.events)) do
+        keyParts[#keyParts + 1] = "e" .. tostring(id)
+    end
+    for _, id in ipairs(SortedKeys(state.skills)) do
+        keyParts[#keyParts + 1] = "s" .. id .. "=" .. tostring(state.skills[id])
+    end
+    for _, id in ipairs(SortedKeys(state.rep)) do
+        keyParts[#keyParts + 1] = "r" .. id .. "=" .. Standing(state.rep[id])
+    end
+    return table.concat(keyParts, ",")
+end
+
+-- A quest log update (several come with every kill) works the markers out again only when what they depend on
+-- changed: reworking every quest's availability, and the route after it, takes a noticeable moment
+local stateKey
 NS.On("QGPS_STATE_CHANGED", function()
-    P.Invalidate()
+    local key = P.StateKey(NS.Player.state)
+    if key ~= stateKey then
+        stateKey = key
+        P.Invalidate()
+    end
     Soon()
 end)
 

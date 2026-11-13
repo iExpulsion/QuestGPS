@@ -554,6 +554,8 @@ function O.CheckMakers(state)
     end
     if changed then
         NS.Tracker.InvalidatePoints()
+        -- where to go changed with no quest's status or objective done: the markers are worked out again regardless
+        NS.MapPins.Invalidate()
         NS.Fire("QGPS_STATE_CHANGED")
         NS.Router.Soon()
     end
