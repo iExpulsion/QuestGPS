@@ -276,6 +276,8 @@ RT.Stop()
 local RV = NS.RouteView
 local ifx, ify = ironforge[2], ironforge[3]
 st.log, st.entries, st.readAt = { [12] = S.INCOMPLETE }, {}, 403
+-- the flights the route took above are forgotten (the mock's clock never moves on)
+RT.ForgetFlights()
 NS.Tracker.focus = 12
 NS.Fire("QGPS_FOCUS_CHANGED")
 local ft = RV.Target(st, ifx, ify, 0)
@@ -323,6 +325,28 @@ NS.Fire("PLAYER_CONTROL_LOST")
 ft = RV.Target(st, ifx, ify, 0)
 check("focus in the air", ft and not (ft.stop and ft.stop.kind == "travel"), ft and ft.title)
 function UnitOnTaxi() return nil end
+-- Landing with the position still where the flight left from (the world map open on another map keeps the last one
+-- read on the player's own zone): the flight just taken isn't offered again, so the arrow doesn't lead back to the
+-- flight master
+NS.Fire("PLAYER_CONTROL_GAINED")
+ft = RV.Target(st, ifx, ify, 0)
+check("landed: no flight back", ft and not (ft.stop and ft.stop.kind == "travel"), ft and ft.title)
+-- An instant flight (a server's instant flights) never shows the player on a taxi: picking it on the flight map
+-- takes it, so it's done and not offered again, from where it left or where it landed
+RT.ForgetFlights()
+NS.Fire("QGPS_FOCUS_CHANGED")
+RV.TravelChanged()
+ft = RV.Target(st, ifx + 1, ify, 0)
+local offered = ft and ft.title
+RT.TookFlight()
+ft = RV.Target(st, ifx, ify, 0)
+local fromOrigin = ft and not (ft.stop and ft.stop.kind == "travel")
+local sentinel = TR.ShortName and NS.Data.taxiNodes[SENTINEL_HILL]
+RV.TravelChanged()
+ft = RV.Target(st, sentinel[2], sentinel[3], 0)
+check("instant flight taken", offered == "Fly to Sentinel Hill" and fromOrigin
+    and ft and not (ft.stop and ft.stop.kind == "travel"), offered)
+RT.ForgetFlights()
 -- A quest on another continent is reached by a warp, clicked from the arrow
 TR.AddTeleports(Warps)
 st.log[790] = S.INCOMPLETE

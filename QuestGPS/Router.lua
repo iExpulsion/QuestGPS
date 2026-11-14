@@ -877,6 +877,40 @@ function RT.Held(state, qid, t)
     return state.log[qid] == nil and t.item ~= nil and RT.HeldCount(t.item) >= t.count
 end
 
+-- Flights taken: each flight stop's key and when it was taken, from the flight map's click (TakeTaxiNode, hooked
+-- in Travel.lua) or seeing the player on a taxi. instant flights (a server) flights land at once, so the player
+-- may never be seen on one; and with the world map open on another map the position stays where the flight left
+-- from. A flight taken counts as done, and isn't offered again, for RT.FLOWN_FOR seconds.
+RT.FLOWN_FOR = 300
+local flown = {}
+
+local function Flown(key)
+    local at = flown[key]
+    return at ~= nil and GetTime() - at < RT.FLOWN_FOR
+end
+
+local function MarkFlown(plan)
+    for _, s in ipairs(plan and plan.route or NONE) do
+        if s.kind == "travel" and s.toNode and not Flown(s.key) then
+            flown[s.key] = GetTime()
+        end
+    end
+end
+
+-- The player took a flight: the flights planned (the route's and the focused quest's) are done, and the way on is
+-- planned again from where it lands
+function RT.TookFlight()
+    MarkFlown(RT.active and RT or nil)
+    MarkFlown(NS.RouteView.FocusedPlan())
+    NS.RouteView.TravelChanged()
+    RT.Soon(nil, true)
+end
+
+-- For tests: forget the flights taken
+function RT.ForgetFlights()
+    flown = {}
+end
+
 -- Whether the character has done a stop
 function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
@@ -890,7 +924,7 @@ function RT.IsDone(stop, state)
         local area = key and NS.Spawns.MapArea(key)
         done = area ~= nil and area[2] == stop.toZone
     elseif stop.kind == "travel" then
-        done = UnitOnTaxi("player") == 1
+        done = UnitOnTaxi("player") == 1 or Flown(stop.key)
     elseif stop.kind == "pickup" then
         done = status ~= nil or state.rewarded[stop.qid] == true
     elseif stop.kind == "turnin" then
@@ -988,6 +1022,9 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local here = playerKey and NS.Spawns.MapArea(playerKey)
     local pzone = here and here[2] or nil
     local flying = UnitOnTaxi("player") == 1
+    if flying then
+        MarkFlown(owner)
+    end
     local yards, pass
     if not flying and map == tmap and NS.Passes.Applies(map) then
         if across then
@@ -1006,6 +1043,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
         stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = owner.quest, x = from[2],
             y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from),
             landX = to[2], landY = to[3], landMap = map, toNode = plan.to }
+        -- a flight just taken: planned again from a position still where it left from, it isn't the way on
+        stop = not Flown(stop.key) and stop or nil
     elseif plan then
         local t = plan.teleport
         stop = { key = t.key, kind = "travel", qid = owner.quest, x = x, y = y, radius = math.huge, label = t.label,
