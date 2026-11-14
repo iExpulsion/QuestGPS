@@ -142,6 +142,58 @@ RG.SetPlayer(15, 15, false)
 local walkT = RV.AroundCliffs({ x = 15, y = 135, radius = 10, title = "Across", left = 1 }, 15, 15, 1, key0)
 check("arrow follows the walk", walkT.x > 40 and walkT.y < 50 and walkT.way == nil and walkT.yards > 240,
     tostring(walkT.way))
+-- The map and minimap lines from the player to that stop follow the walk's bends (down the west side, across the
+-- gap); a leg that isn't from the player isn't the walk's
+local bends = {}
+local bentN, _, usedWalk = W.WayPoints(bends, 0, 15, 15, 15, 135)
+local deep = false
+for k = 1, bentN, 2 do deep = deep or bends[k] > 100 end
+local _, _, otherLeg = W.WayPoints(bends, 0, 45, 45, 15, 135)
+check("lines follow the walk", usedWalk and bentN >= 4 and bentN <= 12 and deep and not otherLeg, bentN)
+-- Distances from the player are the walk's where it reaches: one region, but the wall in the way
+local fromPlayer = RG.Yards(1, 15, 15, 15, 135, FELWOOD)
+check("yards from the player walked", fromPlayer > 240, fromPlayer)
+-- ...and so are a stop's targets' nearest (around the wall, the one south beats the one across)
+local nearI = RG.Nearest(1, 15, 15, { 15, 135, 135, 15 }, FELWOOD)
+check("nearest on the walk", nearI == 3, nearI)
+-- Following the player and measuring from them make no garbage
+for k = 1, 50 do
+    RG.SetPlayer(15 + k % 60, 15, false)
+    W.Track(1, 15 + k % 60, 15, FELWOOD)
+    RG.Yards(1, 15 + k % 60, 15, 15, 135, FELWOOD)
+end
+collectgarbage("collect")
+collectgarbage("stop")
+local spreadBefore = collectgarbage("count")
+for k = 1, 500 do
+    RG.SetPlayer(15 + k % 60, 15, false)
+    W.Track(1, 15 + k % 60, 15, FELWOOD)
+    RG.Yards(1, 15 + k % 60, 15, 15, 135, FELWOOD)
+end
+local spreadGarbage = collectgarbage("count") - spreadBefore
+collectgarbage("restart")
+check("following makes no garbage", spreadGarbage < 1, ("%.2f KB"):format(spreadGarbage))
+RG.SetPlayer(nil, nil, false)
+W.Reset()
+
+-- Ground stacked in a cell is told apart by which the player walked onto: from (0, 0) into (1, 0) only the cave's
+-- mouth is linked, so they're in the cave there and on into (1, 1), though the cells read the ground over it and
+-- the game doesn't say they're indoors; standing in (1, 1) with nothing to follow, they're on top
+NS.Data.regions = { [1] = { REGION_STACK } }
+RG.Reset()
+W.Reset()
+local function Walk(x, y)
+    RG.SetPlayer(x, y, false)
+    W.Track(1, x, y, FELWOOD)
+    return select(2, RG.At(1, x, y, FELWOOD))
+end
+local outside = Walk(15, 15)
+local mouth = Walk(45, 15)
+local inside = Walk(45, 45)
+W.Reset()
+local fresh = Walk(45, 45)
+check("followed into a cave", outside == 1 and mouth == 2 and inside == 2 and fresh == 1,
+    ("%s %s %s %s"):format(tostring(outside), tostring(mouth), tostring(inside), tostring(fresh)))
 RG.SetPlayer(nil, nil, false)
 W.Reset()
 

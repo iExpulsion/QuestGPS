@@ -192,6 +192,80 @@ local function NodeAt(g, i, j, x, y, r)
     return found
 end
 
+-- The player's node, followed along the links: where they stand (trackX, trackY) and the grid. Ground stacked in a
+-- cell (a cave under a hill, a road under a bridge) is told apart by which of it they walked onto; only with nothing
+-- to follow (a warp, a flight, a new zone) is it worked out from their region (NS.Regions, `locating` meanwhile).
+local tracked, trackedGrid, trackX, trackY, locating = nil, nil, nil, nil, false
+
+-- Whether node b is node a or linked to it, directly or through one node between
+local function Near(a, b)
+    local found = a == b
+    for e = edgeFirst[a], edgeFirst[a + 1] - 1 do
+        local m = edgeTo[e]
+        found = found or m == b
+        for f = edgeFirst[m], edgeFirst[m + 1] - 1 do
+            found = found or edgeTo[f] == b
+        end
+    end
+    return found
+end
+
+local function Follow(map, x, y, zone)
+    local g = NS.Regions.GridAt(map, x, y, zone)
+    local pick
+    if g and g.rec[NODES] and #g.rec[NODES] > 0 then
+        if grid ~= g then
+            Unpack(g)
+        end
+        local w = g.w
+        local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
+        local index = i * w + j
+        local first = FirstOf(index)
+        local last = trackedGrid == g and tracked or nil
+        if last and nodeCell[last] == index then
+            pick = last
+        elseif last and first then
+            local k = first
+            while k <= nodes and nodeCell[k] == index do
+                pick = pick or (Near(last, k) and k or nil)
+                k = k + 1
+            end
+        elseif last then
+            -- a cell with no ground of its own (between polygons): still on the last while near it
+            local dx, dy = nodeX[last] - x, nodeY[last] - y
+            pick = dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH and last or nil
+        end
+        if not pick then
+            locating = true
+            local _, r = NS.Regions.At(map, x, y, g.zone)
+            locating = false
+            pick = NodeAt(g, i, j, x, y, r)
+        end
+    end
+    tracked, trackedGrid, trackX, trackY = pick, pick and g or nil, x, y
+end
+
+-- Follows the player to (x, y) in zone `zone` of continent `map` (NS.Position, after NS.Regions.SetPlayer); nothing
+-- to do where they haven't moved
+function W.Track(map, x, y, zone)
+    if x ~= trackX or y ~= trackY then
+        Follow(map, x, y, zone)
+    end
+end
+
+-- The region of the ground the player walked onto in grid g's cell (i, j) where they stand, or nil
+function W.PlayerRegion(g, i, j)
+    local r
+    if not locating and tracked and trackedGrid == g and grid == g then
+        local index = i * g.w + j
+        local dx, dy = nodeX[tracked] - trackX, nodeY[tracked] - trackY
+        if nodeCell[tracked] == index or (not FirstOf(index) and dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH) then
+            r = nodeRegion[tracked]
+        end
+    end
+    return r
+end
+
 -- The search's state, kept between searches: best yards found to each node, the node before it, which search last
 -- reached it and closed it, and the open nodes' heap (by yards so far plus the straight line on)
 local cost, before, reached, closed = {}, {}, {}, {}
@@ -240,8 +314,40 @@ local function Dist(a, b)
     return sqrt(dx * dx + dy * dy)
 end
 
--- The path found last, from its start: its nodes and the yards along it to each
+-- The path found last, from its start: its nodes and the yards along it to each; and its bends, for drawing: the
+-- places along it kept where a straight line from the last bend would stray W.BEND yards from it
 local path, along, pathCount = {}, {}, 0
+local bend, bends = {}, 0
+W.BEND = 6
+
+-- Whether the path's nodes between places a and c all lie within W.BEND yards of the line between those two
+local function Straight(a, c)
+    local ax, ay = nodeX[path[a]], nodeY[path[a]]
+    local dx, dy = nodeX[path[c]] - ax, nodeY[path[c]] - ay
+    local len = sqrt(dx * dx + dy * dy)
+    local fits = true
+    for k = a + 1, c - 1 do
+        local px, py = nodeX[path[k]] - ax, nodeY[path[k]] - ay
+        local off = len > 0 and math.abs(px * dy - py * dx) / len or sqrt(px * px + py * py)
+        fits = fits and off <= W.BEND
+    end
+    return fits
+end
+
+local function Simplify()
+    bends = 1
+    bend[1] = 1
+    local a = 1
+    while a < pathCount do
+        local b = a + 1
+        while b < pathCount and Straight(a, b + 1) do
+            b = b + 1
+        end
+        bends = bends + 1
+        bend[bends] = b
+        a = b
+    end
+end
 
 -- Searches from node `from` to node `to`; fills the path and returns whether one was found
 local function Search(from, to)
@@ -283,8 +389,60 @@ local function Search(from, to)
         for k = 2, count do
             along[k] = along[k - 1] + Dist(path[k - 1], path[k])
         end
+        Simplify()
     end
     return found
+end
+
+-- The walk from the player's node to every node within W.REACH yards on foot, for the distances from the player
+-- (NS.Regions' yards from the player go this way where it reaches): searched again once the player has moved
+-- W.SPREAD_MOVE yards onto another node, at most every W.SPREAD_EVERY seconds
+W.REACH, W.SPREAD_MOVE, W.SPREAD_EVERY = 2000, 60, 2
+local spreadYards, spreadReached, spreadClosed, spreadStamp = {}, {}, {}, 0
+local spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = nil, nil, -math.huge, 0, 0
+
+local function Spread(from)
+    spreadStamp = spreadStamp + 1
+    heapSize = 0
+    spreadYards[from], spreadReached[from] = 0, spreadStamp
+    Push(from, 0)
+    while heapSize > 0 do
+        local n = Pop()
+        if spreadClosed[n] ~= spreadStamp then
+            spreadClosed[n] = spreadStamp
+            local d = spreadYards[n]
+            for e = edgeFirst[n], d < W.REACH and edgeFirst[n + 1] - 1 or 0 do
+                local m = edgeTo[e]
+                local c = d + Dist(n, m)
+                if spreadClosed[m] ~= spreadStamp and (spreadReached[m] ~= spreadStamp or c < spreadYards[m]) then
+                    spreadYards[m], spreadReached[m] = c, spreadStamp
+                    Push(m, c)
+                end
+            end
+        end
+    end
+end
+
+-- Yards on foot from the player to (x, y) in grid g, region r there, or nil where the walk doesn't reach
+function W.FromPlayer(g, x, y, r)
+    local yards
+    if tracked and trackedGrid == g and grid == g then
+        local now = GetTime()
+        local mx, my = trackX - spreadX, trackY - spreadY
+        local stale = spreadGrid ~= g or (spreadFrom ~= tracked and mx * mx + my * my
+            > W.SPREAD_MOVE * W.SPREAD_MOVE and now - spreadAt > W.SPREAD_EVERY)
+        if stale then
+            Spread(tracked)
+            spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = tracked, g, now, trackX, trackY
+        end
+        local to = NodeAt(g, floor(x / CELL) - g.x0, floor(y / CELL) - g.y0, x, y, r)
+        if to and spreadClosed[to] == spreadStamp then
+            local ax, ay = nodeX[spreadFrom] - trackX, nodeY[spreadFrom] - trackY
+            local bx, by = nodeX[to] - x, nodeY[to] - y
+            yards = sqrt(ax * ax + ay * ay) + spreadYards[to] + sqrt(bx * bx + by * by)
+        end
+    end
+    return yards
 end
 
 -- What the path was found for, where along it the player was last, and when it was last searched
@@ -294,6 +452,7 @@ local goalX, goalY, goalGrid, progress, searchedAt = nil, nil, nil, 1, -math.hug
 -- along the walk, and the yards of the whole walk; nil where there's no walk graph, no path, or the target is
 -- nearer than W.AHEAD along it (the arrow then points at the target itself).
 function W.Ahead(map, x, y, tx, ty, zone)
+    W.Track(map, x, y, zone)
     local g, r = NS.Regions.At(map, x, y, zone)
     local gb, rb = nil, nil
     if g then
@@ -320,7 +479,7 @@ function W.Ahead(map, x, y, tx, ty, zone)
         local off = pathCount == 0 or nearD > W.OFF_PATH * W.OFF_PATH
         if not same or (off and now - searchedAt > W.RESEARCH) then
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
-            local from = NodeAt(g, i, j, x, y, r)
+            local from = trackedGrid == g and tracked or NodeAt(g, i, j, x, y, r)
             local to = NodeAt(g, floor(tx / CELL) - g.x0, floor(ty / CELL) - g.y0, tx, ty, rb)
             searchedAt, goalGrid, goalX, goalY = now, g, tx, ty
             near = 1
@@ -351,7 +510,34 @@ function W.Ahead(map, x, y, tx, ty, zone)
     return ax, ay, yards
 end
 
--- For tests: forget the zone unpacked and the path
+-- For the map and minimap lines: when the path the arrow follows runs from the player at (ax, ay) to the stop at
+-- (bx, by) (its target, the stop's nearest, within W.STOP_NEAR yards of it), its bends from the player's place on it,
+-- written into `pts` from index n + 1 as x, y pairs, each through `project` when given (points off the map left out).
+-- Returns the new n, whether any number changed, and whether the path was used. Makes no garbage.
+W.STOP_NEAR = 200
+function W.WayPoints(pts, n, ax, ay, bx, by, project)
+    local gx, gy = (goalX or 0) - bx, (goalY or 0) - by
+    local used = pathCount > 0 and goalGrid == grid and ax == trackX and ay == trackY
+        and gx * gx + gy * gy < W.STOP_NEAR * W.STOP_NEAR
+    local changed = false
+    for b = 1, used and bends or 0 do
+        local k = bend[b]
+        if k > progress then
+            local x, y = nodeX[path[k]], nodeY[path[k]]
+            if project then
+                x, y = project(x, y)
+            end
+            if x then
+                changed = changed or pts[n + 1] ~= x or pts[n + 2] ~= y
+                pts[n + 1], pts[n + 2], n = x, y, n + 2
+            end
+        end
+    end
+    return n, changed, used
+end
+
+-- For tests: forget the zone unpacked, the player's node and the path
 function W.Reset()
     grid, nodes, pathCount, goalGrid, progress, searchedAt = nil, 0, 0, nil, 1, -math.huge
+    tracked, trackedGrid, trackX, trackY, spreadGrid, spreadFrom = nil, nil, nil, nil, nil, nil
 end

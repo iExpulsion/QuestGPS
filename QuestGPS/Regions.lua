@@ -358,6 +358,9 @@ function RG.At(map, x, y, zone)
                     and Dist(x, y, g.cx[passedConn], g.cy[passedConn]) < RG.PASSED then
                     r = passedTo
                 end
+                -- the ground the player walked onto, followed along the walk graph's links (NS.Walk), before all
+                -- of the above
+                r = isPlayer and NS.Walk.PlayerRegion(g, i, j) or r
                 if r > 0 then
                     return g, r
                 end
@@ -629,8 +632,30 @@ local function FromPoint(map, g, ra, ax, ay, x, y)
     if g then
         gb, rb = RG.At(map, x, y, g.zone)
     end
-    local yards = gb == g and g and RG.Reach(g, From(g, ra, ax, ay), ra, ax, ay, rb, x, y)
+    -- from the player, the walk on the walk graph where it reaches (NS.Walk)
+    local walked = gb == g and g and ax == playerX and ay == playerY and NS.Walk.FromPlayer(g, x, y, rb)
+    local yards = walked or (gb == g and g and RG.Reach(g, From(g, ra, ax, ay), ra, ax, ay, rb, x, y))
     return yards or Dist(ax, ay, x, y)
+end
+
+-- The zone grid holding (x, y) on continent `map` (only zone `zone`'s, when given), set up, or nil: the cell's
+-- ground, with no region read (NS.Walk follows the player's region itself)
+function RG.GridAt(map, x, y, zone)
+    local list = map and x and Grids(map)
+    local found
+    for k = 1, list and #list or 0 do
+        local g = list[k]
+        local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
+        if not found and (zone == nil or g.zone == zone) and i >= 0 and i < g.h and j >= 0 and j < g.w then
+            g.used = now
+            if not g.rows then
+                Ready(g)
+                Settle(g)
+            end
+            found = CellOf(g, i, j) > 0 and g or nil
+        end
+    end
+    return found
 end
 
 -- Walking yards from (ax, ay) to (bx, by) on continent `map` inside zone `zone` (nil: whichever zone grid holds

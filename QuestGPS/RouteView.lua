@@ -240,13 +240,16 @@ end
 local sincePosition, sinceMinimap = 1, 1
 local pathPoints, pathCount = {}, 0
 
--- Adds to pts (n numbers so far) the connection points on the way from (ax, ay) to (bx, by) in zone `zone`, so a
--- line bends around the cliffs as the arrow leads (NS.Regions), each through `project` when given (a map's
--- projection; points off it are left out). Returns the new n and whether any number changed. Makes no garbage.
+-- Adds to pts (n numbers so far) the points on the way from (ax, ay) to (bx, by) in zone `zone`, each through
+-- `project` when given (a map's projection; points off it are left out): from the player to the stop the arrow
+-- follows, the walk's bends (NS.Walk); otherwise the connection points around the cliffs (NS.Regions). Returns the
+-- new n and whether any number changed. Makes no garbage.
 local way = {}
 local function AddWay(pts, n, map, zone, ax, ay, bx, by, project)
-    local m = zone and NS.Passes.Applies(map) and NS.Regions.Path(map, ax, ay, bx, by, zone, way, 0) or 0
-    local changed = false
+    local walkedN, changed, walked = NS.Walk.WayPoints(pts, n, ax, ay, bx, by, project)
+    n = walkedN
+    local m = not walked and zone and NS.Passes.Applies(map) and NS.Regions.Path(map, ax, ay, bx, by, zone, way, 0)
+        or 0
     for k = 1, m, 2 do
         local x, y = way[k], way[k + 1]
         if project then

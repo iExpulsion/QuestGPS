@@ -78,6 +78,24 @@ def run(test):
     L.globals().REGION_WALK = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 5, 5], "cells": [1] * 25, "conns": [], "walks": [], "heights": [0],
         "nodes": walk_nodes, "links": [[shift(a), shift(b)] for a, b in walk_links]}))
+    # A 3 x 3 zone of ground (region 1, a node per cell linked to the cells beside it along x and y) with a cave
+    # (region 2) under cells (1, 0) and (1, 1), entered only from cell (0, 0); a wall keeps (0, 0) from the ground
+    # over the cave at (1, 0)
+    tops = [(i, j) for i in range(3) for j in range(3)]
+    stack_nodes = []
+    for i, j in tops:
+        stack_nodes.append([i, j, 15.0, 15.0, 1])
+        if (i, j) in ((1, 0), (1, 1)):
+            stack_nodes.append([i, j, 10.0, 10.0, 2])
+    at = {}
+    for n, (i, j, _, _, region) in enumerate(stack_nodes):
+        at[(i, j, region)] = n
+    pairs = [((i, j, 1), (i + di, j + dj, 1)) for i, j in tops for di, dj in ((0, 1), (1, 0))
+             if (i + di, j + dj) in tops and {(i, j), (i + di, j + dj)} != {(0, 0), (1, 0)}]
+    pairs += [((0, 0, 1), (1, 0, 2)), ((1, 0, 2), (1, 1, 2))]
+    L.globals().REGION_STACK = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 3, 3], "cells": [1] * 9, "conns": [], "walks": [], "heights": [0, -20],
+        "nodes": stack_nodes, "links": [sorted((at[a], at[b])) for a, b in pairs]}))
     # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,

@@ -64,6 +64,7 @@ function Pos.Player()
         -- the terrain shows
         NS.Regions.SetPlayer(last.x, last.y, IsIndoors() ~= nil
             or (NS.Data.caves ~= nil and NS.Data.caves[apiKey - 1] ~= nil))
+        NS.Walk.Track(last.map, last.x, last.y, area[2])
     elseif not (offMap and OffTheMap(NS.Spawns.ZoneKey(apiKey))) and not mapShown then
         last.x, last.y, last.map, last.key = nil, nil, nil, nil
         NS.Regions.SetPlayer(nil, nil, false)
