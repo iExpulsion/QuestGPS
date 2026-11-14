@@ -109,11 +109,12 @@ check("arrow position reset", NS.db.routeView.position == nil)
 -- The theme picker lists the skins, saves the one picked and offers a reload
 O.Open("general")
 local theme = Row(general, "Theme").control
-local cognac
+local cognac, glass
 for _, item in ipairs(theme.items) do
     if item.value == "cognac" then cognac = item end
+    if item.value == "materialglass" then glass = item end
 end
-check("theme choices", #theme.items == 3 and cognac ~= nil and theme.label:GetText() == "Material")
+check("theme choices", #theme.items == 4 and cognac ~= nil and glass ~= nil and theme.label:GetText() == "Material")
 cognac.scripts.OnClick(cognac)
 check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
     and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
