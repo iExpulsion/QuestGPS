@@ -102,6 +102,49 @@ local east = RegionAt(45, 95)
 check("split cell", RegionAt(45, 85) == east and RegionAt(45, 75) == RegionAt(45, 45) and RegionAt(45, 75) ~= east
     and RegionAt(35, 89) == east and RegionAt(59, 81) == east and RegionAt(45, 65) == RegionAt(45, 45),
     tostring(RegionAt(45, 85)) .. " " .. tostring(RegionAt(45, 75)))
+
+-- Walking around a wall: the path from the first row's west end to its east end goes down the west side to the
+-- wall's gap in the last row and back up, so the arrow points down the west side, and the distance is the walk's
+NS.Data.regions = { [1] = { REGION_WALK } }
+RG.Reset()
+local W = NS.Walk
+W.Reset()
+RG.SetPlayer(15, 15, false)
+local ax, ay, walked = W.Ahead(1, 15, 15, 15, 135, FELWOOD)
+check("walk around a wall", ax and ax > 40 and ay < 50 and walked > 240,
+    ("%s, %s, %s"):format(tostring(ax), tostring(ay), tostring(walked)))
+-- Near the end of the walk the arrow points at the target itself, and the distance is still the walk's
+RG.SetPlayer(45, 135, false)
+local nearX, _, nearWalk = W.Ahead(1, 45, 135, 15, 135, FELWOOD)
+check("walk's end: the target", nearX == nil and nearWalk and nearWalk > 25 and nearWalk < 40, tostring(nearWalk))
+-- A cell with ground under its top: the player stands on the top node, so the walk goes on from there
+RG.SetPlayer(45, 105, false)
+local _, _, fromTop = W.Ahead(1, 45, 105, 45, 15, FELWOOD)
+check("stacked cell: on top", fromTop ~= nil and fromTop > 100, tostring(fromTop))
+-- Searching for new targets and following a path make no garbage
+for _ = 1, 50 do
+    W.Ahead(1, 15, 15, 15, 135, FELWOOD)
+    W.Ahead(1, 15, 15, 135, 135, FELWOOD)
+end
+collectgarbage("collect")
+collectgarbage("stop")
+local walkBefore = collectgarbage("count")
+for k = 1, 500 do
+    RG.SetPlayer(15 + k % 90, 15, false)
+    W.Ahead(1, 15 + k % 90, 15, k % 2 == 0 and 15 or 135, 135, FELWOOD)
+end
+local walkGarbage = collectgarbage("count") - walkBefore
+collectgarbage("restart")
+check("walk makes no garbage", walkGarbage < 1, ("%.2f KB"):format(walkGarbage))
+-- ...and the arrow follows it, with no way up or down to say
+local key0 = KeyOf(FELWOOD)
+RG.SetPlayer(15, 15, false)
+local walkT = RV.AroundCliffs({ x = 15, y = 135, radius = 10, title = "Across", left = 1 }, 15, 15, 1, key0)
+check("arrow follows the walk", walkT.x > 40 and walkT.y < 50 and walkT.way == nil and walkT.yards > 240,
+    tostring(walkT.way))
+RG.SetPlayer(nil, nil, false)
+W.Reset()
+
 NS.Data.regions = { [1] = { REGION_SAMPLE } }
 RG.Reset()
 

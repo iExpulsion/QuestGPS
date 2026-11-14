@@ -45,7 +45,7 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 7
+REGIONS_VERSION = 8
 # Ground this many yards under a cell's top is a layer of its own (a cave floor, a road under a bridge)
 BELOW_GAP = 8.0
 # A spawn stands on a lower layer only within this many yards of its height
@@ -377,10 +377,20 @@ def raw(zone):
         if r and (zone.piece[k] == main or zone.piece_size.get(zone.piece[k], 0) >= CUT_OFF_SIZE):
             reached.add(r)
     cutoff = sorted(set(r for r in zone.region if r) - reached)
+    # the walk graph, for the addon's paths: the nodes with a region, by cell (rows along x, then along y) and from
+    # the top down, as [i, j, x, y, region] (x and y in yards from the cell's corner), and the links between them as
+    # pairs of their places in that order, the first the earlier (links only join neighboring cells)
+    order = sorted((k for k in range(len(zone.count)) if zone.region[k]),
+                   key=lambda k: (zone.cell[k][0], zone.cell[k][1], -zone.z[k]))
+    place = {k: n for n, k in enumerate(order)}
+    nodes = [[zone.cell[k][0] - x0, zone.cell[k][1] - y0, round(zone.x[k] - zone.cell[k][0] * CELL, 1),
+              round(zone.y[k] - zone.cell[k][1] * CELL, 1), zone.region[k]] for k in order]
+    links = sorted((min(place[a], place[b]), max(place[a], place[b])) for a, b in zone.edges
+                   if a in place and b in place)
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
             "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
             "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
-            "cutoff": cutoff, "fine": fine}
+            "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links]}
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -461,7 +471,9 @@ def renumber(r):
             "heights": [r["heights"][old - 1] for old in order],
             "layers": [[i, j, z, new[region], n, top] for i, j, z, region, n, top in r.get("layers", ())],
             "cutoff": sorted(new[region] for region in r.get("cutoff", ())),
-            "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())]}
+            "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())],
+            "nodes": [[i, j, x, y, new[region]] for i, j, x, y, region in r.get("nodes", ())],
+            "links": r.get("links", [])}
 
 
 def below(r, spawns=()):
@@ -586,8 +598,60 @@ def record(r, spawns=(), served_points=()):
         elif others:
             fine_packed.append(_num(index - last) + _num(0) + "".join(_num(s) for s in subs))
             last = index
+    layers_packed, nodes_packed = walk_graph(r)
     return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
-            lows, "".join(cutoff), "".join(fine_packed)]
+            lows, "".join(cutoff), "".join(fine_packed), layers_packed, nodes_packed]
+
+
+# A node's place in its cell: one of NODE_STEPS x NODE_STEPS squares (one character)
+NODE_STEPS = 8
+# A node's links to its later neighbors, a bit each: the next cell along y, then the next row's cells at y - 1, y and
+# y + 1; bit SAME_REGION says its region is the node before's
+FORWARD = ((0, 1), (1, -1), (1, 0), (1, 1))
+SAME_REGION = 16
+
+
+def walk_graph(r):
+    """The walk graph packed (docs/DATA.md, `walk layers` and `walk nodes`): how many nodes each cell has, as runs per
+    row like the cells, and each node in order: its place in the cell (NODE_STEPS), its links to later neighbors
+    (FORWARD) with SAME_REGION, its region unless that's set, and, for each linked neighbor cell holding more than
+    one node, which of them (a bit each, from the top)."""
+    x0, y0, w, h = r["grid"]
+    nodes = r.get("nodes", ())
+    count = collections.Counter((i, j) for i, j, *_ in nodes)
+    first = {}
+    for n, (i, j, *_) in enumerate(nodes):
+        first.setdefault((i, j), n)
+    runs = []
+    for i in range(h):
+        row = _row_runs([count.get((i, j), 0) for j in range(w)])
+        for v, length in row:
+            runs.append(_num(v) + _num(length - 1))
+        if sum(length for _, length in row) < w:
+            runs.append(ROW_END)
+    linked = collections.defaultdict(set)
+    for a, b in r.get("links", ()):
+        linked[a].add(b)
+    out, prev = [], None
+    step = CELL / NODE_STEPS
+    for n, (i, j, x, y, region) in enumerate(nodes):
+        mask, extra = 0, []
+        for d, (di, dj) in enumerate(FORWARD):
+            cell = (i + di, j + dj)
+            k = count.get(cell, 0)
+            # one character holds six layers (Felwood's deepest cell has six)
+            layers = sum(1 << m for m in range(min(k, 6)) if first[cell] + m in linked[n]) if k else 0
+            if layers:
+                mask |= 1 << d
+                if k > 1:
+                    extra.append(luawrite.ALPHABET[layers])
+        sx = min(NODE_STEPS - 1, max(0, int(x / step)))
+        sy = min(NODE_STEPS - 1, max(0, int(y / step)))
+        same = region == prev
+        out.append(luawrite.ALPHABET[sx * NODE_STEPS + sy] + luawrite.ALPHABET[mask | (SAME_REGION if same else 0)]
+                   + ("" if same else _num(region)) + "".join(extra))
+        prev = region
+    return "".join(runs), "".join(out)
 
 
 class _Walker:
@@ -744,10 +808,10 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
         keep[mid] = {z: r for z, r in zones.items() if r}
     if report is not None:
         report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground, %d KB of "
-                      "split cells), %d worked out again (%.0f s)" % (
+                      "split cells, %d KB of walk graph), %d worked out again (%.0f s)" % (
                           mid, len(out), sum(sum(len(v) for v in r[5:]) for r in out) // 1024,
                           sum(len(r[9]) + len(r[10]) for r in out) // 1024, sum(len(r[12]) for r in out) // 1024,
-                          len(todo), time.time() - t))
+                          sum(len(r[13]) + len(r[14]) for r in out) // 1024, len(todo), time.time() - t))
     return out
 
 

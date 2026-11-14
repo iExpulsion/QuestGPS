@@ -63,6 +63,21 @@ def run(test):
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [1, 1, 1, 3, 3, 3] + [1, 1, 1, 2, 2, 2] * 3,
         "conns": [[104, 88, 1, 2], [32, 152, 2, 3]], "walks": [straight + 104], "heights": [0, 40, 40],
         "fine": [[1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2]]}))
+    # A 5 x 5 zone of one region with a wall down its middle column (y 60 to 90), open only in its last row (x 120 to
+    # 150): its walk graph has a node in the middle of each other cell, linked to its eight neighbors'. Cell (1, 3)
+    # holds a second node under its top (a cave floor), linked to nothing.
+    walk_cells = [(i, j) for i in range(5) for j in range(5) if not (j == 2 and i < 4)]
+    place = {c: n for n, c in enumerate(walk_cells)}
+    walk_nodes = [[i, j, 15.0, 15.0, 1] for i, j in walk_cells]
+    under = walk_cells.index((1, 3)) + 1
+    walk_nodes.insert(under, [1, 3, 10.0, 10.0, 1])
+    shift = lambda n: n + 1 if n >= under else n
+    walk_links = sorted({(min(place[a], place[b]), max(place[a], place[b])) for a in walk_cells
+                         for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                         for b in [(a[0] + di, a[1] + dj)] if b != a and b in place})
+    L.globals().REGION_WALK = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 5, 5], "cells": [1] * 25, "conns": [], "walks": [], "heights": [0],
+        "nodes": walk_nodes, "links": [[shift(a), shift(b)] for a, b in walk_links]}))
     # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,

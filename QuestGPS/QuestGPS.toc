@@ -36,6 +36,7 @@ Automation.lua
 Nameplates.lua
 Travel.lua
 Regions.lua
+Walk.lua
 Passes.lua
 Router.lua
 RouteView.lua

@@ -29,17 +29,25 @@ local function Found(x, y, radius, title, place, left, stop, done, here)
     return found
 end
 
--- A target across a cliff from the player leads first to the way up, down or around it (NS.Regions): the arrow
--- points there (t.x, t.y) and says so (t.way); the stop's title stays
+-- The arrow follows the walk to the target (NS.Walk): it points a little ahead along the path, and the distance is
+-- the path's. Where there's no walk graph, a target across a cliff leads first to the way up, down or around it
+-- (NS.Regions). A way up or down coming is said either way (t.way); the stop's title stays.
 RV.WAY_TEXT = { Up = "Path Up", Down = "Path Down" }
 function RV.AroundCliffs(t, x, y, map, playerKey)
     local area = t and t.x and not t.done and not t.here and not (t.stop and t.stop.cast) and playerKey
         and NS.Passes.Applies(map) and NS.Spawns.MapArea(playerKey)
-    local lx, ly, climb
+    local lx, ly, climb, ax, ay, walked
     if area then
         lx, ly, climb = NS.Regions.Lead(map, x, y, t.x, t.y, area[2])
+        ax, ay, walked = NS.Walk.Ahead(map, x, y, t.x, t.y, area[2])
     end
-    if lx then
+    if walked then
+        t.yards = walked
+        t.way = lx and RV.WAY_TEXT[climb] or nil
+        if ax then
+            t.x, t.y, t.radius = ax, ay, NS.Regions.REACHED
+        end
+    elseif lx then
         -- the distance said is the whole walk to the stop, not to the way up
         t.yards = NS.Regions.Yards(map, x, y, t.x, t.y, area[2])
         t.x, t.y, t.radius, t.way = lx, ly, NS.Regions.REACHED, RV.WAY_TEXT[climb] or "Way Around"
