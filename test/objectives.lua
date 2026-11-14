@@ -442,6 +442,27 @@ check("cold hearted prisoners and drakes", HasSource(cold[1], 29639) and HasSour
     and NS.Data.npcs[29708] ~= nil and prisonerNote == "Free From a Captive Proto-Drake, Fly Back to Brunnhildar Village",
     prisonerNote)
 
+-- Rescue From Jaedenar is an escort: Captured Arko'narin sets off as it's taken and the quest's done where her walk
+-- ends, at Shadow Hold's way out; while it's in the log and not done, travel stays on foot
+local arko
+for _, t in ipairs(O.Targets(5203)) do arko = arko or (t.escort and t) end
+check("escort's end", arko and arko.escort == 11016 and arko.point[1] == 1
+    and math.abs(arko.point[2] - 4874) < 5 and arko.hint == "Stay With Captured Arko'narin", arko and arko.hint)
+local rescuing = Char({ [5203] = S.INCOMPLETE },
+    { [5203] = { { text = "Protect Arko'narin out of Shadow Hold", type = "event", done = false } } })
+check("escorting on foot", O.Escorting(rescuing) and not O.Escorting(Char({ [5203] = S.COMPLETE }, {})),
+    tostring(O.Escorting(rescuing)))
+-- ...and the escort's stop comes before the route's first, unless another was picked on the map
+do
+    local realDone = NS.Router.IsDone
+    NS.Router.IsDone = function() return false end
+    local first, walkWith = { key = "first" }, { key = "escort", escort = true }
+    local nextUp = NS.Router.NextOf({ route = { first, walkWith }, skipped = {} })
+    local pickedUp = NS.Router.NextOf({ route = { first, walkWith }, skipped = {}, picked = "first" })
+    NS.Router.IsDone = realDone
+    check("escort's stop first", nextUp == walkWith and pickedUp == first)
+end
+
 -- Corrupted Soul Shards drop only while a Cenarion Beacon is held (a loot condition): the beacon first, from Maybess
 -- Riverbreeze, and nothing to kill for the shards until then; with it, the shards' droppers as usual
 local shard

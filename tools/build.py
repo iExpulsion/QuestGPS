@@ -1709,6 +1709,58 @@ def main():
         during += 1 if gated else 0
     report.append("quests starting from an item got only while another quest is in the log: %d" % during)
 
+    # Escorts: quests a creature walks with the player (or follows them) once it's taken, failed if it dies, so the
+    # player stays with it on foot: a warp or a flight would leave it behind. Field 35: [creature, map, x, y], the
+    # creature and where its walk ends (the quest's done there), or [creature] when that isn't known.
+    # From smart_scripts: taking the quest starts a waypoint path (event 19 ACCEPTED_QUEST, its links included, to
+    # action 53 WP_START), or a path carries the quest to complete at its end (WP_START's fourth parameter, Captured
+    # Arko'narin's second path); from the C++ scripts (tools/scripts_scan.py escorts), a creature that starts an
+    # escort or a follow and gives the quest.
+    SAI_ACCEPTED_QUEST, SAI_LINK, SAI_WP_START = 19, 61, 53
+    by_row = {(r[ssc_["entryorguid"]], r[ssc_["source_type"]], r[ssc_["id"]]): r for r in ss_rows}
+    escort_of, escort_path = {}, {}
+    for r in ss_rows:
+        owner = script_owner(r)
+        ev, act = r[ssc_["event_type"]], r[ssc_["action_type"]]
+        if owner and act == SAI_WP_START and r[ssc_["action_param4"]] in out_quests:
+            q = r[ssc_["action_param4"]]
+            escort_of.setdefault(q, owner)
+            escort_path[q] = r[ssc_["action_param2"]]
+        if owner and ev == SAI_ACCEPTED_QUEST:
+            # the row and the rows linked on from it
+            chain, seen = r, set()
+            while chain is not None and chain[ssc_["id"]] not in seen:
+                seen.add(chain[ssc_["id"]])
+                q = r[ssc_["event_param1"]]
+                if chain[ssc_["action_type"]] == SAI_WP_START and q in out_quests:
+                    escort_of.setdefault(q, owner)
+                    escort_path.setdefault(q, chain[ssc_["action_param2"]])
+                nxt = by_row.get((chain[ssc_["entryorguid"]], chain[ssc_["source_type"]], chain[ssc_["link"]]))
+                chain = nxt if chain[ssc_["link"]] and nxt and nxt[ssc_["event_type"]] == SAI_LINK else None
+    script_escorts = scripts_scan.escorts() if scripts_scan.scripts_dir() else {}
+    cpp_escorts = 0
+    for cid, r in creature_tpl.items():
+        for q in script_escorts.get(r[cc["ScriptName"]], ()) if r[cc["ScriptName"]] else ():
+            if q in out_quests and cid in (out_quests[q][8] or []) and q not in escort_of:
+                escort_of[q] = cid
+                cpp_escorts += 1
+    path_end = {}
+    for table in ("waypoints", "script_waypoint"):
+        for r in sqlparse.rows(table, a.cache):
+            entry, point, x, y = r[0], r[1], r[2], r[3]
+            if (table, entry) not in path_end or point > path_end[(table, entry)][0]:
+                path_end[(table, entry)] = (point, x, y)
+    escorts_out = 0
+    for qid, rec in out_quests.items():
+        cid = escort_of.get(qid)
+        end = path_end.get(("waypoints", escort_path.get(qid))) or path_end.get(("script_waypoint", cid))
+        home = next(iter(npc_spawns.get(cid, {})), None) if cid else None
+        rec.append(([cid, home, round(end[1], 1), round(end[2], 1)] if end and home is not None else [cid])
+                   if cid else None)
+        escorts_out += 1 if cid else 0
+    report.append("escort quests: %d (%d from C++ scripts), %d with where the walk ends"
+                  % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec[-1] and len(rec[-1]) > 1)))
+
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")
     used_at = {t for q in out_quests.values() for t in q[25]}

@@ -350,6 +350,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         or (not line and ("For " .. q[Q.NAME])),
                     inside = instance,
                     wing = wing,
+                    -- an escort under way comes first (RT.NextOf)
+                    escort = t.escort ~= nil and line ~= nil,
                     -- the profession's spell, opening its window from a button beside the arrow
                     craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
@@ -1184,19 +1186,20 @@ function RT.QuestZone(state, qid, pmap, px, py)
 end
 
 -- The next stop not done yet, and how many are left
--- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do), and how
--- many are left
+-- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do, then an
+-- escort's: the creature walking with the player won't wait), and how many are left
 function RT.NextOf(plan)
     local state = NS.Player.state
-    local left, first, picked = 0, nil, nil
+    local left, first, picked, escort = 0, nil, nil, nil
     for _, s in ipairs(plan.route) do
         if not plan.skipped[s.key] and not RT.IsDone(s, state) then
             left = left + 1
             first = first or s
             picked = picked or (s.key == plan.picked and s) or nil
+            escort = escort or (s.escort and s) or nil
         end
     end
-    return picked or first, left
+    return picked or escort or first, left
 end
 
 function RT.Next()

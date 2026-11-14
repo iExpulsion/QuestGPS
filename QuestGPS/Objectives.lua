@@ -249,6 +249,13 @@ function O.Targets(qid)
             t.hint = (t.item and notes["i" .. t.item]) or (first and notes[first[1] .. first[2]])
                 or (bg and ("Queue for " .. bg)) or nil
         end
+        -- an escort: done where the creature's walk ends, staying with it on the way (O.Escorting)
+        local escort = q[Q.ESCORT]
+        if escort and escort[2] then
+            local who = Name("n", escort[1])
+            targets[#targets + 1] = { kind = K.EXPLORE, slot = SCRIPTED_SLOT, name = who, scripted = true,
+                point = { escort[2], escort[3], escort[4], 20 }, escort = escort[1], hint = "Stay With " .. who }
+        end
         targetCache[qid] = targets
     end
     return targets
@@ -283,14 +290,17 @@ function O.Sources(t)
 end
 
 -- Whether a follower is out with the character: an item that summons one (Winna's Kitten Carrier) used up while its
--- quest's step with it is still open. Warps and flights would leave it behind, so travel goes on foot.
+-- quest's step with it is still open, or an escort quest in the log not yet done (Captured Arko'narin sets off as
+-- it's taken; it fails if she dies). Warps and flights would leave it behind, so travel goes on foot.
 function O.Escorting(state)
     local escorting = false
     for qid, status in pairs(state.log) do
-        local targets = status == STATUS.INCOMPLETE and O.Targets(qid) or NONE
+        local open = status == STATUS.INCOMPLETE
+        escorting = escorting or (open and NS.Data.quests[qid] ~= nil and NS.Data.quests[qid][Q.ESCORT] ~= nil)
+        local targets = open and not escorting and O.Targets(qid) or NONE
         for i, t in ipairs(targets) do
-            local open = t.summon and not escorting and not (O.Line(state, qid, targets, i) or NONE).done
-            escorting = escorting or (open and GetItemCount(t.summon) == 0)
+            local step = t.summon and not escorting and not (O.Line(state, qid, targets, i) or NONE).done
+            escorting = escorting or (step and GetItemCount(t.summon) == 0)
         end
     end
     return escorting

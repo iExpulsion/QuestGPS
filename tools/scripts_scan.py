@@ -407,6 +407,28 @@ SPELL_LOADER = re.compile(r"SpellScriptLoader\(\s*\"(\w+)\"")
 SpellScript = collections.namedtuple("SpellScript", "name casts credits items summons where")
 
 
+ESCORT_START = re.compile(r"\b(?:Start|StartFollow)\(")
+QUEST_CONST = re.compile(r"\bQUEST_\w+")
+
+
+def escorts(folder=None):
+    """{creature ScriptName: {quest, ...}} for the creature scripts that start an escort or a follow (EscortAI's
+    Start, FollowerAI's StartFollow) and name quests (QUEST_ constants): the quests the creature walks or follows
+    the player for, while it's alive with them. The build keeps those the creature gives."""
+    folder = folder or scripts_dir()
+    out = collections.defaultdict(set)
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        owners = script_owners(text) if ESCORT_START.search(text) else []
+        consts = constants(text) if owners else {}
+        for n, (start, kind, script) in enumerate(owners):
+            span = text[start:owners[n + 1][0] if n + 1 < len(owners) else len(text)]
+            for q in QUEST_CONST.findall(span) if kind == "Creature" and ESCORT_START.search(span) else ():
+                if consts.get(q):
+                    out[script].add(consts[q])
+    return out
+
+
 def spell_scripts(folder=None):
     """{script name: SpellScript} for every C++ spell or aura script, both the class style and the older
     SpellScriptLoader("name") style (Brann's Communicator, spell_item_branns_communicator, casts Contact Brann)."""
