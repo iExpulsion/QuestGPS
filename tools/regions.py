@@ -23,6 +23,8 @@ each zone:
 """
 import collections, glob, heapq, json, math, os, sys, time
 
+import numpy
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import areas, luawrite, passes, paths
 
@@ -45,7 +47,12 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 8
+REGIONS_VERSION = 9
+# A walk node sits where its ground has the most room from walls at its height (within CLEAR_HEIGHT yards), counted
+# up to CLEAR_CAP yards; each yard further from the node's middle costs CLEAR_TIE yards of room, so open ground keeps
+# its node near the middle. Felwood: nodes within 3 yd of a wall 3,879 -> 1,594 of 6,635; a cap of 8 gained little
+# more and moved nodes twice as far, off single tree trunks
+CLEAR_CAP, CLEAR_HEIGHT, CLEAR_TIE = 5.0, 2.5, 0.15
 # Ground this many yards under a cell's top is a layer of its own (a cave floor, a road under a bridge)
 BELOW_GAP = 8.0
 # A spawn stands on a lower layer only within this many yards of its height
@@ -98,7 +105,9 @@ class Zone:
             ra, rb = find(a), find(b)
             if ra != rb:
                 parent[ra] = rb
-        pairs = [(pos[a], pos[b]) for a, b in links]
+        self.polys = polys
+        pairs = [(pos[a], pos[b]) for a, b, *_ in links]
+        self.portals = [(pos[a], pos[b], x, y) for a, b, x, y in links]
         for a, b in pairs:
             if cells[a] == cells[b]:
                 union(a, b)
@@ -156,6 +165,43 @@ class Zone:
                 piece[ra] = rb
         size = collections.Counter(top(i) for i in range(len(cnt)))
         self.keep = [size[top(i)] >= MIN_PIECE for i in range(len(cnt))]
+
+    def place(self, c, walls):
+        """Where each node is drawn and followed in the addon (self.px, self.py): the spot of its ground with the most
+        room from walls (up to CLEAR_CAP yards), so paths run down the middle of a ramp or a pass rather than along
+        its rim; on open ground, the spot nearest its middle. The spots tried are its polygons' middles and the
+        middles of the edges joining them (in a strip of ground, those run down its middle)."""
+        self.px, self.py = list(self.x), list(self.y)
+        by_cell = collections.defaultdict(list)
+        for k, node in enumerate(self.node):
+            p = self.polys[k]
+            by_cell[self.cell[node]].append((node, c.x[p], c.y[p], c.z[p]))
+        for a, b, x, y in self.portals:
+            node = self.node[a]
+            ci, cj = self.cell[node]
+            if node == self.node[b] and int(x // CELL) == ci and int(y // CELL) == cj:
+                by_cell[(ci, cj)].append((node, x, y, (c.z[self.polys[a]] + c.z[self.polys[b]]) / 2))
+        for (ci, cj), spots in by_cell.items():
+            near = walls.around(ci, cj)
+            # the node's middle too, when its own ground reaches it: no wall between it and its nearest polygon's
+            nearest = {}
+            for s in spots:
+                d = math.hypot(s[1] - self.x[s[0]], s[2] - self.y[s[0]])
+                if s[0] not in nearest or d < nearest[s[0]][0]:
+                    nearest[s[0]] = (d, s)
+            for node, (_, s) in nearest.items():
+                if not walls.crosses(near, s[1], s[2], self.x[node], self.y[node], self.z[node]):
+                    spots.append((node, self.x[node], self.y[node], self.z[node]))
+            arr = numpy.array([s[1:] for s in spots], dtype=numpy.float64)
+            owner = numpy.array([s[0] for s in spots])
+            clear = walls.clearance(near, arr[:, 0], arr[:, 1], arr[:, 2])
+            mx = numpy.array([self.x[o] for o in owner])
+            my = numpy.array([self.y[o] for o in owner])
+            score = clear - CLEAR_TIE * numpy.hypot(arr[:, 0] - mx, arr[:, 1] - my)
+            for node in set(owner.tolist()):
+                mine = numpy.nonzero(owner == node)[0]
+                best = mine[numpy.argmax(score[mine])]
+                self.px[node], self.py[node] = float(arr[best, 0]), float(arr[best, 1])
 
     def _flat(self, a, b):
         return math.hypot(self.x[a] - self.x[b], self.y[a] - self.y[b])
@@ -298,19 +344,86 @@ def zones_of(c, wanted=None):
     for i, z in enumerate(c.zone):
         if z and (wanted is None or z in wanted):
             polys[z].append(i)
-    for a, b, _, _ in c.links:
-        z = c.zone[a]
-        if z == c.zone[b] and z in polys:
-            links[z].append((a, b))
+    for link in c.links:
+        z = c.zone[link[0]]
+        if z == c.zone[link[1]] and z in polys:
+            links[z].append(link)
     # the continent's connected pieces of ground (across zones), for telling ground no one reaches
     pieces, piece_size = c.pieces() if polys else (None, None)
+    walls = Walls(c) if polys else None
     out = {}
     for z in sorted(polys):
         zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
         zone.grow()
         zone.connect()
+        zone.place(c, walls)
         out[z] = zone
     return out
+
+
+class Walls:
+    """The continent's walls (passes.Continent.walls) cut into pieces no longer than PIECE yards and sorted by the
+    CELL their middle is in, for looking up the walls around a cell."""
+
+    PIECE = 15.0
+
+    def __init__(self, c):
+        w = numpy.frombuffer(c.walls, dtype=numpy.float32).reshape(-1, passes.WALL).astype(numpy.float64)
+        length = numpy.hypot(w[:, 2] - w[:, 0], w[:, 3] - w[:, 1])
+        parts = numpy.maximum(1, numpy.ceil(length / self.PIECE)).astype(numpy.int64)
+        row = numpy.repeat(numpy.arange(len(w)), parts)
+        first = numpy.repeat(numpy.cumsum(parts) - parts, parts)
+        k = numpy.arange(len(row)) - first
+        t0, t1 = k / parts[row], (k + 1) / parts[row]
+        ax, ay, bx, by = w[row, 0], w[row, 1], w[row, 2], w[row, 3]
+        self.ax, self.ay = ax + (bx - ax) * t0, ay + (by - ay) * t0
+        self.bx, self.by = ax + (bx - ax) * t1, ay + (by - ay) * t1
+        self.z, self.rise = w[row, 4], w[row, 5]
+        ci = numpy.floor((self.ax + self.bx) / 2 / CELL).astype(numpy.int64)
+        cj = numpy.floor((self.ay + self.by) / 2 / CELL).astype(numpy.int64)
+        self.key = (ci << 32) + (cj & 0xFFFFFFFF)
+        order = numpy.argsort(self.key, kind="stable")
+        for name in ("ax", "ay", "bx", "by", "z", "rise", "key"):
+            setattr(self, name, getattr(self, name)[order])
+
+    def around(self, i, j):
+        """Indices of the wall pieces whose middle is in cell (i, j) or one of its eight neighbors."""
+        out = []
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                key = ((i + di) << 32) + ((j + dj) & 0xFFFFFFFF)
+                lo, hi = numpy.searchsorted(self.key, [key, key + 1])
+                if hi > lo:
+                    out.append(numpy.arange(lo, hi))
+        return numpy.concatenate(out) if out else numpy.zeros(0, dtype=numpy.int64)
+
+    def crosses(self, idx, x1, y1, x2, y2, z):
+        """Whether the line from (x1, y1) to (x2, y2) at height z crosses any of the wall pieces `idx` there."""
+        idx = idx[numpy.abs(self.z[idx] - z) <= CLEAR_HEIGHT + self.rise[idx]]
+        ax, ay, bx, by = self.ax[idx], self.ay[idx], self.bx[idx], self.by[idx]
+        dx, dy = x2 - x1, y2 - y1
+        ex, ey = bx - ax, by - ay
+        den = dx * ey - dy * ex
+        ok = numpy.abs(den) > 1e-9
+        den = numpy.where(ok, den, 1.0)
+        t = ((ax - x1) * ey - (ay - y1) * ex) / den
+        u = ((ax - x1) * dy - (ay - y1) * dx) / den
+        return bool(numpy.any(ok & (t >= 0) & (t <= 1) & (u >= 0) & (u <= 1)))
+
+    def clearance(self, idx, px, py, pz):
+        """Yards from each point (px, py at height pz, arrays) to the nearest of the wall pieces `idx` at its height
+        (CLEAR_HEIGHT, as for walking there), at most CLEAR_CAP."""
+        if not len(idx):
+            return numpy.full(len(px), CLEAR_CAP)
+        ax, ay, bx, by = self.ax[idx], self.ay[idx], self.bx[idx], self.by[idx]
+        dx, dy = bx - ax, by - ay
+        L2 = numpy.maximum(dx * dx + dy * dy, 1e-9)
+        qx, qy = px[:, None] - ax, py[:, None] - ay
+        t = numpy.clip((qx * dx + qy * dy) / L2, 0.0, 1.0)
+        d = numpy.hypot(qx - t * dx, qy - t * dy)
+        level = numpy.abs(self.z[idx] - pz[:, None]) <= CLEAR_HEIGHT + self.rise[idx]
+        d = numpy.where(level, d, CLEAR_CAP)
+        return numpy.minimum(d.min(axis=1), CLEAR_CAP)
 
 
 def _b64(n, width):
@@ -383,8 +496,9 @@ def raw(zone):
     order = sorted((k for k in range(len(zone.count)) if zone.region[k]),
                    key=lambda k: (zone.cell[k][0], zone.cell[k][1], -zone.z[k]))
     place = {k: n for n, k in enumerate(order)}
-    nodes = [[zone.cell[k][0] - x0, zone.cell[k][1] - y0, round(zone.x[k] - zone.cell[k][0] * CELL, 1),
-              round(zone.y[k] - zone.cell[k][1] * CELL, 1), zone.region[k]] for k in order]
+    px, py = getattr(zone, "px", zone.x), getattr(zone, "py", zone.y)
+    nodes = [[zone.cell[k][0] - x0, zone.cell[k][1] - y0, round(px[k] - zone.cell[k][0] * CELL, 1),
+              round(py[k] - zone.cell[k][1] * CELL, 1), zone.region[k]] for k in order]
     links = sorted((min(place[a], place[b]), max(place[a], place[b])) for a, b in zone.edges
                    if a in place and b in place)
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
@@ -767,7 +881,7 @@ def point_legs(zones, pass_list, x, y):
 
 def _settings():
     return [REGIONS_VERSION, CELL, LAYER_GAP, MIN_PIECE, FACTOR, SLACK, ANCHOR_GAP, MIN_REGION, CONN_GAP,
-            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE]
+            CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE, CLEAR_CAP, CLEAR_HEIGHT, CLEAR_TIE]
 
 
 def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None, served=(),

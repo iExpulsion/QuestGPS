@@ -149,7 +149,21 @@ local bentN, _, usedWalk = W.WayPoints(bends, 0, 15, 15, 15, 135)
 local deep = false
 for k = 1, bentN, 2 do deep = deep or bends[k] > 100 end
 local _, _, otherLeg = W.WayPoints(bends, 0, 45, 45, 15, 135)
-check("lines follow the walk", usedWalk and bentN >= 4 and bentN <= 12 and deep and not otherLeg, bentN)
+check("lines follow the walk", usedWalk and bentN >= 4 and bentN <= 12 * W.CURVE and deep and not otherLeg, bentN)
+-- The walk's bends are drawn rounded: no turn along the line, stop included, is sharper than 60 degrees
+bends[bentN + 1], bends[bentN + 2] = 15, 135
+local sharpest, lx, ly = 0, 15, 15
+for k = 1, bentN, 2 do
+    local ax, ay = bends[k] - lx, bends[k + 1] - ly
+    local bx, by = bends[k + 2] - bends[k], bends[k + 3] - bends[k + 1]
+    local la, lb = math.sqrt(ax * ax + ay * ay), math.sqrt(bx * bx + by * by)
+    if la > 0.01 and lb > 0.01 then
+        local cos = math.max(-1, math.min(1, (ax * bx + ay * by) / (la * lb)))
+        sharpest = math.max(sharpest, math.deg(math.acos(cos)))
+    end
+    lx, ly = bends[k], bends[k + 1]
+end
+check("bends drawn rounded", sharpest < 60, ("%.0f degrees"):format(sharpest))
 -- Distances from the player are the walk's where it reaches: one region, but the wall in the way
 local fromPlayer = RG.Yards(1, 15, 15, 15, 135, FELWOOD)
 check("yards from the player walked", fromPlayer > 240, fromPlayer)

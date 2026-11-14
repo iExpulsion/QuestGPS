@@ -24,7 +24,7 @@ import areas, dbc, paths
 
 MMAP_HEADER = 56
 # Raise when Continent reads the navmesh differently, so load()'s pickles are made again
-NAVMESH_VERSION = 2
+NAVMESH_VERSION = 3
 # Each polygon keeps the middles of the COVER-yard squares it covers (tools/regions.py's sub-cells)
 COVER = 10.0
 EXT_LINK = 0x8000
@@ -52,6 +52,14 @@ LIFT_REACH, LIFT_HEIGHT = 25.0, 6.0
 
 
 _NONE = ()
+# Numbers a wall takes in Continent.walls
+WALL = 6
+
+
+def _wall(a, c):
+    """The polygon edge from Recast corner a to c as a wall: WoW x, y of both ends, the middle's height, half the
+    rise."""
+    return a[2], a[0], c[2], c[0], (a[1] + c[1]) / 2, abs(a[1] - c[1]) / 2
 
 
 def _covered(pts):
@@ -86,15 +94,25 @@ class Continent:
         self.x, self.y, self.z, self.zone, self.water = [], [], [], [], []
         self.cover = []          # per polygon, the COVER squares whose middles it covers: (sx, sy, sx, sy, ...)
         self.links = []          # (a, b, portal middle x, y)
+        # where walkable ground ends (a cliff's rim, a wall's foot, a step too steep): WALL numbers each, the edge's
+        # ends (WoW x, y), its middle's height and half its rise
+        self.walls = array.array("f")
         self.zone_cache = {}
+        self._portals = []       # each link's edge, as a wall, while links are dropped below
         ext = collections.defaultdict(list)
         for f in sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid))):
             self._tile(open(f, "rb").read(), ext)
         self._link_tiles(ext)
         steep = math.tan(math.radians(STEEP_DEG))
         x, y, z = self.x, self.y, self.z
-        self.links = [link for link in self.links
-                      if abs(z[link[0]] - z[link[1]]) <= steep * math.hypot(x[link[0]] - x[link[1]], y[link[0]] - y[link[1]])]
+        kept, kept_portals = [], []
+        for link, portal in zip(self.links, self._portals):
+            if abs(z[link[0]] - z[link[1]]) <= steep * math.hypot(x[link[0]] - x[link[1]], y[link[0]] - y[link[1]]):
+                kept.append(link)
+                kept_portals.append(portal)
+            else:
+                self.walls.extend(portal)
+        self.links, self._portals = kept, kept_portals
         # The navmesh is built without game objects, so a gate the server keeps locked is open ground to it: the
         # ground is cut there
         if doors:
@@ -108,9 +126,16 @@ class Continent:
                 cx, cy = int(lx // cell), int(ly // cell)
                 return any(math.hypot(lx - d[0], ly - d[1]) < DOOR_REACH and abs(lz - d[2]) < DOOR_HEIGHT
                            for dx in (-1, 0, 1) for dy in (-1, 0, 1) for d in near.get((cx + dx, cy + dy), ()))
-            kept = [link for link in self.links if not shut(link)]
+            kept, kept_portals = [], []
+            for link, portal in zip(self.links, self._portals):
+                if shut(link):
+                    self.walls.extend(portal)
+                else:
+                    kept.append(link)
+                    kept_portals.append(portal)
             self.cut = len(self.links) - len(kept)
             self.links = kept
+        del self._portals
         self._fill_zoneless()
 
     def _fill_zoneless(self):
@@ -182,23 +207,36 @@ class Continent:
                         a, c = vs[e], vs[(e + 1) % vc]
                         if nei & EXT_LINK:
                             ext[(tx, ty, nei & 0xFF)].append((pi, a, c))
-                        elif nei and index[nei - 1] is not None and index[nei - 1] > pi:
+                        elif not nei or index[nei - 1] is None:
+                            self.walls.extend(_wall(a, c))
+                        elif index[nei - 1] > pi:
                             self.links.append((pi, index[nei - 1], (a[2] + c[2]) / 2, (a[0] + c[0]) / 2))
+                            self._portals.append(_wall(a, c))
 
     def _link_tiles(self, ext):
         # a tile's border edges on side s meet the neighbor's on side (s + 4) & 7
         step = {0: (1, 0), 1: (1, 1), 2: (0, 1), 3: (-1, 1), 4: (-1, 0), 5: (-1, -1), 6: (0, -1), 7: (1, -1)}
+        met = set()
         for (tx, ty, side), edges in ext.items():
             if side in (0, 2, 1, 7):
                 ox, oy = step[side]
-                other = ext.get((tx + ox, ty + oy, (side + 4) & 7), ())
+                okey = (tx + ox, ty + oy, (side + 4) & 7)
+                other = ext.get(okey, ())
                 axis = 2 if side in (0, 4) else 0
-                for pi, a, c in edges:
+                for ei, (pi, a, c) in enumerate(edges):
                     lo, hi = sorted((a[axis], c[axis]))
-                    for pj, a2, c2 in other:
+                    for ej, (pj, a2, c2) in enumerate(other):
                         lo2, hi2 = sorted((a2[axis], c2[axis]))
                         if min(hi, hi2) - max(lo, lo2) > 0.01 and abs((a[1] + c[1]) - (a2[1] + c2[1])) < 4.0:
                             self.links.append((pi, pj, (a[2] + c[2]) / 2, (a[0] + c[0]) / 2))
+                            self._portals.append(_wall(a, c))
+                            met.add(((tx, ty, side), ei))
+                            met.add((okey, ej))
+        # a tile's edge that meets no ground in the next tile is where the ground ends
+        for key, edges in ext.items():
+            for ei, (_, a, c) in enumerate(edges):
+                if (key, ei) not in met:
+                    self.walls.extend(_wall(a, c))
 
     def pieces(self, same_zone=False):
         """Each polygon's piece of connected ground (union-find over the links), and each piece's size. With

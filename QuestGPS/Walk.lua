@@ -515,23 +515,61 @@ end
 -- written into `pts` from index n + 1 as x, y pairs, each through `project` when given (points off the map left out).
 -- Returns the new n, whether any number changed, and whether the path was used. Makes no garbage.
 W.STOP_NEAR = 200
+-- Each bend is drawn as a curve starting up to W.ROUND yards before it and ending as far after (half a shorter leg at
+-- most), through W.CURVE points
+W.ROUND, W.CURVE = 12, 4
+
+local function Put(pts, n, changed, x, y, project)
+    if project then
+        x, y = project(x, y)
+    end
+    if x then
+        changed = changed or pts[n + 1] ~= x or pts[n + 2] ~= y
+        pts[n + 1], pts[n + 2], n = x, y, n + 2
+    end
+    return n, changed
+end
+
+-- The bend at (cx, cy) between (px, py) and (qx, qy), rounded: a curve from the leg in to the leg out, with the
+-- corner as its control point
+local function Round(pts, n, changed, px, py, cx, cy, qx, qy, project)
+    local ix, iy, ox, oy = px - cx, py - cy, qx - cx, qy - cy
+    local li, lo = sqrt(ix * ix + iy * iy), sqrt(ox * ox + oy * oy)
+    local r = math.min(W.ROUND, li / 2, lo / 2)
+    if r < 1 then
+        return Put(pts, n, changed, cx, cy, project)
+    end
+    local sx, sy = cx + ix / li * r, cy + iy / li * r
+    local ex, ey = cx + ox / lo * r, cy + oy / lo * r
+    for s = 0, W.CURVE - 1 do
+        local t = s / (W.CURVE - 1)
+        local u = 1 - t
+        n, changed = Put(pts, n, changed, u * u * sx + 2 * u * t * cx + t * t * ex,
+            u * u * sy + 2 * u * t * cy + t * t * ey, project)
+    end
+    return n, changed
+end
+
 function W.WayPoints(pts, n, ax, ay, bx, by, project)
     local gx, gy = (goalX or 0) - bx, (goalY or 0) - by
     local used = pathCount > 0 and goalGrid == grid and ax == trackX and ay == trackY
         and gx * gx + gy * gy < W.STOP_NEAR * W.STOP_NEAR
     local changed = false
+    -- each bend is drawn once the point after it is known; the last one bends toward the stop
+    local px, py, cx, cy = ax, ay, nil, nil
     for b = 1, used and bends or 0 do
         local k = bend[b]
         if k > progress then
             local x, y = nodeX[path[k]], nodeY[path[k]]
-            if project then
-                x, y = project(x, y)
+            if cx then
+                n, changed = Round(pts, n, changed, px, py, cx, cy, x, y, project)
+                px, py = cx, cy
             end
-            if x then
-                changed = changed or pts[n + 1] ~= x or pts[n + 2] ~= y
-                pts[n + 1], pts[n + 2], n = x, y, n + 2
-            end
+            cx, cy = x, y
         end
+    end
+    if cx then
+        n, changed = Round(pts, n, changed, px, py, cx, cy, bx, by, project)
     end
     return n, changed, used
 end
