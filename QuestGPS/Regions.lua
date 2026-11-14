@@ -12,7 +12,9 @@ local floor, sqrt, byte, huge = math.floor, math.sqrt, string.byte, math.huge
 -- The packing's constants, as tools/regions.py writes them
 local CELL, CONN_UNIT, EXCESS_UNIT, HEIGHT_UNIT, HEIGHT_FLOOR = 30, 4, 8, 2, -2000
 local ZONE, X0, Y0, WIDTH, HEIGHT, CELLS, CONNS, WALKS, HEIGHTS = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local CAVE_CELLS, LOW_SPAWNS, CUT_OFF = 10, 11, 12
+local CAVE_CELLS, LOW_SPAWNS, CUT_OFF, SPLIT = 10, 11, 12, 13
+-- A split cell's sub-cells: SUB x SUB of them, SUB_YARDS a side
+local SUB, SUB_YARDS = 3, 10
 -- A spawn's key in a grid's lowSpawn: its yards from the grid's corner, x times this plus y
 local LOW_KEY = 262144
 local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
@@ -183,6 +185,26 @@ local function Ready(g)
         region = region + step
         g.cutoff[region] = true
     end
+    -- cells split in sub-cells (a cliff's top and foot): where each one's sub-cells start, by the cell's index
+    -- (counted on from the last); one other region and a mask of its sub-cells, or 0 and every sub-cell's region
+    g.split, g.splitText = {}, rec[SPLIT] or ""
+    local split, index = g.splitText, 0
+    pos = 1
+    while pos <= #split do
+        local step, other
+        step, pos = Num(split, pos)
+        index = index + step
+        g.split[index] = pos
+        other, pos = Num(split, pos)
+        if other > 0 then
+            pos = pos + 2
+        else
+            for _ = 1, SUB * SUB do
+                local _, nxt = Num(split, pos)
+                pos = nxt
+            end
+        end
+    end
 end
 
 -- Grid g's cave floors' regions by cell index (counted on from the last in the data), read once
@@ -236,6 +258,32 @@ local function CellOf(g, i, j)
         col = col + run
     end
     return 0
+end
+
+-- The region at (rx, ry) yards from grid g's corner, in its cell (i, j): the sub-cell's where the cell is split,
+-- else the cell's
+local function PointOf(g, i, j, rx, ry)
+    local r = CellOf(g, i, j)
+    local pos = g.split[i * g.w + j]
+    if pos then
+        local text = g.splitText
+        local a = floor((rx - i * CELL) / SUB_YARDS)
+        local b = floor((ry - j * CELL) / SUB_YARDS)
+        local k = (a < SUB and a or SUB - 1) * SUB + (b < SUB and b or SUB - 1)
+        local other, at = Num(text, pos)
+        local sub = 0
+        if other > 0 then
+            sub = floor(Two(text, at) / 2 ^ k) % 2 == 1 and other or 0
+        else
+            for _ = 1, k do
+                local _, nxt = Num(text, at)
+                at = nxt
+            end
+            sub = Num(text, at)
+        end
+        r = sub > 0 and sub or r
+    end
+    return r
 end
 
 -- The player's region where their cell's top is ground no one walks to (rock over a cave with no cave map, such as
@@ -302,7 +350,7 @@ function RG.At(map, x, y, zone)
                 local isPlayer = x == playerX and y == playerY
                 local under = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
                     or (playerInCave and isPlayer and RG.CaveCells(g)[i * g.w + j])
-                local r = under or CellOf(g, i, j)
+                local r = under or PointOf(g, i, j, rx, ry)
                 if isPlayer and not under and r > 0 and g.cutoff[r] then
                     r = PlayerGround(g, i, j, rx, ry, r)
                 end
@@ -689,6 +737,7 @@ local function Release(g)
     g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb, g.n = nil, nil, nil, nil, nil, nil, nil, nil
     g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair, g.rowSlot = nil, nil, nil, nil, nil, nil, nil
     g.walk, g.caves, g.caveCell, g.lowSpawn, g.ground, g.cutoff = nil, nil, nil, nil, nil, nil
+    g.split, g.splitText = nil, nil
     for s = 1, slots do
         if slotGrid[s] == g then
             slotGrid[s], slotSrc[s], slotUsed[s] = nil, nil, 0

@@ -58,6 +58,11 @@ def run(test):
     L.globals().REGION_SAMPLE = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [1, 1, 1, 3, 3, 3] + [1, 1, 1, 2, 2, 2] * 3,
         "conns": [[104, 88, 1, 2], [32, 152, 2, 3]], "walks": [straight + 104], "heights": [0, 40, 40]}))
+    # The sample with cell (1, 2), region 1's, split: its sub-cells on the east side (y 80 to 90) are region 2's
+    L.globals().REGION_SPLIT = L.table(*regions.record({
+        "zone": 361, "grid": [0, 0, 6, 4], "cells": [1, 1, 1, 3, 3, 3] + [1, 1, 1, 2, 2, 2] * 3,
+        "conns": [[104, 88, 1, 2], [32, 152, 2, 3]], "walks": [straight + 104], "heights": [0, 40, 40],
+        "fine": [[1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2]]}))
     # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,

@@ -27,6 +27,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import areas, luawrite, passes, paths
 
 CELL = 30.0
+# Cells holding more than one region's ground are split in SUB x SUB sub-cells (passes.COVER yards), each the
+# region of its highest polygon
+SUB = round(CELL / passes.COVER)
+# A sub-cell is packed only when its ground is this many yards above or below its cell's top
+SPLIT_RISE = 8.0
 # Polygons of one cell less than this many yards apart in height are one node
 LAYER_GAP = 5.0
 # Ground joined to fewer nodes than this (tree tops, rocks, ledges no one reaches) is left out
@@ -40,7 +45,7 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 5
+REGIONS_VERSION = 7
 # Ground this many yards under a cell's top is a layer of its own (a cave floor, a road under a bridge)
 BELOW_GAP = 8.0
 # A spawn stands on a lower layer only within this many yards of its height
@@ -119,6 +124,10 @@ class Zone:
                 self.piece.append(pieces[p] if pieces else 0)
             sx[n] += c.x[p]; sy[n] += c.y[p]; sz[n] += c.z[p]; cnt[n] += 1
             self.node.append(n)
+        # each polygon's height and the sub-cells it covers (its middle's when it covers none), for the sub-cells
+        self.poly_z = [c.z[p] for p in polys]
+        self.poly_cover = [c.cover[p] or (math.floor(c.x[p] / passes.COVER), math.floor(c.y[p] / passes.COVER))
+                           for p in polys]
         self.x = [sx[n] / cnt[n] for n in range(len(cnt))]
         self.y = [sy[n] / cnt[n] for n in range(len(cnt))]
         self.z = [sz[n] / cnt[n] for n in range(len(cnt))]
@@ -335,6 +344,27 @@ def raw(zone):
                 and zone.region[k] != zone.region[t]:
             layers.append([c[0] - x0, c[1] - y0, round(zone.z[k], 1), zone.region[k], zone.count[k],
                            round(zone.z[t], 1)])
+    # sub-cells: each the region of its highest polygon (the ground on top, as a cell's); kept for the cells where
+    # they aren't all the cell's own (a cliff's top and foot, a ledge, a ramp), as [i, j, SUB * SUB regions, SUB * SUB
+    # heights above the cell's top] by rows along x, region 0 where no polygon covers one (record() packs those
+    # that matter)
+    sub_top = {}
+    for k, cover in enumerate(zone.poly_cover):
+        region = zone.region[zone.node[k]]
+        z = zone.poly_z[k]
+        for a in range(0, len(cover), 2) if region else ():
+            key = (cover[a], cover[a + 1])
+            if key not in sub_top or z > sub_top[key][0]:
+                sub_top[key] = (z, region)
+    fine = []
+    for c in sorted(top):
+        i, j = c[0] - x0, c[1] - y0
+        own = cells[i * w + j]
+        tops = [sub_top.get((c[0] * SUB + a, c[1] * SUB + b)) for a in range(SUB) for b in range(SUB)]
+        subs = [t[1] if t else 0 for t in tops]
+        if any(s and s != own for s in subs):
+            cell_z = zone.z[top[c]]
+            fine.append([i, j] + subs + [round(t[0] - cell_z, 1) if t else 0.0 for t in tops])
     # ground no one walks to: regions wholly on small pieces of the continent's ground other than the zone's main one
     # (a mesa top, a ledge); an island the zone is on (Teldrassil) is its main piece
     weight = collections.Counter()
@@ -350,7 +380,7 @@ def raw(zone):
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
             "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
             "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
-            "cutoff": cutoff}
+            "cutoff": cutoff, "fine": fine}
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -430,7 +460,8 @@ def renumber(r):
             "conns": [[x, y, ra, rb] for ra, rb, x, y, _ in conns], "walks": walks,
             "heights": [r["heights"][old - 1] for old in order],
             "layers": [[i, j, z, new[region], n, top] for i, j, z, region, n, top in r.get("layers", ())],
-            "cutoff": sorted(new[region] for region in r.get("cutoff", ()))}
+            "cutoff": sorted(new[region] for region in r.get("cutoff", ())),
+            "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())]}
 
 
 def below(r, spawns=()):
@@ -532,8 +563,31 @@ def record(r, spawns=(), served_points=()):
     for region in (c for c in r.get("cutoff", ()) if c not in served):
         cutoff.append(_num(region - last))
         last = region
+    # split cells: each as its index counted on from the last one's, then its sub-cells' regions (0: the cell's own).
+    # Only sub-cells SPLIT_RISE yards above or below the cell's top count: regions also meet on level ground, where
+    # either side is as good
+    fine_packed, last = [], 0
+    for i, j, *rest in r.get("fine", ()):
+        index = i * w + j
+        own = cells[index]
+        subs = [s if s != own and abs(dz) > SPLIT_RISE else 0
+                for s, dz in zip(rest[:SUB * SUB], rest[SUB * SUB:] or [math.inf] * (SUB * SUB))]
+        while any(subs) and index - last > biggest:
+            fine_packed.append(_num(biggest) + _num(0) + _num(0) * (SUB * SUB))
+            last += biggest
+        # one other region (most): that region and which sub-cells are its, a bit each from the first; else 0 and
+        # all the sub-cells' regions
+        others = set(subs) - {0}
+        one = others.pop() if len(others) == 1 else None
+        if one:
+            mask = sum(1 << k for k, s in enumerate(subs) if s)
+            fine_packed.append(_num(index - last) + _num(one) + _fixed(mask, 2))
+            last = index
+        elif others:
+            fine_packed.append(_num(index - last) + _num(0) + "".join(_num(s) for s in subs))
+            last = index
     return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
-            lows, "".join(cutoff)]
+            lows, "".join(cutoff), "".join(fine_packed)]
 
 
 class _Walker:
@@ -544,6 +598,13 @@ class _Walker:
         r = renumber(r)
         self.x0, self.y0, self.w, self.h = r["grid"]
         self.cells = r["cells"]
+        own = self.cells
+        self.fine = {}
+        for i, j, *rest in r.get("fine", ()):
+            subs = [s if s != own[i * self.w + j] and abs(dz) > SPLIT_RISE else 0
+                    for s, dz in zip(rest[:SUB * SUB], rest[SUB * SUB:] or [math.inf] * (SUB * SUB))]
+            if any(subs):
+                self.fine[(i, j)] = subs
         self.points = conn_points(r)
         self.own = collections.defaultdict(list)
         for i, (_, _, ra, rb) in enumerate(r["conns"]):
@@ -565,7 +626,11 @@ class _Walker:
 
     def region(self, x, y):
         i, j = math.floor(x / CELL) - self.x0, math.floor(y / CELL) - self.y0
-        return self.cells[i * self.w + j] if 0 <= i < self.h and 0 <= j < self.w else 0
+        own = self.cells[i * self.w + j] if 0 <= i < self.h and 0 <= j < self.w else 0
+        subs = self.fine.get((i, j))
+        sub = subs and subs[min(SUB - 1, int((x / CELL - math.floor(x / CELL)) * SUB)) * SUB
+                            + min(SUB - 1, int((y / CELL - math.floor(y / CELL)) * SUB))]
+        return sub or own
 
     def spread(self, x, y):
         """The region at (x, y) and the walking yards from there to every connection."""
@@ -678,10 +743,11 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     if keep is not None:
         keep[mid] = {z: r for z, r in zones.items() if r}
     if report is not None:
-        report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground), "
-                      "%d worked out again (%.0f s)" % (
+        report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground, %d KB of "
+                      "split cells), %d worked out again (%.0f s)" % (
                           mid, len(out), sum(sum(len(v) for v in r[5:]) for r in out) // 1024,
-                          sum(len(r[9]) + len(r[10]) for r in out) // 1024, len(todo), time.time() - t))
+                          sum(len(r[9]) + len(r[10]) for r in out) // 1024, sum(len(r[12]) for r in out) // 1024,
+                          len(todo), time.time() - t))
     return out
 
 

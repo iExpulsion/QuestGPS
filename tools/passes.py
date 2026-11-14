@@ -24,7 +24,9 @@ import areas, dbc, paths
 
 MMAP_HEADER = 56
 # Raise when Continent reads the navmesh differently, so load()'s pickles are made again
-NAVMESH_VERSION = 1
+NAVMESH_VERSION = 2
+# Each polygon keeps the middles of the COVER-yard squares it covers (tools/regions.py's sub-cells)
+COVER = 10.0
 EXT_LINK = 0x8000
 # Detour area types: 1 ground, 8 water; magma and slime are left out
 WALKABLE = {1, 8}
@@ -49,12 +51,40 @@ DOOR_REACH, DOOR_HEIGHT = 15.0, 12.0
 LIFT_REACH, LIFT_HEIGHT = 25.0, 6.0
 
 
+_NONE = ()
+
+
+def _covered(pts):
+    """The COVER squares whose middles lie inside the convex polygon `pts` ((x, y) corners), as a flat tuple
+    (sx, sy, ...) of square numbers (x // COVER)."""
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    out = []
+    n = len(pts)
+    for sx in range(math.floor(min(xs) / COVER), math.floor(max(xs) / COVER) + 1):
+        mx = (sx + 0.5) * COVER
+        for sy in range(math.floor(min(ys) / COVER), math.floor(max(ys) / COVER) + 1):
+            my = (sy + 0.5) * COVER
+            sign = 0
+            inside = True
+            for k in range(n):
+                ax, ay = pts[k]
+                bx, by = pts[(k + 1) % n]
+                cross = (bx - ax) * (my - ay) - (by - ay) * (mx - ax)
+                side = (cross > 0) - (cross < 0)
+                inside = inside and not (side and sign and side != sign)
+                sign = sign or side
+            if inside:
+                out += (sx, sy)
+    return tuple(out) if out else _NONE
+
+
 class Continent:
     """A continent's walkable polygons: their middles (WoW x, y, height), zones, and the links between them."""
 
     def __init__(self, mmaps, mid, doors=()):
         self.mid = mid
         self.x, self.y, self.z, self.zone, self.water = [], [], [], [], []
+        self.cover = []          # per polygon, the COVER squares whose middles it covers: (sx, sy, sx, sy, ...)
         self.links = []          # (a, b, portal middle x, y)
         self.zone_cache = {}
         ext = collections.defaultdict(list)
@@ -141,6 +171,7 @@ class Continent:
                     self.z.append(sum(v[1] for v in vs) / vc)
                     self.water.append(at & 0x3F == 8)
                     self.zone.append(self._zone(cx, cy))
+                    self.cover.append(_covered([(v[2], v[0]) for v in vs]))
             for i, r in enumerate(raw):
                 pi = index[i]
                 if pi is not None:
