@@ -277,6 +277,23 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
     return key
 end
 
+-- The paths its creatures patrol in the zone (NPC.PATROLS), each a list of world points in walking order, or nil
+local function Patrols(sources, area)
+    local out
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        local byMap = rec and rec[NPC.PATROLS]
+        for _, packed in ipairs(byMap and byMap[area[1]] or NONE) do
+            local pts = NS.Spawns.Unpack(packed)
+            if InZone(area, pts[1], pts[2]) then
+                out = out or {}
+                out[#out + 1] = pts
+            end
+        end
+    end
+    return out
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -366,6 +383,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
                 -- the objective is inside: the stop is the door, named for the instance
                 label = instance and ((board and "Board " or "Enter ") .. instance) or label
+                local patrols = not instance and Patrols(sources, area) or nil
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
@@ -375,8 +393,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         or lockText
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
+                        or (patrols and "Walks a Patrol")
                         -- and which quest it's for, when that's not in the log ("For Salve via Hunting")
                         or (not line and ("For " .. q[Q.NAME])),
+                    patrols = patrols,
                     inside = instance,
                     wing = wing,
                     -- an escort under way comes first (RT.NextOf)

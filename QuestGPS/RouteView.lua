@@ -16,7 +16,9 @@ RV.NEAR_TARGET = 120
 -- Yards from an objective's nearest target within which the player is in its area: the arrow points down at them
 RV.IN_AREA = 40
 
-local arrow, minimapPath, mapPath
+local arrow, minimapPath, mapPath, patrolPath
+-- The dots of a patrol's path on the world map
+RV.PATROL_COLOR = { 0.55, 0.8, 1 }
 local px, py, pmap, pkey
 local target
 
@@ -26,6 +28,7 @@ local found = {}
 local function Found(x, y, radius, title, place, left, stop, done, here)
     found.x, found.y, found.radius, found.title, found.place = x, y, radius, title, place
     found.left, found.stop, found.done, found.here, found.way, found.yards = left, stop, done, here, nil, nil
+    found.patrol = nil
     return found
 end
 
@@ -184,8 +187,60 @@ end
 -- A focused quest takes the arrow with its own plan's next stop, a route's next stop otherwise; unfocusing hands it
 -- back to the route. A focused quest its plan has no stop for (an objective in another zone it can't place) points
 -- at its nearest point.
+-- A creature walking a patrol (a stop's `patrols`, Router.lua): within RV.ON_PATROL yards of its path the player is
+-- on it, and the arrow leads RV.PATROL_LEAD yards back along it, against the way the creature walks, to meet it
+RV.ON_PATROL = 40
+RV.PATROL_LEAD = 60
+-- Points back and ahead of the last one led from that are searched first for the player's place: a path walked out
+-- and back crosses the same ground both ways, and the nearest point overall can be on the other way
+local PATROL_BACK, PATROL_AHEAD = 8, 2
+
+-- The point of a closed path (x1, y1, ...) nearest (x, y) among points first..last (wrapping), and its squared yards
+local function NearestOnPath(pts, x, y, first, last)
+    local n = #pts / 2
+    local bi, best
+    for j = first, last do
+        local k = (j - 1) % n + 1
+        local d = (pts[2 * k - 1] - x) ^ 2 + (pts[2 * k] - y) ^ 2
+        if not best or d < best then
+            bi, best = k, d
+        end
+    end
+    return bi, best
+end
+
+-- Where to lead along a stop's patrols from (x, y): a point, whether the player is on a path, and the yards to the
+-- path. Remembers the path and point (s.patrolPath, s.patrolAt) so the lead keeps its way. Makes no garbage.
+local function PatrolLead(s, x, y)
+    local path, at, best = s.patrolPath, nil, nil
+    if path and s.patrols[path] then
+        at, best = NearestOnPath(s.patrols[path], x, y, s.patrolAt - PATROL_BACK, s.patrolAt + PATROL_AHEAD)
+    end
+    if not best or best > RV.ON_PATROL ^ 2 then
+        best = nil
+        for p, pts in ipairs(s.patrols) do
+            local k, d = NearestOnPath(pts, x, y, 1, #pts / 2)
+            if not best or d < best then
+                path, at, best = p, k, d
+            end
+        end
+    end
+    s.patrolPath, s.patrolAt = path, at
+    local pts = s.patrols[path]
+    local on, n = best <= RV.ON_PATROL ^ 2, #pts / 2
+    local k, walked, steps = at, 0, 0
+    while on and walked < RV.PATROL_LEAD and steps < n do
+        local j = (k - 2) % n + 1
+        walked = walked + math.sqrt((pts[2 * j - 1] - pts[2 * k - 1]) ^ 2 + (pts[2 * j] - pts[2 * k]) ^ 2)
+        k, steps = j, steps + 1
+    end
+    return pts[2 * k - 1], pts[2 * k], on, math.sqrt(best)
+end
+RV.PatrolLead = PatrolLead
+
 -- A plan's next stop as the arrow's target: inside a camp, or with one of its targets close by on the way there, the
--- nearest target rather than the camp's middle; near and nearest on foot, around cliffs
+-- nearest target rather than the camp's middle; near and nearest on foot, around cliffs. A creature on patrol is
+-- looked for along its path.
 local function StopTarget(s, left, x, y, map, zone)
     local tx, ty = s.x, s.y
     local bi, best = Nearest(s.points or NONE, x, y, map, zone)
@@ -195,10 +250,21 @@ local function StopTarget(s, left, x, y, map, zone)
     if best and (best < RV.NEAR_TARGET or toCamp < s.radius + 40) then
         tx, ty = bx, by
     end
+    local patrolling = false
+    if s.patrols then
+        local lx, ly, on, toPath = PatrolLead(s, x, y)
+        if on or toPath < R.Distance(x, y, tx, ty) then
+            tx, ty = lx, ly
+        end
+        patrolling = on
+    end
     local objective = s.kind == "objective"
     -- an item to use from the bags is used where the player stands
-    local here = s.useHere or (objective and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA)))
-    return Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
+    local here = s.useHere
+        or (objective and not patrolling and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA)))
+    local t = Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
+    t.patrol = patrolling
+    return t
 end
 
 -- With a route on, a focused quest the arrow can't lead to from here (on another continent with no way there
@@ -258,7 +324,8 @@ function RV.ArrowText(t, dist)
     end
     local useHere = t.stop and t.stop.useHere
     return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")
-        or (t.here and "In the Area") or NS.Tracker.FormatTrip(dist, NS.Player.state.level),
+        or (t.here and "In the Area") or (t.patrol and "Along Its Patrol")
+        or NS.Tracker.FormatTrip(dist, NS.Player.state.level),
         hint
 end
 
@@ -290,7 +357,7 @@ local function AddWay(pts, n, map, zone, ax, ay, bx, by, project)
     return n, changed
 end
 local drawnX, drawnY, drawnFacing, drawnCount
-local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay
+local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay, shownPatrol
 local shortcutButton, shownShortcut
 
 function RV.ShowShortcut(s)
@@ -384,9 +451,10 @@ local function Tick(_, elapsed)
             local yards = said >= 1000 and math.floor(said / 100) * 100 or math.floor(said)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
                 or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere
-                or target.way ~= shownWay then
+                or target.way ~= shownWay or target.patrol ~= shownPatrol then
                 shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
                 shownLeft, shownStop, shownHere, shownWay = target.left, target.stop, target.here, target.way
+                shownPatrol = target.patrol
                 arrow:SetText(RV.ArrowText(target, said))
             end
         end
@@ -500,6 +568,7 @@ end
 local function MapParts()
     if not mapStops then
         mapPath = R.NewMapPath(WorldMapButton)
+        patrolPath = R.NewMapPath(WorldMapButton, RV.PATROL_COLOR, 7)
         mapStops = R.NewMapStops(WorldMapButton, {
             onEnter = RingOnEnter,
             onLeave = NS.MapPins.HideTooltip,
@@ -601,8 +670,23 @@ function RV.DrawMap()
         end
         Rings(groups)
         mapPath:Draw(pts, n, active)
+        -- the next stop's creature on patrol: its path, closed as it walks it
+        patrolPath:Begin()
+        for _, path in ipairs(nextStop and nextStop.patrols or NONE) do
+            local way, m = {}, 0
+            for k = 1, #path + 2, 2 do
+                local i = (k - 1) % #path + 1
+                local zx, zy = project(path[i], path[i + 1])
+                if zx then
+                    way[m + 1], way[m + 2], m = zx, zy, m + 2
+                end
+            end
+            patrolPath:Add(way, m)
+        end
+        patrolPath:Finish()
     else
         mapPath:Clear()
+        patrolPath:Clear()
     end
     mapStops:Finish()
 end

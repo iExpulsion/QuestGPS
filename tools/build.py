@@ -1171,6 +1171,31 @@ def main():
                 target[r[crc["map"]]].append((r[crc["position_x"]], r[crc["position_y"]]))
                 if not ev:
                     npc_heights[cid][r[crc["map"]]].append(r[crc["position_z"]])
+    # Patrols: a creature with few spawns that walks a waypoint path (MovementType 2, the path from creature_addon
+    # or its template's) is seldom where it spawned: Ursius walks 470 yards of Winterspring's slopes and back. Each
+    # path's points about PATROL_STEP yards apart, in walking order, on the spawn's map. Creatures with more spawns
+    # than PATROL_MAX_SPAWNS are found by their camp.
+    PATROL_STEP, PATROL_MAX_SPAWNS, WAYPOINT_MOVEMENT = 15, 3, 2
+    path_of = {r[0]: r[1] for r in sqlparse.rows("creature_addon", a.cache) if r[1]}
+    template_path = {r[0]: r[1] for r in sqlparse.rows("creature_template_addon", a.cache) if r[1]}
+    waypoints = collections.defaultdict(list)
+    for r in sqlparse.rows("waypoint_data", a.cache):
+        waypoints[r[0]].append((r[1], r[2], r[3]))
+    npc_patrols = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in cr:
+        cid, guid = r[crc["id1"]], r[crc["guid"]]
+        path = path_of.get(guid) or template_path.get(cid)
+        few = sum(len(p) for p in npc_spawns.get(cid, {}).values()) <= PATROL_MAX_SPAWNS
+        if (cid in need_npcs and r[crc["MovementType"]] == WAYPOINT_MOVEMENT and path in waypoints
+                and creature_event.get(guid) is None and few):
+            kept = []
+            for _, x, y in sorted(waypoints[path]):
+                if not kept or math.hypot(x - kept[-1][0], y - kept[-1][1]) >= PATROL_STEP:
+                    kept.append((x, y))
+            if len(kept) > 1:
+                npc_patrols[cid][r[crc["map"]]].append(
+                    "".join(luawrite.pack_coord(x) + luawrite.pack_coord(y) for x, y in kept))
+    report.append("creatures walking a patrol: %d" % len(npc_patrols))
     copies = 0
     for cid, base in base_of.items():
         if cid in need_npcs and not npc_spawns.get(cid) and not npc_event_spawns.get(cid) \
@@ -1617,7 +1642,9 @@ def main():
                              spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
                              spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
                              spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
-                             npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None]
+                             npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
+                             {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())}
+                             if cid in npc_patrols else None]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects, keyed = {}, 0
