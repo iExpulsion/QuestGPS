@@ -22,18 +22,23 @@ T.defaults = {
 local pointCache, pointsReadAt = {}, nil
 
 -- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
--- moonwell) or the container it comes in (Eridan's Supplies, for the Book of Aquor), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
+-- moonwell, the Sacred Frostsaber Meat that calls up Shy-Rotam) or the container it comes in (Eridan's Supplies, for the Book of Aquor), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
 -- (Meet at the Grave's Videre Elixir), for a quest the log gives no item button of its own; nil when there's none
 function T.SourceItem(state, qid)
     local found
     local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
     for i, t in ipairs(targets) do
         local line = NS.Objectives.Line(state, qid, targets, i)
-        local made = not found and not (line and line.done) and t.made
+        local open = not found and not (line and line.done)
+        local made = open and t.made
+        -- the item that calls up the objective's creature (Sacred Frostsaber Meat for Shy-Rotam)
+        local caller = open and t.calledBy
         if made and GetItemCount(made.item) > 0 then
             found = made.item
         elseif made and made.box and GetItemCount(made.box) > 0 then
             found = made.box
+        elseif caller and GetItemCount(caller) > 0 then
+            found = caller
         end
     end
     local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]

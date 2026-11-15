@@ -284,3 +284,15 @@ do
     check("meat used at the rock", not key and area and area.note == "Use Sacred Frostsaber Meat", area and area.note)
     GetItemCount = itemCount
 end
+
+-- With the meat in the bags, Shy-Rotam's quest offers it on the tracker's item button; without it, nothing
+do
+    local itemCount = GetItemCount
+    local st = { log = { [5056] = S.INCOMPLETE }, objectives = { [5056] = { { text = "Shy-Rotam slain: 0/1",
+        type = "monster", done = false } } }, rewarded = {} }
+    GetItemCount = function(id) return id == 12733 and 1 or 0 end
+    check("meat on the item button", NS.Tracker.SourceItem(st, 5056) == 12733)
+    GetItemCount = function() return 0 end
+    check("no button without meat", NS.Tracker.SourceItem(st, 5056) == nil)
+    GetItemCount = itemCount
+end
