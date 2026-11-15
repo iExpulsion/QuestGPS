@@ -514,7 +514,8 @@ local fetch
 for _, s in ipairs(RT.Build(alchemistSt, NS.Spawns.MapArea(hillsKey), hillsKey, hwx, hwy, {})) do
     fetch = fetch or (s.kind == "key" and s.qid == 515 and s)
 end
-check("craft sends for a reagent", fetch and fetch.label:find("^Get ") ~= nil, fetch and fetch.label)
+check("craft sends for a reagent", fetch and (fetch.label:find("^Get ") or fetch.label:find("^Buy "))
+    and (fetch.place or fetch.note) ~= nil, fetch and fetch.label)
 local badKey = KeyOfZone(3)
 local bwx, bwy = NS.Position.ToWorld(NS.Spawns.MapArea(badKey), 0.5, 0.5)
 local smithSt = Crafter(716, "Patterned Bronze Bracers: 0/1", { [164] = 125 })
@@ -877,6 +878,18 @@ NS.charDB.recipes = { [197] = {} }
 check("no moonwell stop without the pattern", not MoonwellStop())
 NS.charDB.recipes = { [197] = { [18560] = true } }
 check("moonwell stop with the recipe", MoonwellStop())
+-- In Everlook, without the pattern, the stop is buying it from the vendor who sells it, named: "At Qia"
+do
+    NS.charDB.recipes = { [197] = {} }
+    local wsKey
+    for id, area in pairs(NS.Data.maps) do wsKey = area[2] == 618 and id + 1 or wsKey end
+    local buy
+    for _, s in ipairs(RT.Build(tailor, NS.Spawns.MapArea(wsKey), wsKey, 6734, -4598, {})) do
+        buy = buy or (s.kind == "key" and s.qid == 8782 and s)
+    end
+    check("buy the pattern from qia", buy and buy.label == "Buy Pattern: Mooncloth" and buy.place == "Qia",
+        buy and (buy.label .. " / " .. tostring(buy.place)))
+end
 NS.charDB.recipes = savedRecipes
 
 -- A focused quest's plan puts first a stop much nearer than the one next (spawns walked into on the way to

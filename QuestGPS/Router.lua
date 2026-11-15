@@ -253,10 +253,26 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
     pts = Reachable(pts, area)
     if #pts > 0 then
         local x, y = RT.Camp(pts, px, py, area[1], area[2])
+        -- who it comes from: the source with a spawn nearest the stop, a vendor's name as its place ("At Qia")
+        local from, best = nil, math.huge
+        for _, s in ipairs(keyTarget.sources) do
+            local own = GiverPoints(s[1], s[2], area, state.events, {})
+            for k = 1, #own, 2 do
+                local d = (own[k] - x) ^ 2 + (own[k + 1] - y) ^ 2
+                if d < best then
+                    from, best = s, d
+                end
+            end
+        end
+        local rec = from and (from[1] == "n" and NS.Data.npcs or NS.Data.objects)[from[2]]
+        local vendor = from and from[3] == "vendor"
         key = "k" .. qid .. ":" .. i
         stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, count = keyTarget.count,
             x = x, y = y, radius = 40, stay = 0, after = after, points = pts,
-            label = "Get " .. (keyTarget.count > 1 and (keyTarget.count .. " ") or "") .. keyTarget.name }
+            label = (vendor and "Buy " or "Get ") .. (keyTarget.count > 1 and (keyTarget.count .. " ") or "")
+                .. keyTarget.name,
+            place = vendor and rec and rec[1] or nil,
+            note = not vendor and rec and ("From " .. rec[1]) or nil }
     end
     return key
 end
