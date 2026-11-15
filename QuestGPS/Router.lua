@@ -17,7 +17,7 @@ NS.Router = RT
 RT.defaults = { completionist = true, flights = true, pickLow = true, pickEvent = true, pickPvP = true,
     pickDungeon = true, pickProfession = true }
 
--- Objective spawns closer than this (yards) count as one camp; the densest camp is where the stop goes
+-- The cells (yards) objective spawns are counted in for their camps (RT.Camp)
 RT.CELL = 80
 -- Rough yards of walking each kill or item is worth, so a big objective weighs more than a single NPC
 RT.STAY_PER_COUNT = 25
@@ -98,31 +98,44 @@ local function Nearest(pts, x, y, area)
     return i and pts[i], i and pts[i + 1], yards
 end
 
--- The densest camp of points: the grid cell with the most, nearest the player on a tie, at its points' center. With
--- the continent `map` and AreaTable `zone`, a camp keeps to one region of the zone (NS.Regions), so it never spans a
--- cliff with its middle on the cliff face, and a tie goes to the camp nearer on foot.
+-- The best camp of points: the grid cell with the most around it (its own and the eight cells next to it) for the
+-- walk there, at its points' center. Each point around is worth RT.CAMP_WALK yards of walking, so spawns spread thin
+-- over a zone (Winterspring's owlbeasts) lead to the ones near the player, not to a far cell that happens to hold a
+-- third; a camp much denser is still worth a ride. With the continent `map` and AreaTable `zone`, a camp keeps to
+-- one region of the zone (NS.Regions), so it never spans a cliff with its middle on the cliff face, and the walk
+-- goes around cliffs.
+RT.CAMP_WALK = 150
+local REGION_SPAN, ROW_SPAN = 8192, 8192 * 8192
 function RT.Camp(pts, px, py, map, zone)
     local walk = map and zone and NS.Passes.Applies(map)
     local cells, list = {}, {}
     for i = 1, #pts, 2 do
         local region = walk and select(2, NS.Regions.At(map, pts[i], pts[i + 1], zone)) or 0
         -- a number rather than a string: cells across a continent, regions below 2^13
-        local key = ((math.floor(pts[i] / RT.CELL) + 4096) * 8192 + math.floor(pts[i + 1] / RT.CELL) + 4096) * 8192
-            + region
+        local key = ((math.floor(pts[i] / RT.CELL) + 4096) * 8192 + math.floor(pts[i + 1] / RT.CELL) + 4096)
+            * REGION_SPAN + region
         local c = cells[key]
         if not c then
-            c = { n = 0, sx = 0, sy = 0 }
+            c = { n = 0, sx = 0, sy = 0, key = key }
             cells[key] = c
             list[#list + 1] = c
         end
         c.n, c.sx, c.sy = c.n + 1, c.sx + pts[i], c.sy + pts[i + 1]
     end
-    local best, bestDist
+    local best, bestScore, bestDist
     for _, c in ipairs(list) do
+        local around = 0
+        for di = -1, 1 do
+            for dj = -1, 1 do
+                local other = cells[c.key + di * ROW_SPAN + dj * REGION_SPAN]
+                around = around + (other and other.n or 0)
+            end
+        end
         local cx, cy = c.sx / c.n, c.sy / c.n
         local d = walk and NS.Regions.Yards(map, px, py, cx, cy, zone) or math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2)
-        if not best or c.n > best.n or (c.n == best.n and d < bestDist) then
-            best, bestDist = c, d
+        local score = around * RT.CAMP_WALK - d
+        if not best or score > bestScore or (score == bestScore and d < bestDist) then
+            best, bestScore, bestDist = c, score, d
         end
     end
     return best and best.sx / best.n, best and best.sy / best.n
@@ -1126,6 +1139,19 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             plan.keys = base .. (travel and ("," .. travel.key) or "")
             plan.leadKey = travel and travel.key or nil
             changed = true
+        else
+            -- the same stops in the same order, their camps from where the player is now (RT.Camp weighs the walk)
+            local byKey = {}
+            for _, s in ipairs(stops) do
+                byKey[s.key] = s
+            end
+            for _, s in ipairs(plan.route) do
+                local fresh = s.kind == "objective" and byKey[s.key]
+                if fresh and (fresh.x ~= s.x or fresh.y ~= s.y) then
+                    s.x, s.y, s.points = fresh.x, fresh.y, fresh.points
+                    changed = true
+                end
+            end
         end
     end
     return changed

@@ -268,6 +268,16 @@ local cx, cy = RT.Camp({ 60, 85, 60, 95, 65, 100 }, 0, 0, 1, FELWOOD)
 check("camp keeps to a region", cx == 62.5 and cy == 97.5, cx and (cx .. ", " .. cy))
 cx, cy = RT.Camp({ 60, 85, 60, 95, 65, 100 }, 0, 0)
 check("camp without regions", math.abs(cx - 61.67) < 0.01 and math.abs(cy - 93.33) < 0.01)
+-- Spawns spread thin: one 30 yards off beats a cell of three 1,500 yards off; a camp of ten 500 yards off still
+-- beats the one nearby
+cx = RT.Camp({ 30, 0, 1500, 0, 1510, 10, 1520, 0 }, 0, 0)
+check("spread spawns lead near", cx == 30, cx)
+local dense = { 30, 0 }
+for k = 1, 10 do
+    dense[#dense + 1], dense[#dense + 2] = 500 + k, 5
+end
+cx = RT.Camp(dense, 0, 0)
+check("dense camp still worth the ride", cx > 500, cx)
 
 -- The way's connection points, for drawing it: both connections in order across two regions, appended after what's
 -- there; none in one region
