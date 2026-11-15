@@ -1090,6 +1090,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     if flying then
         MarkFlown(owner)
     end
+    -- every way weighed is reckoned the same way, over the regions, the player's own ride included (NS.Regions.Coarse)
+    NS.Regions.Coarse(true)
     local yards, pass
     if not flying and map == tmap and NS.Passes.Applies(map) then
         if across then
@@ -1102,6 +1104,7 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local plan = not flying and not NS.Objectives.Escorting(state) and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
         known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards, log = log }) or nil
+    NS.Regions.Coarse(false)
     if log then
         table.insert(log, 1, ("From %.0f, %.0f (map %s, zone %s) to %.0f, %.0f (map %s, zone %s), %s"):format(x, y,
             tostring(map), tostring(pzone), tx, ty, tostring(tmap), tostring(zone),

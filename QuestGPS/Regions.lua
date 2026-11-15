@@ -599,6 +599,15 @@ function RG.Path(map, ax, ay, bx, by, zone, out, n)
     return first and n + 2 * count or n
 end
 
+-- While on (RG.Coarse), ways from the player are reckoned over the regions like ways from anywhere else, not along
+-- the walk graph. Travel planning weighs the player's ride against rides on from warp landings and flight masters,
+-- which only the regions can measure: from Everlook the walk to Frostsaber Rock read 2061 yards against 1589 from the
+-- warp landing 17 yards away, so a warp to Orgrimmar and an instant flight back looked quicker than riding.
+local coarse = false
+function RG.Coarse(on)
+    coarse = on
+end
+
 -- Yards on foot from (ax, ay) in grid g's region ra (g nil: the straight line) to (x, y)
 local function FromPoint(map, g, ra, ax, ay, x, y)
     local gb, rb = nil, nil
@@ -606,7 +615,8 @@ local function FromPoint(map, g, ra, ax, ay, x, y)
         gb, rb = RG.At(map, x, y, g.zone)
     end
     -- from the player, the walk on the walk graph where it reaches (NS.Walk)
-    local walked = gb == g and g and ax == playerX and ay == playerY and NS.Walk.FromPlayer(g, x, y, rb)
+    local walked = not coarse and gb == g and g and ax == playerX and ay == playerY
+        and NS.Walk.FromPlayer(g, x, y, rb)
     local yards = walked or (gb == g and g and RG.Reach(g, From(g, ra, ax, ay), ra, ax, ay, rb, x, y))
     return yards or Dist(ax, ay, x, y)
 end

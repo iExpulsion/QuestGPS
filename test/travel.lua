@@ -507,3 +507,34 @@ end
 
 -- /qgps debug travel prints lines whether or not there's a stop ahead
 check("debug travel runs", #NS.Router.DebugTravel() > 0, table.concat(NS.Router.DebugTravel(), " | "))
+
+-- In Everlook the walk graph reckoned the ride to Frostsaber Rock at 2061 yards, where the regions (which rides on
+-- from warp landings and flight masters use) said 1589 from 17 yards away: a warp to Orgrimmar and an instant flight
+-- back looked quicker. Travel is weighed over the regions alone, the player's ride included.
+do
+    TR.AddTeleports(function()
+        return { { key = "warpOrg", label = "Warp to Orgrimmar", seconds = 5, map = 1, x = 1675, y = -4317 } }
+    end)
+    TR.AddFlightTime(function() return 0 end)
+    local taxi, flights = NS.charDB.taxi, NS.db.route.flights
+    NS.charDB.taxi, NS.db.route.flights = {}, true
+    for id, n in pairs(NS.Data.taxiNodes) do
+        if n[1] == 1 then NS.charDB.taxi[id] = true end
+    end
+    local wsKey
+    for id, area in pairs(NS.Data.maps) do wsKey = area[2] == 618 and id + 1 or wsKey end
+    local fromPlayer, side, level = NS.Walk.FromPlayer, TR.Side, NS.Player.state.level
+    NS.Walk.FromPlayer = function() return 2061 end
+    TR.Side = function() return 1 end
+    NS.Player.state.level = 80
+    NS.Regions.SetPlayer(6724, -4672, false)
+    local log = {}
+    local stop = RT.TravelStop(NS.Player.state, 1, 6724, -4672, 1, 8072, -3833, false, wsKey, wsKey, { skipped = {} },
+        log)
+    check("no warp out and flight back", stop == nil, table.concat(log, " | "))
+    check("walk graph still used outside travel", NS.Regions.Yards(1, 6724, -4672, 8072, -3833, 618) == 2061)
+    NS.Walk.FromPlayer, TR.Side, NS.Player.state.level = fromPlayer, side, level
+    NS.charDB.taxi, NS.db.route.flights = taxi, flights
+    table.remove(TR.flightTimeHooks)
+    table.remove(TR.teleportHooks)
+end
