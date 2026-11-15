@@ -231,6 +231,33 @@ for _, s in ipairs(NS.RouteView.FocusedPlan() and NS.RouteView.FocusedPlan().rou
 end
 check("level gate leads to its giver", gt ~= nil and pickup, gt and gt.title)
 ZF.ToggleFocus(gated)
+-- With Elwynn routed, the tracker lists the zone's Upcoming quests the route leaves out: not Kobold Camp Cleanup, which
+-- the route picks up after A Threat Within, but those opening at a higher level; clicking one focuses it
+do
+    st.rewarded[783] = nil
+    local RT, TF = NS.Router, NS.TrackerFrame
+    RT.Start()
+    local section
+    for _, s in ipairs(TF.Sections()) do
+        if s.title == "Later in This Zone" then section = s end
+    end
+    local listed, leveledShown = {}, false
+    for _, e in ipairs(section and section.entries or {}) do
+        listed[e.qid] = true
+        leveledShown = leveledShown or (e.lines[1].text:find("^Level %d+") ~= nil)
+    end
+    local routed7 = false
+    for _, s in ipairs(RT.route) do routed7 = routed7 or s.qid == 7 end
+    check("later in this zone", section ~= nil and routed7 and not listed[7] and not listed[783] and leveledShown,
+        section and #section.entries)
+    local first = section and section.entries[1]
+    if first then first.click(first) end
+    check("later entry focuses", first ~= nil and (T.focus == first.qid or T.goal == first.qid), first and first.qid)
+    T.SetFocus(nil)
+    RT.Stop()
+    check("no list without a route", #TF.Sections() == 0 or TF.Sections()[#TF.Sections()].title ~= "Later in This Zone")
+    st.rewarded[783] = true
+end
 -- Sorting by quest name, then back by level; the choice is kept
 Pick("available")
 t.onSort("name", false)

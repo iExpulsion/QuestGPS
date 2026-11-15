@@ -145,6 +145,53 @@ function TF.AddSection(fn)
     TF.sectionHooks[#TF.sectionHooks + 1] = fn
 end
 
+-- With a zone route on, the zone's Upcoming quests it leaves out (NS.ZoneQuests.Later): what's still to do there
+-- after the route, each waiting on an earlier quest (one in another zone, perhaps) or a level. Click focuses one
+-- (an earlier quest's chain first). Made again only when the route or the quest log changes.
+local later = { title = "Later in This Zone", entries = {} }
+local laterStale = true
+
+local function LaterTooltip(e, tip)
+    local q = NS.Data.quests[e.qid]
+    tip:AddLine(q[NS.Q.NAME])
+    tip:AddLine(("Level %d, from level %d"):format(q[NS.Q.LEVEL] or 0, q[NS.Q.MIN_LEVEL] or 0), unpack(C.muted))
+    local opens = e.lines[1].text:gsub("After", "after"):gsub("Level", "at level")
+    tip:AddLine("Opens " .. opens .. ".", unpack(C.muted))
+    tip:AddLine((T.focus == e.qid or T.goal == e.qid) and "Click: Stop Focusing" or "Click: Focus", unpack(C.heading))
+    tip:AddLine("Right-Click: Options", unpack(C.heading))
+end
+
+local function LaterMenu(e)
+    local focused = T.focus == e.qid or T.goal == e.qid
+    return {
+        { text = focused and "Stop Focusing" or "Focus", action = function() NS.ZoneQuestsFrame.ToggleFocus(e.qid) end },
+        { text = "Show on Map", action = function() TF.ShowOnMap(e.qid) end },
+    }
+end
+
+local function LaterSection()
+    local RT = NS.Router
+    if laterStale then
+        laterStale = false
+        local entries = {}
+        for _, l in ipairs(RT.active and RT.area and NS.ZoneQuests.Later(NS.Player.state, RT.area[2], RT.route) or {}) do
+            entries[#entries + 1] = { qid = l.id, name = NS.Data.quests[l.id][NS.Q.NAME],
+                progress = tostring(NS.Data.quests[l.id][NS.Q.LEVEL] or ""), lines = { { text = l.note } },
+                click = function(e) NS.ZoneQuestsFrame.ToggleFocus(e.qid) end, menu = LaterMenu,
+                tooltip = LaterTooltip }
+        end
+        later.entries = entries
+    end
+    return RT.active and later or nil
+end
+
+function TF.LaterStale()
+    laterStale = true
+end
+for _, event in ipairs({ "QGPS_ROUTE_CHANGED", "QGPS_STATE_CHANGED" }) do
+    NS.On(event, TF.LaterStale)
+end
+
 local sectionList = {}
 function TF.Sections()
     for i = #sectionList, 1, -1 do
@@ -153,6 +200,10 @@ function TF.Sections()
     local achievements = NS.Achievements.section
     if Settings().achievements and #achievements.entries > 0 then
         sectionList[1] = achievements
+    end
+    local zoneLater = LaterSection()
+    if zoneLater and #zoneLater.entries > 0 then
+        sectionList[#sectionList + 1] = zoneLater
     end
     for _, fn in ipairs(TF.sectionHooks) do
         local section = fn()

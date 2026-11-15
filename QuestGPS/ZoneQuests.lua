@@ -220,6 +220,24 @@ function ZQ.Note(state, id, group)
     return note
 end
 
+-- The zone's Upcoming quests a route leaves out (none of its stops is theirs), by level: { { id, note } }, the note
+-- what each waits on ("After Wild Guardians", "Level 58"). Those opening more than ZQ.LATER_LEVELS above the
+-- character are left out: a new character's zone has dozens.
+ZQ.LATER_LEVELS = 3
+function ZQ.Later(state, zone, route)
+    local routed = {}
+    for _, s in ipairs(route or {}) do
+        routed[s.qid or 0] = true
+    end
+    local out = {}
+    for _, id in ipairs(ZQ.ForZone(state, zone).upcoming) do
+        if not routed[id] and (NS.Data.quests[id][Q.MIN_LEVEL] or 0) <= state.level + ZQ.LATER_LEVELS then
+            out[#out + 1] = { id = id, note = ZQ.Note(state, id, "upcoming") }
+        end
+    end
+    return out
+end
+
 -- The data changed (a server module placed givers): file the quests again
 function ZQ.Invalidate()
     index = nil
