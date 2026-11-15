@@ -1,0 +1,57 @@
+-- The route's tail: once a zone route's own stops are done, it goes on to the zone's quests that finish in another
+-- zone, nearest first (Words of the High Chief, from Winterspring, turned in to Kelek Skykeeper in Felwood), each
+-- in a plan of its own; one whose stops were all skipped is passed over, and the setting turns the tail off
+
+NS.Fire("ADDON_LOADED", "QuestGPS")
+local RT, RV, S = NS.Router, NS.RouteView, NS.STATUS
+WorldMapFrame = CreateFrame()
+function GetQuestGreenRange() return 5 end
+local WORDS, SECRETS = 5128, 4883
+
+local wsKey
+for id, area in pairs(NS.Data.maps) do wsKey = area[2] == 618 and id + 1 or wsKey end
+local X, Y = 6725, -4655
+local st = NS.Player.state
+st.level, st.race, st.class = 60, NS.RACE_BIT.Orc, NS.CLASS_BIT.WARRIOR
+st.log = { [WORDS] = S.COMPLETE, [SECRETS] = S.COMPLETE }
+st.objectives = { [WORDS] = { { text = "Words of the High Chief: 1/1", type = "item", done = true } },
+    [SECRETS] = { { text = "Blue-feathered Necklace: 1/1", type = "item", done = true } } }
+st.rewarded = {}
+
+-- the zone route is done: no stops of its own left
+RT.active, RT.route, RT.skipped, RT.tailSkipped = true, {}, {}, {}
+RT.mapKey, RT.area = wsKey, NS.Spawns.MapArea(wsKey)
+
+-- the zone's quests finishing elsewhere, nearest first: Felwood before Thunder Bluff
+local list = RT.Elsewhere(st, X, Y, 1)
+check("both quests finish elsewhere", #list == 2 and list[1] == WORDS and list[2] == SECRETS, table.concat(list, ","))
+
+-- the tail takes the nearest: its plan leads into Felwood to turn it in
+local tail = RV.TailPlan(st, X, Y, 1, wsKey)
+local turnIn
+for _, s in ipairs(tail and tail.route or {}) do
+    turnIn = turnIn or (s.kind == "turnin" and s.qid == WORDS and s)
+end
+check("tail goes to the nearest", tail and tail.quest == WORDS and turnIn ~= nil, tail and tail.quest)
+check("shown plan is the tail", RV.ShownPlan() == tail)
+
+-- turned in: on to the next
+st.log[WORDS], st.rewarded[WORDS] = nil, true
+tail = RV.TailPlan(st, X, Y, 1, wsKey)
+check("then the next", tail and tail.quest == SECRETS, tail and tail.quest)
+
+-- every stop skipped: passed over, and the route is done
+for _, s in ipairs(tail.route) do tail.skipped[s.key] = true end
+tail = RV.TailPlan(st, X, Y, 1, wsKey)
+check("skipped quest passed over", tail == nil and RT.tailSkipped[SECRETS] == true and RV.ShownPlan() == RT)
+
+-- with the setting off, no tail
+RT.tailSkipped = {}
+NS.db.route.elsewhere = false
+check("setting turns it off", RV.TailPlan(st, X, Y, 1, wsKey) == nil and RV.ShownPlan() == RT)
+NS.db.route.elsewhere = true
+
+-- while the zone still has stops, no tail
+RT.route = { { key = "x", kind = "pickup", qid = 99999, x = X, y = Y, after = {} } }
+check("zone first", RV.TailPlan(st, X, Y, 1, wsKey) == nil)
+RT.active = false

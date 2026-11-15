@@ -381,6 +381,12 @@ O.PAGES = {
                 RouteChanged, Completionist)),
             Indent(Check("World Event Quests", "Holiday and world event quests are picked up too.", Route,
                 "pickEvent", RouteChanged, Completionist)),
+            Check("Finish Quests Elsewhere",
+                "Once the zone is done, the route goes on to the zone's quests that finish in another zone, such "
+                    .. "as a turn-in in a city, nearest first.", Route, "elsewhere", function()
+                    RouteChanged()
+                    NS.RouteView.TravelChanged()
+                end),
             Check("Use Flight Paths",
                 "Routes and focused quests fly when that's quicker than riding, between flight paths your character "
                     .. "knows. Open any flight master's map once per continent so QuestGPS learns them.", Route,

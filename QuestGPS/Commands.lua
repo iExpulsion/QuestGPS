@@ -151,7 +151,7 @@ local function Route(arg)
         RT.Stop()
         NS.Print("Route stopped.")
     elseif opt == "skip" then
-        RT.Skip()
+        RT.Skip(NS.RouteView.Tail())
     elseif opt == "again" then
         RT.Update(true)
     elseif opt == "completionist" then

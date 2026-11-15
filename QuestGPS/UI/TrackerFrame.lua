@@ -112,10 +112,12 @@ local function Options()
     local route
     local RT = NS.Router
     if RT.active then
-        local _, left = RT.Next()
+        -- once the zone is done, its tail: a quest from the zone that finishes elsewhere
+        local plan = NS.RouteView.Tail() or RT
+        local _, left = RT.NextOf(plan)
         route = { left = left, stops = {} }
-        for _, stop in ipairs(RT.route) do
-            if #route.stops < ROUTE_ROWS and not RT.skipped[stop.key] and not RT.IsDone(stop, state) then
+        for _, stop in ipairs(plan.route or {}) do
+            if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label,
                     place = stop.kind ~= "objective" and stop.place or stop.note,
                     -- on foot, around the cliffs of the player's zone (NS.Regions)

@@ -117,10 +117,41 @@ function RV.FocusedPlan()
     return NS.Tracker.focus and focusPlan and focusPlan.quest == NS.Tracker.focus and focusPlan or nil
 end
 
--- The plan the arrow, the minimap dots and the map line show: the focused quest's, else the route's, or nil
+-- The route's tail: once the zone's own stops are done, the route goes on to its zone's quests that finish elsewhere
+-- (RT.Elsewhere), nearest first, each in a plan of its own like a focused quest's. One whose stops were all skipped
+-- is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
+local tailPlan
+function RV.TailPlan(state, x, y, map, playerKey)
+    local zoneDone = RT.active and NS.db.route.elsewhere and x and not NS.Tracker.focus and RT.mapKey ~= nil
+        and RT.NextOf(RT) == nil
+    if zoneDone then
+        local passed = tailPlan and (state.log[tailPlan.quest] == nil or RT.NextOf(tailPlan) == nil)
+        if passed and state.log[tailPlan.quest] ~= nil then
+            RT.tailSkipped[tailPlan.quest] = true
+        end
+        if not tailPlan or passed then
+            local qid = RT.Elsewhere(state, x, y, map)[1]
+            tailPlan = qid and RT.NewPlan(qid) or nil
+        end
+        if tailPlan and RT.Replan(tailPlan, false, x, y, map, playerKey) then
+            NS.TrackerFrame.Refresh()
+        end
+    else
+        tailPlan = nil
+    end
+    return tailPlan
+end
+
+-- The tail's plan while the route is on it, or nil
+function RV.Tail()
+    return RT.active and not NS.Tracker.focus and tailPlan or nil
+end
+
+-- The plan the arrow, the minimap dots and the map line show: the focused quest's, else the route's (its tail once
+-- its zone is done), or nil
 local planned
 function RV.ShownPlan()
-    return NS.Tracker.focus and planned or (RT.active and RT) or nil
+    return NS.Tracker.focus and planned or (RT.active and (RV.Tail() or RT)) or nil
 end
 
 -- A server module's way into the zone the arrow leads to (a warp to click beside the arrow), when that's another
@@ -147,6 +178,7 @@ local function PlanFor(state, x, y, map, playerKey)
         travelStale, travelX, travelY = false, x, y
         RT.CheckWay()
         planned = RV.FocusPlan(state, x, y, map, playerKey)
+        RV.TailPlan(state, x, y, map, playerKey)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
     local shown = RV.ShownPlan()
@@ -739,7 +771,7 @@ NS.On("PLAYER_LOGIN", function()
             elseif NS.Tracker.focus then
                 NS.Tracker.SetFocus(nil)
             elseif RT.active and target and not target.done then
-                RT.Skip()
+                RT.Skip(RV.Tail())
             elseif RT.active then
                 RT.Stop()
             else

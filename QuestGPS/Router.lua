@@ -15,7 +15,9 @@ local RT = {}
 NS.Router = RT
 
 RT.defaults = { completionist = true, flights = true, pickLow = true, pickEvent = true, pickPvP = true,
-    pickDungeon = true, pickProfession = true }
+    pickDungeon = true, pickProfession = true, elsewhere = true }
+-- The zone's quests that finish elsewhere the route has passed over (a tail quest whose stops were all skipped)
+RT.tailSkipped = {}
 
 -- The cells (yards) objective spawns are counted in for their camps (RT.Camp)
 RT.CELL = 80
@@ -1370,6 +1372,31 @@ function RT.QuestZone(state, qid, pmap, px, py)
     return key, keyArea ~= nil and keyArea[1] == pmap, bx, by, bmap
 end
 
+-- The zone route's quests that finish elsewhere: in the log, filed under the route's zone (the Zone Quests list's
+-- zones), with where they go next in another zone (RT.QuestZone), nearest first, those on another continent last.
+-- Words of the High Chief, from Winterspring, is turned in to Kelek Skykeeper in Felwood. The route goes on to them
+-- once its zone's own stops are done (RouteView's tail).
+function RT.Elsewhere(state, x, y, map)
+    local zone = RT.area and RT.area[2]
+    local found, far = {}, {}
+    for qid in pairs(zone and state.log or NONE) do
+        local filed = false
+        for _, z in ipairs(NS.Data.quests[qid] and NS.Data.quests[qid][Q.ZONES] or NONE) do
+            filed = filed or z == zone
+        end
+        local key, _, tx, ty, tmap
+        if filed and not RT.tailSkipped[qid] then
+            key, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
+        end
+        if key and key ~= RT.mapKey then
+            found[#found + 1] = qid
+            far[qid] = tmap == map and tx and NS.Route.Distance(x, y, tx, ty) or math.huge
+        end
+    end
+    table.sort(found, function(a, b) return far[a] < far[b] or (far[a] == far[b] and a < b) end)
+    return found
+end
+
 -- The next stop not done yet, and how many are left
 -- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do, then an
 -- escort's: the creature walking with the player won't wait), and how many are left
@@ -1423,6 +1450,7 @@ end
 function RT.Start(zoneKey)
     zoneKey = zoneKey or NS.Position.Zone()
     RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, zoneKey, nil
+    RT.tailSkipped = {}
     Unfocus()
     RT.Update(true)
 end
