@@ -45,15 +45,15 @@ check("two connections", near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND),
 local row = RG.Spread(g, 1, 60, 30, {})
 check("spread and reach", near(RG.Reach(g, row, 1, 60, 30, 3, 10, 150), AROUND)
     and near(RG.Reach(g, row, 1, 60, 30, 1, 10, 10), Dist(60, 30, 10, 10)))
--- With one kept search, ways from alternating connections search again and still agree
-RG.ROWS = 1
+-- With one kept search, ways from alternating points search again and still agree
+RG.SPREADS = 1
 local agree = true
 for _ = 1, 3 do
     agree = agree and near(RG.Yards(1, 60, 30, 10, 150, FELWOOD), AROUND)
         and near(RG.Yards(1, 10, 150, 60, 30, FELWOOD), AROUND)
 end
 check("kept searches give their table on", agree)
-RG.ROWS = 32
+RG.SPREADS = 8
 -- A region with no connections has no way, and Yards falls back to the straight line
 check("no way", RG.Between(g, 1, 60, 30, 4, 10, 150) == nil)
 
@@ -384,6 +384,22 @@ if built and #built > 0 then
     RG.Reset()
     local backNow = LeadsBack(6410, -949, 5621, -632)
     check("no lead back past a connection", backBefore > 10 and backNow == 0, backBefore .. " then " .. backNow)
+    -- The minimap redraws a route's legs ten times a second: drawing one again is quick and makes no garbage. This
+    -- Winterspring leg starts in a region of 51 connections: it took 48 ms a call when Path searched from each of
+    -- them and kept only 32 of those searches.
+    do
+        local pts = {}
+        RG.Path(1, 7188, -4283, 6664, -2674, 618, pts, 0)
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local before, clock = collectgarbage("count"), os.clock()
+        for _ = 1, 100 do
+            RG.Path(1, 7188, -4283, 6664, -2674, 618, pts, 0)
+        end
+        local took, made = (os.clock() - clock) * 10, collectgarbage("count") - before
+        collectgarbage("restart")
+        check("path drawn again quickly", took < 0.5 and made < 1, ("%.3f ms, %.1f KB"):format(took, made))
+    end
     -- In Shadow Hold under Jaedenar (no cave map) the player indoors stands on the cave floor, a few yards from the
     -- Brazier of Hatred, read from the cell's lower layer; outdoors at that spot they're on the ground above it
     RG.Reset()

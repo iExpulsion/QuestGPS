@@ -55,8 +55,8 @@ end
 -- Per continent, built at first use: each zone's grid { zone, x0, y0, w, h, cells, rows (where each row starts in
 -- cells), n connections with their x, y, two regions (ra, rb) and place among each region's (pa, pb, from 0),
 -- regFirst and regCount (where each region's connections start in regConn, ascending, and how many), regPair (where
--- its walks start in `walk`), walk (two bytes a pair: the excess over the straight line, NO_WAY for none), heights,
--- rowSlot (RowOf's cache) }. Flat arrays and a string rather than a table per connection: a zone takes a fifth of
+-- its walks start in `walk`), walk (two bytes a pair: the excess over the straight line, NO_WAY for none),
+-- heights }. Flat arrays and a string rather than a table per connection: a zone takes a fifth of
 -- the memory.
 local grids = {}
 -- The zones set up and when each was last looked up in (the game time of the player's last position, RG.SetPlayer):
@@ -118,7 +118,7 @@ end
 local function Ready(g)
     local rec = g.rec
     g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb = rec[CELLS], rec[HEIGHTS], {}, {}, {}, {}, {}
-    g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair, g.rowSlot = {}, {}, {}, {}, {}, {}, {}
+    g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair = {}, {}, {}, {}, {}, {}
     -- each row is runs of a region and a length, ended early by ROW_END where the rest has no ground
     local cells, pos, col, row = g.cells, 1, 0, 1
     g.rows[1] = 1
@@ -452,70 +452,6 @@ local function Search(g, row)
     end
 end
 
--- The walking yards from connection `src` of grid g to all the others, searched once and kept: the last RG.ROWS
--- searched, the least recently used giving its table to the next
-RG.ROWS = 32
-local slotRow, slotGrid, slotSrc, slotUsed, slots, clock = {}, {}, {}, {}, 0, 0
-local function RowOf(g, src)
-    clock = clock + 1
-    local s = g.rowSlot[src]
-    if not s then
-        if slots < RG.ROWS then
-            slots = slots + 1
-            s = slots
-            slotRow[s] = {}
-        else
-            s = 1
-            for k = 2, slots do
-                if slotUsed[k] < slotUsed[s] then
-                    s = k
-                end
-            end
-            local old = slotGrid[s]
-            if old then
-                old.rowSlot[slotSrc[s]] = nil
-            end
-        end
-        local row = slotRow[s]
-        for i = 1, g.n do
-            row[i] = huge
-        end
-        row[src] = 0
-        Search(g, row)
-        slotGrid[s], slotSrc[s] = g, src
-        g.rowSlot[src] = s
-    end
-    slotUsed[s] = clock
-    return slotRow[s]
-end
-
--- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb: its yards and the first connection on it
--- (nil in one region). Nil yards when no connection joins them.
-function RG.Between(g, ra, ax, ay, rb, bx, by)
-    local yards, first, last
-    if ra == rb then
-        yards = Dist(ax, ay, bx, by)
-    else
-        local regConn, cx, cy = g.regConn, g.cx, g.cy
-        local fromAt, toAt = g.regFirst[ra], g.regFirst[rb]
-        local best = huge
-        for a = fromAt, fromAt + (g.regCount[rb] and g.regCount[ra] or 0) - 1 do
-            local i = regConn[a]
-            local row = RowOf(g, i)
-            local lead = Dist(ax, ay, cx[i], cy[i])
-            for b = toAt, toAt + g.regCount[rb] - 1 do
-                local j = regConn[b]
-                local total = lead + row[j] + Dist(cx[j], cy[j], bx, by)
-                if total < best then
-                    best, first, last = total, i, j
-                end
-            end
-        end
-        yards = best < huge and best or nil
-    end
-    return yards, first, last
-end
-
 -- The connection before j on the shortest way searched in `row`: the neighbor whose walk plus the step to j gives
 -- j's (the search added them up the same way)
 local function Back(g, row, j)
@@ -534,35 +470,6 @@ local function Back(g, row, j)
         end
     end
     return before
-end
-
--- Writes into `out` from index n + 1 the connection points on the way from (ax, ay) to (bx, by) in zone `zone`
--- (none in one region), as x, y pairs in order, and returns the new n: for drawing the way, not just its start
-function RG.Path(map, ax, ay, bx, by, zone, out, n)
-    local g, ra = RG.At(map, ax, ay, zone)
-    local gb, rb = nil, nil
-    if g then
-        gb, rb = RG.At(map, bx, by, g.zone)
-    end
-    local first, last
-    if g and gb == g and ra ~= rb then
-        local _, f, l = RG.Between(g, ra, ax, ay, rb, bx, by)
-        first, last = f, l
-    end
-    if first then
-        local row = RowOf(g, first)
-        local count, j = 1, last
-        while j and j ~= first and count <= g.n do
-            j, count = Back(g, row, j), count + 1
-        end
-        j = j == first and last or nil
-        for k = j and count or 0, 1, -1 do
-            out[n + 2 * k - 1], out[n + 2 * k] = g.cx[j], g.cy[j]
-            j = k > 1 and Back(g, row, j) or j
-        end
-        n = j and n + 2 * count or n
-    end
-    return n
 end
 
 -- Fills `row` with the walking yards from (ax, ay) in region ra of grid g to each of its connections, for many ways
@@ -597,7 +504,7 @@ end
 -- RG.Spread from a point, kept: the last RG.SPREADS points searched from (the player, a stop's target, a warp's
 -- landing), the least recently used giving its table to the next. Many ways from one point cost one search.
 RG.SPREADS = 8
-local fromRow, fromGrid, fromRegion, fromX, fromY, fromUsed, froms = {}, {}, {}, {}, {}, {}, 0
+local fromRow, fromGrid, fromRegion, fromX, fromY, fromUsed, froms, clock = {}, {}, {}, {}, {}, {}, 0, 0
 local function From(g, ra, x, y)
     clock = clock + 1
     local s
@@ -624,6 +531,72 @@ local function From(g, ra, x, y)
     end
     fromUsed[s] = clock
     return fromRow[s]
+end
+
+-- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb (another): one search from (ax, ay), kept
+-- (From), its row, the last connection on the way and the way's yards (nil and huge when none joins them)
+local function Last(g, ra, ax, ay, rb, bx, by)
+    local row = From(g, ra, ax, ay)
+    local last, best = nil, huge
+    local at = g.regFirst[rb] or 1
+    for b = at, at + (g.regCount[rb] or 0) - 1 do
+        local j = g.regConn[b]
+        local total = row[j] + Dist(g.cx[j], g.cy[j], bx, by)
+        if total < best then
+            last, best = j, total
+        end
+    end
+    return row, last, best
+end
+
+-- Back from connection j along Last's way to the connection it starts at (on region ra, at its straight-line yards
+-- from (ax, ay)): that connection and how many the way passes, or nil
+local function Trace(g, row, ra, ax, ay, j)
+    local count = 1
+    while j and not ((g.ra[j] == ra or g.rb[j] == ra) and math.abs(row[j] - Dist(ax, ay, g.cx[j], g.cy[j])) < 1e-6)
+        and count <= g.n do
+        j, count = Back(g, row, j), count + 1
+    end
+    return j, count
+end
+
+-- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb: its yards and the first and last
+-- connections on it (nil in one region). Nil yards when no connection joins them.
+function RG.Between(g, ra, ax, ay, rb, bx, by)
+    local yards, first, last
+    if ra == rb then
+        yards = Dist(ax, ay, bx, by)
+    else
+        local row, best
+        row, last, best = Last(g, ra, ax, ay, rb, bx, by)
+        first = last and Trace(g, row, ra, ax, ay, last)
+        yards = last and best or nil
+    end
+    return yards, first, last
+end
+
+-- Writes into `out` from index n + 1 the connection points on the way from (ax, ay) to (bx, by) in zone `zone`
+-- (none in one region), as x, y pairs in order, and returns the new n: for drawing the way, not just its start
+function RG.Path(map, ax, ay, bx, by, zone, out, n)
+    local g, ra = RG.At(map, ax, ay, zone)
+    local gb, rb = nil, nil
+    if g then
+        gb, rb = RG.At(map, bx, by, g.zone)
+    end
+    local row, last
+    if g and gb == g and ra ~= rb then
+        row, last = Last(g, ra, ax, ay, rb, bx, by)
+    end
+    local first, count = nil, 0
+    if last then
+        first, count = Trace(g, row, ra, ax, ay, last)
+    end
+    local j = first and last
+    for k = j and count or 0, 1, -1 do
+        out[n + 2 * k - 1], out[n + 2 * k] = g.cx[j], g.cy[j]
+        j = k > 1 and Back(g, row, j) or j
+    end
+    return first and n + 2 * count or n
 end
 
 -- Yards on foot from (ax, ay) in grid g's region ra (g nil: the straight line) to (x, y)
@@ -760,14 +733,9 @@ end
 -- Lets grid g go: its unpacked tables and the searches kept for it, back to what Grids made
 local function Release(g)
     g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb, g.n = nil, nil, nil, nil, nil, nil, nil, nil
-    g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair, g.rowSlot = nil, nil, nil, nil, nil, nil, nil
+    g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair = nil, nil, nil, nil, nil, nil
     g.walk, g.caves, g.caveCell, g.lowSpawn, g.ground, g.cutoff = nil, nil, nil, nil, nil, nil
     g.split, g.splitText = nil, nil
-    for s = 1, slots do
-        if slotGrid[s] == g then
-            slotGrid[s], slotSrc[s], slotUsed[s] = nil, nil, 0
-        end
-    end
     for s = 1, froms do
         if fromGrid[s] == g then
             fromGrid[s], fromUsed[s] = nil, 0
@@ -835,10 +803,6 @@ end
 function RG.Reset()
     grids = {}
     readyGrids = {}
-    for s = 1, slots do
-        slotGrid[s], slotSrc[s] = nil, nil
-    end
-    slots = 0
     for s = 1, froms do
         fromGrid[s] = nil
     end
