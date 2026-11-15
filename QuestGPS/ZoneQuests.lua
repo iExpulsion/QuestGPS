@@ -125,6 +125,16 @@ function ZQ.FirstStep(state, id)
     return step and Focusable(state, step) and step or nil
 end
 
+-- The quests still to do on the way to quest `id`, in order: ZQ.FirstStep's first, `id` last
+function ZQ.Chain(state, id)
+    local steps, step, depth = {}, id, 0
+    while step and depth <= MAX_CHAIN do
+        table.insert(steps, 1, step)
+        step, depth = not Focusable(state, step) and ZQ.WaitsOn(state, step) or nil, depth + 1
+    end
+    return steps
+end
+
 -- Which group a quest goes in for this character, or nil when it isn't for them. Upcoming holds what opens by
 -- playing on: a higher level, or an earlier quest the character can still get to; the rest that can't be taken
 -- are Unavailable.

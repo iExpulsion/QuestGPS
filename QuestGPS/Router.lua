@@ -763,17 +763,19 @@ local function Wanted(qid, opts, low)
 end
 
 -- Every stop for the zone. opts: completionist (pick up the zone's quests on offer, low-level ones included,
--- and their follow-ups). With `only`, just that quest's stops.
-function RT.Build(state, area, mapKey, px, py, opts, only)
+-- and their follow-ups). With `only`, just that quest's stops; with `chain` too (the quests from `only` on to an
+-- Upcoming quest focused, ZQ.Chain), each later one's after the one before it, while their turn-ins are in the zone.
+function RT.Build(state, area, mapKey, px, py, opts, only, chain)
     local stops = {}
-    local planned = {}
+    local planned, turnIns = {}, {}
     for qid, status in pairs(state.log) do
         if NS.Data.quests[qid] and (only == nil or qid == only) then
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
                 local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
                 if allPlaced then
-                    TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }), objectives)
+                    turnIns[qid] = TurnInStop(stops, qid, area, state.events, Center(stops, objectives, { px, py }),
+                        objectives)
                 end
             elseif status == STATUS.COMPLETE then
                 -- a turn-in only the dead see waits for the item that lets the character see it, got by its quest
@@ -785,7 +787,8 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
                 end
                 local use = not helper and RT.DeadUseStop(stops, qid, state, area, px, py)
                 if not helper or placed then
-                    TurnInStop(stops, qid, area, state.events, { px, py }, use and { use } or helperKeys)
+                    turnIns[qid] = TurnInStop(stops, qid, area, state.events, { px, py },
+                        use and { use } or helperKeys)
                 end
             end
         end
@@ -793,10 +796,20 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
     -- one quest not taken yet (a focus from Zone Quests): its pickup, then the rest
     if only and not planned[only] and NS.Data.quests[only] and not state.rewarded[only]
         and NS.Availability.CanTakeSoon(state, only) then
-        AddNewQuest(stops, only, state, area, mapKey, px, py, nil)
+        planned[only] = true
+        turnIns[only] = select(2, AddNewQuest(stops, only, state, area, mapKey, px, py, nil))
+    end
+    -- the chain on from it: each quest picked up once the one before is turned in here
+    local before = only
+    for _, qid in ipairs(chain or NONE) do
+        local follows = qid ~= only and before and turnIns[before] and not planned[qid] and NS.Data.quests[qid]
+        if follows then
+            planned[qid] = true
+            turnIns[qid] = select(2, AddNewQuest(stops, qid, state, area, mapKey, px, py, { turnIns[before] }))
+        end
+        before = (qid == only or follows) and qid or nil
     end
     if opts.completionist and only == nil then
-        local turnIns = {}
         for _, s in ipairs(stops) do
             if s.kind == "turnin" then turnIns[s.qid] = s.key end
         end
@@ -1136,7 +1149,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
         ox, oy, omap = travel.landX, travel.landY, travel.landMap
     end
     if ox and area and area[1] == omap then
-        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest)
+        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest, plan.chain)
         local base = KeySet(stops, state, plan.skipped)
         -- a zone route's way to its first stop is checked again from where the player is now, so a flight planned
         -- from where the route started doesn't stay once the player has gone another way

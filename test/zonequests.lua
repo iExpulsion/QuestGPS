@@ -178,6 +178,22 @@ local T = NS.Tracker
 st.rewarded[783] = nil
 ZF.ToggleFocus(7)
 check("upcoming focused by its first step", T.focus == 783 and T.goal == 7, tostring(T.focus))
+-- Its plan holds the whole chain: A Threat Within's pickup and turn-in, then Kobold Camp Cleanup's pickup after that
+-- turn-in, its objectives and its turn-in
+NS.RouteView.TravelChanged()
+local cx, cy, cmap, ckey = NS.Position.Player()
+NS.RouteView.Target(st, cx, cy, cmap, ckey)
+local chainPlan = NS.RouteView.FocusedPlan()
+local at = {}
+for i, s in ipairs(chainPlan and chainPlan.route or {}) do at[s.key] = i end
+local pickupAfter = false
+for _, s in ipairs(chainPlan and chainPlan.route or {}) do
+    if s.key == "p7" then
+        for _, k in ipairs(s.after or {}) do pickupAfter = pickupAfter or k == "t783" end
+    end
+end
+check("chain planned whole", at.p783 and at.t783 and at.p7 and at.t7 and at.p783 < at.t783 and at.t783 < at.p7
+    and at.p7 < at.t7 and pickupAfter, chainPlan and #chainPlan.route)
 st.log[783] = S.INCOMPLETE
 NS.Fire("QGPS_STATE_CHANGED")
 check("step taken stays focused", T.focus == 783 and T.goal == 7)

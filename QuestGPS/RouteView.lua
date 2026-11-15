@@ -89,8 +89,12 @@ local focusPlan, travelStale, travelX, travelY
 function RV.FocusPlan(_, x, y, map, playerKey)
     local qid = NS.Tracker.focus
     if qid and x then
-        if not focusPlan or focusPlan.quest ~= qid then
+        local goal = NS.Tracker.goal
+        if not focusPlan or focusPlan.quest ~= qid or focusPlan.goal ~= goal then
             focusPlan = RT.NewPlan(qid)
+            -- a step on the way to an Upcoming quest plans the rest of the chain after it
+            focusPlan.goal = goal
+            focusPlan.chain = goal and NS.ZoneQuests.Chain(NS.Player.state, goal) or nil
         end
         if RT.Replan(focusPlan, false, x, y, map, playerKey) then
             if WorldMapFrame:IsShown() and mapPath then
