@@ -443,9 +443,19 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         label = t.slot == slot and (line and line.text or t.name) or label
                     end
                 end
+                -- a creature an item calls up there (Shy-Rotam): "Use Sacred Frostsaber Meat", after getting it
+                local callText, keyStop
+                for i, t in ipairs(targets) do
+                    if t.slot == slot and t.calledBy and not callText then
+                        local keyTarget
+                        callText, keyTarget = NS.Objectives.LockNeed(state, t)
+                        keyStop = keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+                    end
+                end
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
-                    after = after, label = label, place = place, slot = slot,
-                    note = place and place:find("^Use ") and place or (areaOnly and RT.AREA_ONLY) or nil }
+                    after = keyStop and { keyStop } or after, label = label, place = place, slot = slot,
+                    note = callText or (place and place:find("^Use ") and place) or (areaOnly and RT.AREA_ONLY)
+                        or nil }
                 keys[#keys + 1] = key
             end
         end

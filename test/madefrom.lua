@@ -256,3 +256,31 @@ end
 check("use the book at the circle", circle and circle.label == "Use Book of Aquor", circle and circle.label)
 ITEM_COUNTS[BOOK] = nil
 st.log = { [VIDERE] = S.INCOMPLETE }
+
+-- A creature no one spawns that an item calls up: Shy-Rotam comes to Frostsaber Rock for Sacred Frostsaber Meat,
+-- which Frostsabers drop. Without the meat the route gets it first and the stop says what it needs; with it, the stop
+-- says to use it
+do
+    local wsKey
+    for id, area in pairs(NS.Data.maps) do wsKey = area[2] == 618 and id + 1 or wsKey end
+    local hunter = { level = 60, race = NS.RACE_BIT.Orc, class = NS.CLASS_BIT.WARRIOR, rewarded = {},
+        log = { [5056] = S.INCOMPLETE }, skills = {}, rep = {}, events = {}, dailyDone = {},
+        objectives = { [5056] = { { text = "Shy-Rotam slain: 0/1", type = "monster", done = false } } } }
+    local itemCount, held = GetItemCount, 0
+    GetItemCount = function(id) return id == 12733 and held or 0 end
+    local function Stops()
+        local key, area
+        for _, s in ipairs(RT.Build(hunter, NS.Spawns.MapArea(wsKey), wsKey, 6725, -4655, {})) do
+            key = key or (s.kind == "key" and s.qid == 5056 and s)
+            area = area or (s.kind == "objective" and s.qid == 5056 and s)
+        end
+        return key, area
+    end
+    local key, area = Stops()
+    check("meat got first", key and key.label == "Get Sacred Frostsaber Meat" and area
+        and area.note == "Needs Sacred Frostsaber Meat" and area.after[1] == key.key, area and area.note)
+    held = 1
+    key, area = Stops()
+    check("meat used at the rock", not key and area and area.note == "Use Sacred Frostsaber Meat", area and area.note)
+    GetItemCount = itemCount
+end

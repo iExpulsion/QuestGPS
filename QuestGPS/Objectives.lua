@@ -150,8 +150,13 @@ function O.Targets(qid)
                     -- used anywhere: nowhere to go but for more of it, used from the tracker's item button
                     made.anywhere = true
                 end
+                -- a creature no one spawns that an item calls up (Shy-Rotam, with Sacred Frostsaber Meat at
+                -- Frostsaber Rock): got first, then used at the objective's area (O.LockNeed)
+                local rec = NS.Data.npcs[id]
+                local calledBy = rec and rec[NPC.SUMMONED_BY] and not rec[NPC.SPAWNS] and not rec[NPC.EVENT_SPAWNS]
+                    and rec[NPC.SUMMONED_BY][1] or nil
                 targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources,
-                    made = made }
+                    made = made, calledBy = calledBy }
             else
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
@@ -510,6 +515,12 @@ function O.LockNeed(state, t)
     local summon = t.summon and GetItemCount(t.summon) > 0 and NS.Data.items[t.summon]
     if summon then
         return "Use " .. summon[ITEM.NAME]
+    end
+    -- a creature an item calls up: use it there, or get it first
+    local caller = t.calledBy and NS.Data.items[t.calledBy]
+    if caller then
+        local held = NS.Router.HeldCount(t.calledBy) > 0
+        return (held and "Use " or "Needs ") .. caller[ITEM.NAME], not held and KeyTarget(t.calledBy, 1) or nil
     end
     if t.craft then
         return CraftNeed(state, t.craft)
