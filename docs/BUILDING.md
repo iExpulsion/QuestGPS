@@ -71,6 +71,8 @@ The build ends with a coverage report (`tools/coverage.py`, which can also run a
 
 `/qgps debug mouse` (run it again to stop): while the world map is open, it prints the frame under the mouse, runs a QuestGPS marker's tooltip and reports the tooltip's state or error, and counts world map updates every 5 seconds.
 
+`/qgps debug items` lists every item in the bags that the game files as a quest item, with its ID, count and QuestGPS's verdict: needed (and for which quest), done with (what Quest Item Clean-Up lists), or no quest known. After them it lists the bag items quests use that the game doesn't file as quest items, which are never judged. Compare it with a bag addon's quest item count to check the clean-up.
+
 ## Data Cache
 
 The build caches parsed SQL tables in `cache/`; delete it after updating AzerothCore. The first build also reads the zone of every 33-yard terrain chunk from the client's ADT files (`tools/areas.py`, a few minutes) into `cache/areas.pkl`, so the maps can leave out spawns across a zone's border. It prints a report, also saved as `QuestGPS/build_report.txt`.

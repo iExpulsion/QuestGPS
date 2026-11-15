@@ -108,3 +108,13 @@ NS.charDB.keptQuestItems = { [item] = true }
 CF.Refresh()
 check("kept item stays", #CF.ToDelete() == 1 and CF.ToDelete()[1].item == mageItem)
 NS.charDB.keptQuestItems = nil
+
+-- /qgps debug items: a summary, each bag quest item with its verdict, then the items quests use that aren't filed
+-- as quest items (Runecloth in the bags, if a quest uses it)
+local report = QI.Report(doneState)
+local all = table.concat(report, "\n")
+check("report counts", report[1]:find("^2 quest items in your bags: 0 needed, 2 done with, 0 with no quest known") ~= nil,
+    report[1])
+check("report lists verdicts", all:find("(" .. item .. "): done with", 1, true) ~= nil, all)
+local runecloth = QI.Index()[14047] ~= nil
+check("report lists other items quests use", (all:find("(14047)", 1, true) ~= nil) == runecloth, all)

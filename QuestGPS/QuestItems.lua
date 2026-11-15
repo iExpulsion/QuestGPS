@@ -119,7 +119,11 @@ end
 -- Whether the game files an item as a quest item; nil while it isn't cached
 function QI.IsQuestItem(item)
     local name, _, _, _, _, class = GetItemInfo(item)
-    return name and class == QuestClass() or nil
+    local quest
+    if name then
+        quest = class == QuestClass()
+    end
+    return quest
 end
 
 -- Whether a quest item in the bags can go: a quest item QuestGPS knows every use of, all of them done with
@@ -127,15 +131,16 @@ function QI.Unneeded(state, item)
     return QI.IsQuestItem(item) == true and QI.Needed(state, item) == false
 end
 
--- The quest items in the bags no quest wants any more: { { item, name, count, slots = { bag, slot, ... },
--- quests = { quest IDs it served } } }, by name
-function QI.InBags(state)
+-- The quest items in the bags no quest wants any more (or those `wanted(state, item)` picks): { { item, name,
+-- count, slots = { bag, slot, ... }, quests = { quest IDs it served } } }, by name
+function QI.InBags(state, wanted)
     local byItem, out = {}, {}
+    wanted = wanted or QI.Unneeded
     for bag = 0, NUM_BAG_SLOTS do
         for slot = 1, GetContainerNumSlots(bag) or 0 do
             local link = GetContainerItemLink(bag, slot)
             local item = link and tonumber(link:match("item:(%d+)"))
-            if item and QI.Unneeded(state, item) then
+            if item and wanted(state, item) then
                 local e = byItem[item]
                 if not e then
                     e = { item = item, name = GetItemInfo(item), count = 0, slots = {}, quests = QI.Index()[item] }
@@ -151,6 +156,34 @@ function QI.InBags(state)
     end
     table.sort(out, function(a, b) return a.name < b.name end)
     return out
+end
+
+-- For /qgps debug items: every bag item the game files as a quest item with QuestGPS's verdict, then the bag items
+-- quests use that the game doesn't file as quest items (never judged). Returns the lines.
+function QI.Report(state)
+    local lines, counts = {}, { needed = 0, done = 0, unknown = 0 }
+    local quests = QI.InBags(state, function(_, item) return QI.IsQuestItem(item) == true end)
+    for _, e in ipairs(quests) do
+        local needed, by = QI.Needed(state, e.item)
+        local q = by and NS.Data.quests[by]
+        local verdict = needed and ("needed for " .. (q and q[Q.NAME] or by))
+            or (needed == false and "done with") or "no quest known"
+        local kind = needed and "needed" or (needed == false and "done") or "unknown"
+        counts[kind] = counts[kind] + 1
+        lines[#lines + 1] = ("  %s x%d (%d): %s"):format(e.name or "?", e.count, e.item, verdict)
+    end
+    table.insert(lines, 1, ("%d quest items in your bags: %d needed, %d done with, %d with no quest known.")
+        :format(#quests, counts.needed, counts.done, counts.unknown))
+    local others = QI.InBags(state, function(_, item)
+        return QI.IsQuestItem(item) == false and QI.Index()[item] ~= nil
+    end)
+    if #others > 0 then
+        lines[#lines + 1] = ("%d other items quests use (not judged):"):format(#others)
+        for _, e in ipairs(others) do
+            lines[#lines + 1] = ("  %s x%d (%d)"):format(e.name or "?", e.count, e.item)
+        end
+    end
+    return lines
 end
 
 -- Deletes these entries' stacks from the bags (out of combat, nothing on the cursor). Returns how many stacks.
