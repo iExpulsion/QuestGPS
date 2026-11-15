@@ -266,7 +266,28 @@ end
 -- zone (opts.zone, an AreaTable ID), or a warp to where the player already stands would look quicker. Where the
 -- passes between zones join the two (NS.Passes), riding goes their way instead: opts.rideYards from the player,
 -- worked out here from a landing.
+-- A teleport landing within TR.RETURN_YARDS of where the player last cast one from the arrow isn't planned for
+-- TR.RETURN_SECONDS after, so a route never sends them back and forth between two warps.
+-- With opts.log (a table), each way weighed adds a line to it, for /qgps debug travel.
 -- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
+TR.RETURN_YARDS, TR.RETURN_SECONDS = 300, 300
+local castFrom
+
+-- The player casts a teleport from the arrow (or its shortcut button): where they stood, for the guard above
+function TR.NoteCast()
+    local x, y, map = NS.Position.Player()
+    castFrom = x and { map, x, y, GetTime() } or nil
+end
+
+function TR.ForgetCast()
+    castFrom = nil
+end
+
+local function GoesBack(t)
+    return castFrom ~= nil and t.map == castFrom[1] and GetTime() - castFrom[4] < TR.RETURN_SECONDS
+        and R.Distance(t.x, t.y, castFrom[2], castFrom[3]) < TR.RETURN_YARDS
+end
+
 function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local ride = TR.RIDE_DETOUR / opts.speed
     local direct = (opts.across and TR.RIDE_ACROSS or TR.RIDE_DETOUR) / opts.speed
@@ -274,6 +295,13 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         or math.huge
     local plan = map == tmap and opts.flights
         and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best, opts.zone, opts.fromZone) or nil
+    local log = opts.log
+    if log then
+        log[#log + 1] = ("Riding: %.0f s%s; best flight: %s"):format(map == tmap and (opts.rideYards and
+            opts.rideYards * ride or R.Distance(px, py, tx, ty) * direct) or -1,
+            opts.rideYards and (" (%.0f yd on foot)"):format(opts.rideYards) or " (straight line)",
+            plan and ("%.0f s to node %d"):format(plan.seconds, plan.to) or "none")
+    end
     best = plan and plan.seconds or best
     local chosen = math.huge
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
@@ -287,8 +315,17 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
         local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
-        if t.map == tmap and away and total < best - (t.saving or TR.TELEPORT_SAVING) and total < chosen then
+        local back = GoesBack(t)
+        if t.map == tmap and away and not back and total < best - (t.saving or TR.TELEPORT_SAVING)
+                and total < chosen then
             chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
+        end
+        if log then
+            log[#log + 1] = ("%s: lands %d, %d (zone %s%s), %.0f s cast, on by %s %.0f s, total %.0f s%s"):format(
+                t.label or t.key, t.x, t.y, tostring(landZone), outside and ", outside" or "", t.seconds,
+                fly and "flight" or (way and "passes" or (outside and "straight line" or "riding")),
+                fly and fly.seconds or onward, total,
+                (not away and ", lands here") or (back and ", back where you cast from") or "")
         end
     end
     return plan

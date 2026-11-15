@@ -1076,7 +1076,8 @@ end
 -- "Through Timbermaw Hold"), done once the player is in the zone past it; inside one zone it goes around the zone's
 -- cliffs (NS.Regions). `owner`: the plan it's for (RT.NewPlan),
 -- the route by default.
-function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner)
+-- With `log` (a table), how each way was weighed goes into it (TR.Plan's opts.log), for /qgps debug travel.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner, log)
     owner = owner or RT
     local TR = NS.Travel
     local area = zoneKey and NS.Spawns.MapArea(zoneKey)
@@ -1100,7 +1101,12 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     -- a follower out with the character (a summoned saber) is left behind by a warp or a flight: on foot
     local plan = not flying and not NS.Objectives.Escorting(state) and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
-        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards }) or nil
+        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards, log = log }) or nil
+    if log then
+        table.insert(log, 1, ("From %.0f, %.0f (map %s, zone %s) to %.0f, %.0f (map %s, zone %s), %s"):format(x, y,
+            tostring(map), tostring(pzone), tx, ty, tostring(tmap), tostring(zone),
+            across and "into another zone" or "inside the zone"))
+    end
     local stop
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
@@ -1122,6 +1128,30 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     return stop and not owner.skipped[stop.key] and stop or nil
 end
 
+local FirstStop
+
+-- For /qgps debug travel: how the way to the shown plan's next stop is weighed from where the player is now, as
+-- lines to print
+function RT.DebugTravel()
+    local plan = NS.RouteView.ShownPlan()
+    local state = NS.Player.state
+    local x, y, map, playerKey = NS.Position.Player()
+    local first = plan and x and FirstStop(plan, state)
+    local lines = {}
+    if first then
+        local mapKey = plan.mapKey or playerKey
+        local tmap = plan.area and plan.area[1] or map
+        local travel = RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey, mapKey, playerKey,
+            plan, lines)
+        table.insert(lines, 1, ("Next stop: %s; the plan's zone key %s, yours %s; it leads with %s"):format(
+            first.label or first.key, tostring(mapKey), tostring(playerKey), tostring(plan.leadKey)))
+        lines[#lines + 1] = "The way now: " .. (travel and travel.label or "riding")
+    else
+        lines[1] = "No route or focused quest with a stop ahead, or no position to plan from."
+    end
+    return lines
+end
+
 -- A plan of its own for one quest, zone after zone to its turn-in: the focused quest's (RouteView). The zone route
 -- is a plan too, RT itself, with no quest: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
 function RT.NewPlan(qid)
@@ -1129,7 +1159,7 @@ function RT.NewPlan(qid)
 end
 
 -- The first stop of a planned route still to do, past its travel
-local function FirstStop(plan, state)
+FirstStop = function(plan, state)
     for _, s in ipairs(plan.route or NONE) do
         if s.kind ~= "travel" and not plan.skipped[s.key] and not RT.IsDone(s, state) then
             return s

@@ -296,6 +296,10 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.CleanupFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
+    elseif cmd == "debug" and arg == "travel" then
+        for _, line in ipairs(NS.Router.DebugTravel()) do
+            NS.Print(line)
+        end
     elseif cmd == "debug" and arg == "items" then
         for _, line in ipairs(NS.QuestItems.Report(NS.Player.state)) do
             NS.Print(line)

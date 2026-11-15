@@ -71,6 +71,8 @@ The build ends with a coverage report (`tools/coverage.py`, which can also run a
 
 `/qgps debug mouse` (run it again to stop): while the world map is open, it prints the frame under the mouse, runs a QuestGPS marker's tooltip and reports the tooltip's state or error, and counts world map updates every 5 seconds.
 
+`/qgps debug travel` works out the way to the route's (or the focused quest's) next stop from where the player stands and prints how it was weighed: where from and to (map, zone, and whether the stop counts as in another zone), the ride and the best flight in seconds, then each teleport a server module offers with where it lands, its landing zone, how it goes on from there (riding, the passes, a straight line or a flight) and its total, marked when it lands where the player stands or back where they last cast one from. Last, the way it picks now.
+
 `/qgps debug items` lists every item in the bags that the game files as a quest item, with its ID, count and QuestGPS's verdict: needed (and for which quest), done with (what Quest Item Clean-Up lists), or no quest known. After them it lists the bag items quests use that the game doesn't file as quest items, which are never judged. Compare it with a bag addon's quest item count to check the clean-up.
 
 ## Data Cache

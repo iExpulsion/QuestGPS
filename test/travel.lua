@@ -484,3 +484,26 @@ do
     check("no warp out of the zone and back", plan == nil, plan and plan.teleport.label)
     table.remove(TR.teleportHooks)
 end
+
+-- After a warp cast from the arrow, no warp landing back where it was cast from is planned for a while, so a route
+-- can't send the player back and forth; the debug log says why it was passed over
+do
+    TR.AddTeleports(function()
+        return { { key = "warpBack", label = "Warp Back", seconds = 5, map = 1, x = 6723, y = -4655 } }
+    end)
+    local position = NS.Position.Player
+    NS.Position.Player = function() return 6730, -4650, 1, nil end
+    TR.NoteCast()
+    NS.Position.Player = position
+    local log = {}
+    local plan = TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {}, log = log })
+    check("no warp back where it was cast", plan == nil, plan and plan.teleport.label)
+    check("log says so", table.concat(log, "\n"):find("back where you cast from", 1, true) ~= nil, table.concat(log, "\n"))
+    TR.ForgetCast()
+    check("warp back once forgotten", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {} })
+        or {}).kind == "teleport")
+    table.remove(TR.teleportHooks)
+end
+
+-- /qgps debug travel prints lines whether or not there's a stop ahead
+check("debug travel runs", #NS.Router.DebugTravel() > 0, table.concat(NS.Router.DebugTravel(), " | "))

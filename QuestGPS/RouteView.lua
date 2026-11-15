@@ -724,6 +724,7 @@ NS.On("PLAYER_LOGIN", function()
         onClick = function()
             local stop = target and target.stop
             if stop and stop.cast then
+                NS.Travel.NoteCast()
                 stop.cast()
                 RT.Soon(15, true)
             elseif stop and stop.wing then
@@ -769,6 +770,7 @@ NS.On("PLAYER_LOGIN", function()
     shortcutButton:Hide()
     shortcutButton:SetScript("OnClick", function()
         if shownShortcut then
+            NS.Travel.NoteCast()
             shownShortcut.cast()
             RT.Soon(15, true)
         end
