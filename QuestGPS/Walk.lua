@@ -436,7 +436,12 @@ function W.FromPlayer(g, x, y, r)
             spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = tracked, g, now, trackX, trackY
         end
         local to = NodeAt(g, floor(x / CELL) - g.x0, floor(y / CELL) - g.y0, x, y, r)
-        if to and spreadClosed[to] == spreadStamp then
+        local sx, sy = x - trackX, y - trackY
+        -- on the player's node or two links from it, the straight line: the way through the nodes and from where the
+        -- search started (up to W.SPREAD_MOVE behind) would swamp a spawn 10 yards off
+        if to and Near(tracked, to) then
+            yards = sqrt(sx * sx + sy * sy)
+        elseif to and spreadClosed[to] == spreadStamp then
             local ax, ay = nodeX[spreadFrom] - trackX, nodeY[spreadFrom] - trackY
             local bx, by = nodeX[to] - x, nodeY[to] - y
             yards = sqrt(ax * ax + ay * ay) + spreadYards[to] + sqrt(bx * bx + by * by)
@@ -494,6 +499,10 @@ function W.Ahead(map, x, y, tx, ty, zone)
             local last = path[pathCount]
             local ex, ey = tx - nodeX[last], ty - nodeY[last]
             yards = sqrt(dx * dx + dy * dy) + along[pathCount] - along[progress] + sqrt(ex * ex + ey * ey)
+            if Near(p, last) then
+                local sx, sy = tx - x, ty - y
+                yards = sqrt(sx * sx + sy * sy)
+            end
             -- the point AHEAD yards on, from the player's place on the path
             local want = along[progress] + W.AHEAD
             local k = progress

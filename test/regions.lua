@@ -410,6 +410,19 @@ if built and #built > 0 then
         collectgarbage("restart")
         check("path drawn again quickly", took < 0.5 and made < 1, ("%.3f ms, %.1f KB"):format(took, made))
     end
+    -- A spawn 9 yards from the player is 9 yards on foot, so the arrow says In the Area (through the walk's nodes,
+    -- from where its last search started, it measured 32)
+    do
+        local wx, wy = 6772.5, -4143.6
+        RG.SetPlayer(wx - 50, wy, false)
+        NS.Walk.Track(1, wx - 50, wy, 618)
+        RG.Yards(1, wx - 50, wy, 6764, -4148, 618)
+        RG.SetPlayer(wx, wy, false)
+        NS.Walk.Track(1, wx, wy, 618)
+        local beside = RG.Yards(1, wx, wy, 6764, -4148, 618)
+        check("spawn beside the player on foot", math.abs(beside - Dist(wx, wy, 6764, -4148)) < 0.01, beside)
+        RG.SetPlayer(nil, nil, false)
+    end
     -- In Shadow Hold under Jaedenar (no cave map) the player indoors stands on the cave floor, a few yards from the
     -- Brazier of Hatred, read from the cell's lower layer; outdoors at that spot they're on the ground above it
     RG.Reset()
