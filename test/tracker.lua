@@ -255,6 +255,13 @@ routeButton:GetScript("OnClick")(routeButton)
 check("route button", table.concat(routeCalls, ",") == "start nil,Stop Route,stop,Route This Zone",
     table.concat(routeCalls, ","))
 RT.Start, RT.Stop, GameTooltip.SetText = start, stop, nil
+-- The title bar's bag button opens the Quest Item Clean-Up window
+local toggle, toggled = NS.CleanupFrame.Toggle, 0
+NS.CleanupFrame.Toggle = function() toggled = toggled + 1 end
+local cleanupButton = NS.TrackerFrame.cleanupButton
+cleanupButton:GetScript("OnClick")(cleanupButton)
+check("clean-up button", toggled == 1)
+NS.CleanupFrame.Toggle = toggle
 -- The scroll bar shows only while the rows don't fit the tracker's height
 local scrollBar = QuestGPSTrackerScrollScrollBar
 check("no bar when it fits", not scrollBar.shown)

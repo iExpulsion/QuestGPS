@@ -1241,6 +1241,10 @@ function TF.Build()
         function() NS.ZoneQuestsFrame.Toggle() end, function() return "Zone Quests" end)
     zoneButton:SetPoint("RIGHT", routeButton, "LEFT", -6, 0)
     TF.zoneButton = zoneButton
+    local cleanupButton = TitleIcon(bar, "Interface\\Icons\\INV_Misc_Bag_08", true,
+        function() NS.CleanupFrame.Toggle() end, function() return "Quest Item Clean-Up" end)
+    cleanupButton:SetPoint("RIGHT", zoneButton, "LEFT", -6, 0)
+    TF.cleanupButton = cleanupButton
     -- the quest count in a chip beside the title
     chip = CreateFrame("Frame", nil, bar)
     chip:SetHeight(14)
