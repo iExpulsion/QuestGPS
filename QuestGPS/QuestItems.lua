@@ -1,7 +1,8 @@
 local _, NS = ...
 
 -- Quest items the character is done with: every quest an item serves (its objectives, the item its giver hands over,
--- the item that starts it, what an objective item is made or crafted from, and what using those takes) is turned in
+-- the item that starts it, what an objective item is made or crafted from, what using those takes, and items whose
+-- own use leads to the quest, from the build's itemQuests) is turned in
 -- for good or closed to them. Their tooltips say so, and /qgps cleanup (UI/CleanupFrame.lua) lists the ones in the
 -- bags to delete. Only items the game files as quest items are judged: a reagent such as Runecloth has other uses.
 
@@ -69,6 +70,12 @@ function QI.Index()
                 ServeWithParts(q[Q.SOURCE_ITEM], qid)
             end
             for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+                Serve(item, qid)
+            end
+        end
+        -- quest items whose use leads to a quest (the build's itemQuests: Map Fragments make a map that starts one)
+        for item, quests in pairs(NS.Data.itemQuests or NONE) do
+            for _, qid in ipairs(quests) do
                 Serve(item, qid)
             end
         end

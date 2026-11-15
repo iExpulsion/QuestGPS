@@ -118,3 +118,10 @@ check("report counts", report[1]:find("^2 quest items in your bags: 0 needed, 2 
 check("report lists verdicts", all:find("(" .. item .. "): done with", 1, true) ~= nil, all)
 local runecloth = QI.Index()[14047] ~= nil
 check("report lists other items quests use", (all:find("(14047)", 1, true) ~= nil) == runecloth, all)
+
+-- items whose use leads to a quest: the Map Fragments make Cuergo's Treasure Map, which starts Cuergo's Gold;
+-- Omokk's Head, used at Urok's Tribute Pile, sets up the Challenge to Urok, whose script list summons Urok Doomhowl
+check("map fragment serves the map's quest", Serves(9251, 2882) and Serves(9252, 2882))
+check("omokk's head serves urok's quest", Serves(12534, 4867), idx[12534] and table.concat(idx[12534], ","))
+-- Yeh'kinya's Scroll calls up the Avatar of Hakkar, which no quest needs in AzerothCore's data: no verdict
+check("scroll stays unknown", idx[10818] == nil)

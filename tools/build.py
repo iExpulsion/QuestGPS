@@ -2134,6 +2134,105 @@ def main():
     # what to do, for what research found no place for (TARGET_NOTES): {["n123"] = note}, by kind and ID
     out_notes = {"%s%d" % key: note for key, (note, _) in overrides_found.TARGET_NOTES.items()}
 
+    # Quest items whose use leads to a quest some steps on, for the addon's quest item clean-up: what an item's on-use
+    # spell makes (Cuergo's Treasure Map from the Map Fragments), summons (Spell.dbc effects 28, 50, 76; event_scripts
+    # command 10 for an event it sends, effect 61: Yeh'kinya's Scroll calls up the Avatar of Hakkar) or wakes (a
+    # smart_scripts spell-hit on a creature or object, then what that one's scripts summon or credit: Omokk's Head at
+    # Urok's Tribute Pile), followed up to ITEM_USE_DEPTH steps, until an item, creature or object that's part of a
+    # quest. Only items the game files as quest items (class 12) and that aren't already a quest's objective, handed
+    # over item or starting item.
+    ITEM_CLASS_QUEST, ITEM_USE_DEPTH, ITEM_USE_SURE_DROP = 12, 5, 50
+    SPELL_SUMMON, SPELL_SEND_EVENT, SPELL_OBJECTS = 28, 61, {50, 76}
+    SAI_SPELLHIT, SAI_SUMMON, SAI_SUMMON_GO, SAI_CREDIT, SAI_QUEST = 8, 12, 50, 33, {15, 26}
+    EVENT_CREDIT, EVENT_QUEST, EVENT_SUMMON = 8, 7, 10
+    use_fmt = ["x"] * 234
+    for i in (0, 71, 72, 73, 110, 111, 112):
+        use_fmt[i] = "i"
+    spell_leads = collections.defaultdict(set)
+    for r in spell_rows("".join(use_fmt)):
+        for k in range(3):
+            effect, misc = r[1 + k], r[4 + k]
+            if effect == SPELL_SUMMON and misc:
+                spell_leads[r[0]].add(("n", misc))
+            elif effect in SPELL_OBJECTS and misc:
+                spell_leads[r[0]].add(("o", misc))
+            elif effect == SPELL_SEND_EVENT and misc:
+                spell_leads[r[0]].add(("e", misc))
+    for spell, made in creates.items():
+        spell_leads[spell].update(("i", i) for i in made)
+    event_leads = collections.defaultdict(set)
+    for r in sqlparse.rows("event_scripts", a.cache):
+        if r[2] in (EVENT_SUMMON, EVENT_CREDIT) and r[3]:
+            event_leads[r[0]].add(("n", r[3]))
+        elif r[2] == EVENT_QUEST and r[3]:
+            event_leads[r[0]].add(("q", r[3]))
+    # a timed action list (source type 9, called by action 80) counts as part of the script that calls it: the
+    # Challenge to Urok's list summons Urok
+    SAI_TIMED_LIST, SOURCE_TIMED_LIST = 80, 9
+    script_leads = collections.defaultdict(set)
+    for r in ss_rows:
+        kind = {0: "n", 1: "o", SOURCE_TIMED_LIST: "t"}.get(r[ssc_["source_type"]])
+        entry, action, p1 = r[ssc_["entryorguid"]], r[ssc_["action_type"]], r[ssc_["action_param1"]]
+        if kind and entry > 0:
+            if r[ssc_["event_type"]] == SAI_SPELLHIT and r[ssc_["event_param1"]] and kind != "t":
+                spell_leads[r[ssc_["event_param1"]]].add((kind, entry))
+            lead = (("n", p1) if action in (SAI_SUMMON, SAI_CREDIT) else ("o", p1) if action == SAI_SUMMON_GO
+                    else ("q", p1) if action in SAI_QUEST else ("t", p1) if action == SAI_TIMED_LIST else None)
+            if lead and p1:
+                script_leads[(kind, entry)].add(lead)
+    # what each item, creature and object is part of
+    part_of = collections.defaultdict(set)
+    for qid, rec in out_quests.items():
+        for o in rec[23] or []:
+            part_of[("n", o[0]) if o[0] > 0 else ("o", -o[0])].add(qid)
+            for credit in o[3:]:
+                part_of[("n", credit)].add(qid)
+        for o in rec[24] or []:
+            part_of[("i", o[0])].add(qid)
+            # a creature or object is part of the quest by dropping its item: a quest item, or one it gives at least
+            # half the time (Urok's Warosh's Mojo); not Runecloth, which Urok drops like most creatures there
+            quest_drop = o[0] in items_all and items_all[o[0]][ic["class"]] == ITEM_CLASS_QUEST
+            for chance, cid in drops.get(o[0], []):
+                if quest_drop or chance >= ITEM_USE_SURE_DROP:
+                    part_of[("n", cid)].add(qid)
+            for chance, oid in obj_drops.get(o[0], []):
+                if quest_drop or chance >= ITEM_USE_SURE_DROP:
+                    part_of[("o", oid)].add(qid)
+        for i in ([rec[28]] if rec[28] else []) + list(rec[10] or []):
+            part_of[("i", i)].add(qid)
+    for iid, r in items_all.items():
+        if r[ic["startquest"]] in out_quests:
+            part_of[("i", iid)].add(r[ic["startquest"]])
+    direct = {key[1] for key in part_of if key[0] == "i"}
+
+    def use_leads(iid):
+        found, seen = set(), set()
+        r = items_all[iid]
+        frontier = {("s", r[ic["spellid_%d" % k]]) for k in range(1, 6)
+                    if r[ic["spellid_%d" % k]] and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE}
+        for _ in range(ITEM_USE_DEPTH):
+            step = set()
+            for node in frontier - seen:
+                seen.add(node)
+                kind, nid = node
+                if kind == "q":
+                    found.add(nid)
+                else:
+                    found |= part_of.get(node, set()) if kind != "s" else set()
+                    step |= spell_leads.get(nid, set()) if kind == "s" else set()
+                    step |= event_leads.get(nid, set()) if kind == "e" else set()
+                    step |= script_leads.get(node, set()) if kind in ("n", "o", "t") else set()
+            frontier = step
+        return sorted(q for q in found if q in out_quests)
+
+    out_item_quests = {}
+    for iid, r in items_all.items():
+        if r[ic["class"]] == ITEM_CLASS_QUEST and iid not in direct:
+            quests = use_leads(iid)
+            if quests:
+                out_item_quests[iid] = quests
+    report.append("quest items led to a quest by their use: %d" % len(out_item_quests))
+
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
@@ -2146,7 +2245,8 @@ def main():
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "regions": out_regions, "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
-                                "spellFocus": out_spell_focus, "targetNotes": out_notes})
+                                "spellFocus": out_spell_focus, "targetNotes": out_notes,
+                                "itemQuests": out_item_quests})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     import coverage
