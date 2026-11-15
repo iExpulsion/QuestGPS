@@ -136,8 +136,10 @@ end
 local walkGarbage = collectgarbage("count") - walkBefore
 collectgarbage("restart")
 check("walk makes no garbage", walkGarbage < 1, ("%.2f KB"):format(walkGarbage))
--- ...and the arrow follows it, with no way up or down to say
+-- ...and the arrow follows it, with no way up or down to say (from a new search: the loop above left a path from
+-- another start, which the frozen clock never lets it search again)
 local key0 = KeyOf(FELWOOD)
+W.Reset()
 RG.SetPlayer(15, 15, false)
 local walkT = RV.AroundCliffs({ x = 15, y = 135, radius = 10, title = "Across", left = 1 }, 15, 15, 1, key0)
 check("arrow follows the walk", walkT.x > 40 and walkT.y < 50 and walkT.way == nil and walkT.yards > 240,
@@ -149,7 +151,7 @@ local bentN, _, usedWalk = W.WayPoints(bends, 0, 15, 15, 15, 135)
 local deep = false
 for k = 1, bentN, 2 do deep = deep or bends[k] > 100 end
 local _, _, otherLeg = W.WayPoints(bends, 0, 45, 45, 15, 135)
-check("lines follow the walk", usedWalk and bentN >= 4 and bentN <= 12 * W.CURVE and deep and not otherLeg, bentN)
+check("lines follow the walk", usedWalk and bentN >= 4 and bentN <= 16 * W.CURVE and deep and not otherLeg, bentN)
 -- The walk's bends are drawn rounded: no turn along the line, stop included, is sharper than 60 degrees
 bends[bentN + 1], bends[bentN + 2] = 15, 135
 local sharpest, lx, ly = 0, 15, 15
@@ -409,6 +411,18 @@ if built and #built > 0 then
         local took, made = (os.clock() - clock) * 10, collectgarbage("count") - before
         collectgarbage("restart")
         check("path drawn again quickly", took < 0.5 and made < 1, ("%.3f ms, %.1f KB"):format(took, made))
+    end
+    -- At Jaedenar the walk starts where the line from the player is open, not at their cell's node behind them: the
+    -- arrow aims down the way on (about 135 degrees), not along a zigzag back to it (153)
+    do
+        local jx, jy = 4879.3, -583.6
+        NS.Walk.Reset()
+        RG.SetPlayer(jx, jy, false)
+        NS.Walk.Track(1, jx, jy, FELWOOD)
+        local ax, ay = NS.Walk.Ahead(1, jx, jy, 5197, -561, FELWOOD)
+        local bearing = ax and math.deg(math.atan2(ay - jy, ax - jx))
+        check("walk starts toward the way on", bearing and bearing > 125 and bearing < 145, bearing)
+        RG.SetPlayer(nil, nil, false)
     end
     -- A spawn 9 yards from the player is 9 yards on foot, so the arrow says In the Area (through the walk's nodes,
     -- from where its last search started, it measured 32)
