@@ -878,3 +878,18 @@ check("no moonwell stop without the pattern", not MoonwellStop())
 NS.charDB.recipes = { [197] = { [18560] = true } }
 check("moonwell stop with the recipe", MoonwellStop())
 NS.charDB.recipes = savedRecipes
+
+-- A focused quest's plan puts first a stop much nearer than the one next (spawns walked into on the way to
+-- another objective's); a little nearer keeps the order, and a zone route's tour stays as it is
+do
+    local function Stop(key, x) return { key = key, kind = "pickup", qid = key, x = x, y = 0, stay = 0, after = {} } end
+    local far, near = Stop(990001, 400), Stop(990002, 30)
+    local plan = { quest = 990001, skipped = {}, area = { 0, 12 }, route = { far, near } }
+    local moved = RT.Reorder(plan, 0, 0, 0)
+    check("much nearer stop goes first", moved and plan.route[1] == near)
+    local close = Stop(990003, 350)
+    plan.route = { far, close }
+    check("a little nearer keeps the order", not RT.Reorder(plan, 0, 0, 0) and plan.route[1] == far)
+    plan.quest, plan.route = nil, { far, near }
+    check("zone route keeps its tour", not RT.Reorder(plan, 0, 0, 0) and plan.route[1] == far)
+end

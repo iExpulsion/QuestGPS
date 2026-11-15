@@ -1087,6 +1087,31 @@ local function FirstStop(plan, state)
     return nil
 end
 
+-- Orders a plan's stops again from (x, y) on `map` when that puts first a stop RT.REORDER_GAIN yards nearer on foot
+-- than the one next now (Raging Owlbeasts walked into on the way to the Ragged ones); a smaller gain keeps the order,
+-- so the arrow doesn't flip. Only a quest's own plan, and not while it leads with travel; a zone route's order is a
+-- tour of the zone. Returns whether it did.
+RT.REORDER_GAIN = 100
+function RT.Reorder(plan, x, y, map)
+    local state = NS.Player.state
+    local area = plan.area
+    local first = plan.quest and x and area and area[1] == map and not plan.leadKey and FirstStop(plan, state)
+    local todo = {}
+    for _, s in ipairs(first and plan.route or NONE) do
+        if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            todo[#todo + 1] = s
+        end
+    end
+    local route = first and RT.Order(todo, x, y, map, area[2])
+    local lead = route and route[1]
+    local better = lead and lead ~= first and NS.Regions.Yards(map, x, y, lead.x, lead.y, area[2]) + RT.REORDER_GAIN
+        < NS.Regions.Yards(map, x, y, first.x, first.y, area[2])
+    if better then
+        plan.route = route
+    end
+    return better or false
+end
+
 -- Plans `plan` again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
 -- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks.
 -- Returns whether it did. Plans from the player's position, or from (x, y) on `map` in zone `playerKey` when given.
@@ -1152,6 +1177,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
                     changed = true
                 end
             end
+            changed = (not travel and RT.Reorder(plan, ox, oy, omap)) or changed
         end
     end
     return changed

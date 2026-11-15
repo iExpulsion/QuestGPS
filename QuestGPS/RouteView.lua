@@ -133,6 +133,8 @@ function RV.ShortcutFor(state, x, y, map, playerKey)
 end
 
 local lastShown
+RV.REORDER_RECHECK = 25
+local reorderX, reorderY
 local function PlanFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
         travelStale, travelX, travelY = false, x, y
@@ -141,6 +143,16 @@ local function PlanFor(state, x, y, map, playerKey)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
     local shown = RV.ShownPlan()
+    -- every RV.REORDER_RECHECK yards between those, a much nearer stop may go first (RT.Reorder)
+    if x and shown and (not reorderX or R.Distance(x, y, reorderX, reorderY) > RV.REORDER_RECHECK) then
+        reorderX, reorderY = x, y
+        if RT.Reorder(shown, x, y, map) then
+            if WorldMapFrame:IsShown() and mapPath then
+                RV.DrawMap()
+            end
+            NS.TrackerFrame.RefreshCards()
+        end
+    end
     -- focusing or unfocusing swaps the map line for the other plan's
     if shown ~= lastShown then
         lastShown = shown
