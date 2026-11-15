@@ -792,7 +792,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only)
     end
     -- one quest not taken yet (a focus from Zone Quests): its pickup, then the rest
     if only and not planned[only] and NS.Data.quests[only] and not state.rewarded[only]
-        and NS.Availability.CanTake(state, only) then
+        and NS.Availability.CanTakeSoon(state, only) then
         AddNewQuest(stops, only, state, area, mapKey, px, py, nil)
     end
     if opts.completionist and only == nil then

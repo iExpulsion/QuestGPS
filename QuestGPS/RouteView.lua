@@ -241,10 +241,16 @@ function RV.ArrowText(t, dist)
     if t.way then
         hint = t.way .. (hint ~= "" and "  ·  " or "") .. hint
     end
-    -- a step on the way to an Upcoming quest (NS.Tracker.goal) says which
+    -- a step on the way to an Upcoming quest (NS.Tracker.goal) says which; a focused quest not open yet says the level
+    -- it opens at (the player stops focusing it when they like)
+    local state, focus = NS.Player.state, NS.Tracker.focus
     local goal = NS.Tracker.goal and NS.Data.quests[NS.Tracker.goal]
+    local opens = focus and state.log[focus] == nil and NS.Availability.OpensAtLevel(state, focus)
     if goal then
         hint = hint .. (hint ~= "" and "  ·  " or "") .. "For " .. goal[NS.Q.NAME]
+    end
+    if opens then
+        hint = "|cffff9a2eOpens at Level " .. opens .. "|r" .. (hint ~= "" and "  ·  " or "") .. hint
     end
     local useHere = t.stop and t.stop.useHere
     return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")

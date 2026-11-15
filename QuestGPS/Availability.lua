@@ -422,6 +422,25 @@ function A.CanTake(state, id)
     return reason == nil, reason
 end
 
+-- The level a quest opens at when nothing but the character's level keeps them from taking it, else nil. The level
+-- check comes before the earlier quests' in CanTake, so it asks again at that level.
+function A.OpensAtLevel(state, id)
+    local ok, reason = A.CanTake(state, id)
+    local level
+    if not ok and reason == R.LEVEL_LOW then
+        local real = state.level
+        state.level = NS.Data.quests[id][Q.MIN_LEVEL]
+        level = A.CanTake(state, id) and state.level or nil
+        state.level = real
+    end
+    return level
+end
+
+-- Whether the arrow can lead to a quest not taken yet: one the character can take now, or will at a higher level
+function A.CanTakeSoon(state, id)
+    return A.CanTake(state, id) == true or A.OpensAtLevel(state, id) ~= nil
+end
+
 -- The races of the Horde, as AllowableRaces bits; everyone else is Alliance
 A.HORDE_RACES = 2 + 16 + 32 + 128 + 512
 

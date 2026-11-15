@@ -108,20 +108,21 @@ Reachable = function(state, id, depth)
     return reachable
 end
 
--- Whether the arrow can lead to a quest now: in the log, or one the character can take
-function ZQ.Leads(state, id)
-    return state.log[id] ~= nil or (state.rewarded[id] ~= true and A.CanTake(state, id) == true)
+-- Whether focusing a quest leads somewhere: in the log, one the character can take, or one opening at a higher level
+-- (its giver, with the level said)
+local function Focusable(state, id)
+    return state.log[id] ~= nil or (state.rewarded[id] ~= true and A.CanTakeSoon(state, id))
 end
 
--- The quest to do first on the way to quest `id`: itself when the arrow can lead to it, else the earliest of the
--- chain it waits on (ZQ.WaitsOn) that it can: for Wild Guardians (59), the Wild Guardians before it in the log. Nil
--- when the way waits on the character's level or is out of reach.
+-- The quest to do first on the way to quest `id`: itself when focusing it leads somewhere, else the earliest of the
+-- chain it waits on (ZQ.WaitsOn) that does: for Wild Guardians (59), the Wild Guardians before it in the log. Nil
+-- when the way is out of reach.
 function ZQ.FirstStep(state, id)
     local step, depth = id, 0
-    while step and not ZQ.Leads(state, step) and depth <= MAX_CHAIN do
+    while step and not Focusable(state, step) and depth <= MAX_CHAIN do
         step, depth = ZQ.WaitsOn(state, step) or nil, depth + 1
     end
-    return step and ZQ.Leads(state, step) and step or nil
+    return step and Focusable(state, step) and step or nil
 end
 
 -- Which group a quest goes in for this character, or nil when it isn't for them. Upcoming holds what opens by

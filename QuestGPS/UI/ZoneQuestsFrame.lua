@@ -122,8 +122,11 @@ local function Tooltip(tip, item)
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
     end
     local step = NS.ZoneQuests.FirstStep(NS.Player.state, item.id)
+    local opens = step and NS.Player.state.log[step] == nil and NS.Availability.OpensAtLevel(NS.Player.state, step)
     if step and step ~= item.id then
         tip:AddLine("Focusing it leads through " .. NS.Data.quests[step][Q.NAME] .. " first.", unpack(C.muted))
+    elseif opens then
+        tip:AddLine(("It opens at level %d; focusing it leads to its giver meanwhile."):format(opens), unpack(C.muted))
     end
     tip:AddLine("Click: Show on Map", unpack(C.heading))
     if Focused(item.id) then

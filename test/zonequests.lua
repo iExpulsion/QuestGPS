@@ -172,7 +172,8 @@ Pick("completed")
 RightClick(t.items[1])
 check("completed not focused", NS.Tracker.focus == nil)
 -- An Upcoming quest is focused by the first quest of its chain the arrow can lead to: Kobold Camp Cleanup by A Threat
--- Within, then itself once that's turned in; turned in itself, focus ends. One opening at a higher level can't be.
+-- Within, then itself once that's turned in; turned in itself, focus ends. One opening at a higher level is focused
+-- itself, its giver with the level it opens at said.
 local T = NS.Tracker
 st.rewarded[783] = nil
 ZF.ToggleFocus(7)
@@ -193,12 +194,27 @@ ZF.ToggleFocus(7)
 ZF.ToggleFocus(7)
 check("goal unfocused", T.focus == nil and T.goal == nil)
 st.rewarded[783] = true
+-- (a quest only the level holds back, given by an NPC always standing in Elwynn)
 local gated
 for _, id in ipairs(g.upcoming) do
-    gated = gated or (ZQ.WaitsOn(st, id) == nil and id)
+    local npc = (NS.Data.quests[id][NS.Q.START_NPCS] or {})[1]
+    local spawns = npc and NS.Data.npcs[npc] and NS.Data.npcs[npc][NS.NPC.SPAWNS]
+    gated = gated or (ZQ.WaitsOn(st, id) == nil and spawns and spawns[0] and id)
 end
 ZF.ToggleFocus(gated)
-check("level gate not focused", gated and T.focus == nil, gated and NS.Data.quests[gated][1])
+local opensAt = NS.Data.quests[gated][NS.Q.MIN_LEVEL]
+local said = select(3, NS.RouteView.ArrowText({ title = "Pick Up", left = 1 }, 100))
+check("level gate focused with its level", T.focus == gated and NS.Availability.OpensAtLevel(st, gated) == opensAt
+    and said:find("Opens at Level " .. opensAt, 1, true) ~= nil and st.level == 1, said)
+NS.RouteView.TravelChanged()
+local gx, gy, gmap, gkey = NS.Position.Player()
+local gt = NS.RouteView.Target(st, gx, gy, gmap, gkey)
+local pickup = false
+for _, s in ipairs(NS.RouteView.FocusedPlan() and NS.RouteView.FocusedPlan().route or {}) do
+    pickup = pickup or (s.kind == "pickup" and s.qid == gated)
+end
+check("level gate leads to its giver", gt ~= nil and pickup, gt and gt.title)
+ZF.ToggleFocus(gated)
 -- Sorting by quest name, then back by level; the choice is kept
 Pick("available")
 t.onSort("name", false)

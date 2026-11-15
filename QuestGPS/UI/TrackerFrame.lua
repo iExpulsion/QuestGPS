@@ -237,6 +237,9 @@ local function FocusCard()
         if goal then
             focusCard.later = "For " .. goal[NS.Q.NAME] .. (focusCard.later ~= "" and ("  ·  " .. focusCard.later) or "")
         end
+        -- one not open yet says the level it opens at
+        local opens = NS.Availability.OpensAtLevel(state, qid)
+        focusCard.right = opens and ("Level " .. opens) or "Focused"
         focusCard.menu = focusCard.menu or function()
             local id = T.focus
             return {

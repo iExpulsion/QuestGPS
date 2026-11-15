@@ -262,9 +262,9 @@ function T.Points(state, qid, map)
                     AddSpawns(out, "n", npc, map, state.events)
                 end
             end
-        elseif q and status == nil and not state.rewarded[qid] and NS.Availability.CanTake(state, qid) then
-            -- not taken yet (focused or routed from Zone Quests): where it starts, its giver or what drops the
-            -- item that starts it
+        elseif q and status == nil and not state.rewarded[qid] and NS.Availability.CanTakeSoon(state, qid) then
+            -- not taken yet (focused or routed from Zone Quests, or focused before the level it opens at): where
+            -- it starts, its giver or what drops the item that starts it
             StartPoints(out, state, q, map)
         end
         pointCache[key] = out

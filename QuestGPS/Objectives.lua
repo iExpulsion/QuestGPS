@@ -620,7 +620,7 @@ function O.InInstance(state, m)
     -- the focused quest, not taken yet, when it starts in here: its giver, or what drops the item that starts it
     local focus = NS.Tracker and NS.Tracker.focus
     local fq = focus and state.log[focus] == nil and not state.rewarded[focus] and NS.Data.quests[focus]
-    if fq and NS.Availability.CanTake(state, focus) then
+    if fq and NS.Availability.CanTakeSoon(state, focus) then
         local pts, heights = {}, {}
         for _, npc in ipairs(fq[Q.START_NPCS] or NONE) do Add("n", npc, pts, heights) end
         for _, obj in ipairs(fq[Q.START_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
