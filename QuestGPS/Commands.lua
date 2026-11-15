@@ -292,6 +292,8 @@ SlashCmdList.QUESTGPS = function(msg)
         Flights()
     elseif cmd == "zone" then
         NS.ZoneQuestsFrame.Toggle()
+    elseif cmd == "cleanup" then
+        NS.CleanupFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
     elseif cmd == "debug" and arg == "regions" then
@@ -320,6 +322,7 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.Print("  /qgps - the options window")
         NS.Print("  /qgps here - quests you can pick up in this zone")
         NS.Print("  /qgps zone - every quest of a zone, by where you stand with it")
+        NS.Print("  /qgps cleanup - quest items in your bags no quest needs any more, to delete")
         NS.Print("  /qgps events - holidays running now, as QuestGPS reads them from the calendar")
         NS.Print("  /qgps tooltips - quest lines on creature, object and item tooltips on or off")
         NS.Print("  /qgps tracker - the quest tracker on or off; /qgps tracker help for its settings")

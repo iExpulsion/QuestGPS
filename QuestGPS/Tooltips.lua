@@ -145,12 +145,31 @@ local function OnUnit(tip)
     end
 end
 
+-- A quest item no quest in the log lists: whether a quest still wants it ("Still needed for The Videre Elixir"), or
+-- none does any more (NS.QuestItems); nil for other items and quest items QuestGPS knows no use of
+T.NOT_NEEDED = "No longer needed by any quest"
+T.NOT_NEEDED_COLOR = { 1, 0.6, 0.18 }
+T.KEPT_COLOR = { 0.6, 0.6, 0.6 }
+function T.ItemVerdict(state, id)
+    local QI = NS.QuestItems
+    local needed, by
+    if QI.IsQuestItem(id) then
+        needed, by = QI.Needed(state, id)
+    end
+    local q = by and NS.Data.quests[by]
+    return (needed == false and T.NOT_NEEDED) or (q and ("Still needed for " .. q[Q.NAME])) or nil
+end
+
 local function OnItem(tip)
     local _, link = tip:GetItem()
     local id = link and tonumber(link:match("item:(%d+)"))
     local list = NS.db.tooltips and T.ForItem(id)
+    local verdict = NS.db.tooltips and not list and id and T.ItemVerdict(NS.Player.state, id)
     if list then
         AddLines(tip, list)
+        tip.qgpsDone = true
+    elseif verdict then
+        tip:AddLine(verdict, unpack(verdict == T.NOT_NEEDED and T.NOT_NEEDED_COLOR or T.KEPT_COLOR))
         tip.qgpsDone = true
     end
 end
