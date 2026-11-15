@@ -471,3 +471,16 @@ do
     check("same zone isn't across", stop == nil, stop and stop.label)
     table.remove(TR.teleportHooks)
 end
+
+-- Far south in Winterspring with Frostsaber Rock to reach, the Moonglade warp isn't the way: from Nighthaven the
+-- ride goes out through the passes, not straight over the mountains (it was priced as a walk inside Winterspring)
+do
+    TR.AddTeleports(function()
+        return { { key = "warpMoonglade", label = "Warp to Moonglade", seconds = 12, map = 1, x = 7646, y = -2225 } }
+    end)
+    local yards = NS.Regions.Yards(1, 5500, -4600, 8073, -3817, 618)
+    local plan = TR.Plan(1, 5500, -4600, 1, 8073, -3817, { speed = TR.RideSpeed(80), zone = 618, fromZone = 618,
+        known = {}, rideYards = yards })
+    check("no warp out of the zone and back", plan == nil, plan and plan.teleport.label)
+    table.remove(TR.teleportHooks)
+end

@@ -278,9 +278,10 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local chosen = math.huge
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
         local landZone = t.map == tmap and NS.Spawns.GuessZone(t.map, t.x, t.y) or nil
-        local outside = opts.across and opts.zone and landZone and landZone ~= opts.zone
+        -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
+        local outside = opts.zone and landZone and landZone ~= opts.zone
         local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
-        local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * direct)
+        local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
             or RideYards(tmap, t.x, t.y, tx, ty, t.map == tmap and opts.zone or nil) * ride
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone) or nil
