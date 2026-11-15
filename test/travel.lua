@@ -454,3 +454,20 @@ check("no warp to where you stand", TR.Plan(1, landX, landY, 1, eggX, eggY, onLa
 -- From Marshal's Refuge, far from the landing, the warp still saves the trip
 check("warp from afar", (TR.Plan(1, -6100, -1100, 1, eggX, eggY, onLanding) or {}).kind == "teleport")
 table.remove(TR.teleportHooks)
+
+-- In Everlook with the Winterspring warp landing there, a stop across the zone never says to warp: not when the
+-- way there is reckoned as into another zone (cross-zone riding made the warp look minutes quicker), and not
+-- through the zone's own key either
+do
+    TR.AddTeleports(function()
+        return { { key = "warpEverlook", label = "Warp to Winterspring", seconds = 12, map = 1, x = 6723, y = -4655 } }
+    end)
+    local wsKey
+    for id, area in pairs(NS.Data.maps) do wsKey = area[2] == 618 and id + 1 or wsKey end
+    local across = TR.Plan(1, 6725, -4655, 1, 5019, -4564, { speed = TR.RideSpeed(80), across = true, zone = 618,
+        fromZone = 618, known = {} })
+    check("no warp landing where you stand", across == nil, across and across.kind)
+    local stop = RT.TravelStop(NS.Player.state, 1, 6725, -4655, 1, 5019, -4564, true, wsKey, wsKey, { skipped = {} })
+    check("same zone isn't across", stop == nil, stop and stop.label)
+    table.remove(TR.teleportHooks)
+end

@@ -55,3 +55,76 @@ end
 local grew = collectgarbage("count") - before
 collectgarbage("restart")
 check("patrol lead makes no garbage", grew < 1, grew)
+
+-- With Ursius focused and the player at his spawn, the minimap draws his whole path every update, and makes no
+-- garbage doing it
+local ws = NS.Spawns.MapArea(wsKey)
+local zx, zy = NS.Spawns.ToZone(ws, SPAWN_X, SPAWN_Y)
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return wsKey end
+function GetCurrentMapZone() return 1 end
+function GetCurrentMapDungeonLevel() return 0 end
+function GetPlayerFacing() return 0 end
+function GetCVar() return "0" end
+function GetMinimapShape() return "ROUND" end
+function UnitRace() return "Orc", "Orc" end
+function UnitClass() return "Warrior", "WARRIOR" end
+function UnitLevel() return 58 end
+function GetNumQuestLogEntries() return 0 end
+function GetQuestTimers() end
+function GetTime() return 100 end
+function GetNumSkillLines() return 0 end
+function GetFactionInfoByID() end
+function QueryQuestsCompleted() end
+function GetQuestsCompleted() end
+function GetQuestResetTime() return 3600 end
+function time() return os.time() end
+function OpenCalendar() end
+function GetRealZoneText() return "Winterspring" end
+function GetQuestDifficultyColor() return { r = 1, g = 1, b = 0 } end
+function InCombatLockdown() return false end
+function GetQuestLogSpecialItemInfo() end
+Minimap.GetZoom = function() return 0 end
+Minimap.GetWidth = function() return 140 end
+WorldMapFrame:Hide()
+WorldMapButton = CreateFrame()
+WatchFrame = CreateFrame()
+GameTooltip, ItemRefTooltip, WorldMapTooltip = CreateFrame(), CreateFrame(), CreateFrame()
+NS.Fire("PLAYER_LOGIN")
+local st = NS.Player.state
+st.level, st.race, st.class = 58, NS.RACE_BIT.Orc, NS.CLASS_BIT.WARRIOR
+st.log = { [5054] = S.INCOMPLETE }
+st.objectives = { [5054] = { { text = "Ursius slain: 0/1", type = "monster", done = false } } }
+st.entries = { [5054] = { index = 1, title = "Ursius of the Shardtooth", level = 56, header = "Winterspring" } }
+st.order = { 5054 }
+st.readAt = 1
+NS.db.markers.minimap = true
+local drawn
+local draw = RV.patrolMinimap.Draw
+RV.patrolMinimap.Draw = function(self, px, py, facing, pts, n, whole)
+    drawn = { n = n, whole = whole }
+    return draw(self, px, py, facing, pts, n, whole)
+end
+NS.Tracker.SetFocus(5054)
+RV.Tick(nil, 1)
+RV.Tick(nil, 1 / 60)
+check("patrol drawn on the minimap", drawn and drawn.whole == true and drawn.n > 40, drawn and drawn.n)
+RV.patrolMinimap.Draw = draw
+-- turning redraws the patrol each frame; after a warm-up, the smaller of two rounds (the collector's own tables grow
+-- back once after a full collection, as in memory.lua)
+local turn = 0
+function GetPlayerFacing() turn = turn + 0.01 return turn end
+local function Round()
+    local was = collectgarbage("count")
+    for _ = 1, 600 do
+        RV.Tick(nil, 1 / 60)
+    end
+    return collectgarbage("count") - was
+end
+Round()
+collectgarbage("collect")
+collectgarbage("stop")
+local moved = math.min(Round(), Round())
+collectgarbage("restart")
+check("patrol minimap makes no garbage", moved < 1, moved)
+NS.Tracker.SetFocus(nil)

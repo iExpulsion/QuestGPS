@@ -20,6 +20,8 @@ TR.RIDE_ACROSS = 1.8
 -- Seconds a teleport has to save over riding or flying before a route asks you to stop and cast it, unless it says
 -- otherwise (its `saving`: a dungeon queue, started from anywhere, needs none)
 TR.TELEPORT_SAVING = 10
+-- Yards from the player within which a teleport lands where they already are: never worth casting
+TR.TELEPORT_NEAR = 60
 local MAP, X, Y, NAME, SIDE, ZONE, LEGS = 1, 2, 3, 4, 5, 6, 7
 local NONE = {}
 
@@ -283,7 +285,8 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone) or nil
         local total = t.seconds + (fly and fly.seconds or onward)
-        if t.map == tmap and total < best - (t.saving or TR.TELEPORT_SAVING) and total < chosen then
+        local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
+        if t.map == tmap and away and total < best - (t.saving or TR.TELEPORT_SAVING) and total < chosen then
             chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
     end

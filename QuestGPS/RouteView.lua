@@ -357,6 +357,7 @@ local function AddWay(pts, n, map, zone, ax, ay, bx, by, project)
     return n, changed
 end
 local drawnX, drawnY, drawnFacing, drawnCount
+local patrolMinimap, drawnPatrol, patrolX, patrolY, patrolFacing
 local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay, shownPatrol
 local shortcutButton, shownShortcut
 
@@ -498,6 +499,18 @@ local function Tick(_, elapsed)
     elseif drawnCount ~= 0 then
         drawnCount = 0
         minimapPath:Clear()
+    end
+    -- the arrow's creature on patrol: the path it walks, where the minimap shows it
+    local stop = target and not target.done and target.stop
+    local patrol = stop and stop.patrols and stop.patrols[stop.patrolPath or 1]
+    if patrol and px and NS.db.markers.minimap then
+        if px ~= patrolX or py ~= patrolY or facing ~= patrolFacing or patrol ~= drawnPatrol then
+            patrolX, patrolY, patrolFacing, drawnPatrol = px, py, facing, patrol
+            patrolMinimap:Draw(px, py, facing, patrol, #patrol, true)
+        end
+    elseif drawnPatrol then
+        drawnPatrol = nil
+        patrolMinimap:Clear()
     end
 end
 
@@ -769,6 +782,8 @@ NS.On("PLAYER_LOGIN", function()
     shortcutButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     RV.shortcutButton = shortcutButton
     minimapPath = R.NewMinimapPath()
+    patrolMinimap = R.NewMinimapPath(RV.PATROL_COLOR)
+    RV.patrolMinimap = patrolMinimap
     MapParts()
     RV.arrow = arrow
     local driver = CreateFrame("Frame")

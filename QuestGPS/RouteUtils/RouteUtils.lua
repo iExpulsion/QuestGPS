@@ -1,4 +1,4 @@
--- Vendored from RouteUtils v0.2.0-6-g354ce48. Change it there, then run tools/sync_route.py.
+-- Vendored from RouteUtils v0.2.0-7-g43f9f6f. Change it there, then run tools/sync_route.py.
 -- MIT License, Copyright (c) 2026 Expulsion.
 -- RouteUtils: route ordering and the pieces that guide a player along a route in WoW 3.3.5: a turning arrow,
 -- dots along the path on the minimap and the world map, and the geometry behind them. Each addon ships its own
@@ -314,7 +314,9 @@ function R.MinimapEdge(sx, sy, radius, margin, square)
 	return sx * k, sy * k
 end
 
--- Gold dots along a path (world points) on the minimap. path:Draw(px, py, facing, pts, n), path:Clear().
+-- Gold dots along a path (world points) on the minimap. path:Draw(px, py, facing, pts, n, whole), path:Clear().
+-- A path is drawn from its start for as far as the minimap reaches, as a way from the player; `whole` draws every
+-- part of it the minimap shows, for a path that doesn't start at the player (a creature's patrol).
 function R.NewMinimapPath(color)
 	local frame = CreateFrame("Frame", nil, Minimap)
 	frame:SetAllPoints(Minimap)
@@ -333,11 +335,11 @@ function R.NewMinimapPath(color)
 			t:SetPoint("CENTER", frame, "CENTER", sx, sy)
 		end
 	end
-	function path:Draw(px, py, facing, pts, n)
+	function path:Draw(px, py, facing, pts, n, whole)
 		vscale, vradius, vsquare, vc, vs = R.MinimapView(frame, facing)
 		vx, vy = px, py
 		dots:Begin()
-		R.Sample(pts, n, 7 / vscale, 2 * vradius / vscale, mark)
+		R.Sample(pts, n, 7 / vscale, whole and math.huge or 2 * vradius / vscale, mark)
 		dots:Finish()
 	end
 	function path:Clear()

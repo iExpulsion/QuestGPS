@@ -1083,6 +1083,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local zone = area and area[2] or nil
     local here = playerKey and NS.Spawns.MapArea(playerKey)
     local pzone = here and here[2] or nil
+    -- already standing in the target's zone, whatever map key the zone came by
+    across = across and not (zone and pzone == zone)
     local flying = UnitOnTaxi("player") == 1
     if flying then
         MarkFlown(owner)
