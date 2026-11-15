@@ -21,7 +21,7 @@ each zone:
     py -I -X utf8 tools/regions.py <map> [zone ...]    prints each zone's regions, connections and data size,
                                                        working the named zones out again
 """
-import collections, glob, heapq, json, math, os, sys, time
+import collections, concurrent.futures, glob, heapq, json, math, os, sys, time
 
 import numpy
 
@@ -338,8 +338,9 @@ def _sample(group, spacing):
     return kept
 
 
-def zones_of(c, wanted=None):
-    """{zone: Zone} for the continent's zones (those in `wanted`, or all), regions and connections worked out."""
+def _prepare(c, wanted=None):
+    """What working out the continent's zones (those in `wanted`, or all) shares: each zone's polygons and links, the
+    continent's connected pieces of ground (across zones, for telling ground no one reaches) and its walls."""
     polys, links = collections.defaultdict(list), collections.defaultdict(list)
     for i, z in enumerate(c.zone):
         if z and (wanted is None or z in wanted):
@@ -348,17 +349,39 @@ def zones_of(c, wanted=None):
         z = c.zone[link[0]]
         if z == c.zone[link[1]] and z in polys:
             links[z].append(link)
-    # the continent's connected pieces of ground (across zones), for telling ground no one reaches
     pieces, piece_size = c.pieces() if polys else (None, None)
     walls = Walls(c) if polys else None
-    out = {}
-    for z in sorted(polys):
-        zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
-        zone.grow()
-        zone.connect()
-        zone.place(c, walls)
-        out[z] = zone
-    return out
+    return polys, links, pieces, piece_size, walls
+
+
+def _zone(c, z, shared):
+    polys, links, pieces, piece_size, walls = shared
+    zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
+    zone.grow()
+    zone.connect()
+    zone.place(c, walls)
+    return zone
+
+
+def zones_of(c, wanted=None):
+    """{zone: Zone} for the continent's zones (those in `wanted`, or all), regions and connections worked out."""
+    shared = _prepare(c, wanted)
+    return {z: _zone(c, z, shared) for z in sorted(shared[0])}
+
+
+# Zones are worked out in this many processes at once (QGPS_REGION_WORKERS), each with its own copy of the
+# continent's navmesh: about 1.6 GB each (2.3 at its peak, Kalimdor)
+WORKERS = int(os.environ.get("QGPS_REGION_WORKERS", "4"))
+_worker = {}
+
+
+def _start(mmaps, mid, doors, cache):
+    c = passes.load(mmaps, mid, doors, cache)
+    _worker["c"], _worker["shared"] = c, _prepare(c)
+
+
+def _work(z):
+    return z, raw(_zone(_worker["c"], z, _worker["shared"]))
 
 
 class Walls:
@@ -906,8 +929,19 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
         c = passes.load(mmaps, mid, doors, cache)
         every = {z for z in set(c.zone) if z}
         todo = (every - set(zones)) | (set(redo) & every)
-        for z, zone in zones_of(c, todo).items():
-            zones[z] = raw(zone)
+        workers = min(WORKERS, len(todo))
+        if workers > 1:
+            # the biggest zones first, so no worker is left with one at the end
+            size = collections.Counter(c.zone)
+            order = sorted(todo, key=lambda z: -size[z])
+            del c
+            with concurrent.futures.ProcessPoolExecutor(workers, initializer=_start,
+                                                        initargs=(mmaps, mid, list(doors), cache)) as pool:
+                for z, rec in pool.map(_work, order):
+                    zones[z] = rec
+        else:
+            for z, zone in zones_of(c, todo).items():
+                zones[z] = raw(zone)
         # zones whose ground is all scraps get no record, so they aren't worked out again either
         for z in todo:
             zones.setdefault(z, None)
