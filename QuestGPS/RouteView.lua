@@ -241,6 +241,11 @@ function RV.ArrowText(t, dist)
     if t.way then
         hint = t.way .. (hint ~= "" and "  ·  " or "") .. hint
     end
+    -- a step on the way to an Upcoming quest (NS.Tracker.goal) says which
+    local goal = NS.Tracker.goal and NS.Data.quests[NS.Tracker.goal]
+    if goal then
+        hint = hint .. (hint ~= "" and "  ·  " or "") .. "For " .. goal[NS.Q.NAME]
+    end
     local useHere = t.stop and t.stop.useHere
     return t.title, cast and (t.stop.hint or "Click to Travel") or (useHere and "Use It From Your Bags")
         or (t.here and "In the Area") or NS.Tracker.FormatTrip(dist, NS.Player.state.level),

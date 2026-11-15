@@ -232,6 +232,11 @@ local function FocusCard()
             or "No Way There Found Yet"
         focusCard.later = (item and ("Starts from " .. item[NS.ITEM.NAME]))
             or (npc and ("Given by " .. npc[NS.NPC.NAME])) or ""
+        -- a step on the way to an Upcoming quest says which
+        local goal = T.goal and NS.Data.quests[T.goal]
+        if goal then
+            focusCard.later = "For " .. goal[NS.Q.NAME] .. (focusCard.later ~= "" and ("  ·  " .. focusCard.later) or "")
+        end
         focusCard.menu = focusCard.menu or function()
             local id = T.focus
             return {

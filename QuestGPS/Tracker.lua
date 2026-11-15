@@ -540,15 +540,22 @@ function T.IsFocused(pin)
     return hit
 end
 
-function T.SetFocus(qid)
-    T.focus = qid
+-- Focuses quest `qid`, as a step of the chain leading to quest `goal` when given (an Upcoming quest focused from Zone
+-- Quests): T.goal, nil when the focus is the goal itself
+function T.SetFocus(qid, goal)
+    T.focus, T.goal = qid, qid and goal ~= qid and goal or nil
     NS.Fire("QGPS_FOCUS_CHANGED", qid)
 end
 
--- A focused quest turned in is done: focus ends (a quest not in the log can be focused, so leaving the log isn't it)
+-- On the way to a goal, focus moves to the chain's next step as each is turned in (or taken, for one that opens on
+-- taking it); a focused quest turned in is otherwise done and focus ends (a quest not in the log can be focused, so
+-- leaving the log isn't it)
 NS.On("QGPS_STATE_CHANGED", function()
     local state = NS.Player.state
-    if T.focus and state.rewarded[T.focus] and not state.log[T.focus] then
+    local step = T.goal and NS.ZoneQuests.FirstStep(state, T.goal)
+    if step and step ~= T.focus then
+        T.SetFocus(step, T.goal)
+    elseif T.focus and state.rewarded[T.focus] and not state.log[T.focus] then
         T.SetFocus(nil)
     end
 end)

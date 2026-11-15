@@ -70,19 +70,20 @@ local function ShowZoneMap(zone)
     end
 end
 
--- Whether the arrow can lead to the quest: in the log, or one the character can take now
-local function Leads(id)
-    local state = NS.Player.state
-    return state.log[id] ~= nil or (not state.rewarded[id] and NS.Availability.CanTake(state, id) == true)
+-- Whether the quest is focused, itself or as the goal of the chain focused
+local function Focused(id)
+    return NS.Tracker.focus == id or NS.Tracker.goal == id
 end
 
--- Right-click focuses a quest the arrow can lead to, or stops focusing it; it does nothing for the others
+-- Right-click focuses a quest the arrow can lead to, an Upcoming one by the first quest of its chain the arrow can
+-- lead to, or stops focusing it; it does nothing for the others
 function ZF.ToggleFocus(id)
     local T = NS.Tracker
-    if T.focus == id then
+    local step = NS.ZoneQuests.FirstStep(NS.Player.state, id)
+    if Focused(id) then
         T.SetFocus(nil)
-    elseif Leads(id) then
-        T.SetFocus(id)
+    elseif step then
+        T.SetFocus(step, id)
     end
 end
 
@@ -120,10 +121,14 @@ local function Tooltip(tip, item)
     if item.group == "unavailable" and reason then
         tip:AddLine("It " .. NS.Availability.REASON_TEXT[reason] .. ".", C.bad[1], C.bad[2], C.bad[3], true)
     end
+    local step = NS.ZoneQuests.FirstStep(NS.Player.state, item.id)
+    if step and step ~= item.id then
+        tip:AddLine("Focusing it leads through " .. NS.Data.quests[step][Q.NAME] .. " first.", unpack(C.muted))
+    end
     tip:AddLine("Click: Show on Map", unpack(C.heading))
-    if NS.Tracker.focus == item.id then
+    if Focused(item.id) then
         tip:AddLine("Right-Click: Stop Focusing", unpack(C.heading))
-    elseif Leads(item.id) then
+    elseif step then
         tip:AddLine("Right-Click: Focus", unpack(C.heading))
     end
 end

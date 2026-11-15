@@ -171,6 +171,34 @@ check("right-click unfocuses", NS.Tracker.focus == nil)
 Pick("completed")
 RightClick(t.items[1])
 check("completed not focused", NS.Tracker.focus == nil)
+-- An Upcoming quest is focused by the first quest of its chain the arrow can lead to: Kobold Camp Cleanup by A Threat
+-- Within, then itself once that's turned in; turned in itself, focus ends. One opening at a higher level can't be.
+local T = NS.Tracker
+st.rewarded[783] = nil
+ZF.ToggleFocus(7)
+check("upcoming focused by its first step", T.focus == 783 and T.goal == 7, tostring(T.focus))
+st.log[783] = S.INCOMPLETE
+NS.Fire("QGPS_STATE_CHANGED")
+check("step taken stays focused", T.focus == 783 and T.goal == 7)
+st.log[783], st.rewarded[783] = nil, true
+NS.Fire("QGPS_STATE_CHANGED")
+check("chain moves on", T.focus == 7 and T.goal == nil, tostring(T.focus))
+st.rewarded[7] = true
+NS.Fire("QGPS_STATE_CHANGED")
+check("goal done ends focus", T.focus == nil)
+st.rewarded[7] = nil
+-- right-clicking a quest focused as the chain's goal stops focusing it
+st.rewarded[783] = nil
+ZF.ToggleFocus(7)
+ZF.ToggleFocus(7)
+check("goal unfocused", T.focus == nil and T.goal == nil)
+st.rewarded[783] = true
+local gated
+for _, id in ipairs(g.upcoming) do
+    gated = gated or (ZQ.WaitsOn(st, id) == nil and id)
+end
+ZF.ToggleFocus(gated)
+check("level gate not focused", gated and T.focus == nil, gated and NS.Data.quests[gated][1])
 -- Sorting by quest name, then back by level; the choice is kept
 Pick("available")
 t.onSort("name", false)
