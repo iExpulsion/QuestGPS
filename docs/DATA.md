@@ -13,7 +13,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 3 | minimum level | `MinLevel` |
 | 4 | maximum level, 0 for none | `quest_template_addon.MaxLevel` |
 | 5 | sort: above 0 a zone (AreaTable ID), below 0 a QuestSort category | `QuestSortID` |
-| 6 | races (bit mask, 0 = any) | `AllowableRaces` |
+| 6 | races (bit mask, 0 = any); a quest with none that only items start, each for one faction only (`FlagsExtra` 1 Horde, 2 Alliance), takes that faction's races | `AllowableRaces`; `item_template.FlagsExtra` |
 | 7 | classes (bit mask, 0 = any) | `AllowableClasses` |
 | 8 | QuestGPS flags, below | `Flags`, `SpecialFlags`, `TimeAllowed`, `QuestSortID` |
 | 9, 10, 11 | started by NPCs, objects, items | `*_queststarter`, `item_template.startquest` |

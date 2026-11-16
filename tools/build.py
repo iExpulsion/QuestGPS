@@ -19,6 +19,8 @@ LOOT_COND_CREATURE, LOOT_COND_OBJECT = 1, 4
 COND_AURA, COND_ITEM, COND_SKILL, COND_QUEST_REWARDED, COND_QUEST_TAKEN, COND_QUEST_NONE, COND_QUEST_COMPLETE = \
     1, 2, 7, 8, 9, 14, 28
 COND_QUESTSTATE, SPELL_AURA_PHASE = 47, 261
+# item_template.FlagsExtra bits for an item only one faction gets, and that faction's races
+ITEM_SIDE_FLAGS, ITEM_SIDE_RACES = 3, {1: 690, 2: 1101}
 # the kinds of loot needs in the data (docs/DATA.md, items' LOOT_NEEDS; Objectives.lua reads them)
 LOOT_HELD, LOOT_AURA, LOOT_REWARDED, LOOT_TAKEN, LOOT_TAKEN_OR_DONE, LOOT_SKILL = 1, 2, 3, 4, 5, 6
 # QuestSort IDs that make a quest seasonal (Quest::IsSeasonal)
@@ -491,6 +493,7 @@ def main():
     # Quest records (layout: docs/DATA.md)
     need_npcs, need_objects, need_items = set(), set(), set()
     out_quests = {}
+    item_sided = 0
     for qid, r in sorted(quests.items()):
         g = lambda c: r[qc[c]]
         flags = 0
@@ -540,6 +543,13 @@ def main():
             if (qid, sid) in scripted_near:
                 need_npcs.add(scripted_near[(qid, sid)])
         st, en = starters.get(qid, ([], [])), enders.get(qid, ([], []))
+        # A quest only items start, each dropping for one faction only (item_template.FlagsExtra 1 Horde, 2
+        # Alliance: the Moss-twined Heart), is that faction's
+        races = g("AllowableRaces") or 0
+        sides = {items_all[i][ic["FlagsExtra"]] & ITEM_SIDE_FLAGS for i in start_items.get(qid, [])}
+        if not races and not st[0] and not st[1] and len(sides) == 1:
+            races = ITEM_SIDE_RACES.get(sides.pop(), 0)
+            item_sided += races != 0
         need_npcs.update(st[0], en[0])
         need_objects.update(st[1], en[1])
         need_items.update(start_items.get(qid, []))
@@ -554,7 +564,7 @@ def main():
         conds_q = [grp for _, grp in sorted(quest_conds.get(qid, {}).items())]
         out_quests[qid] = [
             g("LogTitle"), g("QuestLevel"), g("MinLevel") or 0, ad(qid, "MaxLevel"), sort,
-            g("AllowableRaces") or 0, ad(qid, "AllowableClasses"), flags,
+            races, ad(qid, "AllowableClasses"), flags,
             st[0], st[1], start_items.get(qid, []), en[0], en[1],
             prev.get(qid, []), prev_chain.get(qid, []), g("RewardNextQuest") or 0,
             ad(qid, "ExclusiveGroup"), ad(qid, "BreadcrumbForQuestId"),
@@ -563,6 +573,7 @@ def main():
             npc_obj, item_obj, triggers_for.get(qid, []), seasonal_event.get(qid, 0),
             conds_q, src_item, poi_for.get(qid, []), g("QuestInfoID") or 0,
         ]
+    report.append("quests only one faction's items start, kept to that faction: %d" % item_sided)
 
     # Item sources
     ref_rows = sqlparse.rows("reference_loot_template", a.cache)

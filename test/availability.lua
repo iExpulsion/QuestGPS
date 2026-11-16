@@ -98,3 +98,8 @@ local fences = Character("Human", "WARRIOR", 80, { [13064] = true }, { [12915] =
 Expect("phased giver hidden", fences, 12966, false, R.CONDITIONS)
 local forging = Character("Human", "WARRIOR", 80, { [13064] = true, [12915] = true }, { [12924] = S.INCOMPLETE })
 Expect("phased giver shown", forging, 12966, true)
+
+-- A quest only an Alliance-only item starts is the Alliance's: the Moss-twined Heart drops for a night elf, not a
+-- blood elf
+Expect("item quest for the alliance", Character("NightElf", "WARRIOR", 12), 927, true)
+Expect("item quest not for the horde", Character("BloodElf", "WARRIOR", 12), 927, false, R.RACE)
