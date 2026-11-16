@@ -18,6 +18,7 @@ QSF_REPEATABLE, QSF_EXPLORE, QSF_AUTO_ACCEPT, QSF_DF, QSF_MONTHLY, QSF_CAST = 0x
 LOOT_COND_CREATURE, LOOT_COND_OBJECT = 1, 4
 COND_AURA, COND_ITEM, COND_SKILL, COND_QUEST_REWARDED, COND_QUEST_TAKEN, COND_QUEST_NONE, COND_QUEST_COMPLETE = \
     1, 2, 7, 8, 9, 14, 28
+COND_QUESTSTATE, SPELL_AURA_PHASE = 47, 261
 # the kinds of loot needs in the data (docs/DATA.md, items' LOOT_NEEDS; Objectives.lua reads them)
 LOOT_HELD, LOOT_AURA, LOOT_REWARDED, LOOT_TAKEN, LOOT_TAKEN_OR_DONE, LOOT_SKILL = 1, 2, 3, 4, 5, 6
 # QuestSort IDs that make a quest seasonal (Quest::IsSeasonal)
@@ -269,6 +270,53 @@ def main():
                 if not kept:
                     skipped_conds[ctype] += 1
     report.append("quest conditions for %d quests; types passed as unknown: %s" % (len(quest_conds), dict(skipped_conds)))
+    # Quest givers standing only in a phase of their own (creature.phaseMask without the base phase 1) show only to a
+    # character with that phase's aura, which spell_area gives in the giver's area by quests' states: King Jokkum, at
+    # Dun Niffelem once Forging an Alliance is taken. Each way to see every giver joins the quest's conditions as
+    # QUESTSTATE rows; a giver with a way that needs no quest, or none found, adds nothing.
+    phase_fmt = ["x"] * 234
+    for i in (0, 95, 96, 97, 110, 111, 112):
+        phase_fmt[i] = "i"
+    phase_of = collections.Counter()
+    for r in spell_rows("".join(phase_fmt)):
+        for k in range(3):
+            if r[1 + k] == SPELL_AURA_PHASE:
+                phase_of[r[0]] |= r[4 + k]
+    area_parent = {r[0]: r[2] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "iii" + "x" * 33)}
+    phase_ways = collections.defaultdict(list)
+    for spell, area, qstart, qend, aura, _, _, _, sstatus, estatus in sqlparse.rows("spell_area", a.cache):
+        if phase_of[spell] and not aura:
+            way = ([[COND_QUESTSTATE, qstart, sstatus, 0]] if qstart else []) + \
+                  ([[COND_QUESTSTATE, qend, estatus, 0]] if qend else [])
+            phase_ways[area].append((phase_of[spell], way))
+    giver_spawns = collections.defaultdict(list)
+    for r in cr_early:
+        giver_spawns[r[crc_early["id1"]]].append((r[crc_early["map"]], r[crc_early["position_x"]],
+                                                  r[crc_early["position_y"]], r[crc_early["phaseMask"]]))
+
+    def seen_ways(cid, qid):
+        """The ways (lists of conditions, any one enough) a character sees every spawn of giver `cid`, else None
+        when one needs no quest or isn't explained."""
+        ways = []
+        for m, x, y, mask in giver_spawns[cid]:
+            area, found = areas.area_at(m, x, y) if m in areas.MAPS else 0, []
+            while area and mask & 1 == 0:
+                found += [w for pm, w in phase_ways[area] if pm & mask and all(c[1] != qid for c in w)]
+                area = area_parent.get(area, 0)
+            ways = None if ways is None or mask & 1 or not found or [] in found else ways + found
+        return ways
+
+    phase_gated = 0
+    for qid in quests:
+        givers = starters[qid][0] if qid in starters else []
+        gates = [seen_ways(cid, qid) for cid in givers]
+        gated = givers and not starters[qid][1] and None not in gates and all(gates)
+        if gated:
+            ways = list({repr(w): w for w in gates[0]}.values())
+            old = [grp for _, grp in sorted(quest_conds[qid].items())] or [[]]
+            quest_conds[qid] = {i: grp + w for i, (grp, w) in enumerate((g, w) for g in old for w in ways)}
+            phase_gated += 1
+    report.append("quests whose givers stand in a quest's phase: %d" % phase_gated)
     # Loot that drops only for a character meeting conditions (creature and object loot conditions): Corrupted Soul
     # Shards only with a Cenarion Beacon in the bags, Scourgestones only with the Argent Dawn Commission's aura, the
     # Ashenvale Hunt's trophies only once it's turned in. Each as (kind, value...) by its OR group (ElseGroup):

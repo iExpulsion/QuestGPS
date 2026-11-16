@@ -30,7 +30,7 @@ Disabled quests (`disables`, source type 1) are left out.
 | 25 | item objectives: `{{item, count, slot}}`, slot 4-9 | `RequiredItemId*` |
 | 26 | area triggers to explore | `areatrigger_involvedrelation` |
 | 27 | world event the quest belongs to | `game_event_seasonal_questrelation` |
-| 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes | `conditions`, source type 19 |
+| 28 | conditions: alternatives (ElseGroups), each a list of `{type, value1, value2, negative}`; type 0 is one the client can't check and passes. When every giver spawns only in a phase of its own (`creature.phaseMask` without 1), the ways `spell_area` gives that phase's aura (`Spell.dbc` aura 261) in the giver's area or its parents join every alternative as type 47 rows for `quest_start` / `quest_end` and their statuses (King Jokkum, seen once Forging an Alliance is taken); a giver one way needs no quest for, or none explains, adds nothing | `conditions`, source type 19; `spell_area` |
 | 29 | item the quest giver hands over | `StartItem` |
 | 30 | objective areas: `{{objective, map, worldMapArea, floor, points}}`; objective is the slot of fields 24 and 25, -1 the turn-in. A dungeon quest's area filed on a continent the dungeon isn't on, with every point on the dungeon's own spawns (its inside coordinates), is left out | `quest_poi`, `quest_poi_points` |
 | 31 | quest type: 62, 81, 85, 88, 89 dungeon and raid, 82 world event, 41 PvP, 0 none | `QuestInfoID` |

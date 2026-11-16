@@ -91,3 +91,10 @@ check("neutral giver", A.Friendly(troll, neutral) and A.Friendly(elf, neutral), 
 -- So the troll gets no marker for it, and the night elf does
 local opts = { greenRange = 5, lowRange = 100, upcomingLevels = 2 }
 check("no horde marker", NS.Markers.Classify(troll, opts)[937] == nil and NS.Markers.Classify(elf, opts)[937] ~= nil)
+
+-- A giver standing in a quest's phase: King Jokkum shows only once Forging an Alliance is taken, so You Can't Miss
+-- Him stays closed while only Mending Fences is in the log
+local fences = Character("Human", "WARRIOR", 80, { [13064] = true }, { [12915] = S.INCOMPLETE })
+Expect("phased giver hidden", fences, 12966, false, R.CONDITIONS)
+local forging = Character("Human", "WARRIOR", 80, { [13064] = true, [12915] = true }, { [12924] = S.INCOMPLETE })
+Expect("phased giver shown", forging, 12966, true)
