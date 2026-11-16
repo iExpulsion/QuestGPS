@@ -148,6 +148,27 @@ for _ = 3, #order do NS.MapPins.Click(several) end
 check("cycles then stops", #order >= 2 and first == order[1] and second == order[2] and NS.Tracker.focus == nil,
     table.concat(order, ","))
 
+-- The next stop's route ring over a marker passes its click on, and its tooltip says what it does; while the mouse
+-- is on the ring, the marker's own tooltip stays away
+local ring = CreateFrame()
+ring.state, ring.count, ring.stops, ring.orders = "next", 1, { { label = "Kill Kobold Vermin" } }, { 1 }
+kobold.IsMouseOver = function() return true end
+NS.RouteView.RingOnClick(ring, "LeftButton")
+check("ring passes click", NS.Tracker.focus == 7, NS.Tracker.focus)
+lines = {}
+NS.RouteView.RingOnEnter(ring)
+check("ring hint", lines[#lines] == "Click: Stop Focusing", lines[#lines])
+NS.RouteView.RingOnClick(ring, "LeftButton")
+check("ring click unfocuses", NS.Tracker.focus == nil, NS.Tracker.focus)
+local realFocus = GetMouseFocus
+GetMouseFocus = function() return ring end
+lines = {}
+NS.MapPins.Hover(nil, 1)
+check("ring keeps its tooltip", #lines == 0, table.concat(lines, " | "))
+GetMouseFocus = realFocus
+kobold.IsMouseOver = nil
+NS.MapPins.Hover(nil, 1)
+
 -- A Kalimdor spot lands where the client drew the player on Azeroth's world map (55.65, 67.88 -> 24.91, 70.05)
 local wx, wy = NS.Spawns.ToWorldMap(13, 0.5565, 0.6788)
 check("world map spot", math.abs(wx - 0.2491) < 0.0005 and math.abs(wy - 0.7005) < 0.0005, wx, wy)

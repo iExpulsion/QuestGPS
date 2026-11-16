@@ -155,6 +155,21 @@ local function AddClickHint(tip, pin)
     end
 end
 
+-- A route ring over a marker passes on the clicks it has no use for, and says so in its tooltip
+function P.ClickUnderMouse()
+    local f = P.Clickable() and P.PinUnderMouse()
+    if f then
+        P.Click(f.pin)
+    end
+end
+
+function P.AddClickHintUnderMouse(tip)
+    local f = P.Clickable() and P.PinUnderMouse()
+    if f then
+        AddClickHint(tip, f.pin)
+    end
+end
+
 local function ShowTooltip(self)
     local tip = P.Tooltip()
     tip:SetOwner(self, "ANCHOR_RIGHT")
@@ -309,7 +324,8 @@ function P.Hover(_, elapsed)
     sinceHover = sinceHover + elapsed
     if sinceHover >= HOVER_EVERY then
         sinceHover = 0
-        local f = P.PinUnderMouse()
+        local over = GetMouseFocus()
+        local f = (over == nil or over == WorldMapButton) and P.PinUnderMouse() or nil
         if f ~= hovered then
             if hovered then
                 hovered:GetScript("OnLeave")(hovered)

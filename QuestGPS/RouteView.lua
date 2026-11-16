@@ -564,20 +564,30 @@ local function RingOnEnter(self)
             tip:AddLine(s.place, 0.8, 0.8, 0.8)
         end
     end
-    if self.state ~= "next" then
+    if self.state == "stop" then
         tip:AddLine("Click: Go Here Next", unpack(NS.Style.colors.heading))
     end
     NS.MapPins.FillUnderMouse(tip, true)
+    if self.state ~= "stop" then
+        NS.MapPins.AddClickHintUnderMouse(tip)
+    end
     tip:Show()
 end
+RV.RingOnEnter = RingOnEnter
 
--- Clicking a ring takes the arrow to its first stop next
+-- Clicking a ring takes the arrow to its first stop next; a ring with no stop to go to (the next one) passes the
+-- click to the marker under it
 local function RingOnClick(self, button)
     local plan = RV.ShownPlan()
     if button == "LeftButton" and self.state == "stop" and plan then
         RT.GoNext(self.stops[1], plan)
+    elseif button == "LeftButton" then
+        NS.MapPins.ClickUnderMouse()
+    elseif button == "RightButton" then
+        WorldMapButton:GetScript("OnClick")(WorldMapButton, button)
     end
 end
+RV.RingOnClick = RingOnClick
 
 -- The group already made this draw within SHARED_PIXELS of a map point
 function RV.GroupAt(groups, sx, sy)

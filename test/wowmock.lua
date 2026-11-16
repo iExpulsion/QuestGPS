@@ -68,6 +68,7 @@ function CreateFrame(kind, name, _, template)
 end
 Minimap = CreateFrame()
 UIParent = CreateFrame()
+function GetMouseFocus() return nil end
 -- what the vendored style kit (UI/Style.lua) touches while loading
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 function CreateFont(name)
