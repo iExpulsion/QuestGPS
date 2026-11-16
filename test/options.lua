@@ -116,7 +116,7 @@ for _, item in ipairs(theme.items) do
 end
 check("theme choices", #theme.items == 4 and cognac ~= nil and glass ~= nil and theme.label:GetText() == "Material")
 cognac.scripts.OnClick(cognac)
-check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_RELOAD"
+check("theme saved", NS.db.skin == "cognac" and LAST_POPUP and LAST_POPUP[1] == "QUESTGPS_THEME_RELOAD"
     and LAST_POPUP[2] == "Cognac" and theme.label:GetText() == "Cognac")
 
 -- Window Size starts at 100%, lists the sizes, saves and applies the one picked, and resets to 100%

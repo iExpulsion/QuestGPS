@@ -14,106 +14,17 @@ local YELLOW = {
 }
 S.SetTheme(YELLOW)
 
-local function Known(key)
-    for _, skin in ipairs(S.Skins()) do
-        if skin.key == key then
-            return true
-        end
-    end
-    return false
-end
-
--- The saved skin goes on before anything is built; frames take their look when they're made
+-- The saved skin, window size and pixel snapping (S.Settings) go on before anything is built; frames take their
+-- look when they're made. A frame that keeps its own anchor (the tracker, pinned by a corner) passes a place
+-- function to NS.PixelScale, which puts it back after its scale changes.
 NS.On("QGPS_DB_READY", function()
-    if not Known(NS.db.skin) then
-        NS.db.skin = "material"
-    end
-    if NS.db.pixelScale == nil then
-        NS.db.pixelScale = true
-    end
-    if NS.db.windowScale == nil then
-        NS.db.windowScale = 1
-    end
-    S.UseSkin(NS.db.skin, YELLOW)
-    S.SetWindowScale(NS.db.windowScale)
+    S.Settings.Use(NS.db, { theme = YELLOW, name = "QuestGPS" })
 end)
 
--- QuestGPS's windows are pixel-scaled (S.PixelScale) unless the player turned it off, so their edges and 1px
--- borders land on whole screen pixels, as in the other addons that share the style kit. NS.PixelScale registers
--- one as it's made.
--- A frame that keeps its own anchor (the tracker, pinned by a corner) passes `place`, which puts it back after its
--- scale changes; the others are snapped to a pixel by their top left.
-local pixelFrames = {}
-
-function NS.PixelScale(frame, place)
-    pixelFrames[#pixelFrames + 1] = { frame = frame, place = place }
-    S.PixelScale(frame, NS.db.pixelScale)
-    return frame
-end
-
--- Snaps a window's position to whole pixels, when pixel scaling is on
-function NS.SnapPosition(frame)
-    if NS.db.pixelScale then
-        S.SnapPosition(frame)
-    end
-end
-
-local function Replace()
-    for _, entry in ipairs(pixelFrames) do
-        if entry.place then
-            entry.place()
-        else
-            NS.SnapPosition(entry.frame)
-        end
-    end
-end
-
-function NS.SetPixelScale(on)
-    NS.db.pixelScale = on
-    for _, entry in ipairs(pixelFrames) do
-        S.PixelScale(entry.frame, on)
-    end
-    Replace()
-end
-
--- the sizes offered for the windows, menus and tracker
-NS.WINDOW_SCALES = { 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 }
-
-function NS.ScaleLabel(scale)
-    return ("%d%%"):format(math.floor(scale * 100 + 0.5))
-end
-
-function NS.SetWindowScale(scale)
-    NS.db.windowScale = scale
-    S.SetWindowScale(scale)
-    Replace()
-end
-
--- The style kit snaps every pixel-scaled frame by its top left when the UI scale or screen size changes; frames
--- with an anchor of their own are put back by it afterward
-NS.On("UI_SCALE_CHANGED", Replace)
-NS.On("DISPLAY_SIZE_CHANGED", Replace)
-
-StaticPopupDialogs.QUESTGPS_RELOAD = {
-    text = "QuestGPS switches to the %s theme after a reload. Reload now?",
-    button1 = "Reload",
-    button2 = "Later",
-    OnAccept = function() ReloadUI() end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
-
--- Saves a skin for the next load and offers to reload
-function NS.SetSkin(key)
-    if Known(key) and key ~= NS.db.skin then
-        NS.db.skin = key
-        local label = key
-        for _, skin in ipairs(S.Skins()) do
-            if skin.key == key then
-                label = skin.label
-            end
-        end
-        StaticPopup_Show("QUESTGPS_RELOAD", label)
-    end
-end
+NS.WINDOW_SCALES = S.Settings.SCALES
+NS.ScaleLabel = S.Settings.ScaleLabel
+NS.SetWindowScale = S.Settings.SetWindowScale
+NS.PixelScale = S.Settings.PixelScale
+NS.SnapPosition = S.Settings.SnapPosition
+NS.SetPixelScale = S.Settings.SetPixelScale
+NS.SetSkin = S.Settings.SetSkin
