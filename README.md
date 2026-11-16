@@ -9,7 +9,7 @@ A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show w
   - a yellow `!` for quests you can pick up, blue for repeatable ones, gray for low-level ones, and red for quests a level or two above you;
   - a yellow `?` where a finished quest is turned in, and a gray one for quests still in progress.
 
-  Hover a marker to see the giver's quests, colored by difficulty. Each zone map shows its own zone only: givers and targets just across its border stay on their own zone's map, and so do routes. Continent maps show every zone's markers, and Azeroth's world map shows those of Kalimdor, the Eastern Kingdoms and Northrend.
+  Hover a marker to see the giver's quests, colored by difficulty. Click a marker on a zone map to focus its quest, and again to stop; a marker with several quests focuses each in turn, as its tooltip says ("Click: Focus The Moss-twined Heart"). Each zone map shows its own zone only: givers and targets just across its border stay on their own zone's map, and so do routes. Continent maps show every zone's markers, and Azeroth's world map shows those of Kalimdor, the Eastern Kingdoms and Northrend.
 - **Objective markers** for the quests in your log, gone once an objective is done:
   - each quest in a color of its own, the same every session, so you can tell one quest's markers from another's; its card in the tracker carries the same color;
   - the shape says what to do: a dot on creatures to kill, a diamond where quest items drop (with the drop chance) or are sold, a square on objects to use, a ring on places to explore;

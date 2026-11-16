@@ -123,6 +123,31 @@ check("map close hides tooltip", gameOwner == mcbridePin and not GameTooltip.sho
 kobold.IsMouseOver, mcbridePin.IsMouseOver = nil, nil
 NS.MapPins.Hover(nil, 1)
 
+-- Clicking a pin on a zone map focuses its quest and a second click stops focusing
+local hooked = WorldMapButton:GetScript("OnClick")
+kobold.IsMouseOver = function() return true end
+hooked(WorldMapButton, "LeftButton")
+check("click focuses", NS.Tracker.focus == 7, NS.Tracker.focus)
+UIParent:Hide()
+lines = {}
+kobold:GetScript("OnEnter")(kobold)
+check("hint says stop", lines[#lines] == "Click: Stop Focusing", lines[#lines])
+hooked(WorldMapButton, "LeftButton")
+check("click again stops", NS.Tracker.focus == nil, NS.Tracker.focus)
+kobold.IsMouseOver = nil
+check("off the pins nothing focused", NS.MapPins.PinUnderMouse() == nil)
+-- With several quests the clicks go through them in tooltip order, then stop
+local several = { quests = { [7] = 1, [NS.Availability.Available(st)[1]] = 1 } }
+local order = NS.MapPins.PinQuests(several)
+NS.MapPins.Click(several)
+local first = NS.Tracker.focus
+NS.MapPins.Click(several)
+local second = NS.Tracker.focus
+NS.MapPins.Click(several)
+for _ = 3, #order do NS.MapPins.Click(several) end
+check("cycles then stops", #order >= 2 and first == order[1] and second == order[2] and NS.Tracker.focus == nil,
+    table.concat(order, ","))
+
 -- A Kalimdor spot lands where the client drew the player on Azeroth's world map (55.65, 67.88 -> 24.91, 70.05)
 local wx, wy = NS.Spawns.ToWorldMap(13, 0.5565, 0.6788)
 check("world map spot", math.abs(wx - 0.2491) < 0.0005 and math.abs(wy - 0.7005) < 0.0005, wx, wy)

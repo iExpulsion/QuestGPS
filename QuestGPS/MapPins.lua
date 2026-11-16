@@ -101,10 +101,65 @@ function P.Tooltip()
     return UIParent:IsShown() and GameTooltip or WorldMapTooltip
 end
 
+-- Clicking a pin on a zone map focuses its quests in turn, in their tooltip order, then stops focusing; quests the
+-- arrow can't lead to (nor to an earlier quest of their chain) are left out. Zoomed-out maps keep their clicks for
+-- zooming in.
+local function Focused(id)
+    return NS.Tracker.focus == id or NS.Tracker.goal == id
+end
+
+function P.PinQuests(pin)
+    local list, seen, state = {}, {}, NS.Player.state
+    for _, id in ipairs(pin.entries and {} or SortedQuests(pin)) do
+        seen[id] = true
+        list[#list + 1] = (Focused(id) or NS.ZoneQuests.FirstStep(state, id)) and id or nil
+    end
+    for _, e in ipairs(pin.entries or {}) do
+        if not seen[e.qid] then
+            seen[e.qid] = true
+            list[#list + 1] = (Focused(e.qid) or NS.ZoneQuests.FirstStep(state, e.qid)) and e.qid or nil
+        end
+    end
+    return list
+end
+
+-- The quest a click on the pin focuses, nil to stop focusing; and whether one of its quests is focused now
+function P.ClickTarget(pin)
+    local list, at = P.PinQuests(pin), 0
+    for i, id in ipairs(list) do
+        at = Focused(id) and i or at
+    end
+    return list[at + 1], at > 0
+end
+
+function P.Clickable()
+    local area = NS.Spawns.MapArea(GetCurrentMapAreaID(), GetCurrentMapDungeonLevel())
+    return area ~= nil and area[2] ~= 0
+end
+
+function P.Click(pin)
+    local id, focused = P.ClickTarget(pin)
+    if id then
+        NS.Tracker.SetFocus(NS.ZoneQuests.FirstStep(NS.Player.state, id), id)
+    elseif focused then
+        NS.Tracker.SetFocus(nil)
+    end
+end
+
+local function AddClickHint(tip, pin)
+    local id, focused = P.ClickTarget(pin)
+    if P.Clickable() and (id or focused) then
+        local several = #P.PinQuests(pin) > 1
+        tip:AddLine(not id and "Click: Stop Focusing"
+            or several and ("Click: Focus " .. NS.Data.quests[id][Q.NAME]) or "Click: Focus", 1, 0.82, 0)
+    end
+end
+
 local function ShowTooltip(self)
     local tip = P.Tooltip()
     tip:SetOwner(self, "ANCHOR_RIGHT")
     P.FillGiver(tip, self.pin)
+    AddClickHint(tip, self.pin)
     tip:Show()
 end
 
@@ -170,7 +225,19 @@ local function ShowObjectiveTooltip(self)
     local tip = P.Tooltip()
     tip:SetOwner(self, "ANCHOR_RIGHT")
     P.FillObjective(tip, self.pin)
+    AddClickHint(tip, self.pin)
     tip:Show()
+end
+
+-- The map's own click, unless it lands on a pin of a zone map: set on the first draw, when WorldMapButton exists
+local mapClick
+function P.MapClick(self, button, ...)
+    local f = button == "LeftButton" and P.Clickable() and P.PinUnderMouse()
+    if f then
+        P.Click(f.pin)
+    else
+        mapClick(self, button, ...)
+    end
 end
 
 -- Pins take no mouse, so clicks reach the map under them (3.3.5 can't take a hover and let the click through);
@@ -330,6 +397,10 @@ end
 P.lastDraw = { classified = 0, objectives = 0, givers = 0, used = 0 }
 
 function P.Draw()
+    if not mapClick then
+        mapClick = WorldMapButton:GetScript("OnClick") or function() end
+        WorldMapButton:SetScript("OnClick", P.MapClick)
+    end
     local lastUsed = used
     used = 0
     local s = Settings()
