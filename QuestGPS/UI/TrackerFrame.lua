@@ -115,7 +115,7 @@ local function Options()
         -- once the zone is done, its tail: a quest from the zone that finishes elsewhere
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
-        route = { left = left, stops = {} }
+        route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, stops = {} }
         for _, stop in ipairs(plan.route or {}) do
             if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label,
@@ -176,7 +176,8 @@ local function LaterSection()
     if laterStale then
         laterStale = false
         local entries = {}
-        for _, l in ipairs(RT.active and RT.area and NS.ZoneQuests.Later(NS.Player.state, RT.area[2], RT.route) or {}) do
+        local zoneRoute = RT.active and not RT.goal and RT.area
+        for _, l in ipairs(zoneRoute and NS.ZoneQuests.Later(NS.Player.state, RT.area[2], RT.route) or {}) do
             entries[#entries + 1] = { qid = l.id, name = NS.Data.quests[l.id][NS.Q.NAME],
                 progress = tostring(NS.Data.quests[l.id][NS.Q.LEVEL] or ""), lines = { { text = l.note } },
                 click = function(e) NS.ZoneQuestsFrame.ToggleFocus(e.qid) end, menu = LaterMenu,
@@ -184,7 +185,7 @@ local function LaterSection()
         end
         later.entries = entries
     end
-    return RT.active and later or nil
+    return RT.active and not RT.goal and later or nil
 end
 
 function TF.LaterStale()
@@ -666,11 +667,6 @@ local function MakeRoomForItems(list, rowH)
     end
 end
 
--- "1 Stop Left", "8 Stops Left"
-local function StopsLeft(n)
-    return n == 1 and "1 Stop Left" or (n .. " Stops Left")
-end
-
 local function DrawCard(card, r)
     if r.kind == "card" then
         local c = r.card
@@ -686,7 +682,8 @@ local function DrawCard(card, r)
     else
         card.title:SetText(r.text)
         card.distance:SetText(T.FormatTrip(r.distance, NS.Player.state.level))
-        card.where:SetText(r.place and (r.place .. "  ·  " .. StopsLeft(r.left)) or StopsLeft(r.left))
+        local left = NS.RouteView.LeftText(r.left, r.quests)
+        card.where:SetText(r.place and (r.place .. "  ·  " .. left) or left)
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end
 end

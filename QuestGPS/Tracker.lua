@@ -468,8 +468,9 @@ function T.Rows(state, opts)
     for _, c in ipairs(opts.cards or {}) do
         rows[#rows + 1] = { kind = "card", card = c }
     end
-    -- The route as one card on top: its next stop, and the two after it. opts.route = { left = n, stops =
-    -- { {label, place, distance, qid} } }, qid being the quest of an objective stop, whose item the card carries
+    -- The route as one card on top: its next stop, and the two after it. opts.route = { left = n, quests = n or nil
+    -- (a chain route's quests left), stops = { {label, place, distance, qid} } }, qid being the quest of an objective
+    -- stop, whose item the card carries
     if opts.route then
         local first, later = opts.route.stops[1], {}
         for i = 2, #opts.route.stops do
@@ -477,7 +478,8 @@ function T.Rows(state, opts)
         end
         rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
             qid = first and first.qid, item = first and first.item,
-            distance = first and first.distance, left = opts.route.left, later = later, done = first == nil }
+            distance = first and first.distance, left = opts.route.left, quests = opts.route.quests, later = later,
+            done = first == nil }
     end
     for _, section in ipairs(opts.sections or {}) do
         SectionRows(rows, section, opts.collapsed and opts.collapsed[section.title])

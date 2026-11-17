@@ -1285,12 +1285,17 @@ end
 function RT.CheckWay()
     local state = NS.Player.state
     local x, y, map, playerKey = NS.Position.Player()
-    local first = RT.active and x and FirstStop(RT, state)
+    -- a chain route travels as a quest's own plan does: planned again from here, which keeps the order unless its
+    -- stops or the way to the chain's next zone changed
+    local chain = RT.active and RT.goal ~= nil
+    local first = RT.active and not chain and x and FirstStop(RT, state)
     local travel = first and RT.TravelStop(state, map, x, y, map, first.x, first.y, RT.mapKey ~= playerKey,
         RT.mapKey, playerKey, RT)
     local changed = first and (travel and travel.key or nil) ~= RT.leadKey
     if changed then
         RT.Update(true)
+    elseif chain then
+        changed = RT.Update()
     end
     return changed or false
 end
@@ -1447,18 +1452,63 @@ end
 
 -- A route through "this zone" keeps that zone: a stop out of it (a door, a city) would otherwise replan the route
 -- for wherever the player goes
+local function ClearChain()
+    RT.goal, RT.quest, RT.chain, RT.chainLeft = nil, nil, nil, nil
+end
+
 function RT.Start(zoneKey)
     zoneKey = zoneKey or NS.Position.Zone()
     RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, zoneKey, nil
     RT.tailSkipped = {}
+    ClearChain()
     Unfocus()
     RT.Update(true)
 end
 
+-- A chain route: through the quest chain leading to quest `goal`, zone after zone, each quest picked up once the one
+-- before is turned in. The route runs as a quest's own plan does (RT.quest the chain's first quest still to do,
+-- RT.chain the steps on to `goal`, ZoneQuests.Chain), moves on as each is turned in, and ends with `goal`'s turn-in.
+-- RT.chainLeft counts the chain's quests still to do. Returns false, starting nothing, when the chain is out of reach.
+local function ChainStep(state)
+    local step = NS.ZoneQuests.FirstStep(state, RT.goal)
+    local chain = step and NS.ZoneQuests.Chain(state, RT.goal)
+    RT.quest, RT.chain, RT.chainLeft = step, chain, chain and #chain or 0
+    return step ~= nil
+end
+
+function RT.StartChain(goal)
+    RT.goal = goal
+    local ok = ChainStep(NS.Player.state)
+    if ok then
+        RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, nil, nil
+        RT.tailSkipped = {}
+        Unfocus()
+        RT.Update(true)
+    else
+        ClearChain()
+    end
+    return ok
+end
+
 function RT.Stop()
     RT.active, RT.route, RT.keys, RT.zoneKey, RT.picked = false, {}, nil, nil, nil
+    ClearChain()
     NS.Fire("QGPS_ROUTE_CHANGED")
 end
+
+-- A chain route goes on to the next quest as one is turned in (or taken, for one that opens on taking it), and ends
+-- once its goal is turned in or the rest is out of reach
+NS.On("QGPS_STATE_CHANGED", function()
+    local state = NS.Player.state
+    local goal = RT.active and RT.goal
+    local before, left = RT.quest, RT.chainLeft
+    local finished = goal and state.rewarded[goal] and not state.log[goal]
+    if finished or (goal and not ChainStep(state)) then
+        RT.Stop()
+    elseif goal and (RT.quest ~= before or RT.chainLeft ~= left) then
+        RT.Update(true)
+    end
+end)
 
 -- Skips the next stop of `plan` (a focused quest's), or of the route
 function RT.Skip(plan)

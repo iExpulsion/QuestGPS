@@ -122,7 +122,8 @@ end
 -- is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
 local tailPlan
 function RV.TailPlan(state, x, y, map, playerKey)
-    local zoneDone = RT.active and NS.db.route.elsewhere and x and not NS.Tracker.focus and RT.mapKey ~= nil
+    local zoneDone = RT.active and not RT.goal and NS.db.route.elsewhere and x and not NS.Tracker.focus
+        and RT.mapKey ~= nil
         and RT.NextOf(RT) == nil
     if zoneDone then
         local passed = tailPlan and (state.log[tailPlan.quest] == nil or RT.NextOf(tailPlan) == nil)
@@ -328,25 +329,37 @@ function RV.Target(state, x, y, map, playerKey)
     return RV.AroundCliffs(t, x, y, map, playerKey)
 end
 
+-- How many of a chain route's quests are still to do while the arrow shows it (RT.StartChain), else nil
+function RV.ChainLeft()
+    return RT.active and RT.goal and RV.ShownPlan() == RT and RT.chainLeft or nil
+end
+
+-- "1 Stop Left", "8 Stops Left"; a chain route counts its quests ("3 Quests Left")
+function RV.LeftText(stops, quests)
+    local n, one, many = quests or stops, quests and "Quest" or "Stop", quests and "Quests" or "Stops"
+    return n == 1 and ("1 " .. one .. " Left") or (n .. " " .. many .. " Left")
+end
+
 -- A stop cast where you stand (a server's teleport) says how to cast it in place of a distance
 function RV.ArrowText(t, dist)
     local hint = ""
     local cast = t.stop and t.stop.cast
+    local chainLeft = RV.ChainLeft()
     if t.left then
         -- a stop's note (what to use there) or where a pickup or turn-in is
         hint = t.stop and t.stop.note or ((t.place and t.stop and t.stop.kind ~= "objective") and ("At " .. t.place) or "")
-        hint = hint .. (hint ~= "" and "  ·  " or "")
-            .. (t.left == 1 and "|cffaaaaaa1 Stop Left|r" or ("|cffaaaaaa%d Stops Left|r"):format(t.left))
+        hint = hint .. (hint ~= "" and "  ·  " or "") .. "|cffaaaaaa" .. RV.LeftText(t.left, chainLeft) .. "|r"
     elseif t.place then
         hint = t.place
     end
     if t.way then
         hint = t.way .. (hint ~= "" and "  ·  " or "") .. hint
     end
-    -- a step on the way to an Upcoming quest (NS.Tracker.goal) says which; a focused quest not open yet says the level
-    -- it opens at (the player stops focusing it when they like)
+    -- a step on the way to an Upcoming quest (NS.Tracker.goal) or a chain route's goal says which; a focused quest not
+    -- open yet says the level it opens at (the player stops focusing it when they like)
     local state, focus = NS.Player.state, NS.Tracker.focus
-    local goal = NS.Tracker.goal and NS.Data.quests[NS.Tracker.goal]
+    local goalId = NS.Tracker.goal or (chainLeft and RT.goal)
+    local goal = goalId and NS.Data.quests[goalId]
     local opens = focus and state.log[focus] == nil and NS.Availability.OpensAtLevel(state, focus)
     if goal then
         hint = hint .. (hint ~= "" and "  ·  " or "") .. "For " .. goal[NS.Q.NAME]
@@ -391,6 +404,7 @@ end
 local drawnX, drawnY, drawnFacing, drawnCount
 local patrolMinimap, drawnPatrol, patrolX, patrolY, patrolFacing
 local shownStop, shownTitle, shownPlace, shownLeft, shownYards, shownDone, shownHere, shownWay, shownPatrol
+local shownChain
 local shortcutButton, shownShortcut
 
 function RV.ShowShortcut(s)
@@ -484,10 +498,10 @@ local function Tick(_, elapsed)
             local yards = said >= 1000 and math.floor(said / 100) * 100 or math.floor(said)
             if shownDone or yards ~= shownYards or target.title ~= shownTitle or target.place ~= shownPlace
                 or target.left ~= shownLeft or target.stop ~= shownStop or target.here ~= shownHere
-                or target.way ~= shownWay or target.patrol ~= shownPatrol then
+                or target.way ~= shownWay or target.patrol ~= shownPatrol or RV.ChainLeft() ~= shownChain then
                 shownDone, shownYards, shownTitle, shownPlace = false, yards, target.title, target.place
                 shownLeft, shownStop, shownHere, shownWay = target.left, target.stop, target.here, target.way
-                shownPatrol = target.patrol
+                shownPatrol, shownChain = target.patrol, RV.ChainLeft()
                 arrow:SetText(RV.ArrowText(target, said))
             end
         end
