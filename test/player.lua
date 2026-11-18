@@ -61,6 +61,19 @@ check("objective lines", obj and obj.type == "monster" and obj.done == false and
 check("tracking dropped is a change", P.ReadLog() == true and st.entries[18].tracked == false)
 local logBefore, objectivesBefore = st.log, st.objectives
 check("same log", P.ReadLog() == false and st.log == logBefore and st.objectives == objectivesBefore)
+-- An unchanged log is read again with no garbage (after a warm-up), many times a second as it comes
+P.ReadLog()
+collectgarbage("collect")
+collectgarbage("stop")
+local was = collectgarbage("count")
+for _ = 1, 1000 do P.ReadLog() end
+local garbage = collectgarbage("count") - was
+collectgarbage("restart")
+check("same log makes no garbage", garbage < 1, garbage)
+-- A line QuestGPS marked done itself (an item already held while the log still reads 0/1) is no change
+st.objectives[7][1].done = true
+check("held item line no change", P.ReadLog() == false and st.objectives == objectivesBefore)
+st.objectives[7][1].done = false
 local readCount = GetQuestLogLeaderBoard
 function GetQuestLogLeaderBoard() return "Kobold Vermin slain: 4/8", "monster", nil end
 check("new count", P.ReadLog() == true and st.objectives[7][1].text:find("4/8", 1, true) ~= nil)

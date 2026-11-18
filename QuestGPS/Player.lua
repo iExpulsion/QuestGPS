@@ -22,34 +22,37 @@ function P.ReadIdentity()
     state.class = NS.CLASS_BIT[class] or 0
 end
 
--- Whether two reads of the log say the same, timers aside (they count down from readAt on their own)
-local function SameLines(a, b)
-    local same = #a == #b
-    for j = 1, same and #a or 0 do
-        same = same and a[j].text == b[j].text and a[j].type == b[j].type and a[j].done == b[j].done
-    end
-    return same
+local function Status(isComplete)
+    return (isComplete == 1 and STATUS.COMPLETE) or (isComplete == -1 and STATUS.FAILED) or STATUS.INCOMPLETE
 end
 
-local function SameLog(log, objectives, entries)
-    local same = true
-    for id, status in pairs(state.log) do
-        same = same and log[id] == status
+-- Whether the game's log still says what the last read did, timers aside (they count down from readAt on their
+-- own). Lines are compared by what the log said (`logDone`): Objectives.Line marks a held item's line done itself.
+-- Makes no garbage.
+local function LogUnchanged()
+    local same, header, seen = state.readAt ~= nil, "", 0
+    for i = 1, same and GetNumQuestLogEntries() or 0 do
+        local title, level, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+        if isHeader then
+            header = title or ""
+        elseif questID and same then
+            seen = seen + 1
+            local e, lines = state.entries[questID], state.objectives[questID]
+            same = e ~= nil and lines ~= nil and state.log[questID] == Status(isComplete) and e.index == i
+                and e.title == (title or "") and e.level == (level or 0) and e.header == header
+                and e.tracked == (IsQuestWatched(i) and true or false) and #lines == GetNumQuestLeaderBoards(i)
+            for j = 1, same and #lines or 0 do
+                local text, kind, finished = GetQuestLogLeaderBoard(j, i)
+                local line = lines[j]
+                same = same and line.text == (text or "") and line.type == kind
+                    and line.logDone == (finished and true or false)
+            end
+        end
     end
-    for id, status in pairs(log) do
-        local was, now = state.entries[id], entries[id]
-        same = same and state.log[id] == status and was ~= nil and was.index == now.index and was.title == now.title
-            and was.level == now.level and was.header == now.header and was.tracked == now.tracked
-            and SameLines(state.objectives[id] or NONE, objectives[id])
-    end
-    return same
+    return same and seen == #state.order
 end
 
--- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished), plus what the
--- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft, tracked
--- (in the game's own tracked list: the Quest Log's Track button) }. Returns whether anything changed since the last
--- read; when nothing did, the state stays as it was.
-function P.ReadLog()
+local function ReadWholeLog()
     local log, objectives, entries, order = {}, {}, {}, {}
     local header = ""
     local timers = { GetQuestTimers() }
@@ -59,12 +62,12 @@ function P.ReadLog()
         if isHeader then
             header = title or ""
         elseif questID then
-            log[questID] = (isComplete == 1 and STATUS.COMPLETE) or (isComplete == -1 and STATUS.FAILED)
-                or STATUS.INCOMPLETE
+            log[questID] = Status(isComplete)
             local lines = {}
             for j = 1, GetNumQuestLeaderBoards(i) do
                 local text, kind, finished = GetQuestLogLeaderBoard(j, i)
-                lines[j] = { text = text or "", type = kind, done = finished and true or false }
+                local done = finished and true or false
+                lines[j] = { text = text or "", type = kind, done = done, logDone = done }
             end
             objectives[questID] = lines
             local entry = { index = i, title = title or "", level = level or 0, header = header,
@@ -79,13 +82,21 @@ function P.ReadLog()
             order[#order + 1] = questID
         end
     end
-    local changed = state.readAt == nil or not SameLog(log, objectives, entries)
+    state.log = log
+    state.objectives = objectives
+    state.entries = entries
+    state.order = order
+    state.readAt = GetTime()
+end
+
+-- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished), plus what the
+-- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft, tracked
+-- (in the game's own tracked list: the Quest Log's Track button) }. Returns whether anything changed since the last
+-- read; when nothing did, the state stays as it was.
+function P.ReadLog()
+    local changed = not LogUnchanged()
     if changed then
-        state.log = log
-        state.objectives = objectives
-        state.entries = entries
-        state.order = order
-        state.readAt = GetTime()
+        ReadWholeLog()
     end
     return changed
 end
