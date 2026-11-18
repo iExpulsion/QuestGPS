@@ -1164,6 +1164,8 @@ function RT.DebugTravel()
     else
         lines[1] = "No route or focused quest with a stop ahead, or no position to plan from."
     end
+    lines[#lines + 1] = ("Quest log updates this session: %d, %d of them changed the log"):format(
+        NS.Player.logUpdates, NS.Player.logChanges)
     return lines
 end
 

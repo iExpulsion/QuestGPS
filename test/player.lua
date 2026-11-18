@@ -55,6 +55,17 @@ check("tracked from the log", e.tracked == true and st.entries[7].tracked == fal
 local obj = st.objectives[7] and st.objectives[7][1]
 check("objective lines", obj and obj.type == "monster" and obj.done == false and obj.text:find("3/8", 1, true) ~= nil
     and #st.objectives[18] == 0)
+-- Reading a log with nothing changed keeps the state as read and says so (QUEST_LOG_UPDATE then tells no one: busy
+-- cities send it many times a second, and each change prices the arrow's trip again); a new objective count or a
+-- quest untracked is a change
+check("tracking dropped is a change", P.ReadLog() == true and st.entries[18].tracked == false)
+local logBefore, objectivesBefore = st.log, st.objectives
+check("same log", P.ReadLog() == false and st.log == logBefore and st.objectives == objectivesBefore)
+local readCount = GetQuestLogLeaderBoard
+function GetQuestLogLeaderBoard() return "Kobold Vermin slain: 4/8", "monster", nil end
+check("new count", P.ReadLog() == true and st.objectives[7][1].text:find("4/8", 1, true) ~= nil)
+GetQuestLogLeaderBoard = readCount
+P.ReadLog()
 -- Skills are matched by name to the IDs quests use
 check("skills", st.skills[197] == 75)
 -- Factions quests ask about are read by ID; the rest are left out

@@ -22,9 +22,33 @@ function P.ReadIdentity()
     state.class = NS.CLASS_BIT[class] or 0
 end
 
+-- Whether two reads of the log say the same, timers aside (they count down from readAt on their own)
+local function SameLines(a, b)
+    local same = #a == #b
+    for j = 1, same and #a or 0 do
+        same = same and a[j].text == b[j].text and a[j].type == b[j].type and a[j].done == b[j].done
+    end
+    return same
+end
+
+local function SameLog(log, objectives, entries)
+    local same = true
+    for id, status in pairs(state.log) do
+        same = same and log[id] == status
+    end
+    for id, status in pairs(log) do
+        local was, now = state.entries[id], entries[id]
+        same = same and state.log[id] == status and was ~= nil and was.index == now.index and was.title == now.title
+            and was.level == now.level and was.header == now.header and was.tracked == now.tracked
+            and SameLines(state.objectives[id] or NONE, objectives[id])
+    end
+    return same
+end
+
 -- Quest log entries and their objective lines ("Kobold Vermin slain: 3/8", type, finished), plus what the
 -- tracker shows: state.entries[id] = { index, title, level, header (the log's zone heading), timeLeft, tracked
--- (in the game's own tracked list: the Quest Log's Track button) }
+-- (in the game's own tracked list: the Quest Log's Track button) }. Returns whether anything changed since the last
+-- read; when nothing did, the state stays as it was.
 function P.ReadLog()
     local log, objectives, entries, order = {}, {}, {}, {}
     local header = ""
@@ -55,11 +79,15 @@ function P.ReadLog()
             order[#order + 1] = questID
         end
     end
-    state.log = log
-    state.objectives = objectives
-    state.entries = entries
-    state.order = order
-    state.readAt = GetTime()
+    local changed = state.readAt == nil or not SameLog(log, objectives, entries)
+    if changed then
+        state.log = log
+        state.objectives = objectives
+        state.entries = entries
+        state.order = order
+        state.readAt = GetTime()
+    end
+    return changed
 end
 
 -- The server answers QueryQuestsCompleted with QUEST_QUERY_COMPLETE
@@ -253,9 +281,15 @@ NS.On("QUEST_QUERY_COMPLETE", function()
     P.ReadCompleted()
     NS.Fire("QGPS_STATE_CHANGED")
 end)
+-- QUEST_LOG_UPDATE comes many times a second in busy places with nothing changed; each QGPS_STATE_CHANGED prices
+-- the arrow's trip again (to another continent: every warp, ~20 ms)
+P.logUpdates, P.logChanges = 0, 0
 NS.On("QUEST_LOG_UPDATE", function()
-    P.ReadLog()
-    NS.Fire("QGPS_STATE_CHANGED")
+    P.logUpdates = P.logUpdates + 1
+    if P.ReadLog() then
+        P.logChanges = P.logChanges + 1
+        NS.Fire("QGPS_STATE_CHANGED")
+    end
 end)
 NS.On("SKILL_LINES_CHANGED", function()
     P.ReadSkills()
