@@ -1104,10 +1104,12 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     end
     -- every way weighed is reckoned the same way, over the regions, the player's own ride included (NS.Regions.Coarse)
     NS.Regions.Coarse(true)
-    local yards, pass
+    local yards, pass, blocked
     if not flying and map == tmap and NS.Passes.Applies(map) then
         if across then
-            yards, pass = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+            yards, pass, blocked = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+            -- no riding out from where the player stands: only a flight or a warp leaves
+            yards = blocked and math.huge or yards
         else
             yards = NS.Regions.Yards(map, x, y, tx, ty, pzone)
         end

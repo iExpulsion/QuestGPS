@@ -86,3 +86,24 @@ check("search makes none", made < 4, ("%.2f KB"):format(made))
 
 NS.Data.passes = realPasses
 PS.Reset()
+
+-- Dalaran floats over Crystalsong Forest, whose floor under the city is Dalaran's zone too, so the build's passes
+-- join the two there. From the city none of them can be walked to: no pass leads out, the way says it's blocked, and
+-- the arrow's travel stop rides nowhere (a flight or a warp, when there is one, leaves instead)
+local DALARAN, BOREAN = 4395, 3537
+local cityX, cityY, coldarraX, coldarraY = 5804, 624, 3809, 6686
+NS.Regions.SetPlayer(cityX, cityY, false)
+local way, firstPass, blocked = PS.Way(571, cityX, cityY, DALARAN, coldarraX, coldarraY, BOREAN)
+check("no pass out of dalaran", way == nil and firstPass == nil and blocked == true, tostring(firstPass))
+-- From Crystalsong's own ground the passes still lead on; so do they from inside Warsong Hold, which the walk data
+-- cuts off at its gates but which stands on the ground
+NS.Regions.SetPlayer(5600, 900, false)
+local _, fromForest, forestBlocked = PS.Way(571, 5600, 900, 2817, coldarraX, coldarraY, BOREAN)
+check("forest floor not blocked", fromForest ~= nil and forestBlocked == false, tostring(fromForest))
+NS.Regions.SetPlayer(2920, 6240, false)
+local _, fromHold, holdBlocked = PS.Way(571, 2920, 6240, BOREAN, 5600, 900, 2817)
+check("warsong hold not blocked", fromHold ~= nil and holdBlocked == false, tostring(fromHold))
+NS.Regions.SetPlayer(cityX, cityY, false)
+local dalaranKey, boreanKey = KeyOf(DALARAN), KeyOf(BOREAN)
+local out = RT.TravelStop(NS.Player.state, 571, cityX, cityY, 571, coldarraX, coldarraY, true, boreanKey, dalaranKey)
+check("no walking stop out of dalaran", out == nil or out.toZone == nil, out and out.label)

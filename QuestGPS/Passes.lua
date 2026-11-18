@@ -74,11 +74,14 @@ end
 -- common, walked through it around its cliffs (NS.Regions), as are the legs from the player to the first pass and
 -- from the last to the target. `fromLegs` and `toLegs`, when given, are those first and last legs already known: a
 -- flight master's walks to its zone's passes (taxiNodes), in the order the zone's passes come in the list.
+-- The third return is true when the player stands high above ground no walk reaches every pass of their zone from
+-- (PS.Floating: Dalaran's city over Crystalsong's floor, which is Dalaran's zone too); there's no way then.
 function PS.Way(map, px, py, pzone, tx, ty, tzone, fromLegs, toLegs)
     local Yards = NS.Regions.Yards
     local g = pzone ~= tzone and pzone and tzone and Graph(map)
     local bestYards, bestFirst
-    if g and g.byZone[pzone] and g.byZone[tzone] then
+    local blocked = g and not fromLegs and g.byZone[pzone] ~= nil and PS.Floating(map, px, py, pzone, g) or false
+    if g and not blocked and g.byZone[pzone] and g.byZone[tzone] then
         local list, dist, prev, done = g.list, g.dist, g.prev, g.done
         for i = 1, #list do
             dist[i], prev[i], done[i] = math.huge, 0, false
@@ -121,7 +124,24 @@ function PS.Way(map, px, py, pzone, tx, ty, tzone, fromLegs, toLegs)
             bestFirst = prev[bestFirst]
         end
     end
-    return bestYards, bestFirst
+    return bestYards, bestFirst, blocked
+end
+
+-- Whether (x, y) in zone `zone` stands PS.FLOAT yards or more above every pass of the zone that no walk reaches from
+-- there. The regions' walk data drops links at locked gates too, so a pass out of reach alone isn't enough: inside
+-- Warsong Hold, cut off that way, stands at most 206 yards above its passes; Dalaran's city 488 above its floor.
+PS.FLOAT = 300
+function PS.Floating(map, x, y, zone, g)
+    local RG = NS.Regions
+    local here = RG.HeightAt(map, x, y, zone)
+    local floating = here ~= nil
+    for _, i in ipairs(g.byZone[zone]) do
+        local p = g.list[i]
+        local below = floating and RG.HeightAt(map, p[3], p[4], zone)
+        floating = floating and RG.Walk(map, x, y, p[3], p[4], zone) == nil and below ~= nil
+            and here - below >= PS.FLOAT
+    end
+    return floating
 end
 
 -- What the arrow says for a pass, coming from zone `fromZone`: "To Winterspring", and "Through Timbermaw Hold"

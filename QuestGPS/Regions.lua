@@ -608,17 +608,23 @@ function RG.Coarse(on)
     coarse = on
 end
 
--- Yards on foot from (ax, ay) in grid g's region ra (g nil: the straight line) to (x, y)
-local function FromPoint(map, g, ra, ax, ay, x, y)
+-- Yards on foot from (ax, ay) in grid g's region ra to (x, y), or nil when no walk joins them in the grid; and
+-- whether the grid holds both, so that nil means there's none (g nil, or (x, y) off it: the regions can't say)
+local function WalkFrom(map, g, ra, ax, ay, x, y)
     local gb, rb = nil, nil
     if g then
         gb, rb = RG.At(map, x, y, g.zone)
     end
+    local inGrid = g ~= nil and gb == g
     -- from the player, the walk on the walk graph where it reaches (NS.Walk)
-    local walked = not coarse and gb == g and g and ax == playerX and ay == playerY
-        and NS.Walk.FromPlayer(g, x, y, rb)
-    local yards = walked or (gb == g and g and RG.Reach(g, From(g, ra, ax, ay), ra, ax, ay, rb, x, y))
-    return yards or Dist(ax, ay, x, y)
+    local walked = not coarse and inGrid and ax == playerX and ay == playerY and NS.Walk.FromPlayer(g, x, y, rb)
+    local yards = walked or (inGrid and RG.Reach(g, From(g, ra, ax, ay), ra, ax, ay, rb, x, y)) or nil
+    return yards, inGrid
+end
+
+-- Yards on foot from (ax, ay) in grid g's region ra (g nil: the straight line) to (x, y)
+local function FromPoint(map, g, ra, ax, ay, x, y)
+    return WalkFrom(map, g, ra, ax, ay, x, y) or Dist(ax, ay, x, y)
 end
 
 -- The zone grid holding (x, y) on continent `map` (only zone `zone`'s, when given), set up, or nil: the cell's
@@ -647,6 +653,14 @@ end
 function RG.Yards(map, ax, ay, bx, by, zone)
     local g, ra = RG.At(map, ax, ay, zone)
     return FromPoint(map, g, ra, ax, ay, bx, by)
+end
+
+-- As RG.Yards, but nil where the zone's regions hold both points and no walk joins them (Dalaran's floating city
+-- and the forest floor under it)
+function RG.Walk(map, ax, ay, bx, by, zone)
+    local g, ra = RG.At(map, ax, ay, zone)
+    local yards, inGrid = WalkFrom(map, g, ra, ax, ay, bx, by)
+    return yards or (not inGrid and Dist(ax, ay, bx, by)) or nil
 end
 
 -- Of the points in the flat list pts (x1, y1, x2, y2, ...), the one nearest (px, py) on foot in zone `zone`: its
@@ -799,6 +813,12 @@ end
 
 -- Yards between two regions' mean heights that make a way between them a way up or down
 RG.CLIMB = 15
+
+-- The mean height in yards of the region at (x, y) in zone `zone`'s grid, or nil off the grid
+function RG.HeightAt(map, x, y, zone)
+    local g, r = RG.At(map, x, y, zone)
+    return g and Two(g.heights, (r - 1) * 2 + 1) * HEIGHT_UNIT + HEIGHT_FLOOR or nil
+end
 
 -- For tests: how many of continent `map`'s zone grids are set up, of how many
 function RG.Built(map)
