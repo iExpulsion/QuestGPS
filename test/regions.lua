@@ -542,6 +542,19 @@ if built and #built > 0 then
     check("ride on from a flight master through the passes", bvNode[6] == FELWOOD and through and through > 3000
         and toWinterspring and math.abs(toWinterspring.seconds - TR.FLIGHT_OVERHEAD - rideOn) < 1,
         toWinterspring and toWinterspring.seconds)
+    -- From Stonard to Andron Gant in Undercity, a server's Undercity warp lands beside the bat handler, a floor under
+    -- the ruins its landing's cell reads: ridden on from the bat handler, it beats warping to Stonard's own spot and
+    -- flying (it rode 1,633 yards from the ruins and lost)
+    TR.AddTeleports(function()
+        return { { key = "warpUC", label = "Warp to Undercity", seconds = 5, map = 0, x = 1584, y = 240,
+            cast = function() end } }
+    end)
+    local stonard = NS.Data.taxiNodes[56]
+    local toAndron = TR.Plan(0, stonard[2], stonard[3], 0, 1389, 347, { speed = TR.RideSpeed(80),
+        known = { [56] = true, [11] = true }, side = 1, flights = true, zone = 1497, across = true, rideYards = 20447 })
+    table.remove(TR.teleportHooks)
+    check("undercity warp rides on from the bat handler", toAndron and toAndron.kind == "teleport"
+        and toAndron.seconds < 60, toAndron and (toAndron.kind .. " " .. toAndron.seconds))
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
 

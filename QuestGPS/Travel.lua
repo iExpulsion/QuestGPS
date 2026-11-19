@@ -187,6 +187,19 @@ end
 -- handler a floor under the ruins; walked from the ruins, the 31 yards came to 1,730.
 TR.LANDING_BESIDE = 40
 
+-- Where a teleport landing at (x, y) is ridden on from: the flight master within TR.LANDING_BESIDE, which stands on
+-- the ground the warp puts the player on (Undercity's bat handler, a floor under the ruins the landing's cell
+-- reads: 1,633 yards to Andron Gant walked from the ruins, 318 from the bat handler), else the landing
+local function LandedAt(map, x, y)
+    local bx, by = x, y
+    for _, n in pairs(NS.Data.taxiNodes) do
+        if n[MAP] == map and R.Distance(x, y, n[X], n[Y]) <= TR.LANDING_BESIDE then
+            bx, by = n[X], n[Y]
+        end
+    end
+    return bx, by
+end
+
 local function ToNodeFrom(map, px, py, fromZone, n, landed)
     local d = R.Distance(px, py, n[X], n[Y])
     return landed and d <= TR.LANDING_BESIDE and d or ToNode(map, px, py, fromZone, n)
@@ -319,8 +332,9 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
         local outside = opts.zone and landZone and landZone ~= opts.zone
         local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
+        local lx, ly = LandedAt(t.map, t.x, t.y)
         local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
-            or RideYards(tmap, t.x, t.y, tx, ty, t.map == tmap and opts.zone or nil) * ride
+            or RideYards(tmap, lx, ly, tx, ty, t.map == tmap and opts.zone or nil) * ride
         local fly = opts.flights and t.map == tmap
             and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone, true)
             or nil
