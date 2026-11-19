@@ -989,9 +989,11 @@ end
 -- Flights taken: each flight stop's key and when it was taken, from the flight map's click (TakeTaxiNode, hooked
 -- in Travel.lua) or seeing the player on a taxi. instant flights (a server) flights land at once, so the player
 -- may never be seen on one; and with the world map open on another map the position stays where the flight left
--- from. A flight taken counts as done, and isn't offered again, for RT.FLOWN_FOR seconds.
-RT.FLOWN_FOR = 300
-local flown = {}
+-- from. A flight taken counts as done, and isn't offered again, for RT.FLOWN_FOR seconds, or until the player is
+-- seen RT.FLOWN_LEFT yards from where it left (RT.ForgetLeftFlights): back there after that (Orgrimmar to Valormok
+-- for one delivery, back for the next), the same flight is the way again.
+RT.FLOWN_FOR, RT.FLOWN_LEFT = 300, 500
+local flown, flownMap, flownX, flownY = {}, {}, {}, {}
 
 local function Flown(key)
     local at = flown[key]
@@ -1001,7 +1003,15 @@ end
 local function MarkFlown(plan)
     for _, s in ipairs(plan and plan.route or NONE) do
         if s.kind == "travel" and s.toNode and not Flown(s.key) then
-            flown[s.key] = GetTime()
+            flown[s.key], flownMap[s.key], flownX[s.key], flownY[s.key] = GetTime(), s.landMap, s.x, s.y
+        end
+    end
+end
+
+function RT.ForgetLeftFlights(map, x, y)
+    for key in pairs(flown) do
+        if map ~= flownMap[key] or NS.Route.Distance(x, y, flownX[key], flownY[key]) > RT.FLOWN_LEFT then
+            flown[key], flownMap[key], flownX[key], flownY[key] = nil, nil, nil, nil
         end
     end
 end
@@ -1017,7 +1027,7 @@ end
 
 -- For tests: forget the flights taken
 function RT.ForgetFlights()
-    flown = {}
+    flown, flownMap, flownX, flownY = {}, {}, {}, {}
 end
 
 -- Whether the character has done a stop
@@ -1325,6 +1335,9 @@ end
 function RT.CheckWay()
     local state = NS.Player.state
     local x, y, map, playerKey = NS.Position.Player()
+    if x then
+        RT.ForgetLeftFlights(map, x, y)
+    end
     -- a chain route travels as a quest's own plan does: planned again from here, which keeps the order unless its
     -- stops or the way to the chain's next zone changed
     local chain = RT.active and RT.goal ~= nil

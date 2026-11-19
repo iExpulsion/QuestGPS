@@ -346,6 +346,12 @@ RV.TravelChanged()
 ft = RV.Target(st, sentinel[2], sentinel[3], 0)
 check("instant flight taken", offered == "Fly to Sentinel Hill" and fromOrigin
     and ft and not (ft.stop and ft.stop.kind == "travel"), offered)
+-- Once the player is seen away from where it left (at Sentinel Hill), back there the same flight is the way again,
+-- inside the five minutes (to Valormok for one delivery, back to Orgrimmar for the next, Valormok again)
+RT.ForgetLeftFlights(sentinel[1], sentinel[2], sentinel[3])
+RV.TravelChanged()
+ft = RV.Target(st, ifx, ify, 0)
+check("flight again after leaving", ft and ft.title == "Fly to Sentinel Hill", ft and ft.title)
 RT.ForgetFlights()
 -- A quest on another continent is reached by a warp, clicked from the arrow
 TR.AddTeleports(Warps)
