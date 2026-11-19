@@ -470,6 +470,25 @@ if built and #built > 0 then
     local made = collectgarbage("count") - before
     collectgarbage("restart")
     check("felwood replan makes little garbage", made < 2048, ("%.0f KB"):format(made))
+    -- An objective done (markers worked out again) keeps the givers' points: a replan unpacks few spawns again
+    local unpacks, Unpack = 0, NS.Spawns.Unpack
+    NS.Spawns.Unpack = function(...) unpacks = unpacks + 1 return Unpack(...) end
+    st.events = {}
+    RT.Build(st, felwood, key, fx, fy, { completionist = true })
+    local first = unpacks
+    NS.MapPins.Invalidate()
+    unpacks = 0
+    RT.Build(st, felwood, key, fx, fy, { completionist = true })
+    NS.Spawns.Unpack = Unpack
+    check("giver points kept across marker changes", unpacks * 4 < first, unpacks .. " of " .. first)
+    -- Ordered again with the player moved, each stop's search is kept: only the player's runs again
+    local spreads, Spread = 0, RG.Spread
+    RG.Spread = function(...) spreads = spreads + 1 return Spread(...) end
+    RT.Order(route, fx, fy, 1, FELWOOD)
+    spreads = 0
+    RT.Order(route, fx + 5, fy, 1, FELWOOD)
+    RG.Spread = Spread
+    check("stops' searches kept between plans", spreads <= 1, spreads)
     local function Plan(withRegions)
         NS.Data.regions = withRegions and realRegions or nil
         RG.Reset()

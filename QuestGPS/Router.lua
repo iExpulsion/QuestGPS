@@ -67,11 +67,12 @@ end
 local doors = {}
 
 -- GiverPoints' lists, kept for the zone planned last and the world events running then: a route is planned again
--- on every quest log change, and unpacking every source's spawns each time made megabytes of garbage
-local giverPoints, giverArea, giverEvents = {}, nil, nil
+-- on every quest log change, and unpacking every source's spawns each time made megabytes of garbage. Spawns a
+-- module adds (NS.Spawns.Add) count up NS.Spawns.added, and the lists are read again.
+local giverPoints, giverArea, giverEvents, giverAdded = {}, nil, nil, nil
 local function GiverPoints(gkind, id, area, events, out)
-    if area ~= giverArea or events ~= giverEvents then
-        giverPoints, giverArea, giverEvents = {}, area, events
+    if area ~= giverArea or events ~= giverEvents or NS.Spawns.added ~= giverAdded then
+        giverPoints, giverArea, giverEvents, giverAdded = {}, area, events, NS.Spawns.added
     end
     local key = gkind == "n" and id or -id
     local pts = giverPoints[key]
@@ -808,6 +809,18 @@ local function FollowersOf(qid)
     return followersOf[qid] or NONE
 end
 
+-- The follow-up passes' turned-in quests and log, reused by every plan
+local simRewarded, simLog = {}, {}
+local function Refill(t, from)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+    for k, v in pairs(from) do
+        t[k] = v
+    end
+    return t
+end
+
 local function SimCanTake(sim, qid, q, planned)
     local saved = {}
     for _, g in ipairs(q[Q.START_DURING] or NONE) do
@@ -895,10 +908,10 @@ function RT.Build(state, area, mapKey, px, py, opts, only, chain)
         -- Follow-ups: what opens once the route's turn-ins are done and its pickups taken
         local sim = {}
         for k, v in pairs(state) do sim[k] = v end
+        -- copied once into kept tables: a main's thousands of turned-in quests, three times a plan, were most of a
+        -- plan's garbage. Each pass only adds to what the one before planned, so it goes on top.
+        local rewarded, log = Refill(simRewarded, state.rewarded), Refill(simLog, state.log)
         for _ = 1, RT.FOLLOW_UP_DEPTH do
-            local rewarded, log = {}, {}
-            for k, v in pairs(state.rewarded) do rewarded[k] = v end
-            for k, v in pairs(state.log) do log[k] = v end
             for qid in pairs(planned) do
                 if turnIns[qid] then
                     rewarded[qid], log[qid] = true, nil
@@ -1050,15 +1063,16 @@ local function RegionLegs(list, px, py, map, zone)
         at[i] = g == grid and r or nil
         found = found or at[i] ~= nil
     end
-    -- one search from each stop, to every connection, prices all its legs
-    local spread = {}
+    -- one search from each stop, to every connection, prices all its legs (asked for one stop's legs after another)
+    local from, row
     return found and grid and function(a, b)
         local ra, ax, ay = a == 0 and start or at[a], a == 0 and px or list[a].x, a == 0 and py or list[a].y
         local rb, s = at[b], list[b]
         local yards
         if ra and rb then
-            spread[a] = spread[a] or RG.Spread(grid, ra, ax, ay, {})
-            yards = RG.Reach(grid, spread[a], ra, ax, ay, rb, s.x, s.y)
+            row = from == a and row or RG.LegsFrom(grid, ra, ax, ay)
+            from = a
+            yards = RG.Reach(grid, row, ra, ax, ay, rb, s.x, s.y)
         end
         return yards
     end or nil
@@ -1634,8 +1648,6 @@ local function Relabel()
 end
 NS.On("QGPS_STATE_CHANGED", Relabel)
 NS.On("QGPS_MARKERS_CHANGED", function()
-    -- a module may have placed spawns
-    giverArea = nil
     RT.Soon()
 end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop

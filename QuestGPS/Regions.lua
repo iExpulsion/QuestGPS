@@ -503,34 +503,57 @@ end
 
 -- RG.Spread from a point, kept: the last RG.SPREADS points searched from (the player, a stop's target, a warp's
 -- landing), the least recently used giving its table to the next. Many ways from one point cost one search.
+-- A route's stops are kept apart, RG.LEG_SPREADS of them (RG.LegsFrom): it's planned again on every quest log
+-- change with its stops mostly where they were, so only the player's search is new.
 RG.SPREADS = 8
-local fromRow, fromGrid, fromRegion, fromX, fromY, fromUsed, froms, clock = {}, {}, {}, {}, {}, {}, 0, 0
-local function From(g, ra, x, y)
+RG.LEG_SPREADS = 48
+local function Kept()
+    return { row = {}, grid = {}, region = {}, x = {}, y = {}, used = {}, n = 0 }
+end
+local points, legs, clock = Kept(), Kept(), 0
+local function Keep(c, size, g, ra, x, y)
     clock = clock + 1
     local s
-    for k = 1, froms do
-        if not s and fromGrid[k] == g and fromX[k] == x and fromY[k] == y and fromRegion[k] == ra then
+    for k = 1, c.n do
+        if not s and c.grid[k] == g and c.x[k] == x and c.y[k] == y and c.region[k] == ra then
             s = k
         end
     end
     if not s then
-        if froms < RG.SPREADS then
-            froms = froms + 1
-            s = froms
-            fromRow[s] = {}
+        if c.n < size then
+            c.n = c.n + 1
+            s = c.n
+            c.row[s] = {}
         else
             s = 1
-            for k = 2, froms do
-                if fromUsed[k] < fromUsed[s] then
+            for k = 2, c.n do
+                if c.used[k] < c.used[s] then
                     s = k
                 end
             end
         end
-        RG.Spread(g, ra, x, y, fromRow[s])
-        fromGrid[s], fromRegion[s], fromX[s], fromY[s] = g, ra, x, y
+        RG.Spread(g, ra, x, y, c.row[s])
+        c.grid[s], c.region[s], c.x[s], c.y[s] = g, ra, x, y
     end
-    fromUsed[s] = clock
-    return fromRow[s]
+    c.used[s] = clock
+    return c.row[s]
+end
+
+local function From(g, ra, x, y)
+    return Keep(points, RG.SPREADS, g, ra, x, y)
+end
+
+-- RG.Spread from a route stop's point, kept as From's are
+function RG.LegsFrom(g, ra, x, y)
+    return Keep(legs, RG.LEG_SPREADS, g, ra, x, y)
+end
+
+local function Forget(c, g)
+    for s = 1, c.n do
+        if c.grid[s] == g then
+            c.grid[s], c.used[s] = nil, 0
+        end
+    end
 end
 
 -- The way in grid g from (ax, ay) in region ra to (bx, by) in region rb (another): one search from (ax, ay), kept
@@ -760,11 +783,8 @@ local function Release(g)
     g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair = nil, nil, nil, nil, nil, nil
     g.walk, g.caves, g.caveCell, g.lowSpawn, g.ground, g.cutoff = nil, nil, nil, nil, nil, nil
     g.split, g.splitText = nil, nil
-    for s = 1, froms do
-        if fromGrid[s] == g then
-            fromGrid[s], fromUsed[s] = nil, 0
-        end
-    end
+    Forget(points, g)
+    Forget(legs, g)
     passedGrid = passedGrid ~= g and passedGrid or nil
     lastGrid = lastGrid ~= g and lastGrid or nil
 end
@@ -833,9 +853,6 @@ end
 function RG.Reset()
     grids = {}
     readyGrids = {}
-    for s = 1, froms do
-        fromGrid[s] = nil
-    end
-    froms = 0
+    points, legs = Kept(), Kept()
     passedGrid = nil
 end

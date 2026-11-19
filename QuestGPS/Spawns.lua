@@ -83,8 +83,10 @@ function S.Add(kind, id, name, map, points, questGiver)
     end
     rec[field][map] = (rec[field][map] or "") .. S.Pack(points)
     rec[zoneField][map] = S.Pack(zones)
+    S.added = S.added + 1
     NS.Markers.ClearCache()
 end
+S.added = 0
 
 -- The continents' map IDs, where spawns are placed as they are; anywhere else is inside an instance
 S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = true }
