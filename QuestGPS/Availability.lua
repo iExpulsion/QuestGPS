@@ -449,12 +449,15 @@ function A.Side(state)
     return band(state.race or 0, A.HORDE_RACES) ~= 0 and 1 or 2
 end
 
--- Whether an NPC talks to the character's faction rather than attacking it (an Alliance sentinel doesn't give a
--- Horde character quests, though the quest itself has no race limit)
+-- Whether an NPC talks to the character rather than attacking it: an Alliance sentinel doesn't give a Horde
+-- character quests, though the quest itself has no race limit, and an NPC of a reputation faction (the Kurenai's
+-- Puluu) won't talk to someone Unfriendly or worse with it
 function A.Friendly(state, npc)
     local rec = NS.Data.npcs[npc]
     local side = rec and rec[NS.NPC.SIDE]
-    return side == nil or band(side, A.Side(state)) ~= 0
+    local faction = rec and rec[NS.NPC.REP_FACTION]
+    local standing = faction and state.rep and state.rep[faction]
+    return (side == nil or band(side, A.Side(state)) ~= 0) and (standing == nil or standing >= 0)
 end
 
 -- Whether the character can get the quest from anyone: an NPC that talks to them, an object, or an item

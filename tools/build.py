@@ -1725,6 +1725,15 @@ def main():
             side = ((0 if t[5] & 4 or 67 in t[6:10] else 1) | (0 if t[5] & 2 or 469 in t[6:10] else 2))
         return side if side != 3 else None
 
+    # The reputation an NPC answers to: its template's faction when that has a standing (Faction.dbc's
+    # reputationListID). The server takes the player's own rank with it, so below Neutral the NPC won't talk
+    # (Player::GetNPCIfCanInteractWith, Unit::GetFactionReactionTo).
+    with_rep = {r[0] for r in dbc.load(os.path.join(a.dbc, "Faction.dbc"), "ii" + "x" * 55) if r[1] >= 0}
+
+    def rep_faction(template):
+        t = templates.get(template)
+        return t[1] if t and t[1] in with_rep else None
+
     for cid in sorted(need_npcs):
         r = creature_tpl.get(cid)
         if r is not None:
@@ -1736,7 +1745,7 @@ def main():
                              spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
                              npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
                              {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())}
-                             if cid in npc_patrols else None]
+                             if cid in npc_patrols else None, rep_faction(r[cc["faction"]])]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects, keyed = {}, 0
@@ -1899,6 +1908,7 @@ def main():
             used_factions.add(q[20])
         used_factions.update(q[22][0::2])
         used_factions.update(c[1] for grp in q[27] for c in grp if c[0] == 5)
+    used_factions.update(n[14] for n in out_npcs.values() if n[14])
     out_factions = {r[0]: r[1] for r in factions if r[0] in used_factions}
     # WorldMapArea: the zone maps' world bounds, for placing points on them; a zone map drawn in floors (Dalaran)
     # has none of its own and takes its first floor's, and each floor's bounds go with it (DungeonMap.dbc)

@@ -92,6 +92,18 @@ check("neutral giver", A.Friendly(troll, neutral) and A.Friendly(elf, neutral), 
 local opts = { greenRange = 5, lowRange = 100, upcomingLevels = 2 }
 check("no horde marker", NS.Markers.Classify(troll, opts)[937] == nil and NS.Markers.Classify(elf, opts)[937] ~= nil)
 
+-- A giver of a reputation faction won't talk below Neutral: the Kurenai's Puluu gives The Terror of Marshlight Lake
+-- at Neutral or better, or before the faction is met, and nothing to someone Unfriendly
+local kurenai = NS.Data.npcs[18009][NS.NPC.REP_FACTION]
+local terror = NS.Data.quests[9902]
+local human = Character("Human", "WARRIOR", 64)
+local unmet = A.HasGiver(human, terror)
+human.rep[kurenai] = 0
+local neutralOk = A.HasGiver(human, terror)
+human.rep[kurenai] = -1
+check("unfriendly faction giver", kurenai == 978 and unmet and neutralOk and not A.HasGiver(human, terror)
+    and not A.Friendly(human, 18009), kurenai)
+
 -- A giver standing in a quest's phase: King Jokkum shows only once Forging an Alliance is taken, so You Can't Miss
 -- Him stays closed while only Mending Fences is in the log
 local fences = Character("Human", "WARRIOR", 80, { [13064] = true }, { [12915] = S.INCOMPLETE })
