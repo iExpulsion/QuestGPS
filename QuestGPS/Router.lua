@@ -446,18 +446,19 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     end
                 end
                 -- a creature an item calls up there (Shy-Rotam): "Use Sacred Frostsaber Meat", after getting it
-                local callText, keyStop
+                local callText, keyStop, callItem
                 for i, t in ipairs(targets) do
                     if t.slot == slot and t.calledBy and not callText then
                         local keyTarget
                         callText, keyTarget = NS.Objectives.LockNeed(state, t)
                         keyStop = keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+                        callItem = RT.HeldCount(t.calledBy) > 0 and t.calledBy or nil
                     end
                 end
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
                     after = keyStop and { keyStop } or after, label = label, place = place, slot = slot,
                     note = callText or (place and place:find("^Use ") and place) or (areaOnly and RT.AREA_ONLY)
-                        or nil }
+                        or nil, useItem = callItem }
                 keys[#keys + 1] = key
             end
         end
@@ -496,7 +497,8 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
             local rec = NS.Data.items[item]
             stops[#stops + 1] = { key = key, kind = prefix == "t" and "turnin" or "pickup", qid = qid, x = x, y = y,
                 radius = 40, stay = 0, after = fetch and { fetch } or after, label = label,
-                place = NS.Data.npcs[npc][NPC.NAME], note = "Use " .. (rec and rec[NS.ITEM.NAME] or "the Item") }
+                place = NS.Data.npcs[npc][NPC.NAME], note = "Use " .. (rec and rec[NS.ITEM.NAME] or "the Item"),
+                useItem = not fetch and item or nil }
         end
     end
     return key

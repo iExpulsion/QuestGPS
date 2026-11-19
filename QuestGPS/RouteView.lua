@@ -418,21 +418,25 @@ function RV.ShowShortcut(s)
         shortcutButton:Hide()
     end
 end
--- A craft stop's profession beside the arrow (Tailoring at a moonwell), where a warp's shortcut goes: casting the
--- profession's spell is protected, so it's a secure button on UIParent, placed over that spot and changed only out
--- of combat (it stays as it was during a fight)
-local craftButton, shownCraft, craftX, craftY
+-- A craft stop's profession beside the arrow (Tailoring at a moonwell), or the item a stop says to use (the Venomhide
+-- Hatchling, to turn in to it), where a warp's shortcut goes: casting a spell or using an item is protected, so it's
+-- a secure button on UIParent, placed over that spot and changed only out of combat (it stays as it was during a
+-- fight)
+local craftButton, shownCraft, shownItem, craftX, craftY
 local function CraftButton()
     if not craftButton then
         craftButton = CreateFrame("Button", "QuestGPSArrowCraft", UIParent, "SecureActionButtonTemplate")
         craftButton:SetSize(30, 30)
-        craftButton:SetAttribute("type", "spell")
         craftButton.icon = craftButton:CreateTexture(nil, "ARTWORK")
         craftButton.icon:SetAllPoints()
         craftButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
         craftButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("Open " .. (shownCraft or ""))
+            if shownItem then
+                GameTooltip:SetHyperlink("item:" .. shownItem)
+            else
+                GameTooltip:AddLine("Open " .. (shownCraft or ""))
+            end
             GameTooltip:Show()
         end)
         craftButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -442,15 +446,22 @@ local function CraftButton()
     return craftButton
 end
 
-function RV.ShowCraft(spell)
+-- `spell`: a profession to open; else `item`, an item ID to use
+function RV.ShowCraft(spell, item)
+    item = not spell and item or nil
     local x, y = arrow:GetRight(), select(2, arrow:GetCenter())
-    if not InCombatLockdown() and (spell ~= shownCraft or (spell and (x ~= craftX or y ~= craftY))) then
+    local shown = spell or item
+    if not InCombatLockdown() and (spell ~= shownCraft or item ~= shownItem
+            or (shown and (x ~= craftX or y ~= craftY))) then
         local b = CraftButton()
-        shownCraft, craftX, craftY = spell, x, y
-        if spell and x then
+        shownCraft, shownItem, craftX, craftY = spell, item, x, y
+        if shown and x then
             local scale = arrow:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            b:SetAttribute("type", spell and "spell" or "item")
             b:SetAttribute("spell", spell)
-            b.icon:SetTexture(select(3, GetSpellInfo(spell)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b:SetAttribute("item", item and ("item:" .. item) or nil)
+            local icon = spell and select(3, GetSpellInfo(spell)) or (item and GetItemIcon(item))
+            b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             b:ClearAllPoints()
             b:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * scale + 6, y * scale)
             b:SetFrameStrata(arrow:GetFrameStrata())
@@ -474,7 +485,8 @@ local function Tick(_, elapsed)
     if wanted ~= shownShortcut then
         RV.ShowShortcut(wanted)
     end
-    RV.ShowCraft(show and not target.done and not wanted and target.stop and target.stop.craftSpell or nil)
+    local stop = show and not target.done and not wanted and target.stop or nil
+    RV.ShowCraft(stop and stop.craftSpell or nil, stop and stop.useItem or nil)
     if show then
         arrow:Show()
         if target.done then

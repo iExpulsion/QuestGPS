@@ -590,6 +590,16 @@ do
     end
     check("hatchling turn-in where the player stands", turnIn and turnIn.x == tx and turnIn.y == ty
         and turnIn.note == "Use Venomhide Hatchling", turnIn and turnIn.note)
+    -- the button beside the arrow uses the hatchling's egg, then opens a profession again for a craft stop
+    check("hatchling item on the stop", turnIn and turnIn.useItem == 46362, turnIn and turnIn.useItem)
+    NS.RouteView.ShowCraft(nil, 46362)
+    local b = NS.RouteView.craftButton
+    check("arrow button uses the item", b:IsShown() and b:GetAttribute("type") == "item"
+        and b:GetAttribute("item") == "item:46362", b:GetAttribute("type"))
+    NS.RouteView.ShowCraft("Blacksmithing")
+    check("arrow button opens a profession again", b:GetAttribute("type") == "spell"
+        and b:GetAttribute("spell") == "Blacksmithing" and b:GetAttribute("item") == nil)
+    NS.RouteView.ShowCraft(nil)
     -- in Thousand Needles, where the egg doesn't work, the turn-in is at the hatchling's spot in Un'Goro Crater
     local nx, ny = StandIn(KeyOfZone(400), 0.5, 0.5)
     check("hatchling spot outside its zones", RT.QuestZone(hatchSt, 13905, 1, nx, ny) == KeyOfZone(490),
