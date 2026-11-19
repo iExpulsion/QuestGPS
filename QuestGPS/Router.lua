@@ -502,6 +502,15 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
     return key
 end
 
+-- Of these givers or turn-ins, one a held item calls up, and the item, or nil. It's met wherever the character uses
+-- the item, whatever spot it has: such a creature has no spawn of its own, and a server module's spot for it is where
+-- it was once seen (a server places the Venomhide Hatchling at Marshal's Refuge).
+function RT.CalledHere(npcs)
+    local npc, item = SummonedBy(npcs)
+    local held = item ~= nil and RT.HeldCount(item) > 0
+    return held and npc or nil, held and item or nil
+end
+
 -- A quest's turn-in NPCs and objects, as { "n", id } and { "o", id }
 local function Ends(q)
     local list = {}
@@ -513,17 +522,18 @@ end
 local function TurnInStop(stops, qid, area, events, near, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
-    for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+    local called = RT.CalledHere(q[Q.END_NPCS])
+    for _, npc in ipairs(not called and q[Q.END_NPCS] or NONE) do
         GiverPoints("n", npc, area, events, pts)
         name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
     end
-    for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
+    for _, obj in ipairs(not called and q[Q.END_OBJECTS] or NONE) do
         GiverPoints("o", obj, area, events, pts)
         name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
     end
     -- turned in only inside a dungeon or raid (The Madness Within's Shen'dralar Ancient): the stop is its door
     local instance, wing, board
-    for _, e in ipairs(#pts == 0 and Ends(q) or NONE) do
+    for _, e in ipairs(#pts == 0 and not called and Ends(q) or NONE) do
         local doors = {}
         local dn, w, ship = NS.Spawns.AddEntrances(doors, e[1], e[2], area[1])
         for d = 1, #doors, 2 do
@@ -582,13 +592,14 @@ end
 local function PickupStop(stops, qid, area, events, px, py, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
-    for _, npc in ipairs(q[Q.START_NPCS] or {}) do
+    local called = RT.CalledHere(q[Q.START_NPCS])
+    for _, npc in ipairs(not called and q[Q.START_NPCS] or NONE) do
         if NS.Markers.OffersQuests("n", npc) and NS.Availability.Friendly(NS.Player.state, npc) then
             GiverPoints("n", npc, area, events, pts)
             name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
         end
     end
-    for _, obj in ipairs(q[Q.START_OBJECTS] or {}) do
+    for _, obj in ipairs(not called and q[Q.START_OBJECTS] or NONE) do
         GiverPoints("o", obj, area, events, pts)
         name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
     end
@@ -1349,6 +1360,14 @@ local function NextPoint(state, qid, pmap, px, py)
         if pts[1] then
             return pts[1], pts[2], c, pts.zones and pts.zones[1]
         end
+    end
+    -- given or turned in by a creature no one spawns that a held item calls up (the Venomhide Hatchling): wherever
+    -- the player is
+    local q = NS.Data.quests[qid]
+    local status = state.log[qid]
+    local npcs = q and (status == STATUS.COMPLETE and q[Q.END_NPCS] or status == nil and q[Q.START_NPCS]) or nil
+    if px and RT.CalledHere(npcs) then
+        return px, py, pmap, NS.Spawns.GuessZone(pmap, px, py)
     end
     return nil
 end

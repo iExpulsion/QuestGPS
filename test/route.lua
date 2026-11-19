@@ -563,6 +563,29 @@ check("turn in by the whistle", orphanStop and orphanStop.note == "Use Human Orp
     and orphanStop.x == wx and orphanStop.y == wy, orphanStop and orphanStop.note)
 ITEM_COUNTS[18598] = nil
 
+-- The Venomhide Hatchling, whom no one spawns, takes the Un'Goro dailies wherever its owner calls it up; a server
+-- module's spot for it (a server's at Marshal's Refuge) doesn't send a player in Tanaris back to Un'Goro Crater
+do
+    local tanarisKey = KeyOfZone(440)
+    local tx, ty = NS.Position.ToWorld(NS.Spawns.MapArea(tanarisKey), 0.404, 0.646)
+    NS.Spawns.Add("n", 34320, "Venomhide Hatchling", 1, { -6117, -1146 })
+    local hatchSt = Crafter(13905, "", {})
+    hatchSt.log[13905], hatchSt.objectives[13905], hatchSt.readAt = S.COMPLETE, {}, 900
+    ITEM_COUNTS[46362] = 1
+    local key = RT.QuestZone(hatchSt, 13905, 1, tx, ty)
+    check("hatchling turn-in in the player's zone", key == tanarisKey, key)
+    local turnIn
+    for _, s in ipairs(RT.Build(hatchSt, NS.Spawns.MapArea(tanarisKey), tanarisKey, tx, ty, {})) do
+        turnIn = turnIn or (s.kind == "turnin" and s.qid == 13905 and s)
+    end
+    check("hatchling turn-in where the player stands", turnIn and turnIn.x == tx and turnIn.y == ty
+        and turnIn.note == "Use Venomhide Hatchling", turnIn and turnIn.note)
+    -- without the hatchling in the bags, its spot is all there is to go by
+    ITEM_COUNTS[46362] = nil
+    hatchSt.readAt = 901
+    check("hatchling spot without the item", RT.QuestZone(hatchSt, 13905, 1, tx, ty) ~= tanarisKey)
+end
+
 -- Aquementas' totem is made by using the Book of Aquor, which comes only in the Eridan's Supplies the quest hands
 -- over: holding the supplies, the route opens them where the player stands; with the book, Tanaris's route uses it at
 -- the Circle of Aquementas

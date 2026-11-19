@@ -110,10 +110,12 @@ end
 -- Where a quest not taken yet starts: its givers, else what drops or holds the item that starts it, unless that
 -- item is in the bags already
 local function StartPoints(out, state, q, map)
-    for _, npc in ipairs(q[Q.START_NPCS] or {}) do
+    -- a giver a held item calls up is met where the player is (NS.Router.CalledHere): no place to lead to
+    local called = NS.Router.CalledHere(q[Q.START_NPCS])
+    for _, npc in ipairs(not called and q[Q.START_NPCS] or {}) do
         AddSpawns(out, "n", npc, map, state.events)
     end
-    for _, obj in ipairs(q[Q.START_OBJECTS] or {}) do
+    for _, obj in ipairs(not called and q[Q.START_OBJECTS] or {}) do
         AddSpawns(out, "o", obj, map, state.events)
     end
     for _, item in ipairs(#out == 0 and q[Q.START_ITEMS] or {}) do
@@ -241,12 +243,13 @@ function T.Points(state, qid, map)
                 AddSpawns(out, "o", deadAt[i], map, state.events)
             end
         elseif q and status == STATUS.COMPLETE then
-            -- turned in only inside a dungeon or raid: its entrance
-            for _, npc in ipairs(q[Q.END_NPCS] or {}) do
+            -- turned in only inside a dungeon or raid: its entrance; to a creature a held item calls up: nowhere
+            local called = NS.Router.CalledHere(q[Q.END_NPCS])
+            for _, npc in ipairs(not called and q[Q.END_NPCS] or {}) do
                 AddSpawns(out, "n", npc, map, state.events)
                 NS.Spawns.AddEntrances(out, "n", npc, map)
             end
-            for _, obj in ipairs(q[Q.END_OBJECTS] or {}) do
+            for _, obj in ipairs(not called and q[Q.END_OBJECTS] or {}) do
                 AddSpawns(out, "o", obj, map, state.events)
                 NS.Spawns.AddEntrances(out, "o", obj, map)
             end
