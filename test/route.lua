@@ -919,6 +919,9 @@ local unrouted = Marked()
 local wasActive, wasRoute = RT.active, RT.route
 RT.active, RT.route = true, { pelts }
 local routed = Marked()
+-- With its pickup still on the route, its drops only come once it's taken: no markers yet
+RT.route = { { key = "p33", kind = "pickup", qid = 33 }, pelts }
+check("not marked before its pickup", not Marked())
 RT.active, RT.route = wasActive, wasRoute
 check("planned objective marked", not unrouted and routed)
 end

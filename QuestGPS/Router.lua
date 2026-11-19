@@ -1625,13 +1625,20 @@ function RT.RefreshLabels(state, plan)
 end
 
 -- Adds to the set `out` the quests not in the log that the route, or the focused quest's plan, has objective stops
--- of: their targets get markers like the log's quests do
+-- of with no pickup on the way first (Salve via Hunting's soul shards, collected before it's handed in): their
+-- targets get markers like the log's quests do. Most drops come only with the quest taken (Kim'jael's "Missing"
+-- Equipment's Some Rune), so a quest still to pick up gets none.
 function RT.PlannedQuests(state, out)
     local shown = NS.RouteView and NS.RouteView.ShownPlan()
     for _, plan in ipairs({ RT.active and RT or NONE, shown or NONE }) do
         for _, stop in ipairs(plan.route or NONE) do
             if stop.kind == "objective" and stop.qid and state.log[stop.qid] == nil then
                 out[stop.qid] = true
+            end
+        end
+        for _, stop in ipairs(plan.route or NONE) do
+            if stop.kind == "pickup" and stop.qid and state.log[stop.qid] == nil then
+                out[stop.qid] = nil
             end
         end
     end
