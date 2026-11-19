@@ -292,6 +292,15 @@ for _, item in ipairs(t.items) do
 end
 check("scaled level", allScaled and sawAny)
 st.level = 1
+-- Route This Zone routes the zone shown, Westfall, from Elwynn where the player stands; clicked again it stops
+-- Westfall: AreaTable zone 40, map key 40 (WorldMapArea 39 + 1)
+local WESTFALL, WESTFALL_KEY = 40, 40
+ZF.SetZone(0, WESTFALL)
+f.route:GetScript("OnClick")(f.route, "LeftButton")
+local routed = NS.Router.active and NS.Router.zoneKey == WESTFALL_KEY and f.route.label:GetText() == "Stop Route"
+f.route:GetScript("OnClick")(f.route, "LeftButton")
+check("route this zone", routed and not NS.Router.active and f.route.label:GetText() == "Route This Zone",
+    f.route.label:GetText())
 ZF.Toggle()
 check("closes", not f:IsShown())
 

@@ -55,14 +55,20 @@ local function ZoneName(map, zone)
     return "Pick a Zone"
 end
 
--- The world map turned to a zone, by its AreaTable ID
-local function ShowZoneMap(zone)
+-- The map key of a zone, by its AreaTable ID
+local function ZoneKey(zone)
     local key
     for id, area in pairs(NS.Data.maps) do
         if area[2] == zone then
             key = id + 1
         end
     end
+    return key
+end
+
+-- The world map turned to a zone, by its AreaTable ID
+local function ShowZoneMap(zone)
+    local key = ZoneKey(zone)
     local zoom = key and NS.TrackerFrame.MapZoom(key)
     ShowUIPanel(WorldMapFrame)
     if zoom then
@@ -222,7 +228,14 @@ function ZF.Refresh(keepScroll)
         frame.continentMenu:SetText(ContinentName(shownMap))
         frame.status:SetText(("%s  " .. S.Hex(C.muted, "|  %d in Progress  |  %d Completed")):format(
             S.Count(total, "Quest"), #groups.progress, #groups.completed))
+        frame.route:SetLabel(ZF.Routing() and "Stop Route" or "Route This Zone")
     end
+end
+
+-- Whether the zone route running is the shown zone's
+function ZF.Routing()
+    local RT = NS.Router
+    return RT.active and RT.goal == nil and shownZone ~= nil and RT.area ~= nil and RT.area[2] == shownZone
 end
 
 -- Shows a zone (its AreaTable ID) on continent `map`
@@ -326,8 +339,19 @@ local function Create()
     local hint = S.Text(main, "small", C.muted)
     hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
     hint:SetText("Click: Show on Map   Right-Click: Focus")
+    -- the shown zone's route, from wherever the player is: the route travels there first
+    f.route = S.Button(main, "Route This Zone", "secondary", 120, function()
+        local key = shownZone and ZoneKey(shownZone)
+        if ZF.Routing() then
+            NS.Router.Stop()
+        elseif key then
+            NS.Router.Start(key)
+        end
+        ZF.Refresh(true)
+    end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
+    f.route:SetPoint("BOTTOMLEFT", S.PAD, S.PAD)
     f.status = S.Text(main, "small")
-    f.status:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + S.CONTROL_H / 2)
+    f.status:SetPoint("LEFT", f.route, "RIGHT", S.GAP, 0)
     return f
 end
 
@@ -364,3 +388,4 @@ NS.On("QGPS_DB_READY", function()
     end
 end)
 NS.On("QGPS_STATE_CHANGED", function() ZF.Refresh(true) end)
+NS.On("QGPS_ROUTE_CHANGED", function() ZF.Refresh(true) end)
