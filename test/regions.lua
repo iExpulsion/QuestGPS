@@ -555,6 +555,12 @@ if built and #built > 0 then
     table.remove(TR.teleportHooks)
     check("undercity warp rides on from the bat handler", toAndron and toAndron.kind == "teleport"
         and toAndron.seconds < 60, toAndron and (toAndron.kind .. " " .. toAndron.seconds))
+    -- Undercity lies under the ruins: a point in it, such as the player standing where the warp lands, is on the
+    -- city's floor, walking straight to Andron Gant (it read the ruins and walked 1,633 yards, so it warped away)
+    RG.SetPlayer(1584, 240, false)
+    local inCity = RG.Yards(0, 1584, 240, 1389, 347, 1497)
+    RG.SetPlayer(nil, nil, false)
+    check("undercity is under the ruins", math.abs(inCity - Dist(1584, 240, 1389, 347)) < 1, inCity)
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
 

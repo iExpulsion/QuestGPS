@@ -331,6 +331,10 @@ function RG.SetPlayer(x, y, inCave)
     playerX, playerY, playerInCave, now = x, y, inCave, GetTime()
 end
 
+-- Zones wholly under another's ground: Undercity under the ruins of Lordaeron (Tirisfal's). Their cells' top is
+-- the ruins, so every point looked up in them, the player and a warp's landing included, reads the floor below
+RG.UNDERGROUND = { [1497] = true }
+
 -- The zone grid holding (x, y) on continent `map` and its region there, or nil. With `zone` (an AreaTable zone),
 -- only that zone's grid; otherwise the first with ground at the point. A spawn the build found standing under its
 -- cell's top (in a cave, under a bridge) has the region it stands in, and so has the player in a cave.
@@ -348,8 +352,9 @@ function RG.At(map, x, y, zone)
                 end
                 local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
                 local isPlayer = x == playerX and y == playerY
+                local below = (playerInCave and isPlayer) or RG.UNDERGROUND[g.zone]
                 local under = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
-                    or (playerInCave and isPlayer and RG.CaveCells(g)[i * g.w + j])
+                    or (below and RG.CaveCells(g)[i * g.w + j])
                 local r = under or PointOf(g, i, j, rx, ry)
                 if isPlayer and not under and r > 0 and g.cutoff[r] then
                     r = PlayerGround(g, i, j, rx, ry, r)
