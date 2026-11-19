@@ -505,6 +505,29 @@ do
     table.remove(TR.teleportHooks)
 end
 
+-- Bound for Overmaster Pyron in Searing Gorge with instant flights, the warp to Undercity (landing beside the bat
+-- handler, a floor under the ruins) beats the one to Swamp of Sorrows (260 yards from Stonard's flight master): the
+-- landing is measured straight to the flight master, not walked down from the ruins above it
+do
+    TR.AddTeleports(function(map)
+        return map == 0 and {
+            { key = "warpSwamp", label = "Warp to Swamp of Sorrows", seconds = 12, map = 0, x = -10334, y = -3510 },
+            { key = "warpUndercity", label = "Warp to Undercity", seconds = 12, map = 0, x = 1584, y = 240 },
+        } or nil
+    end)
+    TR.AddFlightTime(function() return 0 end)
+    local hordeEK = {}
+    for _, id in ipairs({ 10, 11, 13, 17, 18, 20, 21, 56, 68, 70, 75, 76 }) do
+        hordeEK[id] = true
+    end
+    local plan = TR.Plan(1, -1279, 126, 0, -7231, -881, { flights = true, side = 1, speed = TR.RideSpeed(80),
+        known = hordeEK, across = true, zone = 51, fromZone = 1638 })
+    check("warp beside a flight master", plan and plan.teleport.key == "warpUndercity",
+        plan and plan.teleport and plan.teleport.key)
+    table.remove(TR.flightTimeHooks)
+    table.remove(TR.teleportHooks)
+end
+
 -- /qgps debug travel prints lines whether or not there's a stop ahead
 check("debug travel runs", #NS.Router.DebugTravel() > 0, table.concat(NS.Router.DebugTravel(), " | "))
 

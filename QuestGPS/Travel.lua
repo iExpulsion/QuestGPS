@@ -182,6 +182,16 @@ local function ToNode(map, px, py, fromZone, n)
     return yards or R.Distance(px, py, n[X], n[Y])
 end
 
+-- Yards within which a teleport's landing counts as beside a flight master: the straight line, not the walk. A landing
+-- is kept as x, y only, so it reads the cell's top ground, while a server's Undercity warp lands beside the bat
+-- handler a floor under the ruins; walked from the ruins, the 31 yards came to 1,730.
+TR.LANDING_BESIDE = 40
+
+local function ToNodeFrom(map, px, py, fromZone, n, landed)
+    local d = R.Distance(px, py, n[X], n[Y])
+    return landed and d <= TR.LANDING_BESIDE and d or ToNode(map, px, py, fromZone, n)
+end
+
 -- Yards riding on from flight master `id` to (tx, ty) in zone `zone` (RideYards), kept for the last target: a plan
 -- asks for the same ones once for every warp it weighs
 local rideOn, onX, onY, onZone = {}, nil, nil, nil
@@ -202,8 +212,8 @@ end
 
 -- The quickest flight from (px, py) to (tx, ty) on continent `map` from the known flight master nearest on foot, as
 -- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Riding to a farther flight master
--- to save a connection is never planned: players take the one they're at.
-local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZone)
+-- to save a connection is never planned: players take the one they're at. `landed`: (px, py) is a teleport's landing.
+local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZone, landed)
     local nodes = NS.Data.taxiNodes
     local all = Edges()
     local time, origin, done = {}, {}, {}
@@ -220,11 +230,11 @@ local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZ
             end
         end
     end
-    startDist = start and ToNode(map, px, py, fromZone, nodes[start])
+    startDist = start and ToNodeFrom(map, px, py, fromZone, nodes[start], landed)
     for id in pairs(time) do
         local n = nodes[id]
         if all[id] and id ~= start and R.Distance(px, py, n[X], n[Y]) < startDist then
-            local d = ToNode(map, px, py, fromZone, n)
+            local d = ToNodeFrom(map, px, py, fromZone, n, landed)
             if d < startDist then
                 start, startDist = id, d
             end
@@ -312,7 +322,8 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
         local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
             or RideYards(tmap, t.x, t.y, tx, ty, t.map == tmap and opts.zone or nil) * ride
         local fly = opts.flights and t.map == tmap
-            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone) or nil
+            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone, true)
+            or nil
         local total = t.seconds + (fly and fly.seconds or onward)
         local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
         local back = GoesBack(t)
