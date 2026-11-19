@@ -96,12 +96,15 @@ function M.Type(qid, kind)
 end
 
 -- Whether a quest gets a marker on the world map (where "map") or the minimap ("mini"): its type is on there,
--- and with Only Tracked Quests a quest in the log is tracked. No where shows them all.
+-- and with Only Tracked Quests a quest in the log is tracked. A repeatable quest of another type (Bring Me Another
+-- Shrubbery! is a dungeon quest) also needs Repeatable on. No where shows them all.
 function M.Wanted(qid, kind, where)
     local s = where and NS.db.markers
     local state = NS.Player.state
     local inLog = state.log[qid] ~= nil
-    return not s or (s[M.TYPE_FIELD[where][M.Type(qid, kind)]] ~= false
+    local fields = s and M.TYPE_FIELD[where]
+    return not s or (s[fields[M.Type(qid, kind)]] ~= false
+        and (kind ~= K.REPEATABLE or s[fields.Repeatable] ~= false)
         and not (s.trackedOnly and inLog and not NS.Tracker.IsTracked(state, qid)))
 end
 

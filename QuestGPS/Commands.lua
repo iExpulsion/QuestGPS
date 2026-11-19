@@ -238,15 +238,21 @@ local function DebugMouse()
         NS.Print("Mouse debug off.")
     else
         mouseWatch = mouseWatch or CreateFrame("Frame")
-        local last, since, tested = nil, 0, nil
+        local last, lastFocus, since, tested = nil, nil, 0, nil
         mapUpdates = 0
         mouseWatch:SetScript("OnUpdate", function(_, elapsed)
             since = since + elapsed
             if WorldMapFrame:IsShown() then
-                local focus = NS.MapPins.PinUnderMouse() or GetMouseFocus()
+                local mouse = GetMouseFocus()
+                local focus = NS.MapPins.PinUnderMouse() or mouse
                 if focus ~= last then
                     last = focus
                     NS.Print("Mouse over: " .. FrameText(focus))
+                end
+                if mouse ~= lastFocus then
+                    lastFocus = mouse
+                    NS.Print(("Mouse focus: %s, markers hover under it: %s"):format(FrameText(mouse),
+                        tostring(NS.MapPins.MapUnder(mouse))))
                 end
                 if focus and (focus.pin or focus.stops) and tested ~= focus then
                     tested = focus

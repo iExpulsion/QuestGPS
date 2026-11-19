@@ -165,6 +165,16 @@ GetMouseFocus = function() return ring end
 lines = {}
 NS.MapPins.Hover(nil, 1)
 check("ring keeps its tooltip", #lines == 0, table.concat(lines, " | "))
+-- A map addon's layer over WorldMapButton that takes the mouse still lets the marker under it show its tooltip,
+-- unless it sits above the markers
+local layer = CreateFrame()
+layer.GetParent = function() return WorldMapButton end
+GetMouseFocus = function() return layer end
+lines = {}
+NS.MapPins.Hover(nil, 1)
+local underLayer = #lines > 0
+layer.GetFrameLevel = function() return 10 end
+check("map layer lets markers hover", underLayer and not NS.MapPins.MapUnder(layer), table.concat(lines, " | "))
 GetMouseFocus = realFocus
 kobold.IsMouseOver = nil
 NS.MapPins.Hover(nil, 1)

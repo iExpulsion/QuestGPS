@@ -320,12 +320,39 @@ end
 local hovered
 local HOVER_EVERY = 0.05
 local sinceHover = 0
+-- the highest pins' level above WorldMapButton (givers, Place's levelOffset)
+local PIN_TOP = 5
+
+-- The world map's window: WorldMapButton's ancestor just under UIParent (WorldMapFrame, or a map addon's own)
+local function MapWindow()
+    local top = WorldMapButton
+    while top:GetParent() and top:GetParent() ~= UIParent do
+        top = top:GetParent()
+    end
+    return top
+end
+
+local function Inside(f, window)
+    while f and f ~= window do
+        f = f:GetParent()
+    end
+    return f ~= nil
+end
+
+-- Whether the frame with the mouse leaves the markers under it hovered: nothing, or a part of the world map no
+-- higher than the markers. Map addons lay frames over WorldMapButton that take the mouse (a zoom or scroll layer);
+-- a route ring, a dropdown or another window over the map keeps the markers' tooltips away.
+function P.MapUnder(over)
+    return over == nil or over == WorldMapButton or (Inside(over, MapWindow())
+        and over:GetFrameStrata() == WorldMapButton:GetFrameStrata()
+        and over:GetFrameLevel() <= WorldMapButton:GetFrameLevel() + PIN_TOP)
+end
+
 function P.Hover(_, elapsed)
     sinceHover = sinceHover + elapsed
     if sinceHover >= HOVER_EVERY then
         sinceHover = 0
-        local over = GetMouseFocus()
-        local f = (over == nil or over == WorldMapButton) and P.PinUnderMouse() or nil
+        local f = P.MapUnder(GetMouseFocus()) and P.PinUnderMouse() or nil
         if f ~= hovered then
             if hovered then
                 hovered:GetScript("OnLeave")(hovered)

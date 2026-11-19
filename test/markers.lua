@@ -93,6 +93,12 @@ check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.
 check("no filter without where", FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY), 823) ~= nil
     and FindPin(M.Collect(fresh, elwynn, ELWYNN_KEY, nil, "mini"), 823) == nil)
 NS.db.markers.miniAvailable = true
+-- A repeatable dungeon quest (Bring Me Another Shrubbery!) is hidden by Repeatable and Daily as well as by Dungeon
+local shrubDungeon = M.Type(9714, K.REPEATABLE) == "Dungeon" and M.Wanted(9714, K.REPEATABLE, "map")
+NS.db.markers.mapRepeatable = false
+check("repeatable dungeon quest", shrubDungeon and not M.Wanted(9714, K.REPEATABLE, "map")
+    and M.Wanted(783, K.AVAILABLE, "map"))
+NS.db.markers.mapRepeatable = true
 -- Only Tracked Quests keeps a turn-in marker for a quest the game tracks and drops one it doesn't
 NS.Player.state.log = { [7] = S.COMPLETE }
 NS.Player.state.entries = { [7] = { index = 1, title = "Kobold Camp Cleanup", tracked = false } }
