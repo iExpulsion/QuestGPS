@@ -72,6 +72,12 @@ function Pos.Player()
     return last.x, last.y, last.map, last.key
 end
 
+-- The AreaTable zone of the player's last read position, or nil; reads nothing new
+function Pos.LastZone()
+    local area = last.key and NS.Spawns.MapArea(last.key)
+    return area and area[2] or nil
+end
+
 -- The map key of the zone the player is in, even where there's no position to read (Dalaran's floors): the
 -- position's zone when there is one, else the zone map the game puts them on. With the world map open on
 -- another map, only the position's zone counts.

@@ -806,6 +806,38 @@ def main():
     for items in summoned_by.values():
         need_items.update(items)
     report.append("creatures an item summons, with no spawn: %d" % len(summoned_by))
+    # Where those items work: their on-use spell's AreaGroup (Spell.dbc field 224, AreaGroup.dbc chained by its last
+    # field), each area taken up to its zone. The Venomhide Hatchling only in Un'Goro Crater, Tanaris and Silithus.
+    spell_fmt = ["x"] * 234
+    spell_fmt[0] = spell_fmt[224] = "i"
+    area_group_of = {r[0]: r[1] for r in spell_rows("".join(spell_fmt)) if r[1]}
+    area_groups = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "AreaGroup.dbc"), "iiiiiiii")}
+
+    def zone_of(area):
+        seen = set()
+        while area_parent.get(area, 0) and area not in seen:
+            seen.add(area)
+            area = area_parent[area]
+        return area
+
+    def group_zones(group):
+        zones, seen = set(), set()
+        while group and group in area_groups and group not in seen:
+            seen.add(group)
+            r = area_groups[group]
+            zones.update(zone_of(x) for x in r[1:7] if x)
+            group = r[7]
+        return sorted(zones)
+
+    use_zones = {}
+    for items in summoned_by.values():
+        for iid in items:
+            r = items_all[iid]
+            for k in range(1, 6):
+                spell = r[ic["spellid_%d" % k]]
+                if spell and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE and area_group_of.get(spell):
+                    use_zones[iid] = group_zones(area_group_of[spell])
+    report.append("summoning items usable only in some zones: %d" % len(use_zones))
     # Objective items whose every source is a creature or object no one spawns that using an item calls up (the
     # Evergreen Pouch grows a Morrowgrain plant): made from that item, like an item another's use makes, used at its
     # spell focus or anywhere
@@ -1190,7 +1222,8 @@ def main():
             loot_held += bool(loot_needs)
             out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
                               only_rewarded or None, use_needs(iid), craft, gather,
-                              1 if iid in mailed_items and not elsewhere else None, loot_needs]
+                              1 if iid in mailed_items and not elsewhere else None, loot_needs,
+                              use_zones.get(iid)]
     report.append("objective items only quests reward: %d" % reward_only)
     report.append("items dropping only while another is held: %d" % loot_held)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]

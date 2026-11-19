@@ -56,8 +56,8 @@ end
 
 -- Adds spawns a server module knows and the data doesn't: kind "n" (NPC) or "o" (object), on continent `map`, as
 -- { x1, y1, ... } world yards. An NPC or object missing from the data gets a record with `name`; `questGiver`
--- marks a new NPC as one. Each point gets the zone S.GuessZone gives it, so zone maps leave out those across
--- their borders. Markers built before this are worked out again.
+-- marks a new NPC as one. Each point gets the zone whose ground it's on, else the one S.GuessZone gives it, so zone
+-- maps leave out those across their borders. Markers built before this are worked out again.
 function S.Add(kind, id, name, map, points, questGiver)
     local npc = kind == "n"
     local list = npc and NS.Data.npcs or NS.Data.objects
@@ -76,7 +76,10 @@ function S.Add(kind, id, name, map, points, questGiver)
         zones[i] = 0
     end
     for i = 1, #points, 2 do
-        zones[#zones + 1] = S.GuessZone(map, points[i], points[i + 1])
+        -- the zone whose ground is there (NS.Regions) before the zone maps' guess: Marshal's Refuge is deeper inside
+        -- Thousand Needles' map than Un'Goro Crater's
+        local g = NS.Regions.At(map, points[i], points[i + 1])
+        zones[#zones + 1] = g and g.zone or S.GuessZone(map, points[i], points[i + 1])
     end
     rec[field][map] = (rec[field][map] or "") .. S.Pack(points)
     rec[zoneField][map] = S.Pack(zones)

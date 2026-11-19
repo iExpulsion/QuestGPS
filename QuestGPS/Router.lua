@@ -502,13 +502,22 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
     return key
 end
 
--- Of these givers or turn-ins, one a held item calls up, and the item, or nil. It's met wherever the character uses
--- the item, whatever spot it has: such a creature has no spawn of its own, and a server module's spot for it is where
--- it was once seen (a server places the Venomhide Hatchling at Marshal's Refuge).
-function RT.CalledHere(npcs)
+-- Of these givers or turn-ins, one a held item calls up in zone `zone` (an AreaTable zone; nil: the player's), and
+-- the item, or nil. It's met wherever the character uses the item, whatever spot it has: such a creature has no
+-- spawn of its own, and a server module's spot for it is where it was once seen (a server places the Venomhide
+-- Hatchling at Marshal's Refuge). An item that works only in some zones (the hatchling's: Un'Goro Crater, Tanaris
+-- and Silithus) calls it up only there; elsewhere its spot is the way.
+function RT.CalledHere(npcs, zone)
     local npc, item = SummonedBy(npcs)
-    local held = item ~= nil and RT.HeldCount(item) > 0
-    return held and npc or nil, held and item or nil
+    local rec = item and NS.Data.items[item]
+    local zones = rec and rec[NS.ITEM.USE_ZONES]
+    local usable = zones == nil
+    zone = zone or (zones and NS.Position.LastZone())
+    for _, z in ipairs(not usable and zones or NONE) do
+        usable = usable or z == zone
+    end
+    local here = item ~= nil and usable and RT.HeldCount(item) > 0
+    return here and npc or nil, here and item or nil
 end
 
 -- A quest's turn-in NPCs and objects, as { "n", id } and { "o", id }
@@ -522,7 +531,7 @@ end
 local function TurnInStop(stops, qid, area, events, near, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
-    local called = RT.CalledHere(q[Q.END_NPCS])
+    local called = RT.CalledHere(q[Q.END_NPCS], area[2])
     for _, npc in ipairs(not called and q[Q.END_NPCS] or NONE) do
         GiverPoints("n", npc, area, events, pts)
         name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
@@ -592,7 +601,7 @@ end
 local function PickupStop(stops, qid, area, events, px, py, after)
     local q = NS.Data.quests[qid]
     local pts, name = {}, nil
-    local called = RT.CalledHere(q[Q.START_NPCS])
+    local called = RT.CalledHere(q[Q.START_NPCS], area[2])
     for _, npc in ipairs(not called and q[Q.START_NPCS] or NONE) do
         if NS.Markers.OffersQuests("n", npc) and NS.Availability.Friendly(NS.Player.state, npc) then
             GiverPoints("n", npc, area, events, pts)
@@ -1366,8 +1375,9 @@ local function NextPoint(state, qid, pmap, px, py)
     local q = NS.Data.quests[qid]
     local status = state.log[qid]
     local npcs = q and (status == STATUS.COMPLETE and q[Q.END_NPCS] or status == nil and q[Q.START_NPCS]) or nil
-    if px and RT.CalledHere(npcs) then
-        return px, py, pmap, NS.Spawns.GuessZone(pmap, px, py)
+    local zone = px and NS.Spawns.GuessZone(pmap, px, py)
+    if zone and RT.CalledHere(npcs, zone) then
+        return px, py, pmap, zone
     end
     return nil
 end

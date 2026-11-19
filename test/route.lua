@@ -566,12 +566,22 @@ ITEM_COUNTS[18598] = nil
 -- The Venomhide Hatchling, whom no one spawns, takes the Un'Goro dailies wherever its owner calls it up; a server
 -- module's spot for it (a server's at Marshal's Refuge) doesn't send a player in Tanaris back to Un'Goro Crater
 do
+    local position, mapId = GetPlayerMapPosition, GetCurrentMapAreaID
+    local function StandIn(key, zx, zy)
+        function GetPlayerMapPosition() return zx, zy end
+        function GetCurrentMapAreaID() return key end
+        NS.Position.Player()
+        return NS.Position.ToWorld(NS.Spawns.MapArea(key), zx, zy)
+    end
     local tanarisKey = KeyOfZone(440)
-    local tx, ty = NS.Position.ToWorld(NS.Spawns.MapArea(tanarisKey), 0.404, 0.646)
+    local tx, ty = StandIn(tanarisKey, 0.404, 0.646)
     NS.Spawns.Add("n", 34320, "Venomhide Hatchling", 1, { -6117, -1146 })
     local hatchSt = Crafter(13905, "", {})
     hatchSt.log[13905], hatchSt.objectives[13905], hatchSt.readAt = S.COMPLETE, {}, 900
     ITEM_COUNTS[46362] = 1
+    -- the hatchling's egg works in Un'Goro Crater, Tanaris and Silithus only (its spell's area group)
+    local zones = NS.Data.items[46362][NS.ITEM.USE_ZONES]
+    check("hatchling zones", zones and table.concat(zones, ",") == "440,490,1377", zones and table.concat(zones, ","))
     local key = RT.QuestZone(hatchSt, 13905, 1, tx, ty)
     check("hatchling turn-in in the player's zone", key == tanarisKey, key)
     local turnIn
@@ -580,10 +590,17 @@ do
     end
     check("hatchling turn-in where the player stands", turnIn and turnIn.x == tx and turnIn.y == ty
         and turnIn.note == "Use Venomhide Hatchling", turnIn and turnIn.note)
+    -- in Thousand Needles, where the egg doesn't work, the turn-in is at the hatchling's spot in Un'Goro Crater
+    local nx, ny = StandIn(KeyOfZone(400), 0.5, 0.5)
+    check("hatchling spot outside its zones", RT.QuestZone(hatchSt, 13905, 1, nx, ny) == KeyOfZone(490),
+        RT.QuestZone(hatchSt, 13905, 1, nx, ny))
     -- without the hatchling in the bags, its spot is all there is to go by
+    tx, ty = StandIn(tanarisKey, 0.404, 0.646)
     ITEM_COUNTS[46362] = nil
     hatchSt.readAt = 901
     check("hatchling spot without the item", RT.QuestZone(hatchSt, 13905, 1, tx, ty) ~= tanarisKey)
+    GetPlayerMapPosition, GetCurrentMapAreaID = position, mapId
+    NS.Position.Player()
 end
 
 -- Aquementas' totem is made by using the Book of Aquor, which comes only in the Eridan's Supplies the quest hands
