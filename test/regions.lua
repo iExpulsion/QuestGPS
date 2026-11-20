@@ -706,3 +706,25 @@ if built and #built > 0 then
     GetTime = realGetTime
     RG.SetPlayer(nil, nil, false)
 end
+
+-- In Gadgetzan a walk to the anvil planned 55 yards southeast of where the player ends up goes around a building;
+-- walked from there, the arrow must not keep that old way (it said 125 yards to an anvil 61 yards off, aiming south
+-- past the building): the walk is searched again every W.RESEARCH_YARDS walked
+do
+    local realGetTime, clockNow = GetTime, 0
+    function GetTime() return clockNow end
+    local W = NS.Walk
+    local px, py, ax, ay = -7179, -3823, -7197, -3764
+    local sx, sy = px - 40, py - 40
+    W.Reset()
+    local yards
+    for s = 0, 1, 0.02 do
+        clockNow = clockNow + 0.25
+        local x, y = sx + (px - sx) * s, sy + (py - sy) * s
+        RG.SetPlayer(x, y, false)
+        yards = select(3, W.Ahead(1, x, y, ax, ay, 440))
+    end
+    check("walk searched again on the way", yards and yards < 70, yards)
+    GetTime = realGetTime
+    RG.SetPlayer(nil, nil, false)
+end

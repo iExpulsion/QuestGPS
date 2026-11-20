@@ -35,8 +35,10 @@ end
 
 -- The arrow aims where the drawn line leaves a circle this many yards around the player
 W.LOOK = 30
--- Yards from the path that count as having left it, and the seconds between searches made for that
-W.OFF_PATH, W.RESEARCH = 45, 1
+-- Yards from the path that count as having left it, and the seconds between searches made for that. A path is also
+-- searched again once the player has walked W.RESEARCH_YARDS from where it was searched: one planned from elsewhere
+-- (around a Gadgetzan building) was kept while they cut across within 45 yards of it, and said 127 yards for 61.
+W.OFF_PATH, W.RESEARCH, W.RESEARCH_YARDS = 45, 1, 15
 -- Nodes a search looks at before giving up (a zone has some thousands)
 W.MAX_EXPAND = 40000
 
@@ -485,6 +487,8 @@ end
 -- What the path was found for, where along it the player was last (the nearest node, and the yards along the path to
 -- the nearest point on the legs either side of it), and when it was last searched
 local goalX, goalY, goalGrid, progress, placeAlong, searchedAt = nil, nil, nil, 1, 0, -math.huge
+-- where the player was at that search: a path is searched again once they've walked W.RESEARCH_YARDS from there
+local searchX, searchY = 0, 0
 
 -- The point of the path's legs either side of node `progress` nearest (x, y): its yards along the path and from
 -- (x, y). A node behind the player (the walk's nodes sit up to 20 yards from them) then isn't walked back to.
@@ -561,9 +565,13 @@ function W.Ahead(map, x, y, tx, ty, zone)
                 near, nearD = k, d
             end
         end
-        -- searched again for a new target at once; off the path, or with none found, at most every W.RESEARCH
+        -- searched again for a new target at once; off the path, with none found, or walked W.RESEARCH_YARDS since,
+        -- at most every W.RESEARCH
         local off = pathCount == 0 or nearD > W.OFF_PATH * W.OFF_PATH
-        if not same or (off and now - searchedAt > W.RESEARCH) then
+        local sx, sy = x - searchX, y - searchY
+        local moved = sx * sx + sy * sy > W.RESEARCH_YARDS * W.RESEARCH_YARDS
+        if not same or ((off or moved) and now - searchedAt > W.RESEARCH) then
+            searchX, searchY = x, y
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
             local from = trackedGrid == g and tracked or NodeAt(g, i, j, x, y, r)
             local to = NodeAt(g, floor(tx / CELL) - g.x0, floor(ty / CELL) - g.y0, tx, ty, rb)
