@@ -255,6 +255,22 @@ function P.MapClick(self, button, ...)
     end
 end
 
+-- The game's own map icons (a town, a quest's numbered POI) take the mouse, so a click on a marker drawn over one
+-- reaches the icon, never WorldMapButton. Their templates call these globals by name at click time.
+local function PassIconClick(name)
+    local original = _G[name]
+    if original then
+        _G[name] = function(self, button, ...)
+            local f = button == "LeftButton" and P.Clickable() and P.PinUnderMouse()
+            if f then
+                P.Click(f.pin)
+            else
+                original(self, button, ...)
+            end
+        end
+    end
+end
+
 -- Pins take no mouse, so clicks reach the map under them (3.3.5 can't take a hover and let the click through);
 -- the hover watcher below shows their tooltips
 local function NewPin()
@@ -443,6 +459,8 @@ function P.Draw()
     if not mapClick then
         mapClick = WorldMapButton:GetScript("OnClick") or function() end
         WorldMapButton:SetScript("OnClick", P.MapClick)
+        PassIconClick("WorldMapPOI_OnClick")
+        PassIconClick("WorldMapQuestPOI_OnClick")
     end
     local lastUsed = used
     used = 0

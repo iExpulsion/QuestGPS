@@ -7,6 +7,8 @@ WorldMapButton.GetWidth = function() return 1000 end
 WorldMapButton.GetHeight = function() return 667 end
 WorldMapFrame = CreateFrame()
 WorldMapFrame:Show()
+local townClicks = 0
+function WorldMapPOI_OnClick() townClicks = townClicks + 1 end
 function GetCurrentMapAreaID() return 31 end
 function GetCurrentMapDungeonLevel() return 0 end
 function GetQuestGreenRange() return 5 end
@@ -136,6 +138,15 @@ hooked(WorldMapButton, "LeftButton")
 check("click again stops", NS.Tracker.focus == nil, NS.Tracker.focus)
 kobold.IsMouseOver = nil
 check("off the pins nothing focused", NS.MapPins.PinUnderMouse() == nil)
+-- A marker over the game's own town icon (Auberdine's, under WANTED: Murkdeep!) gets the click the icon takes; off
+-- the markers the icon keeps its own click
+kobold.IsMouseOver = function() return true end
+WorldMapPOI_OnClick(CreateFrame(), "LeftButton")
+local iconFocused = NS.Tracker.focus == 7 and townClicks == 0
+NS.Tracker.SetFocus(nil)
+kobold.IsMouseOver = nil
+WorldMapPOI_OnClick(CreateFrame(), "LeftButton")
+check("click through a town icon", iconFocused and townClicks == 1 and NS.Tracker.focus == nil, townClicks)
 -- With several quests the clicks go through them in tooltip order, then stop
 local several = { quests = { [7] = 1, [NS.Availability.Available(st)[1]] = 1 } }
 local order = NS.MapPins.PinQuests(several)
