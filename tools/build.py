@@ -6,7 +6,7 @@ The record layouts are documented in docs/DATA.md; QuestGPS/Fields.lua names the
 Quest chains follow the server's own reading of the tables (ObjectMgr::LoadQuests and
 Player::CanTakeQuest), so the addon can decide availability the way the server does.
 """
-import argparse, collections, math, os, sys
+import argparse, collections, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas
 
@@ -41,6 +41,7 @@ UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
 # Spell effects that create an item (SPELL_EFFECT_CREATE_ITEM, _CREATE_ITEM_2), the item spell trigger for "on use",
 # and the gameobject type a spell focus is
 SPELL_CREATE_ITEM = {24, 157}
+AURA_CHANNEL_DEATH_ITEM = 86
 # Spell effect 1 kills the target outright (the Videre Elixir's Quest Suicide); flags_extra 0x400 makes a creature
 # seen only by the dead (Gaeriyan)
 SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
@@ -715,18 +716,23 @@ def main():
     # Objective items made by using another item (an Etched Phial filled at a moonwell): the item's on-use spell
     # creates the objective item (Spell.dbc's create-item effects), and its spell focus says which objects it has
     # to be used at. The item it's made from comes into the data with its own sources.
+    # A spell whose aura makes an item if its target dies with it on (Spell.dbc aura 86, the Burning Gem's Capture
+    # Spirit, as Drain Soul does) makes it too: used on a creature, then the creature killed
     spell_fmt = ["x"] * 234
-    for i in (0, 18, 71, 72, 73, 107, 108, 109):
+    for i in (0, 18, 71, 72, 73, 95, 96, 97, 107, 108, 109):
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
-    suicide_spells = set()
+    suicide_spells, death_item_spells = set(), set()
     for r in spell_rows("".join(spell_fmt)):
         focus_of[r[0]] = r[1]
         if SPELL_INSTAKILL in r[2:5]:
             suicide_spells.add(r[0])
-        made = {r[5 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[5 + k]}
-        if made:
-            creates[r[0]], spell_focus[r[0]] = made, r[1]
+        made = {r[8 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[8 + k]}
+        dies = {r[8 + k] for k in range(3) if r[5 + k] == AURA_CHANNEL_DEATH_ITEM and r[8 + k]}
+        if dies:
+            death_item_spells.add(r[0])
+        if made | dies:
+            creates[r[0]], spell_focus[r[0]] = made | dies, r[1]
     # what a spell's own loot gives (spell_loot_template: an Inscription tarot spell's Darkmoon cards) is made by it
     for r in sqlparse.rows("spell_loot_template", a.cache):
         if r[1]:
@@ -736,7 +742,7 @@ def main():
             creates[spell] = creates.get(spell, set()) | items
             spell_focus.setdefault(spell, focus_of.get(spell, 0))
     objective_items ={o[0] for rec in out_quests.values() for o in rec[24]}
-    made_from = {}
+    made_from, made_by_spell = {}, {}
     for maker, r in items_all.items():
         for k in range(1, 6):
             spell = r[ic["spellid_%d" % k]]
@@ -744,6 +750,57 @@ def main():
                 for made in creates.get(spell, set()) & objective_items:
                     if made != maker and made not in made_from:
                         made_from[made] = (maker, spell_focus[spell])
+                        made_by_spell[made] = spell
+    # The creatures an item is used on to make another (the Empty Cursed Ooze Jar on Cursed Oozes): the targets its
+    # spell's conditions allow (types 13 and 17, a creature entry). A death-item spell has none, so its creatures
+    # are those the quest's text names ("one of the Burning Blade", "the Infernals found in Desolace") standing in
+    # the quest's objective areas, leaving out its own givers and turn-ins
+    COND_SPELL_TARGETS, COND_OBJECT_ENTRY, TYPEID_UNIT = (13, 17), 31, 3
+    spell_targets = collections.defaultdict(set)
+    for r in conds:
+        if (r[condc["SourceTypeOrReferenceId"]] in COND_SPELL_TARGETS
+                and r[condc["ConditionTypeOrReference"]] == COND_OBJECT_ENTRY
+                and r[condc["ConditionValue1"]] == TYPEID_UNIT and r[condc["ConditionValue2"]]
+                and not r[condc["NegativeCondition"]]):
+            spell_targets[r[condc["SourceEntry"]]].add(r[condc["ConditionValue2"]])
+    poi_map_of = {(r[poic["QuestID"]], r[poic["id"]]): r[poic["MapID"]] for r in poi_rows}
+    needed_by = collections.defaultdict(list)
+    for qid, rec in out_quests.items():
+        for o in rec[24]:
+            needed_by[o[0]].append(qid)
+
+    def named_in_text(qid):
+        r = quests[qid]
+        text = " ".join(str(r[qc[k]] or "") for k in ("QuestDescription", "LogDescription")).lower()
+        areas_ = [(poi_map_of[key], x, y) for key, pts_ in poi_pts.items() if key[0] == qid and key in poi_map_of
+                  for x, y in pts_]
+        own = set(out_quests[qid][8] or []) | set(out_quests[qid][11] or [])
+        found = set()
+        for row in cr_early:
+            cid = row[crc_early["id1"]]
+            name = creature_tpl[cid][cc["name"]].lower().split() if cid in creature_tpl and cid not in own else []
+            # the whole name, its first words ("Burning Blade" of a Burning Blade Adept) or its last ("Infernals")
+            says = [" ".join(name[:n]) for n in range(len(name), 1, -1)] + name[-1:]
+            if (cid not in found and any(re.search(r"\b%ss?\b" % re.escape(s), text) for s in says)
+                    and any(m == row[crc_early["map"]] and math.hypot(x - row[crc_early["position_x"]],
+                                                                      y - row[crc_early["position_y"]]) < 400
+                            for m, x, y in areas_)):
+                found.add(cid)
+        return found
+
+    used_on, kill_after_use = {}, set()
+    for made, (maker, focus) in made_from.items():
+        spell = made_by_spell.get(made)
+        cids = set(spell_targets.get(spell, ()))
+        if spell in death_item_spells:
+            kill_after_use.add(maker)
+            for qid in needed_by[made] if not cids else []:
+                cids |= named_in_text(qid)
+        if cids and not focus:
+            used_on[made] = sorted(cids)
+            need_npcs.update(cids)
+    report.append("objective items used on creatures: %d (%d by the quest's text), then killed: %d" % (
+        len(used_on), sum(1 for m in used_on if not spell_targets.get(made_by_spell[m])), len(kill_after_use)))
     # Objective items the server's code hands over once something is used at a place (the Silver Totem of Aquementas:
     # Aquementas gives it after the Book of Aquor summons him at the circle in Tanaris): an item the quest gives, or
     # its starting item holds, whose on-use spell needs a spell focus is used there. Only for items nothing makes;
@@ -1092,7 +1149,8 @@ def main():
     for made, (maker, focus) in made_from.items():
         objs = focus_objects.get(focus, []) if focus else []
         need_objects.update(objs)
-        made_with[made] = [maker] + objs
+        # the creatures it's used on follow as negative IDs
+        made_with[made] = [maker] + objs + [-cid for cid in used_on.get(made, [])]
     for made, (maker, focus) in made_by_call.items():
         objs = focus_objects.get(focus, []) if focus else []
         need_objects.update(objs)
@@ -2503,6 +2561,7 @@ def main():
                                 "regions": out_regions, "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
                                 "spellFocus": out_spell_focus, "targetNotes": out_notes,
+                                "killAfterUse": {m: True for m in sorted(kill_after_use)},
                                 "itemQuests": out_item_quests, "repKills": out_rep_kills,
                                 "repRivals": out_rep_rivals})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))

@@ -64,20 +64,63 @@ local GATHER_VERB = { [333] = "Disenchant for", [755] = "Prospect for", [773] = 
 -- An objective item nothing drops or sells, made by using another item: made = { item, name, get = where that
 -- item comes from, use = the objects it's used at, or nil, box = the container that item comes in when nothing else
 -- gives it (the Book of Aquor, in the Eridan's Supplies the quest hands over), boxName }
--- made: {maker item, object, ...}, an objective item's MADE_FROM or a credit bunny's NS.Data.creditItems entry
+-- What creatures an item is used on, named together: one by its name, with no article when it stands in one place
+-- (Onyxia); several by the first two words or more their names share ("a Burning Blade"), else the last ("an Ooze"),
+-- else two by both names, more by the first "or Similar"
+function O.TargetPhrase(names, unique)
+    local words = {}
+    for i, name in ipairs(names) do
+        words[i] = {}
+        for w in name:gmatch("%S+") do words[i][#words[i] + 1] = w end
+    end
+    local first = words[1]
+    local head, tail = #first, #first
+    for i = 2, #words do
+        local n = 0
+        while first[n + 1] and first[n + 1] == words[i][n + 1] do n = n + 1 end
+        local m = 0
+        while first[#first - m] and first[#first - m] == words[i][#words[i] - m] do m = m + 1 end
+        head, tail = math.min(head, n), math.min(tail, m)
+    end
+    local phrase = #names == 1 and names[1]
+        or head >= 2 and table.concat(first, " ", 1, head)
+        or tail >= 1 and table.concat(first, " ", #first - tail + 1)
+        or #names == 2 and (names[1] .. " or " .. names[2])
+        or names[1] .. " or Similar"
+    return (#names == 1 and unique) and phrase or ((phrase:find("^[AEIOU]") and "an " or "a ") .. phrase)
+end
+
+local NO_SPAWNS = {}
+
+-- made: {maker item, object or -creature, ...}, an objective item's MADE_FROM or a credit bunny's
+-- NS.Data.creditItems entry. Used on creatures, it says so: "Use Burning Gem on a Burning Blade, Then Kill It"
+-- (NS.Data.killAfterUse: the item comes when the creature dies with its spell on)
 local function MadeFrom(made)
     local out
     if made then
         local maker = NS.Data.items[made[1]]
-        local use = {}
+        local name = maker and maker[ITEM.NAME] or "?"
+        local use, names, seen, spots = {}, {}, {}, 0
         for i = 2, #made do
-            use[#use + 1] = { "o", made[i] }
+            local creature = made[i] < 0 and NS.Data.npcs[-made[i]]
+            use[#use + 1] = made[i] < 0 and { "n", -made[i] } or { "o", made[i] }
+            if creature and not seen[creature[NPC.NAME]] then
+                seen[creature[NPC.NAME]] = true
+                names[#names + 1] = creature[NPC.NAME]
+            end
+            for _, packed in pairs(creature and creature[NPC.SPAWNS] or NO_SPAWNS) do
+                spots = spots + #packed / 6
+            end
         end
+        local on = #names > 0 and O.TargetPhrase(names, spots <= 1) or nil
+        local kill = NS.Data.killAfterUse and NS.Data.killAfterUse[made[1]]
         local get = ItemSources(maker)
         local boxes = #get == 0 and maker and maker[ITEM.CONTAINERS]
         local box = boxes and NS.Data.items[boxes[1]]
-        out = { item = made[1], name = maker and maker[ITEM.NAME] or "?", get = get,
-            use = #use > 0 and use or nil, box = box and boxes[1] or nil, boxName = box and box[ITEM.NAME] or nil }
+        out = { item = made[1], name = name, get = get,
+            use = #use > 0 and use or nil, box = box and boxes[1] or nil, boxName = box and box[ITEM.NAME] or nil,
+            useNote = (on or kill) and ("Use " .. name .. (on and (" on " .. on) or "")
+                .. (kill and ", Then Kill It" or "")) or nil }
     end
     return out
 end

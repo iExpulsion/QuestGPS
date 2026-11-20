@@ -1190,13 +1190,16 @@ end)()
         st.rep = unpack(saved)
 end)()
 
--- The Burning of Spirits (1435): its Infused Burning Gems have no known spot, so the stop is the quest's area, named
--- for the log line; a gem made counts up on it without planning again (it stayed at 0/15 once loot stopped replanning)
+-- The Burning of Spirits (1435): an Infused Burning Gem comes from a Burning Blade that dies with the Burning Gem's
+-- spell on it, so with the gem held the stop is at the Burning Blade the quest's text names, says so, and counts up
+-- without planning again (it stayed at 0/15 once loot stopped replanning)
 ;(function()
     local desolace
     for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
     local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
-        st.objectives }
+        st.objectives, GetItemCount }
+    local realCount = GetItemCount
+    function GetItemCount(id) return id == 6436 and 1 or realCount(id) end
     function GetCurrentMapAreaID() return desolace end
     function GetPlayerMapPosition() return 0.5, 0.5 end
     function GetCurrentMapZone() return 1 end
@@ -1212,16 +1215,17 @@ end)()
     local plan = NS.RouteView.FocusedPlan()
     local function GemStop()
         for _, s in ipairs(plan and plan.route or {}) do
-            if s.kind == "objective" and s.qid == 1435 and s.note == RT.AREA_ONLY then return s end
+            if s.kind == "objective" and s.qid == 1435 then return s end
         end
     end
     local before = GemStop()
     st.objectives[1435][1].text = "Infused Burning Gem: 7/15"
     RT.RefreshLabels(st, plan)
     local after = GemStop()
-    check("area stop counts up", before and after and after.label == "Infused Burning Gem: 7/15",
-        after and after.label)
+    check("used on, then killed", before and before.note == "Use Burning Gem on a Burning Blade, Then Kill It",
+        before and before.note)
+    check("use stop counts up", after and after.label == "Infused Burning Gem: 7/15", after and after.label)
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
-        st.objectives = unpack(saved)
+        st.objectives, GetItemCount = unpack(saved)
 end)()

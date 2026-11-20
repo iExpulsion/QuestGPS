@@ -381,7 +381,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     or (not line and t.item and (t.count or 0) > 1
                         and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count))
                     or t.name
-                if phase then
+                -- used on creatures, the stop keeps the count and says what to do in its note
+                local useNote = phase == "use" and t.made.useNote or nil
+                if phase and not useNote then
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
                 label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
@@ -392,9 +394,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
-                    phase = phase,
+                    phase = phase, useNote = useNote,
                     note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
-                        or lockText
+                        or lockText or useNote
                         or (NS.Objectives.Leading(t) and t.led.note)
                         or NS.Objectives.RepNote(state, t)
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
@@ -464,8 +466,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
                     after = keyStop and { keyStop } or after, label = label, place = place, slot = slot,
                     named = named,
-                    note = callText or (place and place:find("^Use ") and place) or (areaOnly and RT.AREA_ONLY)
-                        or nil, useItem = callItem }
+                    -- an item made by using another there says how ("Use Felhas Ruby, Then Kill It")
+                    note = callText or (place and place:find("^Use ") and place)
+                        or (named and targets[named].made and targets[named].made.useNote)
+                        or (areaOnly and RT.AREA_ONLY) or nil, useItem = callItem }
                 keys[#keys + 1] = key
             end
         end
@@ -1682,7 +1686,7 @@ function RT.RefreshLabels(state, plan)
     for _, stop in ipairs(route) do
         -- an objective area with nothing known in it is named for its line too ("Infused Burning Gem: 7/15")
         local index = stop.target or stop.named
-        local targets = stop.kind == "objective" and index and not stop.phase and not stop.inside
+        local targets = stop.kind == "objective" and index and (not stop.phase or stop.useNote) and not stop.inside
             and NS.Objectives.Targets(stop.qid)
         local t = targets and targets[index]
         local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, index)
