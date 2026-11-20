@@ -129,7 +129,7 @@ end
 
 -- The recipes the character knows, by profession, from the profession window as it opens and changes: each
 -- recipe seen is kept, so one a search or a closed heading hides at one look still counts. A profession not yet
--- seen there knows none (P.KnowsRecipe).
+-- seen there knows only its trainers' recipes (P.KnowsRecipe).
 function P.ReadRecipes()
     local skill = SkillIds()[GetTradeSkillLine() or ""]
     local linked = IsTradeSkillLinked and IsTradeSkillLinked()
@@ -153,14 +153,16 @@ function P.ReadRecipes()
 end
 
 -- Whether the character knows the recipe of a craft (an item's craft field): true for one that comes with the
--- profession; false while its profession hasn't been seen in the profession window, which the chat asks to open
--- once a session
+-- profession. While its profession hasn't been seen in the profession window, which the chat asks to open once a
+-- session, a trainer's recipe at the character's rank counts as known (Show Your Work's Big Iron Bomb planned nothing
+-- for a level 80 engineer) and one from a recipe item doesn't.
 local asked = {}
 function P.KnowsRecipe(craft)
     local spell = craft[5] or 0
     local recipes = NS.charDB and NS.charDB.recipes or NONE
     local known = spell == 0 or (recipes[craft[1]] and recipes[craft[1]][spell] == true)
-    if not known and not recipes[craft[1]] and not asked[craft[1]] then
+        or (recipes[craft[1]] == nil and (craft[6] or 0) == 0)
+    if spell ~= 0 and not recipes[craft[1]] and not asked[craft[1]] then
         asked[craft[1]] = true
         NS.Print(("Open your %s window once so routes know which recipes you have."):format(
             NS.Data.skills[craft[1]] or "profession"))

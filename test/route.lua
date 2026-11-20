@@ -997,3 +997,38 @@ end
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt = unpack(saved)
 end)()
+
+-- Show Your Work (3639) for a level 80 engineer whose Engineering window QuestGPS hasn't seen yet: Big Iron Bomb is a
+-- trainer's recipe, so it counts as known and the plan crafts it at an anvil (it planned nothing, and the arrow
+-- pointed at the nearest anvil under the quest's title)
+;(function()
+    local tanaris
+    for id, a in pairs(NS.Data.maps) do tanaris = a[2] == 440 and id + 1 or tanaris end
+    local zx, zy = NS.Spawns.ToZone(NS.Spawns.MapArea(tanaris), -7150, -3780)
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.skills,
+        st.log, st.objectives, NS.charDB.recipes }
+    function GetCurrentMapAreaID() return tanaris end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.skills, NS.charDB.recipes = 80, (st.readAt or 0) + 1, { [202] = 300 }, {}
+    st.log = { [3639] = S.INCOMPLETE }
+    st.objectives = { [3639] = {
+        { text = "Big Iron Bomb: 0/20", type = "item", done = false },
+        { text = "Solid Dynamite: 0/20", type = "item", done = false },
+        { text = "Explosive Sheep: 0/5", type = "item", done = false },
+    } }
+    RT.Stop()
+    NS.Tracker.SetFocus(3639)
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local crafts = false
+    for _, s in ipairs(plan and plan.route or {}) do
+        crafts = crafts or s.label == "Craft Big Iron Bomb"
+    end
+    check("trainer recipe crafted unseen", crafts, plan and #plan.route)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.skills, st.log,
+        st.objectives, NS.charDB.recipes = unpack(saved)
+end)()
