@@ -1448,6 +1448,7 @@ def main():
     npc_note = {cid: note for cid, note, _ in overrides.ITEM_FROM.values()}
     npc_note.update({cid: note for cid, (note, _) in overrides.NPC_NOTES.items()})
     npc_note.update({cid: note for cid, (_, note, _) in overrides.BECOMES.items()})
+    npc_note.update({cid: note for cid, (_, note, _) in overrides.GIVER_STOPS.items()})
     summoned = 0
     for r in er:
         cid, eid = r[erc["datalong"]], r[erc["id"]]
@@ -1735,6 +1736,11 @@ def main():
                 npc_spawns[cid][m] = list(pts)
                 npc_heights[cid][m] = list(npc_heights.get(base, {}).get(m, []))
     report.append("heroic copies of summoned creatures placed: %d" % late_copies)
+    # Givers that offer their quests only at one stop of the path they walk stand there (tools/overrides.py
+    # GIVER_STOPS: the Gizelton Caravan's hire stops)
+    for cid, ((m, x, y), _, _) in overrides.GIVER_STOPS.items():
+        npc_spawns[cid] = collections.defaultdict(list, {m: [(x, y)]})
+        npc_heights[cid] = collections.defaultdict(list, {m: [0]})
     # Last, what research found for things still without a spot (tools/overrides_found.py): PLACED_AT's spots, and a
     # credit bunny earned at objects (CREDIT_AT) standing where those objects are
     found_placed = 0

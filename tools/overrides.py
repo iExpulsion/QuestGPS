@@ -98,6 +98,19 @@ NPC_NOTES = {
     11627: ("Use Kodo Kombobulator on an Aged, Dying or Ancient Kodo", "Tamed Kodo: a wild kodo, kombobulated"),
 }
 
+# GIVER_STOPS: quest givers that walk a path and offer their quests only at one stop on it: creature -> ((map, x, y),
+# what to know there, why). Their spot is that stop, in place of their spawns, and its note goes on their pickups.
+GIVER_STOPS = {
+    # The Gizelton Caravan (Kalimdor/zone_desolace.cpp:255, waypoints in script_waypoint 11625) loops through Desolace
+    # and turns its quest giver flag on only at its hire stops, for 4 minutes (TIME_HIRE_STOP): Cork Gizelton heading
+    # south at waypoint 77 (Bodyguard for Hire), Rigger Gizelton, whom Cork summons, heading north at waypoint 208
+    # (Gizelton Caravan)
+    11625: ((1, -684.6, 1232.1), "Offered for 4 Minutes When the Caravan Stops Here Heading South",
+        "Cork Gizelton: Bodyguard for Hire only at the southbound hire stop"),
+    11626: ((1, -1802.8, 2194.0), "Offered for 4 Minutes When the Caravan Stops Here Heading North",
+        "Rigger Gizelton: Gizelton Caravan only at the northbound hire stop"),
+}
+
 # LED_TO: creatures that follow the player to another creature, where their credit is given: creature -> (the aura
 # the player has while one follows, the creature to bring it to, what to do there, why). While the player has the
 # aura its objective leads to that creature, and travel goes on foot.

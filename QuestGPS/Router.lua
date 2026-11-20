@@ -605,12 +605,15 @@ end
 
 local function PickupStop(stops, qid, area, events, px, py, after)
     local q = NS.Data.quests[qid]
-    local pts, name = {}, nil
+    local pts, name, giverNote = {}, nil, nil
     local called = RT.CalledHere(q[Q.START_NPCS], area[2])
     for _, npc in ipairs(not called and q[Q.START_NPCS] or NONE) do
         if NS.Markers.OffersQuests("n", npc) and NS.Availability.Friendly(NS.Player.state, npc) then
             GiverPoints("n", npc, area, events, pts)
-            name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
+            local rec = NS.Data.npcs[npc]
+            name = name or (#pts > 0 and rec and rec[NPC.NAME])
+            -- a giver offering it only at a stop of its walk (the Gizelton Caravan's): when
+            giverNote = giverNote or (#pts > 0 and rec and rec[NPC.NOTE]) or nil
         end
     end
     for _, obj in ipairs(not called and q[Q.START_OBJECTS] or NONE) do
@@ -622,7 +625,7 @@ local function PickupStop(stops, qid, area, events, px, py, after)
         local x, y = Nearest(pts, px, py, area)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+            label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) or giverNote }
     else
         key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
             or SummonedStop(stops, qid, q[Q.START_NPCS], "p", "Pick Up " .. q[Q.NAME], area, events, px, py, after)

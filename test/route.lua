@@ -1110,3 +1110,28 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, GetSpellInfo, st.level, st.readAt, st.log,
         st.objectives = unpack(saved)
 end)()
+
+-- Bodyguard for Hire (5821): Cork Gizelton walks the caravan's loop and offers it only at the southbound hire stop,
+-- so the pickup is there and says when (it led to where the caravan's loop starts, and Cork offered nothing)
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log }
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return 0.5, 0.5 end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.log = 40, (st.readAt or 0) + 1, {}
+    RT.Stop()
+    NS.Tracker.SetFocus(5821)
+    NS.Tracker.InvalidatePoints()
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local pickup = plan and plan.route[1]
+    check("caravan hire stop", pickup and pickup.kind == "pickup" and math.abs(pickup.x + 684.6) < 1
+        and math.abs(pickup.y - 1232.1) < 1 and pickup.note == "Offered for 4 Minutes When the Caravan Stops Here Heading South",
+        pickup and (pickup.x .. ", " .. pickup.y .. " " .. tostring(pickup.note)))
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log = unpack(saved)
+end)()
