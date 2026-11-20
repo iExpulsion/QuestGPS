@@ -1280,9 +1280,13 @@ function RT.Replan(plan, force, x, y, map, playerKey)
     local ox, oy, omap = x, y, map
     if travel then
         ox, oy, omap = travel.landX, travel.landY, travel.landMap
-    elseif ox and area and area[1] ~= omap and not plan.quest then
-        -- a zone route on another continent (Route This Zone) is ordered from the zone's middle, then travels there
-        ox, oy, omap = (area[6] + area[7]) / 2, (area[4] + area[5]) / 2, area[1]
+    elseif ox and area and area[1] ~= omap then
+        -- a zone on another continent with no way there known: ordered from where the quest goes next, or a zone
+        -- route's middle; the arrow says to travel there (RV.Target)
+        local far = tx and tmap == area[1]
+        ox = far and tx or (area[6] + area[7]) / 2
+        oy = far and ty or (area[4] + area[5]) / 2
+        omap = area[1]
     end
     local tmap = area and area[1] or map
     if ox and area and area[1] == omap then

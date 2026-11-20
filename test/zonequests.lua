@@ -344,3 +344,16 @@ check("underbelly position", px2 and (px2 ~= px1 or py2 ~= py1) and math.abs(px2
 local city, under, plain = NS.Spawns.MapArea(DALARAN, 1), NS.Spawns.MapArea(DALARAN, 2), NS.Spawns.MapArea(DALARAN)
 check("floor records", city ~= under and city[4] == plain[4] and under[4] ~= plain[4]
     and NS.Spawns.Placeable(DALARAN, 2) and not NS.Spawns.Placeable(31, 1))
+
+-- WANTED: Murkdeep! (4740), in Darkshore on Kalimdor, focused from Dalaran with no flight or warp there: its stops are
+-- still planned, and the arrow says to travel to Darkshore
+function GetCurrentMapDungeonLevel() return 1 end
+st.level = 80
+NS.Tracker.SetFocus(4740)
+local dx, dy, dmap, dkey = NS.Position.Player()
+local far = NS.RouteView.Target(st, dx, dy, dmap, dkey)
+local focusPlan = NS.RouteView.FocusedPlan()
+check("focus another continent", far and far.title == "Travel to Darkshore" and far.here and focusPlan
+    and #focusPlan.route > 0, far and far.title)
+NS.Tracker.SetFocus(nil)
+st.level = 1
