@@ -143,6 +143,15 @@ kobold:GetScript("OnClick")(kobold, "LeftButton")
 local pinFocused = NS.Tracker.focus == 7
 NS.Tracker.SetFocus(nil)
 check("marker click focuses", pinFocused)
+-- Route This Zone sits on a zone map: it routes the zone shown (Elwynn, map key 31), then reads Stop Route and stops it
+-- (no position: the route is only started and stopped here)
+GetPlayerMapPosition = GetPlayerMapPosition or function() return 0, 0 end
+local routeButton = NS.MapPins.RouteButton(NS.Spawns.MapArea(31), 31)
+local offered = routeButton and routeButton:IsShown() and routeButton.label:GetText() == "Route This Zone"
+routeButton:GetScript("OnClick")(routeButton, "LeftButton")
+local routing = NS.Router.active and NS.Router.zoneKey == 31 and routeButton.label:GetText() == "Stop Route"
+routeButton:GetScript("OnClick")(routeButton, "LeftButton")
+check("route this zone on the map", offered and routing and not NS.Router.active, routeButton.label:GetText())
 -- With several quests the clicks go through them in tooltip order, then stop
 local several = { quests = { [7] = 1, [NS.Availability.Available(st)[1]] = 1 } }
 local order = NS.MapPins.PinQuests(several)
@@ -207,6 +216,8 @@ for _, f in ipairs(ShownPins()) do
     passable = passable and not f:IsMouseEnabled()
 end
 check("markers let clicks through on the world map", passable)
+-- and the world map has no Route This Zone
+check("no route button on the world map", not NS.MapPins.RouteButton(nil, 0):IsShown())
 -- With On Continent and World Maps off, the world view stays empty
 NS.db.markers.zoomedOut = false
 NS.MapPins.Draw()

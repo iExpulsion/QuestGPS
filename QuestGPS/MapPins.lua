@@ -450,6 +450,47 @@ function P.IsWorldMap()
     return GetCurrentMapContinent() == 0 and GetMapInfo() == nil
 end
 
+-- Route This Zone on a zone map, as in the Zone Quests window: a route through the zone shown, from wherever the
+-- player is (it travels there first); Stop Route while that zone's route runs. Not on continent or world maps.
+local routeButton
+local function RoutingZone(zone, key)
+    local RT = NS.Router
+    return RT.active and RT.goal == nil and ((RT.area ~= nil and RT.area[2] == zone) or RT.zoneKey == key)
+end
+
+function P.RouteButton(area, mapId)
+    local zone = area and area[2] ~= 0 and area[2] or nil
+    if zone and not routeButton then
+        local S = NS.Style
+        routeButton = S.Button(WorldMapButton, "Route This Zone", "secondary", 120, function()
+            if RoutingZone(routeButton.zone, routeButton.key) then
+                NS.Router.Stop()
+            elseif routeButton.key then
+                NS.Router.Start(routeButton.key)
+            end
+            P.RouteButton(NS.Spawns.MapArea(GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()), GetCurrentMapAreaID())
+        end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
+        routeButton:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", -44, -8)
+    end
+    if routeButton then
+        routeButton.zone, routeButton.key = zone, zone and NS.Spawns.ZoneKey(mapId) or nil
+        routeButton:SetFrameLevel(WorldMapButton:GetFrameLevel() + PIN_TOP + 2)
+        routeButton:SetLabel(zone and RoutingZone(zone, routeButton.key) and "Stop Route" or "Route This Zone")
+        if zone then
+            routeButton:Show()
+        else
+            routeButton:Hide()
+        end
+    end
+    return routeButton
+end
+
+NS.On("QGPS_ROUTE_CHANGED", function()
+    if routeButton and WorldMapFrame:IsShown() then
+        P.RouteButton(NS.Spawns.MapArea(GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()), GetCurrentMapAreaID())
+    end
+end)
+
 -- What the last draw had to go on, for /qgps debug map
 P.lastDraw = { classified = 0, objectives = 0, givers = 0, used = 0 }
 
@@ -466,6 +507,7 @@ function P.Draw()
     local area = NS.Spawns.MapArea(mapId, floor)
     local zoomedOut = not area or area[2] == 0
     takesMouse = not zoomedOut
+    P.RouteButton(area, mapId)
     local d = P.lastDraw
     d.mapId, d.mapName, d.objectives, d.givers, d.classified = mapId, area and area[8], 0, 0, 0
     d.drawn = s.enabled and (area or P.IsWorldMap()) and NS.Spawns.Placeable(mapId, floor)
