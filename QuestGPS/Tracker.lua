@@ -272,6 +272,10 @@ function T.Points(state, qid, map)
                     AddSpawns(out, "n", npc, map, state.events)
                 end
             end
+        elseif q and status == nil and not state.rewarded[qid] and NS.Availability.CanTakeSoon(state, qid)
+                and bit.band(q[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0 then
+            -- one handed in straight away (The Super Egg-O-Matic): the items it takes first, then where it's handed in
+            HelperPoints(out, state, qid, map)
         elseif q and status == nil and not state.rewarded[qid] and NS.Availability.CanTakeSoon(state, qid) then
             -- not taken yet (focused or routed from Zone Quests, or focused before the level it opens at): where
             -- it starts, its giver or what drops the item that starts it

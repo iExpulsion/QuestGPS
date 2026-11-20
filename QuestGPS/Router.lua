@@ -716,8 +716,10 @@ end
 -- (auto-complete: never in the log, such as The Super Egg-O-Matic) has no pickup, so nothing ties it to the zone
 -- but its hand-in: it joins only when its turn-in and every item it still needs are in the zone (The Spectral
 -- Chalice's Gold Bars aren't fetched in Tanaris for a hand-in in Blackrock Depths).
+-- A focused one (`partial`) is planned a zone at a time instead: its items where they are (the Hippogryph Eggs), its
+-- hand-in once they're held.
 -- Returns the first stop's key, and the turn-in key if it's in the zone and so are all its objectives.
-local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
+local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after, partial)
     local handIn = band(NS.Data.quests[qid][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
     local pickup = not handIn and PickupStop(stops, qid, area, state.events, px, py, after) or nil
     local own = handIn and {} or stops
@@ -734,8 +736,9 @@ local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after)
         end
         first = pickup or objectives[1] or turnIn
     end
-    if handIn and turnIn then
+    if handIn and (turnIn or (partial and #own > 0)) then
         for _, s in ipairs(own) do stops[#stops + 1] = s end
+        first = first or own[1].key
     elseif handIn then
         first = nil
     end
@@ -880,7 +883,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only, chain)
     if only and not planned[only] and NS.Data.quests[only] and not state.rewarded[only]
         and NS.Availability.CanTakeSoon(state, only) then
         planned[only] = true
-        turnIns[only] = select(2, AddNewQuest(stops, only, state, area, mapKey, px, py, nil))
+        turnIns[only] = select(2, AddNewQuest(stops, only, state, area, mapKey, px, py, nil, true))
     end
     -- the chain on from it: each quest picked up once the one before is turned in here
     local before = only

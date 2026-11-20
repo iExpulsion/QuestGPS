@@ -962,3 +962,38 @@ do
     plan.quest, plan.route = nil, { far, near }
     check("zone route keeps its tour", not RT.Reorder(plan, 0, 0, 0) and plan.route[1] == far)
 end
+
+-- The Super Egg-O-Matic (2741) is handed in straight away at a machine in Gadgetzan, for a Hippogryph Egg from nests
+-- in Thousand Needles. Focused in Gadgetzan without an egg it leads to the eggs (it planned nothing there and said
+-- No Way There Found Yet); with one in the bags, to the machine. (Its own function: the file is at Lua's local limit.)
+(function()
+    local tanaris
+    for id, a in pairs(NS.Data.maps) do tanaris = a[2] == 440 and id + 1 or tanaris end
+    local area = NS.Spawns.MapArea(tanaris)
+    local zx, zy = NS.Spawns.ToZone(area, -7150, -3780)
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt }
+    function GetCurrentMapAreaID() return tanaris end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt = 80, (st.readAt or 0) + 1
+    RT.Stop()
+    NS.Tracker.SetFocus(2741)
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local toEgg = false
+    for _, s in ipairs(plan and plan.route or {}) do
+        toEgg = toEgg or (s.kind == "objective" and s.label == "Hippogryph Egg")
+    end
+    ITEM_COUNTS[8564] = 1
+    st.readAt = st.readAt + 1
+    NS.RouteView.TravelChanged()
+    local t = NS.RouteView.Target(st, x, y, map, key)
+    local last = plan and plan.route[#plan.route]
+    check("egg-o-matic: eggs, then the machine", toEgg and t and last and last.kind == "turnin"
+        and plan.mapKey == tanaris, t and t.title)
+    ITEM_COUNTS[8564] = nil
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt = unpack(saved)
+end)()
