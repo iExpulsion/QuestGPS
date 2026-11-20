@@ -604,3 +604,19 @@ do
     NS.Position.Player = position
     check("crossing done on the other side", waiting and across and through)
 end
+
+-- Planning a crossing again from the same spot reuses its flight searches: from Dalaran to Darkshore with every
+-- flight path known, a plan leaves under 2 KB (it left 150 KB when each dock ran its own search)
+do
+    local all = {}
+    for id in pairs(NS.Data.taxiNodes) do all[id] = true end
+    local opts = { flights = true, side = 1, speed = 14, known = all }
+    TR.Plan(571, 5940, 590, 1, 6402, 504, opts)
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for _ = 1, 10 do TR.Plan(571, 5940, 590, 1, 6402, 504, opts) end
+    local kb = (collectgarbage("count") - before) / 10
+    collectgarbage("restart")
+    check("crossing plan garbage", kb < 2, ("%.2f KB"):format(kb))
+end

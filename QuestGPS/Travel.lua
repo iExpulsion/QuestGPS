@@ -226,10 +226,19 @@ end
 -- The quickest flight from (px, py) to (tx, ty) on continent `map` from the known flight master nearest on foot, as
 -- { kind = "flight", from, to, seconds }, or nil when none beats `best` seconds. Riding to a farther flight master
 -- to save a connection is never planned: players take the one they're at. `landed`: (px, py) is a teleport's landing.
-local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZone, landed)
+-- The search is split so several targets can share one: FlightTimes fills `s` (a reused { time, origin, done }) with
+-- every known node's seconds from (px, py), FlightTo picks the best for one target.
+local function Wipe(t)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+    return t
+end
+
+local function FlightTimes(s, map, px, py, side, speed, known, fromZone, landed)
     local nodes = NS.Data.taxiNodes
     local all = Edges()
-    local time, origin, done = {}, {}, {}
+    local time, origin, done = Wipe(s.time), Wipe(s.origin), Wipe(s.done)
     -- the flight master nearest on foot: walks are never shorter than the straight line, so only those nearer in a
     -- straight line than the nearest one's walk are walked to
     local start, startDist
@@ -268,17 +277,29 @@ local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZ
         end
         u = Closest(time, done)
     end
-    local plan
+    return s
+end
+
+local function FlightTo(s, map, tx, ty, speed, best, zone)
+    local nodes, time, origin = NS.Data.taxiNodes, s.time, s.origin
+    local from, to
     local ride = TR.RIDE_DETOUR / speed
     for id, t in pairs(time) do
         local n = nodes[id]
         local total = origin[id] ~= id and t + R.Distance(n[X], n[Y], tx, ty) * ride < best
             and t + RideOn(map, id, n, tx, ty, zone) * ride
         if total and total < best then
-            best, plan = total, { kind = "flight", from = origin[id], to = id, seconds = total }
+            best, from, to = total, origin[id], id
         end
     end
-    return plan
+    return to and best, from, to
+end
+
+local scratch = { time = {}, origin = {}, done = {} }
+local function Flight(map, px, py, tx, ty, side, speed, known, best, zone, fromZone, landed)
+    FlightTimes(scratch, map, px, py, side, speed, known, fromZone, landed)
+    local seconds, from, to = FlightTo(scratch, map, tx, ty, speed, best, zone)
+    return seconds and { kind = "flight", from = from, to = to, seconds = seconds } or nil
 end
 
 -- The quickest way from (px, py) on continent `map` to (tx, ty) on continent `tmap` that isn't riding all the way:
@@ -325,20 +346,34 @@ function TR.CrossingLabel(c)
     return "Take the " .. (TR.CROSSING_NAMES[c[C_KIND]] or "Boat") .. " to " .. c[C_PLACE]
 end
 
--- Seconds to reach (dx, dy) on continent `map` from (px, py), riding or flying, and the flight when that's quicker
-local function Reach(map, px, py, dx, dy, opts, fromZone)
+-- One flight search from the player serves every dock (fromPlayer), and the way on from each arrival is worked out once
+-- (onwardFrom, by the crossing arriving there); both are reused from plan to plan
+local fromPlayer, onwardSearch = { time = {}, origin = {}, done = {} }, { time = {}, origin = {}, done = {} }
+local onwardFrom = {}
+
+-- Seconds to reach (dx, dy) from the player, riding or flying, and the flight's nodes when that's quicker
+local function Reach(map, px, py, dx, dy, opts, searched)
     local riding = R.Distance(px, py, dx, dy) * TR.RIDE_DETOUR / opts.speed
-    local fly = opts.flights and Flight(map, px, py, dx, dy, opts.side, opts.speed, opts.known, riding, nil, fromZone)
-        or nil
-    return fly and fly.seconds or riding, fly
+    local seconds, from, to
+    if searched then
+        seconds, from, to = FlightTo(fromPlayer, map, dx, dy, opts.speed, riding, nil)
+    end
+    return seconds or riding, from, to
 end
 
--- Seconds on from a crossing's arrival (ax, ay) to the target, riding or flying
-local function Onward(tmap, ax, ay, tx, ty, opts)
-    local onward = RideYards(tmap, ax, ay, tx, ty, opts.zone) * TR.RIDE_DETOUR / opts.speed
-    local fly = opts.flights and Flight(tmap, ax, ay, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone,
-        nil, true) or nil
-    return fly and fly.seconds or onward
+-- Seconds on from crossing i's arrival to the target, riding or flying
+local function Onward(i, c, tmap, tx, ty, opts)
+    local seconds = onwardFrom[i]
+    if not seconds then
+        local ax, ay = c[C_TO_X], c[C_TO_Y]
+        seconds = RideYards(tmap, ax, ay, tx, ty, opts.zone) * TR.RIDE_DETOUR / opts.speed
+        if opts.flights then
+            FlightTimes(onwardSearch, tmap, ax, ay, opts.side, opts.speed, opts.known, nil, true)
+            seconds = FlightTo(onwardSearch, tmap, tx, ty, opts.speed, seconds, opts.zone) or seconds
+        end
+        onwardFrom[i] = seconds
+    end
+    return seconds
 end
 
 -- The quickest way through one or two crossings (a portal to Orgrimmar, then the zeppelin to Undercity) from (px, py)
@@ -346,34 +381,41 @@ end
 -- flight to its departure or nil, land = the last crossing }, or nil
 local function Crossing(map, px, py, tmap, tx, ty, opts, best)
     local list, side = NS.Data.crossings or NONE, opts.side or 0
-    local plan
+    local found, land, foundFrom, foundTo
+    local searched = false
+    Wipe(onwardFrom)
     for i, c in ipairs(list) do
         local usable = c[C_MAP] == map and band(c[C_SIDE], side) ~= 0
         local lower = usable and R.Distance(px, py, c[C_X], c[C_Y]) * TR.RIDE_DETOUR / opts.speed / FLIGHT_FASTER
             + c[C_WAIT] + c[C_SECONDS]
         if lower and lower < best then
-            local reach, fly = Reach(map, px, py, c[C_X], c[C_Y], opts, opts.fromZone)
+            if opts.flights and not searched then
+                searched = true
+                FlightTimes(fromPlayer, map, px, py, side, opts.speed, opts.known, opts.fromZone)
+            end
+            local reach, from, to = Reach(map, px, py, c[C_X], c[C_Y], opts, searched)
             local base = reach + c[C_WAIT] + c[C_SECONDS]
             if c[C_TO_MAP] == tmap and base < best then
-                local total = base + Onward(tmap, c[C_TO_X], c[C_TO_Y], tx, ty, opts)
+                local total = base + Onward(i, c, tmap, tx, ty, opts)
                 if total < best then
-                    best, plan = total, { kind = "crossing", crossing = i, seconds = total, reach = fly, land = c }
+                    best, found, land, foundFrom, foundTo = total, i, c, from, to
                 end
             end
-            for _, d in ipairs(c[C_TO_MAP] ~= tmap and base < best and list or NONE) do
+            for j, d in ipairs(c[C_TO_MAP] ~= tmap and base < best and list or NONE) do
                 local second = d[C_MAP] == c[C_TO_MAP] and d[C_TO_MAP] == tmap and band(d[C_SIDE], side) ~= 0
                 local total = second and base + R.Distance(c[C_TO_X], c[C_TO_Y], d[C_X], d[C_Y]) * TR.RIDE_DETOUR
                     / opts.speed + d[C_WAIT] + d[C_SECONDS]
                 if total and total < best then
-                    total = total + Onward(tmap, d[C_TO_X], d[C_TO_Y], tx, ty, opts)
+                    total = total + Onward(j, d, tmap, tx, ty, opts)
                     if total < best then
-                        best, plan = total, { kind = "crossing", crossing = i, seconds = total, reach = fly, land = d }
+                        best, found, land, foundFrom, foundTo = total, i, d, from, to
                     end
                 end
             end
         end
     end
-    return plan
+    return found and { kind = "crossing", crossing = found, seconds = best, land = land,
+        reach = foundTo and { kind = "flight", from = foundFrom, to = foundTo, seconds = best } or nil } or nil
 end
 TR.Crossing = Crossing
 TR.C_TO_MAP, TR.C_TO_X, TR.C_TO_Y, TR.C_MAP, TR.C_X, TR.C_Y, TR.C_FROM = C_TO_MAP, C_TO_X, C_TO_Y, C_MAP, C_X, C_Y,
