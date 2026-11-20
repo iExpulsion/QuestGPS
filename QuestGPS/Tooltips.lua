@@ -13,13 +13,21 @@ local byNpc, byObject, byItem
 -- the object each name in byObject stands for, to tell the map level of the game's own minimap icon for it
 local objectOf = {}
 
+-- A line goes on a key once: objects are keyed by name, and the ~150 kinds of object named Anvil each gave Show Your
+-- Work's Big Iron Bomb line again
 local function Add(index, key, qid, text)
     local list = index[key]
     if not list then
         list = {}
         index[key] = list
     end
-    list[#list + 1] = { qid = qid, text = text }
+    local seen = false
+    for _, e in ipairs(list) do
+        seen = seen or (e.qid == qid and e.text == text)
+    end
+    if not seen then
+        list[#list + 1] = { qid = qid, text = text }
+    end
 end
 
 -- Who and what matters to the quests in the log, rebuilt when the character's state changes

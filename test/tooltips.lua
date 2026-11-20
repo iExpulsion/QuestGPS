@@ -99,3 +99,20 @@ check("level line", T.LevelLine("Treasure of the Shen'dralar") == "Below you, on
 -- standing on its level, nothing to say
 function GetCurrentMapDungeonLevel() return 4 end
 check("same level, no line", T.LevelLine("Treasure of the Shen'dralar") == nil)
+-- An object name many kinds of object share gets a quest's line once: Show Your Work's Big Iron Bombs are made at an
+-- anvil, and each of the ~150 kinds named Anvil gave the Anvil tooltip the line again
+st.log = { [3639] = S.INCOMPLETE }
+st.objectives = { [3639] = {
+    { text = "Big Iron Bomb: 0/20", type = "item", done = false },
+    { text = "Solid Dynamite: 0/20", type = "item", done = false },
+    { text = "Explosive Sheep: 0/5", type = "item", done = false },
+} }
+NS.MapPins.Invalidate()
+T.Build(st)
+-- (Explosive Sheep is made at an anvil too, so it has its own line)
+local bombs, anvil = 0, 0
+for _, e in ipairs(T.ForObject("Anvil") or {}) do
+    bombs = bombs + (e.text == "Big Iron Bomb: 0/20" and 1 or 0)
+    anvil = anvil + 1
+end
+check("anvil line once", bombs == 1 and anvil == 2, anvil)
