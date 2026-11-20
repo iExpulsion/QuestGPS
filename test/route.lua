@@ -1189,3 +1189,39 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
         st.rep = unpack(saved)
 end)()
+
+-- The Burning of Spirits (1435): its Infused Burning Gems have no known spot, so the stop is the quest's area, named
+-- for the log line; a gem made counts up on it without planning again (it stayed at 0/15 once loot stopped replanning)
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives }
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return 0.5, 0.5 end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt = 40, (st.readAt or 0) + 1
+    st.log = { [1435] = S.INCOMPLETE }
+    st.objectives = { [1435] = { { text = "Infused Burning Gem: 0/15", type = "item", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(1435)
+    NS.Tracker.InvalidatePoints()
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local function GemStop()
+        for _, s in ipairs(plan and plan.route or {}) do
+            if s.kind == "objective" and s.qid == 1435 and s.note == RT.AREA_ONLY then return s end
+        end
+    end
+    local before = GemStop()
+    st.objectives[1435][1].text = "Infused Burning Gem: 7/15"
+    RT.RefreshLabels(st, plan)
+    local after = GemStop()
+    check("area stop counts up", before and after and after.label == "Infused Burning Gem: 7/15",
+        after and after.label)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives = unpack(saved)
+end)()

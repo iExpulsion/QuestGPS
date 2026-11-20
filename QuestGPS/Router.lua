@@ -442,11 +442,13 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
                 local areaOnly = label == "Objective Area"
                 -- nothing known stands there: named for its objective's log line, else the quest
+                local named
                 if areaOnly then
                     label = q[Q.NAME]
                     for i, t in ipairs(targets) do
                         local line = t.slot == slot and state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
                         label = t.slot == slot and (line and line.text or t.name) or label
+                        named = t.slot == slot and i or named
                     end
                 end
                 -- a creature an item calls up there (Shy-Rotam): "Use Sacred Frostsaber Meat", after getting it
@@ -461,6 +463,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 end
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
                     after = keyStop and { keyStop } or after, label = label, place = place, slot = slot,
+                    named = named,
                     note = callText or (place and place:find("^Use ") and place) or (areaOnly and RT.AREA_ONLY)
                         or nil, useItem = callItem }
                 keys[#keys + 1] = key
@@ -1677,10 +1680,12 @@ end
 function RT.RefreshLabels(state, plan)
     local route = plan and plan.route or (RT.active and RT.route) or NONE
     for _, stop in ipairs(route) do
-        local targets = stop.kind == "objective" and stop.target and not stop.phase and not stop.inside
+        -- an objective area with nothing known in it is named for its line too ("Infused Burning Gem: 7/15")
+        local index = stop.target or stop.named
+        local targets = stop.kind == "objective" and index and not stop.phase and not stop.inside
             and NS.Objectives.Targets(stop.qid)
-        local t = targets and targets[stop.target]
-        local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, stop.target)
+        local t = targets and targets[index]
+        local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, index)
         -- a quest not taken yet counts the items held ("Corrupted Soul Shard: 3/6")
         local held = t and not state.log[stop.qid] and t.item and (t.count or 0) > 1 and not t.craft
             and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count)
