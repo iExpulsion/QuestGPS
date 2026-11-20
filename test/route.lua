@@ -1032,3 +1032,35 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.skills, st.log,
         st.objectives, NS.charDB.recipes = unpack(saved)
 end)()
+
+-- Disharmony of Flame (3906) from Blackchar Cave in Searing Gorge: Overmaster Pyron is down by the Blackrock Depths
+-- door inside Blackrock Mountain, Burning Steppes' ground though under Searing Gorge's map, so the way leads through
+-- the mountain to him (his floor was ground no one walks to, filed under Searing Gorge, and the arrow led "Path Down"
+-- into the cave above him)
+;(function()
+    local gorge
+    for id, a in pairs(NS.Data.maps) do gorge = a[2] == 51 and id + 1 or gorge end
+    local zx, zy = NS.Spawns.ToZone(NS.Spawns.MapArea(gorge), -7282.6, -793.7)
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives }
+    function GetCurrentMapAreaID() return gorge end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt = 80, (st.readAt or 0) + 1
+    st.log = { [3906] = S.INCOMPLETE }
+    st.objectives = { [3906] = { { text = "Overmaster Pyron slain: 0/1", type = "monster", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(3906)
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    local t = NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local first = plan and plan.route[1]
+    local _, _, cut = NS.Regions.Describe(0, -7231, -881, 46)
+    check("pyron through the mountain", first and first.label == "To Burning Steppes"
+        and first.place == "Through Blackrock Mountain" and t and t.title == "To Burning Steppes" and cut == false,
+        first and first.label)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives =
+        unpack(saved)
+end)()

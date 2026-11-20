@@ -1769,8 +1769,57 @@ def main():
                 out[m] = "".join(packed)
         return out
 
-    # Each usual spawn's zone (from the terrain, tools/areas.py), in the same order as its packed point, so the
-    # maps can leave out spawns across a zone's border. Maps without terrain get none.
+    # The navmesh is built without game objects. Gates the server keeps shut (spawned closed, with the locked flag:
+    # Loch Modan's into Searing Gorge) are cut out of it; elevators (transports whose animation climbs, Thunder
+    # Bluff's) join the ground at their bottom and top stops. Per map, for tools/passes.py and tools/regions.py.
+    doors, lifts = collections.defaultdict(list), collections.defaultdict(list)
+    if paths.AC_MMAPS:
+        gat, gatc = T("gameobject_template_addon")
+        locked = {r[gatc["entry"]] for r in gat if (r[gatc["flags"]] or 0) & GO_FLAG_LOCKED}
+        # each transport's path as offsets from where it spawns, in its own frame: (x, y, z)
+        climb = collections.defaultdict(list)
+        for r in dbc.load(os.path.join(a.dbc, "TransportAnimation.dbc"), "xixfffx"):
+            climb[r[0]].append((r[1], r[2], r[3]))
+        gos, gosc = T("gameobject")
+        for r in gos:
+            oid, mid = r[gosc["id"]], r[gosc["map"]]
+            tpl, x, y, z = object_tpl.get(oid), r[gosc["position_x"]], r[gosc["position_y"]], r[gosc["position_z"]]
+            if tpl and tpl[goc["type"]] == GO_DOOR and r[gosc["state"]] == 1 and oid in locked:
+                doors[mid].append((round(x, 1), round(y, 1), round(z, 1)))
+            elif tpl and tpl[goc["type"]] == GO_TRANSPORT and climb.get(oid):
+                # its lowest and highest points, turned by the way it faces: a gondola travels sideways too
+                low, high = min(climb[oid], key=lambda p: p[2]), max(climb[oid], key=lambda p: p[2])
+                o = r[gosc["orientation"]]
+                cos, sin = math.cos(o), math.sin(o)
+                stops = [(round(x + px * cos - py * sin, 1), round(y + px * sin + py * cos, 1), round(z + pz, 1))
+                         for px, py, pz in (low, high)]
+                if high[2] - low[2] > LIFT_MIN_CLIMB:
+                    lifts[mid].append(stops[0] + stops[1])
+
+    # The zone of the ground each spawn stands on, where it isn't the terrain's above it: ground the passes and
+    # regions count for another zone (tools/passes.py absorbs a zone's stray pieces into the zone they open into).
+    # Overmaster Pyron's floor by the Blackrock Depths door lies under Searing Gorge's map but is Burning Steppes'
+    # ground inside the mountain. {(map, x, y): zone}, at whole yards.
+    ground_zone = {}
+    if paths.AC_MMAPS:
+        import passes as zone_passes
+        for mid in (0, 1, 530, 571):
+            points = set()
+            for by_kind, heights in ((npc_spawns, npc_heights), (obj_spawns, obj_heights)):
+                for eid, by_map in by_kind.items():
+                    pts, zs = by_map.get(mid, ()), heights.get(eid, {}).get(mid, ())
+                    if len(pts) == len(zs):
+                        points |= {(int(round(x)), int(round(y)), z) for (x, y), z in zip(pts, zs) if z}
+            c = zone_passes.load(paths.AC_MMAPS, mid, sorted(doors[mid]), a.cache)
+            for (x, y, _), zone in zone_passes.ground_zones(c, points).items():
+                if zone != areas.zone_at(mid, x, y):
+                    ground_zone[(mid, x, y)] = zone
+            del c
+        report.append("spawns filed under the zone of the ground they stand on, not the terrain's: %d"
+                      % len(ground_zone))
+
+    # Each usual spawn's zone (the ground's, else the terrain's, tools/areas.py), in the same order as its packed
+    # point, so the maps can leave out spawns across a zone's border. Maps without terrain get none.
     def spawn_zones(by_map):
         out = {}
         for m, pts in sorted(by_map.items()):
@@ -1780,7 +1829,7 @@ def main():
                     key = (int(round(x)), int(round(y)))
                     if key not in seen:
                         seen.add(key)
-                        zones.append(luawrite.pack_coord(areas.zone_at(m, x, y)))
+                        zones.append(luawrite.pack_coord(ground_zone.get((m,) + key) or areas.zone_at(m, x, y)))
                 out[m] = "".join(zones)
         return out
 
@@ -2033,31 +2082,7 @@ def main():
     out_passes, out_regions, region_zones = {}, {}, {}
     if paths.AC_MMAPS:
         import passes as zone_passes
-        # The navmesh is built without game objects. Gates the server keeps shut (spawned closed, with the locked
-        # flag: Loch Modan's into Searing Gorge) are cut out of it; elevators (transports whose animation climbs,
-        # Thunder Bluff's) join the ground at their bottom and top stops.
-        gat, gatc = T("gameobject_template_addon")
-        locked = {r[gatc["entry"]] for r in gat if (r[gatc["flags"]] or 0) & GO_FLAG_LOCKED}
-        # each transport's path as offsets from where it spawns, in its own frame: (x, y, z)
-        climb = collections.defaultdict(list)
-        for r in dbc.load(os.path.join(a.dbc, "TransportAnimation.dbc"), "xixfffx"):
-            climb[r[0]].append((r[1], r[2], r[3]))
-        gos, gosc = T("gameobject")
-        doors, lifts = collections.defaultdict(list), collections.defaultdict(list)
-        for r in gos:
-            oid, mid = r[gosc["id"]], r[gosc["map"]]
-            tpl, x, y, z = object_tpl.get(oid), r[gosc["position_x"]], r[gosc["position_y"]], r[gosc["position_z"]]
-            if tpl and tpl[goc["type"]] == GO_DOOR and r[gosc["state"]] == 1 and oid in locked:
-                doors[mid].append((round(x, 1), round(y, 1), round(z, 1)))
-            elif tpl and tpl[goc["type"]] == GO_TRANSPORT and climb.get(oid):
-                # its lowest and highest points, turned by the way it faces: a gondola travels sideways too
-                low, high = min(climb[oid], key=lambda p: p[2]), max(climb[oid], key=lambda p: p[2])
-                o = r[gosc["orientation"]]
-                cos, sin = math.cos(o), math.sin(o)
-                stops = [(round(x + px * cos - py * sin, 1), round(y + px * sin + py * cos, 1), round(z + pz, 1))
-                         for px, py, pz in (low, high)]
-                if high[2] - low[2] > LIFT_MIN_CLIMB:
-                    lifts[mid].append(stops[0] + stops[1])
+        # (doors and lifts: worked out above, before the spawns' zones)
         for mid in (0, 1, 530, 571):
             out_passes[mid] = [[za, zb, x, y, zone_names.get(area, "")]
                                for za, zb, x, y, area in zone_passes.passes(

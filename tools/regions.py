@@ -914,10 +914,12 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     `cache` (a folder), each zone's record is
     kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
-    above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors) change."""
+    above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors, walk links)
+    change."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
     ground = [passes.NAVMESH_VERSION, len(files), max((os.path.getmtime(f) for f in files), default=0),
-              os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, [list(d) for d in doors]]
+              os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, [list(d) for d in doors],
+              [[list(a), list(b)] for a, b, _ in passes.overrides.WALK_LINKS.get(mid, [])]]
     path = cache and os.path.join(cache, "regions_%03d.json" % mid)
     kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else {}
     same = kept.get("ground") == json.loads(json.dumps(ground)) and kept.get("settings") == _settings()

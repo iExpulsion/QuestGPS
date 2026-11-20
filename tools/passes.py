@@ -20,7 +20,7 @@ Recast coordinates, (y, z, x) of WoW's.
 import array, collections, glob, json, math, os, pickle, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import areas, dbc, paths
+import areas, dbc, overrides, paths
 
 MMAP_HEADER = 56
 # Raise when Continent reads the navmesh differently, so load()'s pickles are made again
@@ -47,6 +47,8 @@ MIN_CROSSINGS = 1
 MAX_PER_PAIR = 8
 # Yards around a locked gate (across, and up or down) within which the navmesh is cut
 DOOR_REACH, DOOR_HEIGHT = 15.0, 12.0
+# Yards up or down within which a spawn stands on a polygon (ground_zones)
+GROUND_NEAR = 8.0
 # Yards around an elevator's shaft, and up or down from its stops, where its landings are looked for
 LIFT_REACH, LIFT_HEIGHT = 25.0, 6.0
 
@@ -258,6 +260,14 @@ class Continent:
         roots = [find(i) for i in range(len(parent))]
         return roots, collections.Counter(roots)
 
+    def add_links(self, links):
+        """Joins the polygons nearest each pair of ends ((x, y, z), (x, y, z), why): ground players walk across that
+        the navmesh has none for (tools/overrides.py WALK_LINKS)."""
+        for a, b, _ in links:
+            ends = [min(range(len(self.x)), key=lambda i, p=p: math.hypot(self.x[i] - p[0], self.y[i] - p[1])
+                        + abs(self.z[i] - p[2])) for p in (a, b)]
+            self.links.append((ends[0], ends[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+
     def absorb_enclaves(self, rounds=12):
         """A zone's small pieces of ground that aren't its main ground (the strip of Un'Goro rim above the crater's
         cliffs, the stretches of the Silithus road that wander over the border) join the zone whose main ground they
@@ -331,14 +341,35 @@ def _sample(group):
     return kept
 
 
+def ground_zones(c, points, near=GROUND_NEAR):
+    """{(x, y, z): zone} for the (x, y, z) `points` standing on the continent's walkable ground (a polygon covering
+    their COVER square within `near` yards up or down): the zone that ground counts for once enclaves are absorbed."""
+    square = lambda x, y: (math.floor(x / COVER), math.floor(y / COVER))
+    wanted = {square(x, y) for x, y, _ in points}
+    by_square = collections.defaultdict(list)
+    for i, cov in enumerate(c.cover):
+        for k in range(0, len(cov), 2):
+            key = (cov[k], cov[k + 1])
+            if key in wanted:
+                by_square[key].append(i)
+    out = {}
+    for x, y, z in points:
+        best = min(by_square.get(square(x, y), ()), key=lambda i: abs(c.z[i] - z), default=None)
+        if best is not None and abs(c.z[best] - z) <= near and c.zone[best]:
+            out[(x, y, z)] = c.zone[best]
+    return out
+
+
 def load(mmaps, mid, doors=(), cache=None):
     """Continent `mid`'s navmesh with each zone's enclaves absorbed (what passes and tools/regions.py work from).
     With `cache` (a folder), pickled there as navmesh_<map>.pkl (about 2 s to load instead of 80) until the tiles,
-    the terrain zones, the doors or NAVMESH_VERSION change."""
+    the terrain zones, the doors, the walk links (tools/overrides.py) or NAVMESH_VERSION change."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
+    walk_links = overrides.WALK_LINKS.get(mid, [])
     stamp = (NAVMESH_VERSION, STEEP_DEG, MAIN_SHARE, MAIN_SIZE, DOOR_REACH, DOOR_HEIGHT, len(files),
              max((os.path.getmtime(f) for f in files), default=0),
-             os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, tuple(tuple(d) for d in doors))
+             os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, tuple(tuple(d) for d in doors),
+             tuple((tuple(a), tuple(b)) for a, b, _ in walk_links))
     path = cache and os.path.join(cache, "navmesh_%03d.pkl" % mid)
     c = None
     if path and os.path.exists(path):
@@ -347,6 +378,7 @@ def load(mmaps, mid, doors=(), cache=None):
         c = kept if kept_stamp == stamp else None
     if c is None:
         c = Continent(mmaps, mid, doors)
+        c.add_links(walk_links)
         c.absorb_enclaves()
         c.zone_cache = {}
         if path:

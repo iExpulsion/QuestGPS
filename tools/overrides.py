@@ -114,3 +114,14 @@ PASS_BLOCKED = {
     # Dun Morogh to Searing Gorge: the navmesh climbs the mountains between them, too steep for players
     (0, 1, 51): "mountains between Dun Morogh and Searing Gorge",
 }
+
+# WALK_LINKS: ground players walk across that the navmesh has no polygons for: map -> [(end, end, why)], each end
+# (x, y, z) on its side's ground. tools/passes.py joins the nearest polygons at the two ends.
+WALK_LINKS = {
+    0: [
+        # Blackrock Mountain's floor by the Blackrock Depths door (Overmaster Pyron, Lothos Riftwaker): the navmesh
+        # leaves 26 flat yards between the door's side and Lothos's, so the door's side (603 polygons under both
+        # Searing Gorge and Burning Steppes) was ground no one walks to, and routes led into Blackchar Cave above it
+        ((-7522, -1049, 182), (-7535, -1072, 182), "Blackrock Mountain floor by the Blackrock Depths door"),
+    ],
+}
