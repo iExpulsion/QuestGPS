@@ -1168,6 +1168,23 @@ end)()
     st.rep[93] = 500
     local magram = RT.RivalSide(1368) and not RT.RivalSide(1367)
     check("one side of rival factions", tie and magram)
+    -- A kill's reputation counts the kills left down without planning the route again; only a standing that turns a
+    -- quest's verdict, or the rival side changing lead, changes the state the route plans from (each kill planned
+    -- all of Desolace again, a spike of ~160 ms and 1.6 MB)
+    st.rep[92], st.rep[93] = 2000, -7000
+    NS.RouteView.TravelChanged()
+    NS.RouteView.Target(st, x, y, map, key)
+    local stateKey = NS.MapPins.StateKey(st)
+    st.rep[92], st.rep[93] = 2110, -7450
+    local sameKey = NS.MapPins.StateKey(st) == stateKey
+    RT.RefreshLabels(st, plan)
+    local note
+    for _, s in ipairs(plan and plan.route or {}) do
+        note = note or (s.kind == "objective" and s.qid == 1368 and s.note) or nil
+    end
+    st.rep[93] = 2200
+    check("kill reputation replans nothing", sameKey and NS.MapPins.StateKey(st) ~= stateKey
+        and note == "About 45 Kills to Friendly", note)
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
         st.rep = unpack(saved)

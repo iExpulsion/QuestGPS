@@ -52,6 +52,24 @@ local function LogUnchanged()
     return same and seen == #state.order
 end
 
+-- Whether a new read has the same quests, statuses and finished lines as state's, counts aside ("Centaur Ear: 5/15"
+-- after 4/15): state.shape counts the reads that changed more than counts, so what's worked out from where quests
+-- stand (the tracker's points) is kept across a kill
+local function SameShape(log, objectives)
+    local same = true
+    for qid, status in pairs(log) do
+        local old, new = state.objectives[qid], objectives[qid]
+        same = same and state.log[qid] == status and old ~= nil and #old == #new
+        for j = 1, same and #new or 0 do
+            same = same and old[j].logDone == new[j].logDone
+        end
+    end
+    for qid in pairs(same and state.log or NONE) do
+        same = same and log[qid] ~= nil
+    end
+    return same
+end
+
 local function ReadWholeLog()
     local log, objectives, entries, order = {}, {}, {}, {}
     local header = ""
@@ -82,6 +100,7 @@ local function ReadWholeLog()
             order[#order + 1] = questID
         end
     end
+    state.shape = (state.shape or 0) + (SameShape(log, objectives) and 0 or 1)
     state.log = log
     state.objectives = objectives
     state.entries = entries
@@ -206,8 +225,14 @@ function P.ReadSkills()
 end
 
 -- Reputation points as the server counts them: 0 is the start of Neutral
+-- Returns whether any standing changed: UPDATE_FACTION also comes with nothing changed (the reputation panel's
+-- headers opened or closed). Read into a spare table swapped with state.rep on a change, so reading makes no garbage.
+local spareRep = {}
 function P.ReadReputation()
-    local rep = {}
+    local rep = spareRep
+    for id in pairs(rep) do
+        rep[id] = nil
+    end
     if GetFactionInfoByID then
         for id in pairs(NS.Data.factions) do
             local name, _, _, _, _, value = GetFactionInfoByID(id)
@@ -228,7 +253,18 @@ function P.ReadReputation()
             end
         end
     end
-    state.rep = rep
+    local old = state.rep or {}
+    local changed = false
+    for id, value in pairs(rep) do
+        changed = changed or old[id] ~= value
+    end
+    for id in pairs(old) do
+        changed = changed or rep[id] == nil
+    end
+    if changed or not state.rep then
+        state.rep, spareRep = rep, old
+    end
+    return changed
 end
 
 -- Dailies turned in before the next daily reset (saved per character, since the client can't ask)
@@ -309,8 +345,9 @@ NS.On("SKILL_LINES_CHANGED", function()
     NS.Fire("QGPS_STATE_CHANGED")
 end)
 NS.On("UPDATE_FACTION", function()
-    P.ReadReputation()
-    NS.Fire("QGPS_STATE_CHANGED")
+    if P.ReadReputation() then
+        NS.Fire("QGPS_STATE_CHANGED")
+    end
 end)
 NS.On("PLAYER_LEVEL_UP", function(level)
     state.level = level

@@ -722,12 +722,14 @@ function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
 
 -- Looting or using an item another objective item is made from changes where to go: the markers, the tracker's
 -- distances and the route are worked out again. Bag updates come often, so only the counts of those items in the
--- log's quests are compared. A change in an objective item's own count reads the log again first: its
--- QUEST_LOG_UPDATE can come before the count does, leaving the log read at "0/1" with no event after. That count
--- takes in what a module says the server keeps outside the bags; a module calls this when that store changes.
+-- log's quests are compared. A change in an objective item's own count only reads the log again: its
+-- QUEST_LOG_UPDATE can come before the count does, leaving the log read at "0/1" with no event after, and the log
+-- finishing the objective plans the route again. Planning it on every item looted (a Centaur Ear per kill) took
+-- ~160 ms and 1.6 MB in a busy zone. That count takes in what a module says the server keeps outside the bags; a
+-- module calls this when that store changes.
 local makerCounts, itemCounts = {}, {}
 function O.CheckMakers(state)
-    local changed, reread = false, false
+    local changed, reread, regoal = false, false, false
     for qid in pairs(state.log) do
         for _, t in ipairs(NS.Data.quests[qid] and O.Targets(qid) or NONE) do
             local made = t.made
@@ -738,13 +740,20 @@ function O.CheckMakers(state)
             end
             local held = t.item and NS.Router.HeldCount(t.item) or nil
             if held and held ~= itemCounts[t.item] then
+                -- where to go changes only as the count leaves 0 or reaches the goal (O.Line marks it done)
+                local before = itemCounts[t.item] or 0
+                regoal = regoal or (before > 0) ~= (held > 0) or (before >= (t.count or 1)) ~= (held >= (t.count or 1))
                 itemCounts[t.item] = held
-                changed, reread = true, true
+                reread = true
             end
         end
     end
-    if reread and state == NS.Player.state then
-        NS.Player.ReadLog()
+    local logChanged = reread and state == NS.Player.state and NS.Player.ReadLog()
+    if regoal then
+        NS.Tracker.InvalidatePoints()
+    end
+    if logChanged and not changed then
+        NS.Fire("QGPS_STATE_CHANGED")
     end
     if changed then
         NS.Tracker.InvalidatePoints()
@@ -753,7 +762,7 @@ function O.CheckMakers(state)
         NS.Fire("QGPS_STATE_CHANGED")
         NS.Router.Soon()
     end
-    return changed
+    return changed or reread
 end
 
 NS.On("BAG_UPDATE", function() O.CheckMakers(NS.Player.state) end)

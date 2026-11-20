@@ -594,18 +594,12 @@ NS.On("QGPS_DB_READY", function()
 end)
 
 -- What the markers depend on, as a string: the level, quests turned in, each quest in the log with its status and
--- which objectives are done, running events, skills, each reputation's standing (not its points: every kill in
--- Felwood raises Timbermaw Hold's without changing what's offered), and what's been done this day, week and month.
--- An objective's count going up changes none of it. Built only when the state changes, never while idle.
-local REP_STEPS = { -6000, -3000, 0, 3000, 9000, 21000, 42000 }
+-- which objectives are done, running events, skills, each reputation's step (not its points: every kill in Felwood
+-- raises Timbermaw Hold's without changing what's offered; NS.Availability.RepStep), and what's been done this day,
+-- week and month. An objective's count going up changes none of it. Built only when the state changes, never while
+-- idle. The route plans again only when this changes (QGPS_MARKERS_CHANGED).
+local NONE = {}
 local keyParts, keyIds = {}, {}
-local function Standing(points)
-    local step = 0
-    for i, t in ipairs(REP_STEPS) do
-        if points >= t then step = i end
-    end
-    return step
-end
 local function SortedKeys(t)
     for i = #keyIds, 1, -1 do keyIds[i] = nil end
     for k in pairs(t or {}) do keyIds[#keyIds + 1] = k end
@@ -637,8 +631,15 @@ function P.StateKey(state)
     for _, id in ipairs(SortedKeys(state.skills)) do
         keyParts[#keyParts + 1] = "s" .. id .. "=" .. tostring(state.skills[id])
     end
+    -- reputation only where it turns some quest's verdict, and which of two rival factions leads (NS.Router.RivalSide)
     for _, id in ipairs(SortedKeys(state.rep)) do
-        keyParts[#keyParts + 1] = "r" .. id .. "=" .. Standing(state.rep[id])
+        keyParts[#keyParts + 1] = "r" .. id .. "=" .. NS.Availability.RepStep(id, state.rep[id])
+    end
+    for faction, rivals in pairs(NS.Data.repRivals or NONE) do
+        for _, other in ipairs(rivals) do
+            local mine, theirs = state.rep[faction] or 0, state.rep[other] or 0
+            keyParts[#keyParts + 1] = (mine > theirs or (mine == theirs and faction < other)) and ("v" .. faction) or nil
+        end
     end
     return table.concat(keyParts, ",")
 end

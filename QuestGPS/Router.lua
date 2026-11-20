@@ -1685,6 +1685,8 @@ function RT.RefreshLabels(state, plan)
         local held = t and not state.log[stop.qid] and t.item and (t.count or 0) > 1 and not t.craft
             and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count)
         stop.label = line and line.text or held or stop.label
+        -- kills toward a standing count down as reputation comes in, without planning again
+        stop.note = t and t.rep and NS.Objectives.RepNote(state, t) or stop.note
     end
 end
 

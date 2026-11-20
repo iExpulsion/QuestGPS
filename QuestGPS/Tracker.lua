@@ -19,7 +19,7 @@ T.defaults = {
 
 -- World points (x1, y1, x2, y2, ...) on continent `map` for where the quest goes next: its unfinished
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
-local pointCache, pointsReadAt, pointsZone = {}, nil, nil
+local pointCache, pointsStamp, pointsZone = {}, nil, nil
 
 -- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
 -- moonwell, the Sacred Frostsaber Meat that calls up Shy-Rotam) or the container it comes in (Eridan's Supplies, for the Book of Aquor), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
@@ -222,8 +222,10 @@ end
 function T.Points(state, qid, map)
     -- a creature a held item calls up only in some zones (NS.Router.CalledHere) has points or none by the zone
     local zone = NS.Position.LastZone()
-    if pointsReadAt ~= state.readAt or pointsZone ~= zone then
-        pointCache, pointsReadAt, pointsZone = {}, state.readAt, zone
+    -- kept while the log's shape stays (NS.Player); a state not read from the log has none and goes by its read time
+    local stamp = state.shape or state.readAt
+    if pointsStamp ~= stamp or pointsZone ~= zone then
+        pointCache, pointsStamp, pointsZone = {}, stamp, zone
     end
     local key = qid .. ":" .. map
     local out = pointCache[key]

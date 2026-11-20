@@ -164,6 +164,53 @@ local function RepRank(value)
     return rank
 end
 
+-- The reputation values where some quest's or NPC's verdict turns, by faction: a quest's minimum and maximum, an
+-- NPC talking from Neutral up (A.Friendly), and every rank for conditions on a rank. Worked out once from the data.
+local repThresholds
+local function AddThreshold(faction, value)
+    local list = repThresholds[faction] or {}
+    repThresholds[faction] = list
+    list[#list + 1] = value
+end
+local function RepThresholds()
+    if not repThresholds then
+        repThresholds = {}
+        for _, q in pairs(NS.Data.quests) do
+            local minFaction, maxRep = q[Q.MIN_REP_FACTION] or 0, q[Q.MAX_REP] or NONE
+            if minFaction ~= 0 then
+                AddThreshold(minFaction, q[Q.MIN_REP_VALUE] or 0)
+            end
+            for i = 1, #maxRep, 2 do
+                AddThreshold(maxRep[i], maxRep[i + 1])
+            end
+            for _, group in ipairs(q[Q.CONDITIONS] or NONE) do
+                for _, c in ipairs(group) do
+                    for i = 2, c[1] == 5 and #REP_RANKS or 0 do
+                        AddThreshold(c[2], REP_RANKS[i])
+                    end
+                end
+            end
+        end
+        for _, rec in pairs(NS.Data.npcs) do
+            local faction = rec[NS.NPC.REP_FACTION]
+            if faction then
+                AddThreshold(faction, 0)
+            end
+        end
+    end
+    return repThresholds
+end
+
+-- How many of `faction`'s thresholds `value` has reached: availability can only change when this does, so standing
+-- moving within a step (each kill's reputation) leaves the quests offered as they were
+function A.RepStep(faction, value)
+    local step = 0
+    for _, t in ipairs(RepThresholds()[faction] or NONE) do
+        step = step + (value >= t and 1 or 0)
+    end
+    return step
+end
+
 -- One row of `conditions` (ConditionMgr); a condition QuestGPS can't see from the client passes
 local function Condition(state, c)
     local t, v1, v2 = c[1], c[2], c[3]
