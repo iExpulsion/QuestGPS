@@ -321,6 +321,9 @@ function RV.Target(state, x, y, map, playerKey)
         if routeStop then
             t = StopTarget(routeStop, routeLeft, x, y, map, zone)
         end
+    elseif s and s.kind ~= "travel" and plan.area and plan.area[1] ~= map then
+        -- a zone on another continent with no warp or flight there: nothing to point at from here
+        t = Found(x, y, math.huge, "Travel to " .. plan.area[8], nil, left, nil, nil, true)
     elseif s then
         t = StopTarget(s, left, x, y, map, zone)
     elseif plan then

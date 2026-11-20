@@ -301,6 +301,23 @@ local routed = NS.Router.active and NS.Router.zoneKey == WESTFALL_KEY and f.rout
 f.route:GetScript("OnClick")(f.route, "LeftButton")
 check("route this zone", routed and not NS.Router.active and f.route.label:GetText() == "Route This Zone",
     f.route.label:GetText())
+-- Teldrassil (zone 141, map key 42) is on Kalimdor, across the sea from Elwynn where the player stands: the route
+-- still has its stops, and with no warp or flight there the arrow says to travel to it rather than pointing
+local saved = { GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel }
+function GetPlayerMapPosition() return zx, zy end
+function GetCurrentMapAreaID() return 31 end
+function GetCurrentMapZone() return 12 end
+function GetCurrentMapDungeonLevel() return 0 end
+WorldMapFrame:Hide()
+ZF.SetZone(1, 141)
+f.route:GetScript("OnClick")(f.route, "LeftButton")
+local px, py, pmap, pkey = NS.Position.Player()
+local target = NS.RouteView.Target(st, px, py, pmap, pkey)
+GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
+check("route another continent", NS.Router.zoneKey == 42 and #NS.Router.route > 1 and target and not target.done
+    and target.here and target.title == "Travel to Teldrassil",
+    #NS.Router.route .. " " .. tostring(target and target.title))
+f.route:GetScript("OnClick")(f.route, "LeftButton")
 ZF.Toggle()
 check("closes", not f:IsShown())
 

@@ -1280,14 +1280,18 @@ function RT.Replan(plan, force, x, y, map, playerKey)
     local ox, oy, omap = x, y, map
     if travel then
         ox, oy, omap = travel.landX, travel.landY, travel.landMap
+    elseif ox and area and area[1] ~= omap and not plan.quest then
+        -- a zone route on another continent (Route This Zone) is ordered from the zone's middle, then travels there
+        ox, oy, omap = (area[6] + area[7]) / 2, (area[4] + area[5]) / 2, area[1]
     end
+    local tmap = area and area[1] or map
     if ox and area and area[1] == omap then
         local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest, plan.chain)
         local base = KeySet(stops, state, plan.skipped)
         -- a zone route's way to its first stop is checked again from where the player is now, so a flight planned
         -- from where the route started doesn't stay once the player has gone another way
         local first = not plan.quest and FirstStop(plan, state)
-        travel = travel or (first and RT.TravelStop(state, map, x, y, map, first.x, first.y, mapKey ~= playerKey,
+        travel = travel or (first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey,
             mapKey, playerKey, plan))
         local keys = base .. (travel and ("," .. travel.key) or "")
         if force or keys ~= plan.keys or mapKey ~= plan.mapKey then
@@ -1300,7 +1304,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             local route = RT.Order(todo, ox, oy, omap, area[2])
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
             if not plan.quest then
-                travel = route[1] and RT.TravelStop(state, map, x, y, map, route[1].x, route[1].y,
+                travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,
                     mapKey ~= playerKey, mapKey, playerKey, plan)
             end
             if travel then
@@ -1342,7 +1346,8 @@ function RT.CheckWay()
     -- stops or the way to the chain's next zone changed
     local chain = RT.active and RT.goal ~= nil
     local first = RT.active and not chain and x and FirstStop(RT, state)
-    local travel = first and RT.TravelStop(state, map, x, y, map, first.x, first.y, RT.mapKey ~= playerKey,
+    local tmap = RT.area and RT.area[1] or map
+    local travel = first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, RT.mapKey ~= playerKey,
         RT.mapKey, playerKey, RT)
     local changed = first and (travel and travel.key or nil) ~= RT.leadKey
     if changed then
