@@ -7,8 +7,6 @@ WorldMapButton.GetWidth = function() return 1000 end
 WorldMapButton.GetHeight = function() return 667 end
 WorldMapFrame = CreateFrame()
 WorldMapFrame:Show()
-local townClicks = 0
-function WorldMapPOI_OnClick() townClicks = townClicks + 1 end
 function GetCurrentMapAreaID() return 31 end
 function GetCurrentMapDungeonLevel() return 0 end
 function GetQuestGreenRange() return 5 end
@@ -138,15 +136,13 @@ hooked(WorldMapButton, "LeftButton")
 check("click again stops", NS.Tracker.focus == nil, NS.Tracker.focus)
 kobold.IsMouseOver = nil
 check("off the pins nothing focused", NS.MapPins.PinUnderMouse() == nil)
--- A marker over the game's own town icon (Auberdine's, under WANTED: Murkdeep!) gets the click the icon takes; off
--- the markers the icon keeps its own click
-kobold.IsMouseOver = function() return true end
-WorldMapPOI_OnClick(CreateFrame(), "LeftButton")
-local iconFocused = NS.Tracker.focus == 7 and townClicks == 0
+-- On a zone map markers take the mouse, so they get clicked over the game's own icons (Auberdine's town icon under
+-- WANTED: Murkdeep! took the click); their own click focuses, and a right-click goes to the map to zoom out
+check("markers take the mouse on a zone map", kobold:IsMouseEnabled())
+kobold:GetScript("OnClick")(kobold, "LeftButton")
+local pinFocused = NS.Tracker.focus == 7
 NS.Tracker.SetFocus(nil)
-kobold.IsMouseOver = nil
-WorldMapPOI_OnClick(CreateFrame(), "LeftButton")
-check("click through a town icon", iconFocused and townClicks == 1 and NS.Tracker.focus == nil, townClicks)
+check("marker click focuses", pinFocused)
 -- With several quests the clicks go through them in tooltip order, then stop
 local several = { quests = { [7] = 1, [NS.Availability.Available(st)[1]] = 1 } }
 local order = NS.MapPins.PinQuests(several)
@@ -205,6 +201,12 @@ for _, f in ipairs(ShownPins()) do
     worldKobolds = worldKobolds or (f.pin.entries and f.pin.entries[1].qid == 7)
 end
 check("world map pins", worldKobolds and inside, #ShownPins())
+-- there they take no mouse, so a click reaches the map and zooms into the zone
+local passable = true
+for _, f in ipairs(ShownPins()) do
+    passable = passable and not f:IsMouseEnabled()
+end
+check("markers let clicks through on the world map", passable)
 -- With On Continent and World Maps off, the world view stays empty
 NS.db.markers.zoomedOut = false
 NS.MapPins.Draw()

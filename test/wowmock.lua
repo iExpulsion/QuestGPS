@@ -38,6 +38,8 @@ FrameMethods.SetAttribute = function(self, k, v)
     a[k] = v
 end
 FrameMethods.GetAttribute = function(self, k) return (rawget(self, "attributes") or {})[k] end
+FrameMethods.EnableMouse = function(self, on) self.mouse_ = on and true or false end
+FrameMethods.IsMouseEnabled = function(self) return rawget(self, "mouse_") and 1 or nil end
 FrameMethods.SetText = function(self, text) self.text_ = text end
 FrameMethods.GetText = function(self) return rawget(self, "text_") end
 FrameMethods.SetParent = function(self, p) self.parent_ = p end

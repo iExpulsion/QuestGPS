@@ -255,27 +255,24 @@ function P.MapClick(self, button, ...)
     end
 end
 
--- The game's own map icons (a town, a quest's numbered POI) take the mouse, so a click on a marker drawn over one
--- reaches the icon, never WorldMapButton. Their templates call these globals by name at click time.
-local function PassIconClick(name)
-    local original = _G[name]
-    if original then
-        _G[name] = function(self, button, ...)
-            local f = button == "LeftButton" and P.Clickable() and P.PinUnderMouse()
-            if f then
-                P.Click(f.pin)
-            else
-                original(self, button, ...)
-            end
-        end
+-- On a zone map pins take the mouse, so they're clicked over the game's own icons (Auberdine's town icon under WANTED:
+-- Murkdeep! took the click); a right-click still zooms out. On a continent or the world map they take none, so a click
+-- reaches the map and zooms into the zone (3.3.5 can't take a hover and let the click through); the hover watcher below
+-- shows their tooltips either way.
+local takesMouse = false
+local function PinClick(self, button)
+    if button == "LeftButton" then
+        P.Click(self.pin)
+    else
+        mapClick(WorldMapButton, button)
     end
 end
 
--- Pins take no mouse, so clicks reach the map under them (3.3.5 can't take a hover and let the click through);
--- the hover watcher below shows their tooltips
 local function NewPin()
     local f = CreateFrame("Button", nil, WorldMapButton)
     f:EnableMouse(false)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:SetScript("OnClick", PinClick)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetAllPoints()
     f.ring = f:CreateTexture(nil, "ARTWORK")
@@ -307,6 +304,7 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     end
     f.pin, f.levelOffset = pin, levelOffset
     f:SetFrameLevel(WorldMapButton:GetFrameLevel() + levelOffset)
+    f:EnableMouse(takesMouse)
     f:SetScript("OnEnter", onEnter)
     f:SetSize(size, size)
     f:ClearAllPoints()
@@ -459,8 +457,6 @@ function P.Draw()
     if not mapClick then
         mapClick = WorldMapButton:GetScript("OnClick") or function() end
         WorldMapButton:SetScript("OnClick", P.MapClick)
-        PassIconClick("WorldMapPOI_OnClick")
-        PassIconClick("WorldMapQuestPOI_OnClick")
     end
     local lastUsed = used
     used = 0
@@ -469,6 +465,7 @@ function P.Draw()
     local floor = GetCurrentMapDungeonLevel()
     local area = NS.Spawns.MapArea(mapId, floor)
     local zoomedOut = not area or area[2] == 0
+    takesMouse = not zoomedOut
     local d = P.lastDraw
     d.mapId, d.mapName, d.objectives, d.givers, d.classified = mapId, area and area[8], 0, 0, 0
     d.drawn = s.enabled and (area or P.IsWorldMap()) and NS.Spawns.Placeable(mapId, floor)
