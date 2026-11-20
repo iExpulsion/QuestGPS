@@ -665,6 +665,33 @@ def main():
         ]
     report.append("quests only one faction's items start, kept to that faction: %d" % item_sided)
 
+    # Reputation goals: a quest done once the character reaches a standing with a faction (RequiredFactionId1 and
+    # RequiredFactionValue1: Gelkis Alliance, Friendly with the Gelkis Clan Centaur), and the creatures whose kills
+    # raise it (creature_onkill_reputation: Magram centaurs, +20 Gelkis each), which become that goal's kill stops.
+    # Misc `repKills`: {[faction] = {creature, reputation per kill, ...}}.
+    rep_goal = {}
+    for qid in out_quests:
+        r = quests[qid]
+        faction, value = r[qc["RequiredFactionId1"]] or 0, r[qc["RequiredFactionValue1"]] or 0
+        if faction and value > 0:
+            rep_goal[qid] = [faction, value]
+    # Two goal factions are rivals when kills raising one lower the other (Gelkis and Magram): a route works toward
+    # one only. Misc `repRivals`: {[faction] = {faction, ...}}.
+    goal_factions = {g[0] for g in rep_goal.values()}
+    out_rep_kills, out_rep_rivals = collections.defaultdict(list), collections.defaultdict(set)
+    for r in sqlparse.rows("creature_onkill_reputation", a.cache):
+        # (creature, faction 1, faction 2, max standing 1, team award 1, value 1, max standing 2, team award 2, value 2)
+        pairs = ((r[1], r[5]), (r[2], r[8]))
+        for faction, value in pairs:
+            if faction in goal_factions and value > 0:
+                out_rep_kills[faction] += [r[0], round(value)]
+                need_npcs.add(r[0])
+                out_rep_rivals[faction] |= {f for f, v in pairs if f in goal_factions and v < 0}
+    out_rep_kills = dict(out_rep_kills)
+    out_rep_rivals = {f: sorted(r) for f, r in out_rep_rivals.items() if r}
+    report.append("quests with a reputation goal: %d, factions whose kills raise one: %d, with rivals: %d"
+                  % (len(rep_goal), len(out_rep_kills), len(out_rep_rivals)))
+
     # Item sources
     ref_rows = sqlparse.rows("reference_loot_template", a.cache)
     refs = collections.defaultdict(list)
@@ -2034,6 +2061,9 @@ def main():
         escorts_out += 1 if cid else 0
     report.append("escort quests: %d (%d from C++ scripts), %d with where the walk ends"
                   % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec[-1] and len(rec[-1]) > 1)))
+    # last, the reputation goal: {faction, standing} (worked out with the quests)
+    for qid, rec in out_quests.items():
+        rec.append(rep_goal.get(qid))
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")
@@ -2473,7 +2503,8 @@ def main():
                                 "regions": out_regions, "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,
                                 "spellFocus": out_spell_focus, "targetNotes": out_notes,
-                                "itemQuests": out_item_quests})
+                                "itemQuests": out_item_quests, "repKills": out_rep_kills,
+                                "repRivals": out_rep_rivals})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     import coverage

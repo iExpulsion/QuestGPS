@@ -1135,3 +1135,40 @@ end)()
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log = unpack(saved)
 end)()
+
+-- Gelkis Alliance (1368) needs Friendly with the Gelkis Clan Centaur: at Neutral the route kills Magram centaurs
+-- (+20 Gelkis each) before its turn-in, saying about how many kills are left (it went straight to the turn-in, which
+-- Uthek refused); of the rival Gelkis and Magram, a route picks up only the side standing higher, Gelkis on a tie
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.rep }
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return 0.5, 0.5 end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.rep = 40, (st.readAt or 0) + 1, { [92] = 0, [93] = 0 }
+    st.log = { [1368] = S.INCOMPLETE }
+    st.objectives = { [1368] = { { text = "Gelkis Clan Centaur: Neutral / Friendly", type = "reputation", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(1368)
+    NS.Tracker.InvalidatePoints()
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local kills, turnIn
+    for k, s in ipairs(plan and plan.route or {}) do
+        kills = kills or (s.kind == "objective" and s.note == "About 150 Kills to Friendly" and k) or nil
+        turnIn = turnIn or (s.kind == "turnin" and k) or nil
+    end
+    check("reputation grind before turn-in", kills and turnIn and kills < turnIn,
+        plan and plan.route[1] and (plan.route[1].label .. " / " .. tostring(plan.route[1].note)))
+    local tie = not RT.RivalSide(1368) and RT.RivalSide(1367)
+    st.rep[93] = 500
+    local magram = RT.RivalSide(1368) and not RT.RivalSide(1367)
+    check("one side of rival factions", tie and magram)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
+        st.rep = unpack(saved)
+end)()

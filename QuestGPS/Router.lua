@@ -396,6 +396,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
                         or lockText
                         or (NS.Objectives.Leading(t) and t.led.note)
+                        or NS.Objectives.RepNote(state, t)
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
                         or (patrols and "Walks a Patrol")
@@ -844,9 +845,26 @@ local function SimCanTake(sim, qid, q, planned)
     return ok
 end
 
+-- Of two rival factions' reputation goals (Gelkis and Magram: each side's kills cost the other five times what they
+-- earn), a route picks up only the side the character stands higher with, the lower faction ID on a tie; the other
+-- side's quests are left to focus by hand
+function RT.RivalSide(qid)
+    local goal = NS.Data.quests[qid] and NS.Data.quests[qid][Q.REP_GOAL]
+    local rivals = goal and NS.Data.repRivals and NS.Data.repRivals[goal[1]] or NONE
+    local rep = NS.Player.state.rep or NONE
+    local mine = goal and (rep[goal[1]] or 0)
+    local losing = false
+    for _, other in ipairs(rivals) do
+        local theirs = rep[other] or 0
+        losing = losing or theirs > mine or (theirs == mine and other < goal[1])
+    end
+    return losing
+end
+
 local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
     local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
+        and not RT.RivalSide(qid)
     for _, fn in ipairs(RT.pickupFilters) do
         wanted = wanted and fn(qid) ~= false
     end

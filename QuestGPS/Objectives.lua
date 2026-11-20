@@ -16,7 +16,7 @@ local SCRIPTED_SLOT = 16
 
 -- The quest log line type a target's line has: a scripted objective's is an event
 local function LineType(t)
-    return t.scripted and "event" or LINE_TYPE[t.kind]
+    return (t.rep and "reputation") or (t.scripted and "event") or LINE_TYPE[t.kind]
 end
 
 -- Objectives within this share of the map's width or height make one marker
@@ -96,6 +96,7 @@ end
 -- The battleground every spawn of these NPCs and objects is in, as its name and map; false when one spawns
 -- anywhere else, nil when none spawns at all
 local NONE_TARGETS = {}
+local NONE = {}
 local function BattlegroundOf(list)
     local bgs = NS.Data.battlegrounds or {}
     local found
@@ -163,6 +164,23 @@ function O.Targets(qid)
             else
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
+        end
+        -- a reputation goal (Gelkis Alliance: Friendly with the Gelkis Clan Centaur): its line in the log, done at the
+        -- creatures whose kills raise it (Magram centaurs), the reputation most of them give kept for the kills left
+        -- (+20; Khan Shaka's +25 is one kill)
+        local goal = q[Q.REP_GOAL]
+        if goal then
+            local kills = NS.Data.repKills and NS.Data.repKills[goal[1]] or NONE
+            local sources, count, usual = {}, {}, 0
+            for k = 1, #kills, 2 do
+                local value = kills[k + 1]
+                sources[#sources + 1] = { "n", kills[k] }
+                count[value] = (count[value] or 0) + 1
+                usual = (count[value] > (count[usual] or 0) or (count[value] == count[usual] and value > usual))
+                    and value or usual
+            end
+            targets[#targets + 1] = { kind = K.KILL, name = NS.Data.factions[goal[1]] or "Reputation", sources = sources,
+                rep = { faction = goal[1], value = goal[2], perKill = usual } }
         end
         -- the item the giver hands over is no objective of its own: the log lists no line for it (Zapper Fuel's
         -- Unloaded Zapper)
@@ -283,7 +301,6 @@ end
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
 -- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides).
 -- An item used anywhere keeps leading to where more of it comes from.
-local NONE = {}
 function O.Sources(t)
     local made = t.made
     local sources = t.sources or NONE
@@ -311,6 +328,25 @@ function O.HasAura(spell)
         auraNames[spell] = name
     end
     return name ~= false and (UnitAura("player", name) ~= nil or UnitAura("player", name, nil, "HARMFUL") ~= nil)
+end
+
+-- A reputation goal's kills left, as its stop's note ("About 150 Kills to Friendly"): the standing still to gain over
+-- the most one kill gives, nil once reached
+local STANDINGS = { { 42000, "Exalted" }, { 21000, "Revered" }, { 9000, "Honored" }, { 3000, "Friendly" },
+    { 0, "Neutral" }, { -3000, "Unfriendly" }, { -6000, "Hostile" }, { -42000, "Hated" } }
+function O.RepNote(state, t)
+    local goal = t.rep
+    local left = goal and goal.value - ((state.rep or NONE)[goal.faction] or 0) or 0
+    local note
+    if left > 0 and goal.perKill > 0 then
+        local name = "Hated"
+        for k = #STANDINGS, 1, -1 do
+            name = goal.value >= STANDINGS[k][1] and STANDINGS[k][2] or name
+        end
+        local kills = math.ceil(left / goal.perKill)
+        note = ("About %d %s to %s"):format(kills, kills == 1 and "Kill" or "Kills", name)
+    end
+    return note
 end
 
 -- Whether a target's creature is following the player to where its credit is given (t.led: the Tamed Kodo)
