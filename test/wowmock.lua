@@ -106,10 +106,11 @@ function UnitFactionGroup() return "Alliance", "Alliance" end
 PLAYER_GUID = "0x0000000000000001"
 function UnitGUID(unit) return unit == "player" and PLAYER_GUID or nil end
 function NumTaxiNodes() return 0 end
--- the player's auras are the names PLAYER_AURAS holds
+-- the player's auras are the names PLAYER_AURAS holds, each "HELPFUL" or "HARMFUL"; a name is found only with its
+-- own filter, helpful by default, as in the game
 PLAYER_AURAS = {}
-function UnitAura(unit, name)
-    return unit == "player" and PLAYER_AURAS[name] and name or nil
+function UnitAura(unit, name, _, filter)
+    return unit == "player" and PLAYER_AURAS[name] == (filter or "HELPFUL") and name or nil
 end
 -- the bags hold what ITEM_COUNTS says
 ITEM_COUNTS = {}

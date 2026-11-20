@@ -1091,7 +1091,8 @@ end)()
     local wild
     for _, s in ipairs(plan and plan.route or {}) do wild = wild or (s.kind == "objective" and s) end
     local tame = wild and wild.note == "Use Kodo Kombobulator on an Aged, Dying or Ancient Kodo"
-    PLAYER_AURAS["Kodo Kombobulator"] = true
+    -- (a harmful aura in game, which UnitAura finds only when asked for harmful ones)
+    PLAYER_AURAS["Kodo Kombobulator"] = "HARMFUL"
     NS.Fire("UNIT_AURA", "player")
     NS.RouteView.TravelChanged()
     NS.RouteView.Target(st, x, y, map, key)

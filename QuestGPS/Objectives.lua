@@ -301,7 +301,8 @@ function O.Sources(t)
     return sources
 end
 
--- Whether the player has an aura, by its spell's name (3.3.5's UnitAura takes names), the names kept
+-- Whether the player has an aura, helpful or harmful, by its spell's name (3.3.5's UnitAura takes names, and finds
+-- only helpful ones unless told otherwise: the Kodo Kombobulator's is harmful), the names kept
 local auraNames = {}
 function O.HasAura(spell)
     local name = auraNames[spell]
@@ -309,7 +310,7 @@ function O.HasAura(spell)
         name = GetSpellInfo(spell) or false
         auraNames[spell] = name
     end
-    return name ~= false and UnitAura("player", name) ~= nil
+    return name ~= false and (UnitAura("player", name) ~= nil or UnitAura("player", name, nil, "HARMFUL") ~= nil)
 end
 
 -- Whether a target's creature is following the player to where its credit is given (t.led: the Tamed Kodo)
