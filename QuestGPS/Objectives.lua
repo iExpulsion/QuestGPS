@@ -155,8 +155,11 @@ function O.Targets(qid)
                 local rec = NS.Data.npcs[id]
                 local calledBy = rec and rec[NPC.SUMMONED_BY] and not rec[NPC.SPAWNS] and not rec[NPC.EVENT_SPAWNS]
                     and rec[NPC.SUMMONED_BY][1] or nil
+                -- one that follows the player to another creature for its credit (the Tamed Kodo, to Smeed)
+                local led = rec and rec[NPC.LED_TO]
                 targets[#targets + 1] = { kind = K.KILL, slot = slot, name = Name("n", id), sources = sources,
-                    made = made, calledBy = calledBy }
+                    made = made, calledBy = calledBy,
+                    led = led and { aura = led[1], at = { { "n", led[2] } }, note = led[3] } or nil }
             else
                 targets[#targets + 1] = { kind = K.OBJECT, slot = slot, name = Name("o", -id), sources = { { "o", -id } } }
             end
@@ -291,12 +294,32 @@ function O.Sources(t)
     if t.summon and GetItemCount(t.summon) > 0 then
         sources = t.follower
     end
+    -- one following the player now: where it's brought
+    if O.Leading(t) then
+        sources = t.led.at
+    end
     return sources
 end
 
+-- Whether the player has an aura, by its spell's name (3.3.5's UnitAura takes names), the names kept
+local auraNames = {}
+function O.HasAura(spell)
+    local name = auraNames[spell]
+    if name == nil then
+        name = GetSpellInfo(spell) or false
+        auraNames[spell] = name
+    end
+    return name ~= false and UnitAura("player", name) ~= nil
+end
+
+-- Whether a target's creature is following the player to where its credit is given (t.led: the Tamed Kodo)
+function O.Leading(t)
+    return t.led ~= nil and O.HasAura(t.led.aura)
+end
+
 -- Whether a follower is out with the character: an item that summons one (Winna's Kitten Carrier) used up while its
--- quest's step with it is still open, or an escort quest in the log not yet done (Captured Arko'narin sets off as
--- it's taken; it fails if she dies). Warps and flights would leave it behind, so travel goes on foot.
+-- quest's step with it is still open, a creature led to where it's credited (a Tamed Kodo), or an escort quest in the
+-- log not yet done (Captured Arko'narin sets off as it's taken; it fails if she dies). Warps and flights would leave it behind, so travel goes on foot.
 function O.Escorting(state)
     local escorting = false
     for qid, status in pairs(state.log) do
@@ -305,7 +328,7 @@ function O.Escorting(state)
         local targets = open and not escorting and O.Targets(qid) or NONE
         for i, t in ipairs(targets) do
             local step = t.summon and not escorting and not (O.Line(state, qid, targets, i) or NONE).done
-            escorting = escorting or (step and GetItemCount(t.summon) == 0)
+            escorting = escorting or (step and GetItemCount(t.summon) == 0) or O.Leading(t)
         end
     end
     return escorting

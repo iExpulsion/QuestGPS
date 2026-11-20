@@ -93,6 +93,19 @@ NPC_NOTES = {
         "Captive Proto-Drake: the ride the prisoners are freed from"),
     29639: ("Free From a Captive Proto-Drake, Fly Back to Brunnhildar Village",
         "Brunnhildar Prisoner: freed from the drake, credited at the village"),
+    # Kodo Roundup: npc_aged_dying_ancient_kodo (Kalimdor/zone_desolace.cpp:435) turns a kodo hit by the Kodo
+    # Kombobulator into a Tamed Kodo following the player (LED_TO)
+    11627: ("Use Kodo Kombobulator on an Aged, Dying or Ancient Kodo", "Tamed Kodo: a wild kodo, kombobulated"),
+}
+
+# LED_TO: creatures that follow the player to another creature, where their credit is given: creature -> (the aura
+# the player has while one follows, the creature to bring it to, what to do there, why). While the player has the
+# aura its objective leads to that creature, and travel goes on foot.
+LED_TO = {
+    # Kodo Roundup: npc_aged_dying_ancient_kodo (Kalimdor/zone_desolace.cpp:435): a Tamed Kodo within 10 yards of
+    # Smeed Scrabblescrew stops and offers its gossip, which credits the quest and takes away the player's
+    # Kombobulator aura (spell 18172)
+    11627: (18172, 11596, "Talk to the Tamed Kodo Beside Smeed", "Tamed Kodo: credited beside Smeed"),
 }
 
 # SCRIPT_NEEDS: items the server's C++ checks for before something a quest needs happens, which no table says (the

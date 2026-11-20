@@ -1884,7 +1884,8 @@ def main():
                              spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
                              npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
                              {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())}
-                             if cid in npc_patrols else None, rep_faction(r[cc["faction"]])]
+                             if cid in npc_patrols else None, rep_faction(r[cc["faction"]]),
+                             list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None]
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
     out_objects, keyed = {}, 0

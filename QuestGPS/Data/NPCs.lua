@@ -4854,7 +4854,7 @@ t[11622]={"Rattlegore","",61,61,{[289]="E6pE7M"},0,nil,nil,nil,{[289]="E6A"}}
 t[11624]={"Taiga Wisemane","",60,60,{[1]="EfnFoh"},1,nil,{[1]="E+1"},1,nil,nil,nil,nil,nil,81}
 t[11625]={"Cork Gizelton","",38,38,{[1]="EkVFLv"},1,nil,{[1]="E+1"}}
 t[11626]={"Rigger Gizelton","",36,36,{[1]="EkVFLv"},1,nil,{[1]="E+1"}}
-t[11627]={"Tamed Kodo","",34,37,{[1]="EkqFVsElCFXKEjWFYuEjKFV9Ei6FW9ElAFU9ElSFWKEvQFR4EvbFRdEvfFRQEj2FWfEkAFZoEk6FYkEkYFU9ElhFYJEkQFX1EjKFZ/EkQFXUEkSFUCEh8FUh"},0,nil,{[1]="E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1"}}
+t[11627]={"Tamed Kodo","",34,37,{[1]="EkqFVsElCFXKEjWFYuEjKFV9Ei6FW9ElAFU9ElSFWKEvQFR4EvbFRdEvfFRQEj2FWfEkAFZoEk6FYkEkYFU9ElhFYJEkQFX1EjKFZ/EkQFXUEkSFUCEh8FUh"},0,nil,{[1]="E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1"},nil,nil,nil,"Use Kodo Kombobulator on an Aged, Dying or Ancient Kodo",nil,nil,nil,{18172,11596,"Talk to the Tamed Kodo Beside Smeed"}}
 t[11629]={"Jessica Redpath","",50,50,{[1]="GhADvk"},1,nil,{[1]="FCK"},nil,nil,nil,nil,nil,nil,529}
 t[11657]={"Morloch","",58,58,nil,0}
 t[11658]={"Molten Giant","",62,62,{[409]="FHbEuPFKEEv+FKPEwIFHoEvjFHeEvbFF+EvTFFTEu/FK0EvuFK0EvhFJaEsbFJOEsiFE/Ev8FI3EtR"},0,nil,nil,nil,{[409]="E1YE20E21E1VE1TE1UE1XE2wE2vE2JE2IE1ME2G"}}

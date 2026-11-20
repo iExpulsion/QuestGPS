@@ -372,7 +372,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local x, y = RT.Camp(pts, px, py, area[1], area[2])
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
                 local phase = t.made and (sources == t.made.get and "get" or "use") or nil
-                local key = "o" .. qid .. ":" .. i .. (phase or "")
+                -- and one led to its credit (a Tamed Kodo, to Smeed) is a step of its own while it follows
+                local key = "o" .. qid .. ":" .. i .. (phase or "") .. (NS.Objectives.Leading(t) and "led" or "")
                 local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
                 -- a quest not taken yet has no log line: its count as the log would show it, items already held
                 -- counted ("Corrupted Soul Shard: 2/6")
@@ -394,6 +395,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     phase = phase,
                     note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
                         or lockText
+                        or (NS.Objectives.Leading(t) and t.led.note)
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
                         or (patrols and "Walks a Patrol")
@@ -1700,18 +1702,52 @@ NS.On("QGPS_MARKERS_CHANGED", function()
 end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
 local escorting = false
-NS.On("BAG_UPDATE", function()
-    local state = NS.Player.state
-    -- items for a quest not taken yet count up as they're looted
-    Relabel()
-    -- a follower summoned (its item used up) moves its step to where it's taken, and travel goes on foot
-    local now = NS.Objectives.Escorting(state)
+-- A follower summoned (its item used up) or led (a Tamed Kodo, its aura on the player) moves its step to where it's
+-- taken, and travel goes on foot
+local function CheckEscort()
+    local now = NS.Objectives.Escorting(NS.Player.state)
     if now ~= escorting then
         escorting = now
         NS.Tracker.InvalidatePoints()
         NS.RouteView.TravelChanged()
         RT.Soon(nil, true)
     end
+end
+
+-- The auras that mean a creature follows the player (NPC.LED_TO), from the data once; only those are looked for as
+-- the player's auras change, which they do often in a fight
+local leadAuras
+local function LeadAuraHeld()
+    if not leadAuras then
+        leadAuras = {}
+        for _, rec in pairs(NS.Data.npcs) do
+            local led = rec[NS.NPC.LED_TO]
+            if led then
+                leadAuras[#leadAuras + 1] = led[1]
+            end
+        end
+    end
+    local held = false
+    for i = 1, #leadAuras do
+        held = held or NS.Objectives.HasAura(leadAuras[i])
+    end
+    return held
+end
+
+local leadHeld = false
+NS.On("UNIT_AURA", function(unit)
+    local held = unit == "player" and LeadAuraHeld()
+    if unit == "player" and held ~= leadHeld then
+        leadHeld = held
+        CheckEscort()
+    end
+end)
+
+NS.On("BAG_UPDATE", function()
+    local state = NS.Player.state
+    -- items for a quest not taken yet count up as they're looted
+    Relabel()
+    CheckEscort()
     for _, stop in ipairs(RT.active and RT.route or {}) do
         if stop.kind == "objective" and state.log[stop.qid] == nil and RT.IsDone(stop, state) then
             RT.Soon()

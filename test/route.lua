@@ -1064,3 +1064,48 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives =
         unpack(saved)
 end)()
+
+-- Kodo Roundup (5561): with no Tamed Kodo following, the step is at the wild kodos with the Kombobulator's note; with
+-- one following (the Kombobulator aura on the player), it moves beside Smeed Scrabblescrew to talk to the kodo there,
+-- and travel goes on foot (the arrow went on leading to the kodos 430 yards off)
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local zx, zy = 0.5, 0.5
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, GetSpellInfo, st.level, st.readAt,
+        st.log, st.objectives }
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    function GetSpellInfo(id) return id == 18172 and "Kodo Kombobulator" or nil end
+    st.level, st.readAt = 80, (st.readAt or 0) + 1
+    st.log = { [5561] = S.INCOMPLETE }
+    st.objectives = { [5561] = { { text = "Kodos Tamed: 0/5", type = "monster", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(5561)
+    NS.Tracker.InvalidatePoints()
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local wild
+    for _, s in ipairs(plan and plan.route or {}) do wild = wild or (s.kind == "objective" and s) end
+    local tame = wild and wild.note == "Use Kodo Kombobulator on an Aged, Dying or Ancient Kodo"
+    PLAYER_AURAS["Kodo Kombobulator"] = true
+    NS.Fire("UNIT_AURA", "player")
+    NS.RouteView.TravelChanged()
+    NS.RouteView.Target(st, x, y, map, key)
+    plan = NS.RouteView.FocusedPlan()
+    local led
+    for _, s in ipairs(plan and plan.route or {}) do led = led or (s.kind == "objective" and s) end
+    local smeed = NS.Spawns.Unpack(NS.Data.npcs[11596][NS.NPC.SPAWNS][1])
+    local beside = led and math.abs(led.x - smeed[1]) < 1 and math.abs(led.y - smeed[2]) < 1
+    check("kodo led to smeed", tame and beside and led.note == "Talk to the Tamed Kodo Beside Smeed"
+        and NS.Objectives.Escorting(st), ("%s %s %s %s"):format(tostring(tame), tostring(beside),
+        tostring(NS.Objectives.Escorting(st)), tostring(wild and wild.note)))
+    PLAYER_AURAS["Kodo Kombobulator"] = nil
+    NS.Fire("UNIT_AURA", "player")
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, GetSpellInfo, st.level, st.readAt, st.log,
+        st.objectives = unpack(saved)
+end)()
