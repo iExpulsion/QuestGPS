@@ -476,6 +476,32 @@ function RV.ShowCraft(spell, item)
     end
 end
 
+-- The way to the arrow's aim eases to each new reading over RV.ARROW_EASE seconds instead of jumping, so small changes
+-- don't twitch it; a new stop snaps it. The player's own turning still moves it at once.
+RV.ARROW_EASE = 0.2
+local aim, aimStop
+function RV.Ease(from, to, elapsed)
+    local d = (to - from + math.pi) % (2 * math.pi) - math.pi
+    return from + d * math.min(1, elapsed / RV.ARROW_EASE)
+end
+
+-- /qgps debug arrow: a red dotted line on the minimap from the player to the point the arrow aims at
+RV.debugAim = false
+local aimPath, aimShown
+local aimPts = { 0, 0, 0, 0 }
+function RV.ShowAim(x, y)
+    local on = RV.debugAim and x ~= nil and target ~= nil and target.x ~= nil and not target.done
+    if on then
+        aimPath = aimPath or R.NewMinimapPath({ 1, 0.25, 0.25 })
+        aimPts[1], aimPts[2], aimPts[3], aimPts[4] = x, y, target.x, target.y
+        aimPath:Draw(x, y, GetPlayerFacing() or 0, aimPts, 4, true)
+        aimShown = true
+    elseif aimShown then
+        aimShown = false
+        aimPath:Clear()
+    end
+end
+
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
@@ -493,6 +519,7 @@ local function Tick(_, elapsed)
     if show then
         arrow:Show()
         if target.done then
+            aim = nil
             arrow:Idle()
             if not shownDone then
                 shownDone, shownTitle = true, nil
@@ -504,9 +531,13 @@ local function Tick(_, elapsed)
             -- a teleport is cast where the player stands, and in an objective's area the targets are all around, so
             -- the arrow points down at the player rather than at one spot
             if target.here or (target.stop and target.stop.cast) then
+                aim = nil
                 arrow:Here()
             else
-                arrow:Point(px, py, facing, target.x, target.y, dist <= target.radius)
+                local bearing = math.atan2(target.y - py, target.x - px)
+                aim = (aim and aimStop == target.stop) and RV.Ease(aim, bearing, elapsed) or bearing
+                aimStop = target.stop
+                arrow:Point(px, py, facing, px + math.cos(aim) * dist, py + math.sin(aim) * dist, dist <= target.radius)
             end
             -- led around a cliff, the arrow says the whole walk to the stop
             local said = target.yards or dist
@@ -521,9 +552,11 @@ local function Tick(_, elapsed)
             end
         end
     else
+        aim = nil
         arrow:Hide()
         shownTitle, shownDone = nil, false
     end
+    RV.ShowAim(px, py)
     local pts = pathPoints
     if sinceMinimap >= 0.1 then
         sinceMinimap = 0

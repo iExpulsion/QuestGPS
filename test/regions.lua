@@ -144,6 +144,44 @@ RG.SetPlayer(15, 15, false)
 local walkT = RV.AroundCliffs({ x = 15, y = 135, radius = 10, title = "Across", left = 1 }, 15, 15, 1, key0)
 check("arrow follows the walk", walkT.x > 40 and walkT.y < 50 and walkT.way == nil and walkT.yards > 240,
     tostring(walkT.way))
+-- The arrow aims at the line the minimap draws, where it leaves W.LOOK yards around the player: from the start, partway
+-- down the west side, on the far side of the gap, and from a step off the line to the east, it's on the drawn line
+-- (the raw path it used to aim along zigzags up to W.BEND yards off it, and its point 40 yards on cut the corners)
+do
+    local function OffLine(pts, n, x, y)
+        local best = math.huge
+        for k = 1, n - 2, 2 do
+            local ax, ay, dx, dy = pts[k], pts[k + 1], pts[k + 2] - pts[k], pts[k + 3] - pts[k + 1]
+            local len2 = dx * dx + dy * dy
+            local t = len2 > 0 and math.max(0, math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) or 0
+            best = math.min(best, math.sqrt((ax + dx * t - x) ^ 2 + (ay + dy * t - y) ^ 2))
+        end
+        return best
+    end
+    local onLine, worst = true, 0
+    for _, p in ipairs({ { 15, 15 }, { 15, 60 }, { 60, 140 }, { 22, 30 } }) do
+        local x, y = p[1], p[2]
+        W.Reset()
+        RG.SetPlayer(x, y, false)
+        local ax, ay = W.Ahead(1, x, y, 135, 135, FELWOOD)
+        local pts = { x, y }
+        local n = W.WayPoints(pts, 2, x, y, 135, 135)
+        pts[n + 1], pts[n + 2], n = 135, 135, n + 2
+        local off = ax and OffLine(pts, n, ax, ay) or math.huge
+        local reach = ax and math.sqrt((ax - x) ^ 2 + (ay - y) ^ 2) or 0
+        worst = math.max(worst, off)
+        onLine = onLine and off < 0.01 and math.abs(reach - W.LOOK) < 0.01
+    end
+    check("arrow aims on the drawn line", onLine, ("%.3f yd off"):format(worst))
+end
+-- The arrow's turn eases: a tenth of a second goes halfway, and from 170 to -170 degrees it turns the short way
+local half = RV.Ease(0, math.pi / 2, RV.ARROW_EASE / 2)
+local wrap = RV.Ease(math.rad(170), math.rad(-170), RV.ARROW_EASE / 2)
+check("arrow eases", math.abs(half - math.pi / 4) < 1e-9 and math.abs(math.deg(wrap) - 180) < 1e-6,
+    ("%.3f, %.3f"):format(half, math.deg(wrap)))
+W.Reset()
+RG.SetPlayer(15, 15, false)
+RV.AroundCliffs({ x = 15, y = 135, radius = 10, title = "Across", left = 1 }, 15, 15, 1, key0)
 -- The map and minimap lines from the player to that stop follow the walk's bends (down the west side, across the
 -- gap); a leg that isn't from the player isn't the walk's
 local bends = {}

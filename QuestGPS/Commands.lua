@@ -302,6 +302,10 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.CleanupFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
+    elseif cmd == "debug" and arg == "arrow" then
+        NS.RouteView.debugAim = not NS.RouteView.debugAim
+        NS.Print(NS.RouteView.debugAim and "Arrow debug on: a red line on the minimap runs to where the arrow aims."
+            or "Arrow debug off.")
     elseif cmd == "debug" and arg == "travel" then
         for _, line in ipairs(NS.Router.DebugTravel()) do
             NS.Print(line)

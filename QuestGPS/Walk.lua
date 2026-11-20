@@ -33,8 +33,8 @@ local function Num(s, i)
     return VALUE[c], i + 1
 end
 
--- How far ahead along the path the arrow points, in yards
-W.AHEAD = 40
+-- The arrow aims where the drawn line leaves a circle this many yards around the player
+W.LOOK = 30
 -- Yards from the path that count as having left it, and the seconds between searches made for that
 W.OFF_PATH, W.RESEARCH = 45, 1
 -- Nodes a search looks at before giving up (a zone has some thousands)
@@ -508,9 +508,35 @@ local function OnPath(x, y)
     return bestS, sqrt(bestD)
 end
 
--- Where the arrow points from (x, y) toward (tx, ty), both in zone `zone` of continent `map`: a point W.AHEAD yards
--- along the walk, and the yards of the whole walk; nil where there's no walk graph, no path, or the target is
--- nearer than W.AHEAD along it (the arrow then points at the target itself).
+-- The line the map and minimap draw from the player at (x, y) to the target (W.WayPoints), and the point where it
+-- first leaves a circle of `look` yards around the player, or nil when it never does. On the line that's along it;
+-- off it, the line's first leg runs back onto the path; at a bend the point turns with the line, not before.
+local line = {}
+local function Pursue(x, y, tx, ty, look)
+    line[1], line[2] = x, y
+    local n = W.WayPoints(line, 2, x, y, tx, ty)
+    line[n + 1], line[n + 2], n = tx, ty, n + 2
+    local l2 = look * look
+    for k = 3, n, 2 do
+        local bx, by = line[k], line[k + 1]
+        local ex, ey = bx - x, by - y
+        if ex * ex + ey * ey > l2 then
+            local ax, ay = line[k - 2], line[k - 1]
+            local dx, dy = bx - ax, by - ay
+            local fx, fy = ax - x, ay - y
+            local a, b, c = dx * dx + dy * dy, 2 * (fx * dx + fy * dy), fx * fx + fy * fy - l2
+            local disc = b * b - 4 * a * c
+            local t = a > 0 and (-b + sqrt(disc > 0 and disc or 0)) / (2 * a) or 1
+            t = t < 0 and 0 or (t > 1 and 1 or t)
+            return ax + dx * t, ay + dy * t
+        end
+    end
+    return nil
+end
+
+-- Where the arrow points from (x, y) toward (tx, ty), both in zone `zone` of continent `map`: where the drawn line
+-- leaves W.LOOK yards around the player (Pursue), and the yards of the whole walk; nil where there's no walk graph,
+-- no path, or the line stays within W.LOOK (the arrow then points at the target itself).
 function W.Ahead(map, x, y, tx, ty, zone)
     W.Track(map, x, y, zone)
     local g, r = NS.Regions.At(map, x, y, zone)
@@ -559,17 +585,7 @@ function W.Ahead(map, x, y, tx, ty, zone)
                 local sx, sy = tx - x, ty - y
                 yards = sqrt(sx * sx + sy * sy)
             end
-            -- the point AHEAD yards on, from the player's place on the path
-            local want = placeAlong + W.AHEAD
-            local k = progress > 1 and progress - 1 or 1
-            while k < pathCount and along[k + 1] < want do
-                k = k + 1
-            end
-            if k < pathCount then
-                local a, b = path[k], path[k + 1]
-                local f = (want - along[k]) / (along[k + 1] - along[k])
-                ax, ay = nodeX[a] + (nodeX[b] - nodeX[a]) * f, nodeY[a] + (nodeY[b] - nodeY[a]) * f
-            end
+            ax, ay = Pursue(x, y, tx, ty, W.LOOK)
         end
     end
     return ax, ay, yards
