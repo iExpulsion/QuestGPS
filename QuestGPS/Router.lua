@@ -1042,6 +1042,10 @@ function RT.IsDone(stop, state)
         local _, _, _, key = NS.Position.Player()
         local area = key and NS.Spawns.MapArea(key)
         done = area ~= nil and area[2] == stop.toZone
+    elseif stop.kind == "travel" and stop.toMap then
+        -- a ship or portal: done once on the other side
+        local x, y, map = NS.Position.Player()
+        done = map == stop.toMap and (map ~= stop.fromMap or NS.Route.Distance(x, y, stop.toX, stop.toY) < 300)
     elseif stop.kind == "travel" then
         done = UnitOnTaxi("player") == 1 or Flown(stop.key)
     elseif stop.kind == "pickup" then
@@ -1171,6 +1175,18 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
             across and "into another zone" or "inside the zone"))
     end
     local stop
+    local crossing = plan and plan.kind == "crossing" and NS.Data.crossings[plan.crossing]
+    -- a ship or portal far off is flown toward first; the crossing is planned again from the landing
+    if crossing and plan.reach then
+        plan = plan.reach
+    elseif crossing then
+        local land = plan.land
+        stop = { key = "cross" .. plan.crossing, kind = "travel", qid = owner.quest, x = crossing[TR.C_X],
+            y = crossing[TR.C_Y], radius = 20, label = TR.CrossingLabel(crossing), place = crossing[TR.C_FROM],
+            fromMap = map, toMap = crossing[TR.C_TO_MAP], toX = crossing[TR.C_TO_X], toY = crossing[TR.C_TO_Y],
+            landX = land[TR.C_TO_X], landY = land[TR.C_TO_Y], landMap = land[TR.C_TO_MAP] }
+        plan = nil
+    end
     if plan and plan.kind == "flight" then
         local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
         stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = owner.quest, x = from[2],

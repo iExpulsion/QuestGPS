@@ -302,7 +302,7 @@ f.route:GetScript("OnClick")(f.route, "LeftButton")
 check("route this zone", routed and not NS.Router.active and f.route.label:GetText() == "Route This Zone",
     f.route.label:GetText())
 -- Teldrassil (zone 141, map key 42) is on Kalimdor, across the sea from Elwynn where the player stands: the route
--- still has its stops, and with no warp or flight there the arrow says to travel to it rather than pointing
+-- has its stops, led by the boat from Stormwind Harbor to Auberdine (then the one on to Rut'theran Village)
 local saved = { GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel }
 function GetPlayerMapPosition() return zx, zy end
 function GetCurrentMapAreaID() return 31 end
@@ -313,10 +313,18 @@ ZF.SetZone(1, 141)
 f.route:GetScript("OnClick")(f.route, "LeftButton")
 local px, py, pmap, pkey = NS.Position.Player()
 local target = NS.RouteView.Target(st, px, py, pmap, pkey)
-GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
 check("route another continent", NS.Router.zoneKey == 42 and #NS.Router.route > 1 and target and not target.done
-    and target.here and target.title == "Travel to Teldrassil",
-    #NS.Router.route .. " " .. tostring(target and target.title))
+    and target.title == "Take the Boat to Auberdine" and target.place == "Stormwind Harbor",
+    #NS.Router.route .. " " .. tostring(target and target.title) .. " " .. tostring(target and target.place))
+-- With no ship, portal, warp or flight there, the arrow says to travel to the zone rather than pointing
+local crossings = NS.Data.crossings
+NS.Data.crossings = {}
+NS.Router.Update(true)
+target = NS.RouteView.Target(st, px, py, pmap, pkey)
+NS.Data.crossings = crossings
+GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDungeonLevel = unpack(saved)
+check("no way to another continent", target and not target.done and target.here
+    and target.title == "Travel to Teldrassil", tostring(target and target.title))
 f.route:GetScript("OnClick")(f.route, "LeftButton")
 ZF.Toggle()
 check("closes", not f:IsShown())
@@ -345,15 +353,15 @@ local city, under, plain = NS.Spawns.MapArea(DALARAN, 1), NS.Spawns.MapArea(DALA
 check("floor records", city ~= under and city[4] == plain[4] and under[4] ~= plain[4]
     and NS.Spawns.Placeable(DALARAN, 2) and not NS.Spawns.Placeable(31, 1))
 
--- WANTED: Murkdeep! (4740), in Darkshore on Kalimdor, focused from Dalaran with no flight or warp there: its stops are
--- still planned, and the arrow says to travel to Darkshore
+-- WANTED: Murkdeep! (4740), in Darkshore on Kalimdor, focused from Dalaran: its stops are planned, and the arrow
+-- leads to the portal to Stormwind (then the boat to Auberdine)
 function GetCurrentMapDungeonLevel() return 1 end
 st.level = 80
 NS.Tracker.SetFocus(4740)
 local dx, dy, dmap, dkey = NS.Position.Player()
 local far = NS.RouteView.Target(st, dx, dy, dmap, dkey)
 local focusPlan = NS.RouteView.FocusedPlan()
-check("focus another continent", far and far.title == "Travel to Darkshore" and far.here and focusPlan
+check("focus another continent", far and far.title == "Take the Portal to Stormwind" and focusPlan
     and #focusPlan.route > 0, far and far.title)
 NS.Tracker.SetFocus(nil)
 st.level = 1

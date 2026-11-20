@@ -64,6 +64,96 @@ TAXI_MAPS = {0, 1, 530, 571}
 FLIGHT_MASTER_RANGE = 300
 TAXI_SPEED = 32
 
+# Ships and portals between places on the continents. A crossing is { kind, side, from map, x, y, to map, x, y,
+# seconds aboard (or through the portal), average wait for a departure, the place it arrives at, the place it leaves
+# from }. Side as the flight paths' (1 Horde, 2 Alliance, 3 both).
+LOADING_SECONDS = 10
+PORTAL_SECONDS = 5
+DOCK_MERGE = 100
+CITY_SIDE = {1637: 1, 1497: 1, 1638: 1, 3487: 1, 1519: 2, 1537: 2, 1657: 2, 3557: 2}
+NAMED_SIDE = {"Stonard": 1, "Theramore": 2, "Sunreaver's Sanctuary": 1, "The Silver Enclave": 2}
+# Portals that are no way to travel: a class's own hall, a battle zone's while its side holds it, quest steps, and the
+# rooms inside Dalaran
+PORTAL_SKIP = ("Acherus", "Wintergrasp", "Socrethar", "Netherstorm", "Purple Parlor", "Violet Citadel",
+               "Inner Maraudon", "Karazhan")
+
+
+def crossings(T, a, got, gotc, path_points):
+    zone_names = {r[0]: r[1] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "i" + "x" * 10 + "s" + "x" * 24)}
+    tpl = {r[gotc["entry"]]: r for r in got}
+    out = []
+    tr, trc = T("transports")
+    for r in tr:
+        t = tpl.get(r[trc["entry"]])
+        title = r[trc["name"]]
+        pts = sorted(path_points.get(t[gotc["Data0"]], [])) if t else []
+        speed = (t[gotc["Data1"]] if t else 0) or 30
+        docks = []
+        for i, p in enumerate(pts):
+            near = any(pts[d][1] == p[1] and math.dist(pts[d][2:4], p[2:4]) < DOCK_MERGE for d in docks)
+            if p[4] > 0 and p[1] in TAXI_MAPS and not near:
+                docks.append(i)
+        # a ship between two named places: not the Sister Mercy circling Garvan's Reef, nor the Icecrown gunships
+        if len(docks) >= 2 and " and " in title and "Gunship" not in title:
+            n = len(pts)
+
+            def leg(i, j):
+                total, k = 0.0, i
+                while k != j:
+                    nxt = (k + 1) % n
+                    p, q = pts[k], pts[nxt]
+                    total += math.dist(p[2:4], q[2:4]) / speed if p[1] == q[1] else LOADING_SECONDS
+                    total += q[4] if nxt != j else 0
+                    k = nxt
+                return total
+
+            period = sum(leg(d, e) + pts[e][4] for d, e in zip(docks, docks[1:] + docks[:1]))
+            side = 1 if "Horde" in title else 2 if "Alliance" in title else 3
+            kind = title.split("(", 1)[1].split(",")[0].split(")")[0].strip().lower() if "(" in title else "boat"
+            parts = [s.strip() for s in title.split("(", 1)[0].split(" and ")]
+            places = {}
+            for d in docks:
+                zone = zone_names.get(areas.zone_at(pts[d][1], pts[d][2], pts[d][3]), "")
+                for s in parts:
+                    if d not in places and s.endswith(", " + zone) and s not in places.values():
+                        places[d] = s
+            for d in docks:
+                if d not in places:
+                    places[d] = next((s for s in parts if s not in places.values()), parts[0])
+            for d in docks:
+                for e in docks:
+                    if d != e:
+                        p, q = pts[d], pts[e]
+                        out.append([kind, side, p[1], round(p[2]), round(p[3]), q[1], round(q[2]), round(q[3]),
+                                    round(leg(d, e)), round(period / 2), places[e].split(",")[0],
+                                    places[d].split(",")[0]])
+    targets = {}
+    for r in sqlparse.rows("spell_target_position", a.cache):
+        if r[1] == 0:
+            targets[r[0]] = (r[2], r[3], r[4])
+    gos, gosc = T("gameobject")
+    seen = set()
+    for r in gos:
+        t = tpl.get(r[gosc["id"]])
+        name = t and t[gotc["name"]] or ""
+        dest = t and t[gotc["type"]] == 22 and targets.get(t[gotc["Data0"]])
+        m, x, y = r[gosc["map"]], r[gosc["position_x"]], r[gosc["position_y"]]
+        key = dest and (m, round(x / 20), round(y / 20), dest)
+        useful = (dest and m in TAXI_MAPS and dest[0] in TAXI_MAPS and (r[gosc["phaseMask"]] or 1) & 1
+                  and not any(s in name for s in PORTAL_SKIP) and "Portal to " in name
+                  and (dest[0] != m or math.dist(dest[1:], (x, y)) > 1000) and key not in seen)
+        if useful:
+            seen.add(key)
+            place = name.split("Portal to ", 1)[1]
+            side = (CITY_SIDE.get(areas.zone_at(*dest)) or CITY_SIDE.get(areas.zone_at(m, x, y))
+                    or NAMED_SIDE.get(place) or NAMED_SIDE.get(zone_names.get(areas.area_at(m, x, y), "")) or 3)
+            out.append(["portal", side, m, round(x), round(y), dest[0], round(dest[1]), round(dest[2]),
+                        PORTAL_SECONDS + (LOADING_SECONDS if dest[0] != m else 0), 0, place,
+                        zone_names.get(areas.zone_at(m, x, y), "")])
+    out.sort(key=lambda c: (c[0], c[2], c[3], c[4], c[5]))
+    return out
+
+
 CONDITIONS = {5: "REPUTATION_RANK", 7: "SKILL", 8: "QUESTREWARDED", 9: "QUESTTAKEN", 12: "ACTIVE_EVENT",
               14: "QUEST_NONE", 15: "CLASS", 16: "RACE", 28: "QUEST_COMPLETE", 47: "QUESTSTATE"}
 
@@ -2117,6 +2207,8 @@ def main():
             out_instances[tmap] = [wait[1], round(wait[2]), round(wait[3]), r[gotc["name"]], 1]
             transports += 1
     report.append("instances with an entrance: %d, transports placed: %d" % (len(out_instances), transports))
+    out_crossings = crossings(T, a, got, gotc, path_points)
+    report.append("crossings (ships and portals): %d" % len(out_crossings))
 
     # Gossip options offered only while a quest is in progress, the step a quest has players take at a creature or
     # object: {[quest] = {n = {[creature] = option text}, o = {...}}}. From the database's gossip option conditions
@@ -2342,6 +2434,7 @@ def main():
     luawrite.write_split(os.path.join(a.out, "Misc.lua"), "triggers", out_triggers,
                          extra={"skills": out_skills, "factions": out_factions, "maps": out_maps, "world": out_world,
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
+                                "crossings": out_crossings,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
                                 "battlegrounds": out_battlegrounds,
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,

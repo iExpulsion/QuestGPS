@@ -311,6 +311,74 @@ local function GoesBack(t)
         and R.Distance(t.x, t.y, castFrom[2], castFrom[3]) < TR.RETURN_YARDS
 end
 
+------------------------------------------------------------------------ ships and portals
+
+-- A crossing (NS.Data.crossings, tools/build.py): a ship or a portal from one place to another, often another continent
+local C_KIND, C_SIDE, C_MAP, C_X, C_Y, C_TO_MAP, C_TO_X, C_TO_Y, C_SECONDS, C_WAIT, C_PLACE, C_FROM =
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+TR.CROSSING_NAMES = { zeppelin = "Zeppelin", boat = "Boat", turtle = "Turtle", portal = "Portal" }
+-- How many times faster than riding a flight can get somewhere, for skipping crossings that can't win
+local FLIGHT_FASTER = 3
+
+-- "Take the Zeppelin to Undercity"
+function TR.CrossingLabel(c)
+    return "Take the " .. (TR.CROSSING_NAMES[c[C_KIND]] or "Boat") .. " to " .. c[C_PLACE]
+end
+
+-- Seconds to reach (dx, dy) on continent `map` from (px, py), riding or flying, and the flight when that's quicker
+local function Reach(map, px, py, dx, dy, opts, fromZone)
+    local riding = R.Distance(px, py, dx, dy) * TR.RIDE_DETOUR / opts.speed
+    local fly = opts.flights and Flight(map, px, py, dx, dy, opts.side, opts.speed, opts.known, riding, nil, fromZone)
+        or nil
+    return fly and fly.seconds or riding, fly
+end
+
+-- Seconds on from a crossing's arrival (ax, ay) to the target, riding or flying
+local function Onward(tmap, ax, ay, tx, ty, opts)
+    local onward = RideYards(tmap, ax, ay, tx, ty, opts.zone) * TR.RIDE_DETOUR / opts.speed
+    local fly = opts.flights and Flight(tmap, ax, ay, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone,
+        nil, true) or nil
+    return fly and fly.seconds or onward
+end
+
+-- The quickest way through one or two crossings (a portal to Orgrimmar, then the zeppelin to Undercity) from (px, py)
+-- on `map` to (tx, ty) on `tmap`, under `best` seconds: { kind = "crossing", crossing = index, seconds, reach = the
+-- flight to its departure or nil, land = the last crossing }, or nil
+local function Crossing(map, px, py, tmap, tx, ty, opts, best)
+    local list, side = NS.Data.crossings or NONE, opts.side or 0
+    local plan
+    for i, c in ipairs(list) do
+        local usable = c[C_MAP] == map and band(c[C_SIDE], side) ~= 0
+        local lower = usable and R.Distance(px, py, c[C_X], c[C_Y]) * TR.RIDE_DETOUR / opts.speed / FLIGHT_FASTER
+            + c[C_WAIT] + c[C_SECONDS]
+        if lower and lower < best then
+            local reach, fly = Reach(map, px, py, c[C_X], c[C_Y], opts, opts.fromZone)
+            local base = reach + c[C_WAIT] + c[C_SECONDS]
+            if c[C_TO_MAP] == tmap and base < best then
+                local total = base + Onward(tmap, c[C_TO_X], c[C_TO_Y], tx, ty, opts)
+                if total < best then
+                    best, plan = total, { kind = "crossing", crossing = i, seconds = total, reach = fly, land = c }
+                end
+            end
+            for _, d in ipairs(c[C_TO_MAP] ~= tmap and base < best and list or NONE) do
+                local second = d[C_MAP] == c[C_TO_MAP] and d[C_TO_MAP] == tmap and band(d[C_SIDE], side) ~= 0
+                local total = second and base + R.Distance(c[C_TO_X], c[C_TO_Y], d[C_X], d[C_Y]) * TR.RIDE_DETOUR
+                    / opts.speed + d[C_WAIT] + d[C_SECONDS]
+                if total and total < best then
+                    total = total + Onward(tmap, d[C_TO_X], d[C_TO_Y], tx, ty, opts)
+                    if total < best then
+                        best, plan = total, { kind = "crossing", crossing = i, seconds = total, reach = fly, land = d }
+                    end
+                end
+            end
+        end
+    end
+    return plan
+end
+TR.Crossing = Crossing
+TR.C_TO_MAP, TR.C_TO_X, TR.C_TO_Y, TR.C_MAP, TR.C_X, TR.C_Y, TR.C_FROM = C_TO_MAP, C_TO_X, C_TO_Y, C_MAP, C_X, C_Y,
+    C_FROM
+
 function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local ride = TR.RIDE_DETOUR / opts.speed
     local direct = (opts.across and TR.RIDE_ACROSS or TR.RIDE_DETOUR) / opts.speed
@@ -353,7 +421,16 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
                 (not away and ", lands here") or (back and ", back where you cast from") or "")
         end
     end
-    return plan
+    -- a ship or a portal, when it beats riding, flying and the teleports
+    local bound = math.min(chosen, map == tmap and best - TR.TELEPORT_SAVING or best)
+    local cross = Crossing(map, px, py, tmap, tx, ty, opts, bound)
+    if log then
+        local c = cross and NS.Data.crossings[cross.crossing]
+        log[#log + 1] = "Ships and portals: " .. (c and ("%s from %s, %.0f s%s"):format(TR.CrossingLabel(c),
+            c[C_FROM], cross.seconds, cross.reach and (", flying to it from node %d"):format(cross.reach.from) or "")
+            or "none quicker")
+    end
+    return cross or plan
 end
 
 NS.On("QGPS_DB_READY", function()

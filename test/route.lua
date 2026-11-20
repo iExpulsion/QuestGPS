@@ -679,8 +679,8 @@ check("battleground turn-in", NS.Objectives.QuestBattleground(6781) == "Alterac 
 check("book on the button", NS.Tracker.SourceItem(aquaSt, 4005) == 11169, NS.Tracker.SourceItem(aquaSt, 4005))
 ITEM_COUNTS[11169] = nil
 
--- Focusing a quest on another continent during a zone route in Ashenvale takes the arrow, though no way there is
--- known: its stops are planned and the arrow says to travel to its zone (it hid, then gave way to the route)
+-- Focusing a quest on another continent during a zone route in Ashenvale takes the arrow: its stops are planned and
+-- the arrow leads to the boat across, from Theramore to Menethil Harbor (it hid, then gave way to the route)
 function GetPlayerMapPosition() return 0.598, 0.625 end
 function GetCurrentMapAreaID() return 44 end
 function GetCurrentMapZone() return 1 end
@@ -702,7 +702,7 @@ function GetMapInfo() return nil end
 do
     local kept = NS.RouteView.Target(st, ax, ay, amap, akey)
     check("focus elsewhere takes the arrow", routeTitle ~= nil and kept ~= nil
-        and kept.title == "Travel to Western Plaguelands" and kept.here and not kept.done, kept and kept.title)
+        and kept.title == "Take the Boat to Menethil Harbor" and not kept.done, kept and kept.title)
 end
 -- Starting a route clears a focus left from before, so the route has the arrow, map line and minimap dots
 RT.Stop()

@@ -49,8 +49,29 @@ check("wrong side", TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], Opts(1, 7, known))
 local off = Opts(2, 7, known)
 off.flights = false
 check("flights off", TR.Plan(0, sw[2], sw[3], 0, sh[2], sh[3], off) == nil)
--- Another continent can't be reached by riding or flying
+-- Another continent can't be reached by riding or flying, only by a ship or a portal: from Stormwind to Mulgore it's
+-- a boat over to Kalimdor, and with none known nothing
+local crossings = NS.Data.crossings
+local ship = TR.Plan(0, sw[2], sw[3], 1, -1197, 26, Opts(2, 7, known))
+local shipC = ship and ship.kind == "crossing" and crossings[ship.crossing]
+check("other continent by ship", shipC and shipC[1] == "boat" and shipC[TR.C_MAP] == 0 and shipC[TR.C_TO_MAP] == 1,
+    shipC and TR.CrossingLabel(shipC))
+NS.Data.crossings = {}
 check("other continent", TR.Plan(0, sw[2], sw[3], 1, -1197, 26, Opts(2, 7, known)) == nil)
+NS.Data.crossings = crossings
+-- The Horde in Orgrimmar takes the zeppelin to Undercity for Tirisfal, never an Alliance boat; the Alliance at
+-- Valgarde takes two boats to Theramore, by way of Menethil Harbor
+local zep = TR.Plan(1, 1500, -4400, 0, 2000, 300, Opts(1, 14, {}))
+local zepC = zep and crossings[zep.crossing]
+check("zeppelin to undercity", zepC and TR.CrossingLabel(zepC) == "Take the Zeppelin to Undercity"
+    and zepC[TR.C_FROM] == "Orgrimmar", zepC and TR.CrossingLabel(zepC))
+local hop = TR.Plan(571, 584, -5119, 1, -3800, -4500, Opts(2, 14, {}))
+local hopC = hop and crossings[hop.crossing]
+check("two boats", hopC and TR.CrossingLabel(hopC) == "Take the Boat to Menethil Harbor"
+    and TR.CrossingLabel(hop.land) == "Take the Boat to Theramore Isle",
+    hopC and TR.CrossingLabel(hopC) .. " then " .. TR.CrossingLabel(hop.land))
+local horde = TR.Plan(0, sw[2], sw[3], 1, -1197, 26, Opts(1, 7, {}))
+check("no alliance boat for the horde", not horde or crossings[horde.crossing][2] ~= 2)
 
 -- A server's instant flights leave a flight just its overhead
 check("timed flight", plan.seconds > TR.FLIGHT_OVERHEAD + 30, plan.seconds)
@@ -566,4 +587,20 @@ do
     NS.charDB.taxi, NS.db.route.flights = taxi, flights
     table.remove(TR.flightTimeHooks)
     table.remove(TR.teleportHooks)
+end
+
+-- A ship's or portal's stop is done once the player is on the other side: the zeppelin to Undercity once on the
+-- Eastern Kingdoms, the Blasted Lands portal from Stormwind (the same continent) once beside where it lands
+do
+    local position = NS.Position.Player
+    local zeppelin = { kind = "travel", fromMap = 1, toMap = 0, toX = 2062, toY = 293 }
+    local portal = { kind = "travel", fromMap = 0, toMap = 0, toX = -11708, toY = -3168 }
+    NS.Position.Player = function() return 1318, -4658, 1, nil end
+    local waiting = not NS.Router.IsDone(zeppelin, NS.Player.state)
+    NS.Position.Player = function() return 2100, 400, 0, nil end
+    local across = NS.Router.IsDone(zeppelin, NS.Player.state) and not NS.Router.IsDone(portal, NS.Player.state)
+    NS.Position.Player = function() return -11690, -3160, 0, nil end
+    local through = NS.Router.IsDone(portal, NS.Player.state)
+    NS.Position.Player = position
+    check("crossing done on the other side", waiting and across and through)
 end
