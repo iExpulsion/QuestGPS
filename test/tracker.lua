@@ -508,6 +508,7 @@ TRACKED = { 2556 }
 local savedOrder = st.order
 st.order = {}
 NS.Achievements.Read()
+NS.TrackerFrame.RefreshPending()
 local achRow, pestLine
 for _, f in ipairs(CREATED_FRAMES) do
     if rawget(f, "row") and f.shown and f.row.entry and f.row.entry.id == 2556 then
@@ -525,6 +526,21 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("achievement menu", achMenu["Open Achievement"] and achMenu["Link in Chat"] and achMenu["Stop Tracking"] ~= nil)
 achMenu["Stop Tracking"].scripts.OnClick(achMenu["Stop Tracking"])
+NS.TrackerFrame.RefreshPending()
+-- Several events in one frame redraw the tracker once, on the next frame
+do
+    local TF, draws = NS.TrackerFrame, 0
+    local realRefresh = TF.Refresh
+    TF.Refresh = function() draws = draws + 1 return realRefresh() end
+    NS.Fire("QGPS_STATE_CHANGED")
+    NS.Fire("QGPS_ROUTE_CHANGED")
+    NS.Fire("QGPS_STATE_CHANGED")
+    local before = draws
+    TF.RefreshPending()
+    TF.RefreshPending()
+    TF.Refresh = realRefresh
+    check("one redraw per frame", before == 0 and draws == 1, before, draws)
+end
 check("untracked", #NS.Achievements.list == 0 and not tf.shown)
 -- The setting turns the section off
 TRACKED = { 2556 }

@@ -969,8 +969,22 @@ end
 -- In combat the item buttons can't move, so while one shows the cards keep their places: a refresh that would move
 -- them waits for combat to end
 local shownLayout, layoutHeld = nil, false
+local refreshWanted = false
+
+-- Events ask for a redraw this way, so several in one frame (a kill rereads the log, the route and the reputation)
+-- redraw once, on the next frame
+function TF.RefreshSoon()
+    refreshWanted = true
+end
+
+function TF.RefreshPending()
+    if refreshWanted then
+        TF.Refresh()
+    end
+end
 
 function TF.Refresh()
+    refreshWanted = false
     if frame then
         local s = Settings()
         local hidden, folded = Situation(s)
@@ -1304,6 +1318,7 @@ end
 local sinceTick = 0
 local ticker = CreateFrame("Frame")
 ticker:SetScript("OnUpdate", function(_, elapsed)
+    TF.RefreshPending()
     sinceTick = sinceTick + elapsed
     if sinceTick >= 1 then
         sinceTick = 0
@@ -1330,10 +1345,10 @@ NS.On("PLAYER_LOGIN", function()
     TF.Reanchor()
 end)
 
-NS.On("QGPS_STATE_CHANGED", TF.Refresh)
-NS.On("QGPS_FOCUS_CHANGED", TF.Refresh)
-NS.On("QGPS_ROUTE_CHANGED", TF.Refresh)
-NS.On("QGPS_ACHIEVEMENTS_CHANGED", TF.Refresh)
+NS.On("QGPS_STATE_CHANGED", TF.RefreshSoon)
+NS.On("QGPS_FOCUS_CHANGED", TF.RefreshSoon)
+NS.On("QGPS_ROUTE_CHANGED", TF.RefreshSoon)
+NS.On("QGPS_ACHIEVEMENTS_CHANGED", TF.RefreshSoon)
 local function InInstance()
     local inside, kind = IsInInstance()
     return inside and (kind == "party" or kind == "raid") or false
@@ -1359,4 +1374,4 @@ NS.On("PLAYER_REGEN_ENABLED", function()
         TF.Refresh()
     end
 end)
-NS.On("BAG_UPDATE_COOLDOWN", TF.Refresh)
+NS.On("BAG_UPDATE_COOLDOWN", TF.RefreshSoon)
