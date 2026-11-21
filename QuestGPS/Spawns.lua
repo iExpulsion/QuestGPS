@@ -119,24 +119,28 @@ end
 -- For an NPC or object found only inside dungeons or raids, their entrances on continent `map`: x, y added to
 -- `out`, the door of the wing it's in where the instance has several. Returns the first one's name and its
 -- Dungeon Finder entry, or nil when there's none to add, and whether it's a ship to board (a transport) rather
--- than an instance to enter.
-function S.AddEntrances(out, gkind, id, map)
+-- than an instance to enter. With `inside` (a dungeon quest's targets), the entrances count even when it also
+-- spawns outside, once per spawn inside, so a door to many weighs more than a lone spawn out in the zone (Vyletongue
+-- Corruption's twelve Vylestem Vines in Maraudon against the one in Shadowprey Village).
+function S.AddEntrances(out, gkind, id, map, inside)
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
     local spawns = rec and rec[gkind == "n" and NS.NPC.SPAWNS or NS.OBJ.SPAWNS] or NONE
     local outside = false
     for m in pairs(spawns) do
-        outside = outside or S.CONTINENTS[m] == true
+        outside = outside or (S.CONTINENTS[m] == true and not inside)
     end
     local name, wingOf, board
     for m, packed in pairs(outside and NONE or spawns) do
-        local inst = NS.Data.instances and NS.Data.instances[m]
-        local wing = S.WingOf(m, packed)
+        local inst = not S.CONTINENTS[m] and NS.Data.instances and NS.Data.instances[m]
+        local wing = not S.CONTINENTS[m] and S.WingOf(m, packed) or nil
         local dm, dx, dy, dn = inst and inst[1], inst and inst[2], inst and inst[3], inst and inst[4]
         if wing then
             dm, dx, dy, dn = wing[5], wing[6], wing[7], wing[2]
         end
-        if dm == map then
+        for _ = 1, dm == map and (inside and math.floor(#packed / 6) or 1) or 0 do
             out[#out + 1], out[#out + 2] = dx, dy
+        end
+        if dm == map then
             if not name then
                 board = not wing and inst[5] == 1
             end

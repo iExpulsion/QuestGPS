@@ -106,10 +106,12 @@ end
 -- over a zone (Winterspring's owlbeasts) lead to the ones near the player, not to a far cell that happens to hold a
 -- third; a camp much denser is still worth a ride. With the continent `map` and AreaTable `zone`, a camp keeps to
 -- one region of the zone (NS.Regions), so it never spans a cliff with its middle on the cliff face, and the walk
--- goes around cliffs.
-RT.CAMP_WALK = 150
+-- goes around cliffs. With `need` (how many are still to get), a camp holding fewer pays RT.CAMP_SHORT yards for each
+-- one short: they'd come from a respawn wait or another trip (one Vylestem Vine in Shadowprey Village against eight
+-- behind Maraudon's door, five heals to go).
+RT.CAMP_WALK, RT.CAMP_SHORT = 150, 600
 local REGION_SPAN, ROW_SPAN = 8192, 8192 * 8192
-function RT.Camp(pts, px, py, map, zone)
+function RT.Camp(pts, px, py, map, zone, need)
     local walk = map and zone and NS.Passes.Applies(map)
     local cells, list = {}, {}
     for i = 1, #pts, 2 do
@@ -136,7 +138,7 @@ function RT.Camp(pts, px, py, map, zone)
         end
         local cx, cy = c.sx / c.n, c.sy / c.n
         local d = walk and NS.Regions.Yards(map, px, py, cx, cy, zone) or math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2)
-        local score = around * RT.CAMP_WALK - d
+        local score = around * RT.CAMP_WALK - math.max(0, (need or 0) - around) * RT.CAMP_SHORT - d
         if not best or score > bestScore or (score == bestScore and d < bestDist) then
             best, bestScore, bestDist = c, score, d
         end
@@ -297,6 +299,25 @@ local function Patrols(sources, area)
     return out
 end
 
+-- The item a "Use ..." note starts with, among the quest's own items (the one it hands over, its objectives' items and
+-- what they're made from), for the button beside the arrow: the Filled Cerulean Vial of "Use Filled Cerulean Vial on
+-- a Vylestem Vine"
+local function NoteItem(q, targets, note)
+    local found
+    local used = note and note:match("^Use (.+)")
+    for i = 0, used and #targets or -1 do
+        local t = targets[i]
+        local a, b = i == 0 and q[Q.SOURCE_ITEM] or t.item, t and t.made and t.made.item
+        for _, item in ipairs({ a or 0, b or 0 }) do
+            local name = NS.Data.items[item] and NS.Data.items[item][NS.ITEM.NAME]
+            local after = name and used:sub(#name + 1, #name + 1)
+            found = found or (name and used:sub(1, #name) == name and (after == "" or after == " " or after == ",")
+                and item) or nil
+        end
+    end
+    return found
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -343,16 +364,20 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             end
             local sources = NS.Objectives.Sources(t)
             local instance, wing, board
+            local dungeonQuest = NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] == true
+            local doorPts = {}
             for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
-                -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone
+                -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone (for a
+                -- dungeon quest, also when found outside, weighed by how many are inside)
                 for d = #doors, 1, -1 do
                     doors[d] = nil
                 end
-                local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+                local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1], dungeonQuest)
                 for d = 1, #doors, 2 do
                     if InZone(area, doors[d], doors[d + 1]) then
                         pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+                        doorPts[#doorPts + 1], doorPts[#doorPts + 2] = doors[d], doors[d + 1]
                         board = instance == nil and ship or board
                         instance, wing = instance or name, wing or w
                     end
@@ -369,7 +394,13 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             pts = Reachable(pts, area)
             -- a recipe still to get elsewhere (Pattern: Mooncloth, sold in Everlook): no stop where it's made yet
             if #pts > 0 and not (blocked and not keyStop) then
-                local x, y = RT.Camp(pts, px, py, area[1], area[2])
+                local x, y = RT.Camp(pts, px, py, area[1], area[2], Remaining(line, counts[t.slot]))
+                -- the camp is out in the zone, not at a door: no "Enter" there
+                local atDoor = false
+                for d = 1, #doorPts, 2 do
+                    atDoor = atDoor or (doorPts[d] - x) ^ 2 + (doorPts[d + 1] - y) ^ 2 < RT.CELL * RT.CELL
+                end
+                instance, wing, board = atDoor and instance or nil, atDoor and wing or nil, atDoor and board or nil
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
                 local phase = t.made and (sources == t.made.get and "get" or "use") or nil
                 -- and one led to its credit (a Tamed Kodo, to Smeed) is a step of its own while it follows
@@ -412,6 +443,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     -- the profession's spell, opening its window from a button beside the arrow
                     craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
+                stops[#stops].useItem = not instance and NoteItem(q, targets, stops[#stops].note) or nil
                 keys[#keys + 1] = key
                 if t.slot then
                     covered[t.slot] = true
@@ -471,6 +503,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         or (named and targets[named].made and targets[named].made.useNote)
                         or (named and targets[named].rewardedBy and NS.Objectives.FromText(state, targets[named]))
                         or (areaOnly and RT.AREA_ONLY) or nil, useItem = callItem }
+                stops[#stops].useItem = callItem or NoteItem(q, targets, stops[#stops].note)
                 keys[#keys + 1] = key
             end
         end

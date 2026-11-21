@@ -1230,6 +1230,52 @@ end)()
         st.objectives, GetItemCount = unpack(saved)
 end)()
 
+-- Vyletongue Corruption (7029), standing at the one Vylestem Vine in Shadowprey Village with a Filled Cerulean Vial:
+-- with five heals to go the stop is Maraudon's door, where eight more vines are; with one to go it's the vine here,
+-- saying to use the vial on it, with the vial on the arrow's button
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local area = NS.Spawns.MapArea(desolace)
+    local vx, vy = NS.Spawns.ToZone(area, -1656.58, 3195.25)
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, GetItemCount, st.race }
+    local realCount = GetItemCount
+    function GetItemCount(id) return id == 17696 and 1 or realCount(id) end
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return vx, vy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.race = 45, NS.RACE_BIT.Troll
+    local function VineStop(have)
+        st.readAt = (st.readAt or 0) + 1
+        st.log = { [7029] = S.INCOMPLETE }
+        st.objectives = { [7029] = { { text = "Vylestem Vines healed: " .. have .. "/8", type = "monster", done = false } } }
+        RT.Stop()
+        NS.Tracker.SetFocus(nil)
+        NS.Tracker.SetFocus(7029)
+        NS.Tracker.InvalidatePoints()
+        NS.RouteView.TravelChanged()
+        local x, y, map, key = NS.Position.Player()
+        NS.RouteView.Target(st, x, y, map, key)
+        local plan = NS.RouteView.FocusedPlan()
+        RT.Replan(plan, true, x, y, map, key)
+        local found
+        for _, s in ipairs(plan and plan.route or {}) do
+            found = found or (s.key == "o7029:1" and s) or nil
+        end
+        return found or {}
+    end
+    local many = VineStop(3)
+    check("denser vines behind the door", many.label == "Enter Maraudon - Orange Crystals", many.label)
+    local one = VineStop(7)
+    check("last vine here", one.label == "Vylestem Vines healed: 7/8"
+        and one.note == "Use Filled Cerulean Vial on a Vylestem Vine", one.label, one.note)
+    check("vial on the button", one.useItem == 17696, one.useItem)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, GetItemCount, st.race = unpack(saved)
+end)()
+
 -- Catch of the Day (5386): Bloodbelly Fish come only from handing in Fish in a Bucket (5421). When that quest can't
 -- be planned (a server calling it done), the objective area's stop says where the fish come from rather than
 -- "Quest Area, Exact Spot Unknown"
