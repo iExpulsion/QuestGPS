@@ -1271,6 +1271,13 @@ end)()
     check("last vine here", one.label == "Vylestem Vines healed: 7/8"
         and one.note == "Use Filled Cerulean Vial on a Vylestem Vine", one.label, one.note)
     check("vial on the button", one.useItem == 17696, one.useItem)
+    -- inside Maraudon, InstanceGPS's arrow gets the same note and item from InstanceObjectives
+    local inside
+    for _, e in ipairs(NS.InstanceObjectives(349)) do
+        inside = inside or (e.id == "7029:1" and e) or nil
+    end
+    check("note inside the dungeon", inside and inside.note == "Use Filled Cerulean Vial on a Vylestem Vine"
+        and inside.item == 17696, inside and inside.note)
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
         st.objectives, GetItemCount, st.race = unpack(saved)

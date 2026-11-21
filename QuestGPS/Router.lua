@@ -329,6 +329,15 @@ local function NoteItem(q, targets, note)
     return found
 end
 
+-- What an objective's stop says to use ("Use Filled Cerulean Vial on a Vylestem Vine") and that item, for addons that
+-- guide where QuestGPS has no stops (InstanceGPS inside dungeons); nil when it's nothing to use
+function RT.UseNote(qid, targets, t, sources)
+    local using = t.made and sources ~= t.made.get and t.made.useNote
+    local note = using or BaitNote(sources)
+    local item = note and NoteItem(NS.Data.quests[qid], targets, note)
+    return note and note:find("^Use ") and note or nil, item
+end
+
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)

@@ -702,9 +702,9 @@ function O.InInstance(state, m)
             heights[#heights + 1] = foundZ[(i + 1) / 2] or 0
         end
     end
-    local function Entry(qid, index, title, text, kind, pts, heights)
+    local function Entry(qid, index, title, text, kind, pts, heights, note, item)
         list[#list + 1] = { id = qid .. ":" .. index, qid = qid, index = index, title = title, text = text,
-            kind = kind, points = pts, heights = heights }
+            kind = kind, points = pts, heights = heights, note = note, item = item }
     end
     for qid, status in pairs(state.log) do
         local q = NS.Data.quests[qid]
@@ -722,11 +722,14 @@ function O.InInstance(state, m)
             for i, t in ipairs(targets) do
                 local line = O.Line(state, qid, targets, i)
                 local pts, heights = {}, {}
-                for _, s in ipairs(not (line and line.done) and O.Sources(t) or NONE) do
+                local sources = not (line and line.done) and O.Sources(t) or NONE
+                for _, s in ipairs(sources) do
                     Add(s[1], s[2], pts, heights)
                 end
                 if #pts > 0 then
-                    Entry(qid, i, title, line and line.text or t.name, "objective", pts, heights)
+                    -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
+                    local note, item = NS.Router.UseNote(qid, targets, t, sources)
+                    Entry(qid, i, title, line and line.text or t.name, "objective", pts, heights, note, item)
                 end
             end
         end
