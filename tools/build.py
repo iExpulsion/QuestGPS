@@ -1597,9 +1597,13 @@ def main():
                 npc_heights[cid][m].append(z)
                 script_summoned += 1
         # an object's script summons it when the object is used: using it is the bait (the Fathom Stone calls Baron
-        # Aquanis in Blackfathom Deeps)
-        if stands and owner[0] == "o" and not npc_bait.get(cid):
-            npc_bait[cid] = [go_names.get(entry, "?")]
+        # Aquanis in Blackfathom Deeps); or when an item's spell hits the object, using the item on it (the Filled
+        # Cerulean Vial on a Vylestem Vine calls up Noxxious Scions in Maraudon), which wins over plain use
+        hit_by = spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []
+        go_name = go_names.get(entry, "?")
+        if stands and owner[0] == "o" and (hit_by or not npc_bait.get(cid)):
+            npc_bait[cid] = ["%s on %s %s" % (hit_by[0], "an" if go_name[:1] in "AEIOU" else "a", go_name)] \
+                if hit_by else [go_name]
         if stands and owner[0] == "o":
             object_summoners[cid].add(entry)
     for cid, (oid, _) in overrides.SUMMONED_AT.items():

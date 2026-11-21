@@ -5422,7 +5422,7 @@ t[13618]={"Stabled Frostwolf","",50,51,nil,0,nil,nil,1,nil,nil,nil,nil,nil,729}
 t[13636]={"Strange Snowman","",35,35,nil,1,{[2]={[0]="E6zE1P"}}}
 t[13656]={"Willow","Twilight's Hammer",45,45,{[1]="EtAFO9"},1,nil,{[1]="E+1"}}
 t[13676]={"Stabled Alterac Ram","",50,51,nil,0,nil,nil,2,nil,nil,nil,nil,nil,730}
-t[13696]={"Noxxious Scion","",44,44,{[1]="EenFqbE7dFKk",[349]="FH+EyYFJJEypFIxEzVFHXEzAFJbEz9FItE0fFHgE0cFG9E04"},0,nil,{[1]="E+1E+1"},nil,{[349]="E3uE38E36E3uE3XE3YE3vE3x"},{"Vylestem Vine"}}
+t[13696]={"Noxxious Scion","",44,44,{[1]="EenFqbE7dFKk",[349]="FH+EyYFJJEypFIxEzVFHXEzAFJbEz9FItE0fFHgE0cFG9E04"},0,nil,{[1]="E+1E+1"},nil,{[349]="E3uE38E36E3uE3XE3YE3vE3x"},{"Filled Cerulean Vial on a Vylestem Vine"}}
 t[13697]={"Cavindra","",45,45,{[1]="EhtFkO"},1,nil,{[1]="E+1"}}
 t[13698]={"Keeper Marandis","",43,43,{[1]="E6kFN0"},1,nil,{[1]="E+1"},nil,nil,nil,nil,nil,nil,609}
 t[13699]={"Selendra","",40,40,{[1]="EbMFnx"},1,nil,{[1]="E+1"},nil,nil,nil,nil,nil,nil,609}

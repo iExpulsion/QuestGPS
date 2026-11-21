@@ -206,6 +206,10 @@ check("felblood from initiates", SourcesOf(11515)["Felblood Initiate"] == true)
 check("researcher from webbed creatures", SourcesOf(9749)["Webbed Creature"] == true)
 local stillblade = NS.Data.npcs[17716]
 check("stillblade at the brazier", stillblade[NS.NPC.SPAWNS] ~= nil and stillblade[NS.NPC.BAIT][1] == "Gilded Brazier")
+-- Noxxious Scions come when the Filled Cerulean Vial's spell hits a Vylestem Vine (Vyletongue Corruption): the bait
+-- names the item and what it's used on, not the vine alone
+local scionBait = NS.Data.npcs[13696][NS.NPC.BAIT]
+check("vial on the vine", scionBait and scionBait[1] == "Filled Cerulean Vial on a Vylestem Vine", scionBait and scionBait[1])
 
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
 -- and no objective area (his 4 is covered, his 11 belongs to no objective)
