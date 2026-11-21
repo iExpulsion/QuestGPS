@@ -273,6 +273,16 @@ check("trip time", NS.Tracker.FormatTrip(1200, 80) == "1.2k yd  ·  2 min" and N
     NS.Tracker.FormatTrip(1200, 80))
 -- A stop cast where the player stands, or one they're already at, isn't led around
 check("no lead for a cast", RV.AroundCliffs({ x = 115, y = 170, stop = { cast = true } }, 60, 30, 1, key).way == nil)
+-- With a walk under way, a way up or down that is the stop itself (the step onto Spirit of Kolk's dais) isn't said
+local realLead, realAhead = RG.Lead, NS.Walk.Ahead
+RG.Lead = function() return 113, 168, "Down" end
+NS.Walk.Ahead = function() return nil, nil, 6 end
+local dais = RV.AroundCliffs({ x = 115, y = 170, radius = 10, title = "Get Gem", left = 2 }, 110, 165, 1, key)
+check("no way said at the stop", dais.way == nil and dais.yards == 6, dais.way)
+RG.Lead = function() return 80, 100, "Down" end
+check("a way before the stop said", RV.AroundCliffs({ x = 115, y = 170, radius = 10, left = 2 }, 60, 30, 1, key).way
+    == "Path Down")
+RG.Lead, NS.Walk.Ahead = realLead, realAhead
 
 -- Routes: from the west, the stop across the wall (nearest in a straight line) comes after the one the way reaches
 -- sooner

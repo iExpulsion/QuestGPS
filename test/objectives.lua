@@ -209,7 +209,10 @@ check("stillblade at the brazier", stillblade[NS.NPC.SPAWNS] ~= nil and stillbla
 -- Noxxious Scions come when the Filled Cerulean Vial's spell hits a Vylestem Vine (Vyletongue Corruption): the bait
 -- names the item and what it's used on, not the vine alone
 local scionBait = NS.Data.npcs[13696][NS.NPC.BAIT]
-check("vial on the vine", scionBait and scionBait[1] == "Filled Cerulean Vial on a Vylestem Vine", scionBait and scionBait[1])
+-- Kolk is what the Amulet of Spirits' spell turns Spirit of Kolk into (The Pariah's Instructions): his bait says so
+local kolkBait = NS.Data.npcs[13742][NS.NPC.BAIT]
+check("amulet on the spirit", kolkBait and kolkBait[1] == "Amulet of Spirits on Spirit of Kolk", kolkBait and kolkBait[1])
+check("vial on the vine",scionBait and scionBait[1] == "Filled Cerulean Vial on a Vylestem Vine", scionBait and scionBait[1])
 
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
 -- and no objective area (his 4 is covered, his 11 belongs to no objective)

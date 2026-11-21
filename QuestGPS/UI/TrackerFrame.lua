@@ -116,14 +116,17 @@ local function Options()
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
         route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, stops = {} }
+        local shown = NS.RouteView.ShownTarget()
         for _, stop in ipairs(plan.route or {}) do
             if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
                 route.stops[#route.stops + 1] = { label = stop.label,
                     place = stop.kind ~= "objective" and stop.place or stop.note,
-                    -- on foot, around the cliffs of the player's zone (NS.Regions)
-                    distance = not stop.useHere and x and (here and NS.Passes.Applies(map)
+                    -- the arrow's walk for the stop it points at, so the two agree (the walk graph knows stacked
+                    -- cave ground the regions don't); else on foot, around the cliffs of the player's zone
+                    distance = not stop.useHere and x and ((shown and shown.stop == stop and shown.yards)
+                        or (here and NS.Passes.Applies(map)
                         and NS.Regions.Yards(map, x, y, stop.x, stop.y, here[2])
-                        or NS.Route.Distance(x, y, stop.x, stop.y)) or nil,
+                        or NS.Route.Distance(x, y, stop.x, stop.y))) or nil,
                     qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
             end
         end

@@ -46,7 +46,9 @@ function RV.AroundCliffs(t, x, y, map, playerKey)
     end
     if walked then
         t.yards = walked
-        t.way = lx and RV.WAY_TEXT[climb] or nil
+        -- a way up or down at the stop itself (a step onto Spirit of Kolk's dais in Maraudon) isn't said
+        local atStop = lx and (lx - t.x) ^ 2 + (ly - t.y) ^ 2 < NS.Regions.REACHED * NS.Regions.REACHED
+        t.way = lx and not atStop and RV.WAY_TEXT[climb] or nil
         if ax then
             t.x, t.y, t.radius = ax, ay, NS.Regions.REACHED
         end

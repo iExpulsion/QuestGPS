@@ -1688,6 +1688,7 @@ def main():
     SAI_SUMMON_OBJECT = 50
     SAI_CALL_LISTS = {80, 87, 88}
     edges = collections.defaultdict(list)
+    become_bait = {}
 
     def row_owner(r):
         src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
@@ -1722,6 +1723,14 @@ def main():
             if action in SAI_CASTS else []
         for thing in made:
             edges[thing] += [(o, None, at) for o in owners]
+        # a creature an item's spell turns another into: using the item on that one is its bait (the Amulet of
+        # Spirits on Spirit of Kolk makes Kolk, who drops the Gem of the First Khan)
+        hit_by = spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []
+        if action == SAI_UPDATE_TEMPLATE and hit_by and owner and owner[0] == "n" and owner[1] in creature_tpl:
+            was = creature_tpl[owner[1]][cc["name"]]
+            many = sum(len(pts) for pts in npc_spawns.get(owner[1], {}).values()) > 1
+            article = ("an " if was[:1] in "AEIOU" else "a ") if many else ""
+            become_bait[param] = ["%s on %s%s" % (hit_by[0], article, was)]
     # fixed summon positions (creature_summon_groups): a creature's, an object's or a map's own (Hyjal's waves)
     for r in sqlparse.rows("creature_summon_groups", a.cache):
         summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
@@ -1816,6 +1825,9 @@ def main():
                 if kind == "n" and spots:
                     object_summoners[eid].update(owner_objects)
     report.append("creatures and objects placed where whatever summons them stands: %d" % chained)
+    for cid, bait in become_bait.items():
+        if cid in need_npcs and not npc_bait.get(cid):
+            npc_bait[cid] = bait
     # heroic copies of creatures placed only now, as summons (Nazan (1), once Nazan is placed where Vazruden calls him)
     late_copies = 0
     for cid, base in base_of.items():

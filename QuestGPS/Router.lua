@@ -302,9 +302,20 @@ end
 -- The item a "Use ..." note starts with, among the quest's own items (the one it hands over, its objectives' items and
 -- what they're made from), for the button beside the arrow: the Filled Cerulean Vial of "Use Filled Cerulean Vial on
 -- a Vylestem Vine"
+local itemByName
 local function NoteItem(q, targets, note)
     local found
     local used = note and note:match("^Use (.+)")
+    -- else any item by the name before " on " or a comma (the Amulet of Spirits, used on Spirit of Kolk for the Gem
+    -- of the First Khan), from an index built the first time one's needed
+    local named = used and (used:match("^(.-) on ") or used:match("^(.-),") or used)
+    if named and not itemByName then
+        itemByName = {}
+        for id, rec in pairs(NS.Data.items) do
+            itemByName[rec[NS.ITEM.NAME]] = itemByName[rec[NS.ITEM.NAME]] or id
+        end
+    end
+    found = named and itemByName[named] or nil
     for i = 0, used and #targets or -1 do
         local t = targets[i]
         local a, b = i == 0 and q[Q.SOURCE_ITEM] or t.item, t and t.made and t.made.item
