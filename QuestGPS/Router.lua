@@ -469,6 +469,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     -- an item made by using another there says how ("Use Felhas Ruby, Then Kill It")
                     note = callText or (place and place:find("^Use ") and place)
                         or (named and targets[named].made and targets[named].made.useNote)
+                        or (named and targets[named].rewardedBy and NS.Objectives.FromText(state, targets[named]))
                         or (areaOnly and RT.AREA_ONLY) or nil, useItem = callItem }
                 keys[#keys + 1] = key
             end

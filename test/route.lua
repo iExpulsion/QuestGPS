@@ -1229,3 +1229,35 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
         st.objectives, GetItemCount = unpack(saved)
 end)()
+
+-- Catch of the Day (5386): Bloodbelly Fish come only from handing in Fish in a Bucket (5421). When that quest can't
+-- be planned (a server calling it done), the objective area's stop says where the fish come from rather than
+-- "Quest Area, Exact Spot Unknown"
+;(function()
+    local desolace
+    for id, a in pairs(NS.Data.maps) do desolace = a[2] == 405 and id + 1 or desolace end
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, NS.Objectives.Helper, st.race }
+    function GetCurrentMapAreaID() return desolace end
+    function GetPlayerMapPosition() return 0.22, 0.73 end
+    function GetCurrentMapZone() return 1 end
+    function NS.Objectives.Helper() return nil end
+    st.level, st.readAt, st.race = 40, (st.readAt or 0) + 1, NS.RACE_BIT.Troll
+    st.log = { [5386] = S.INCOMPLETE }
+    st.objectives = { [5386] = { { text = "Bloodbelly Fish: 1/2", type = "item", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(5386)
+    NS.Tracker.InvalidatePoints()
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local fish
+    for _, s in ipairs(plan and plan.route or {}) do
+        fish = fish or (s.kind == "objective" and s.qid == 5386 and s) or nil
+    end
+    check("reward-only item says its quest", fish and fish.note == "From Fish in a Bucket", fish and fish.note)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, NS.Objectives.Helper, st.race = unpack(saved)
+end)()
