@@ -335,5 +335,9 @@ do
     end
     check("next gem at the door", door and door.label:find("^Enter Maraudon") ~= nil
         and door.note == "Inside: Get Gem of the Fourth Khan" and door.inside ~= nil, door and door.label)
+    -- Looting the fourth gem sends the route on to the fifth (it stayed on Maraudos)
+    O.CheckMakers(pariah)
+    held[17764] = 1
+    check("gem loot noticed", O.CheckMakers(pariah) == true and O.CheckMakers(pariah) == false)
     GetItemCount = itemCount
 end

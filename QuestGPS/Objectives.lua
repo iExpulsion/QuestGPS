@@ -844,6 +844,15 @@ function O.CheckMakers(state)
                 makerCounts[made.item] = count > 0
                 changed = true
             end
+            -- and what using it takes, while it's held (the other four Khans' gems): each one got sends the route on
+            local maker = count and count > 0 and NS.Data.items[made.item]
+            for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do
+                local has = NS.Router.HeldCount(n[1]) >= math.max(n[2], 1)
+                if has ~= (makerCounts[n[1]] or false) then
+                    makerCounts[n[1]] = has
+                    changed = true
+                end
+            end
             local held = t.item and NS.Router.HeldCount(t.item) or nil
             if held and held ~= itemCounts[t.item] then
                 -- where to go changes only as the count leaves 0 or reaches the goal (O.Line marks it done)
