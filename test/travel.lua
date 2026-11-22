@@ -310,9 +310,29 @@ RT.CommitTrip(RT)
 zx, zy = NS.Spawns.ToZone(dunMorogh, other.x, other.y)
 RT.Update(true)
 check("trip kept", FirstTodo() == bound or FirstTodo().key == bound.key, FirstTodo().label)
+-- Planned again from far off with the same stops, the order stays; Plan Again orders anew from there, the nearest
+-- first
 RT.tripKey = nil
 RT.Update(true)
-check("trip not held, nearest first", FirstTodo().key ~= bound.key, FirstTodo().label)
+check("forced plan keeps the order", FirstTodo().key == bound.key, FirstTodo().label)
+RT.PlanAgain()
+check("plan again, nearest first", FirstTodo().key ~= bound.key and not RT.reorder, FirstTodo().label)
+-- A stop skipped (or done) leaves the rest in the order they had
+local order = {}
+for _, s in ipairs(RT.route) do
+    if s.kind ~= "travel" then order[#order + 1] = s.key end
+end
+RT.skipped[order[1]] = true
+RT.Update(true)
+local same = true
+local n = 1
+for _, s in ipairs(RT.route) do
+    if s.kind ~= "travel" then
+        n = n + 1
+        same = same and s.key == order[n]
+    end
+end
+check("done stop leaves the order", same and n == #order, n)
 zx, zy = NS.Spawns.ToZone(dunMorogh, ironforge[2], ironforge[3])
 RT.Stop()
 

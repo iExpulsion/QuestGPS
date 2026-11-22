@@ -225,6 +225,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase, useNote = useNote,
+                    -- how many are still to get, for picking its camp again as the player moves (RT.Recamp); none
+                    -- with a door near, whose camp also says whether to enter
+                    campNeed = #doorPts == 0 and Remaining(line, counts[t.slot]) or nil,
                     note = lockText or useNote
                         or (NS.Objectives.Leading(t) and t.led.note)
                         or NS.Objectives.RepNote(state, t)

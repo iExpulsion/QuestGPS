@@ -960,19 +960,20 @@ do
 end
 NS.charDB.recipes = savedRecipes
 
--- A focused quest's plan puts first a stop much nearer than the one next (spawns walked into on the way to
--- another objective's); a little nearer keeps the order, and a zone route's tour stays as it is
+-- As the player walks, an objective's camp is picked again from where they are, from the points it was built with:
+-- near the west camp it's the west one, near the east camp the east one; never while travel leads, nor for a stop
+-- without a count to camp for (one by a door)
 do
-    local function Stop(key, x) return { key = key, kind = "pickup", qid = key, x = x, y = 0, stay = 0, after = {} } end
-    local far, near = Stop(990001, 400), Stop(990002, 30)
-    local plan = { quest = 990001, skipped = {}, area = { 0, 12 }, route = { far, near } }
-    local moved = RT.Reorder(plan, 0, 0, 0)
-    check("much nearer stop goes first", moved and plan.route[1] == near)
-    local close = Stop(990003, 350)
-    plan.route = { far, close }
-    check("a little nearer keeps the order", not RT.Reorder(plan, 0, 0, 0) and plan.route[1] == far)
-    plan.quest, plan.route = nil, { far, near }
-    check("zone route keeps its tour", not RT.Reorder(plan, 0, 0, 0) and plan.route[1] == far)
+    local pts = { 0, 0, 10, 0, 0, 10, 2000, 0, 2010, 0, 2000, 10 }
+    local s = { key = "o1:1", kind = "objective", qid = 1, x = 2005, y = 0, points = pts, campNeed = 3 }
+    local plan = { quest = 1, skipped = {}, area = { 99, 12 }, route = { s } }
+    check("camp near the player", RT.Recamp(plan, 50, 0, 99) and s.x < 100, s.x)
+    check("camp kept near it", not RT.Recamp(plan, 60, 0, 99) and s.x < 100, s.x)
+    check("camp moves with the player", RT.Recamp(plan, 1950, 0, 99) and s.x > 1900, s.x)
+    plan.leadKey = "fly1-2"
+    check("not while travel leads", not RT.Recamp(plan, 50, 0, 99) and s.x > 1900)
+    plan.leadKey, s.campNeed = nil, nil
+    check("not without a count", not RT.Recamp(plan, 50, 0, 99) and s.x > 1900)
 end
 
 -- The Super Egg-O-Matic (2741) is handed in straight away at a machine in Gadgetzan, for a Hippogryph Egg from nests

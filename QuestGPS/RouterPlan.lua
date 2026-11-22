@@ -321,34 +321,45 @@ function RT.CommitTrip(plan)
     end
 end
 
--- Orders a plan's stops again from (x, y) on `map` when that puts first a stop RT.REORDER_GAIN yards nearer on foot
--- than the one next now (Raging Owlbeasts walked into on the way to the Ragged ones); a smaller gain keeps the order,
--- so the arrow doesn't flip. Only a quest's own plan, and not while it leads with travel; a zone route's order is a
--- tour of the zone. Returns whether it did.
-RT.REORDER_GAIN = 100
-function RT.Reorder(plan, x, y, map)
-    local state = NS.Player.state
+-- The stops still to do in the plan's own order, when every one of them was in it already: stops done, skipped or
+-- gone leave the rest as they were, and only a stop that wasn't there, another zone or Plan Again orders anew
+local function KeptOrder(plan, todo)
+    local at = {}
+    for i, s in ipairs(plan.route or NONE) do
+        at[s.key] = i
+    end
+    local kept = #todo > 0
+    for _, s in ipairs(todo) do
+        kept = kept and at[s.key] ~= nil
+    end
+    if kept then
+        table.sort(todo, function(a, b) return at[a.key] < at[b.key] end)
+    end
+    return kept and todo or nil
+end
+
+-- Each objective stop's camp picked again from (x, y) on `map`, as the player moves (RT.Camp weighs the walk), from
+-- the points it was built with; not while the plan leads with travel, whose camps are picked from where it lands.
+-- Returns whether one moved.
+function RT.Recamp(plan, x, y, map)
     local area = plan.area
-    local first = plan.quest and x and area and area[1] == map and not plan.leadKey and not TripKey(plan)
-        and FirstStop(plan, state)
-    local todo = {}
-    for _, s in ipairs(first and plan.route or NONE) do
-        if not plan.skipped[s.key] and not RT.IsDone(s, state) then
-            todo[#todo + 1] = s
+    local here = x and area and area[1] == map and not plan.leadKey
+    local changed = false
+    for _, s in ipairs(here and plan.route or NONE) do
+        if s.kind == "objective" and s.campNeed and s.points and #s.points > 0 then
+            local cx, cy = RT.Camp(s.points, x, y, map, area[2], s.campNeed)
+            if cx ~= s.x or cy ~= s.y then
+                s.x, s.y, changed = cx, cy, true
+            end
         end
     end
-    local route = first and RT.Order(todo, x, y, map, area[2])
-    local lead = route and route[1]
-    local better = lead and lead ~= first and NS.Regions.Yards(map, x, y, lead.x, lead.y, area[2]) + RT.REORDER_GAIN
-        < NS.Regions.Yards(map, x, y, first.x, first.y, area[2])
-    if better then
-        plan.route = route
-    end
-    return better or false
+    return changed
 end
 
 -- Plans `plan` again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
 -- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks.
+-- Planned again, the stops left keep their order (KeptOrder) unless one is new, the zone changed or `plan.reorder`
+-- (Plan Again) asks for a new one.
 -- Returns whether it did. Plans from the player's position, or from (x, y) on `map` in zone `playerKey` when given.
 function RT.Replan(plan, force, x, y, map, playerKey)
     local changed = false
@@ -387,14 +398,16 @@ function RT.Replan(plan, force, x, y, map, playerKey)
         travel = travel or (first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey,
             mapKey, playerKey, plan))
         local keys = base .. (travel and ("," .. travel.key) or "")
-        if force or keys ~= plan.keys or mapKey ~= plan.mapKey then
+        if force or plan.reorder or keys ~= plan.keys or mapKey ~= plan.mapKey then
             local todo = {}
             for _, s in ipairs(stops) do
                 if not plan.skipped[s.key] and not RT.IsDone(s, state) then
                     todo[#todo + 1] = s
                 end
             end
-            local route = KeepTrip(plan, RT.Order(todo, ox, oy, omap, area[2]))
+            local route = not plan.reorder and mapKey == plan.mapKey and KeptOrder(plan, todo)
+                or KeepTrip(plan, RT.Order(todo, ox, oy, omap, area[2]))
+            plan.reorder = nil
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
             if not plan.quest then
                 travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,
@@ -416,39 +429,69 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             for _, s in ipairs(plan.route) do
                 local fresh = s.kind == "objective" and byKey[s.key]
                 if fresh and (fresh.x ~= s.x or fresh.y ~= s.y) then
-                    s.x, s.y, s.points = fresh.x, fresh.y, fresh.points
+                    s.x, s.y, s.points, s.campNeed = fresh.x, fresh.y, fresh.points, fresh.campNeed
                     changed = true
                 end
             end
-            changed = (not travel and RT.Reorder(plan, ox, oy, omap)) or changed
         end
     end
     return changed
 end
 
--- As the player moves, whether the way to the zone route's first stop (a flight, a warp, a pass) is still the one
--- planned: a flight planned from where the route started drops once the player has gone another way. Only that way
--- is worked out, not the stops (a whole plan takes a noticeable moment); the route is planned again when it changed.
+-- The way a plan's next leg goes from (x, y) now, as Replan would plan it: its travel stop's key or nil, and the
+-- zone the plan is for. A quest's plan travels to where the quest goes next, a zone route to its first stop.
+local function WayKey(plan, state, x, y, map, playerKey)
+    local mapKey, tx, ty, tmap, _
+    if plan.quest then
+        mapKey, _, tx, ty, tmap = RT.QuestZone(state, plan.quest, map, x, y)
+    end
+    mapKey = mapKey or plan.zoneKey or playerKey
+    local first = not plan.quest and FirstStop(plan, state)
+    if first then
+        tx, ty, tmap = first.x, first.y, plan.area and plan.area[1] or map
+    end
+    local travel = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey, playerKey, plan)
+    return travel and travel.key or nil, mapKey
+end
+
+-- As the player moves, a plan follows without being made again: only the way to its next stop (a flight, a warp, a
+-- pass) is worked out, and its camps picked again from here (RT.Recamp). It's planned again when that way changed (a
+-- flight planned from where it started, once the player has gone another way), or when `stale`: its stops may have
+-- changed. Returns whether anything did.
+function RT.Follow(plan, stale, x, y, map, playerKey)
+    local way, mapKey = WayKey(plan, NS.Player.state, x, y, map, playerKey)
+    local changed
+    if stale or way ~= plan.leadKey or mapKey ~= plan.mapKey then
+        changed = RT.Replan(plan, not stale, x, y, map, playerKey)
+    else
+        changed = RT.Recamp(plan, x, y, map)
+    end
+    return changed
+end
+
+-- The route's Follow as the player moves; its stops changing plans it on their own (RT.Soon)
 function RT.CheckWay()
-    local state = NS.Player.state
     local x, y, map, playerKey = NS.Position.Player()
     if x then
         RT.ForgetLeftFlights(map, x, y)
     end
-    -- a chain route travels as a quest's own plan does: planned again from here, which keeps the order unless its
-    -- stops or the way to the chain's next zone changed
-    local chain = RT.active and RT.goal ~= nil
-    local first = RT.active and not chain and x and FirstStop(RT, state)
-    local tmap = RT.area and RT.area[1] or map
-    local travel = first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, RT.mapKey ~= playerKey,
-        RT.mapKey, playerKey, RT)
-    local changed = first and (travel and travel.key or nil) ~= RT.leadKey
+    local changed = RT.active and x and RT.Follow(RT, false, x, y, map, playerKey) or false
     if changed then
-        RT.Update(true)
-    elseif chain then
-        changed = RT.Update()
+        NS.Fire("QGPS_ROUTE_CHANGED")
     end
-    return changed or false
+    return changed
+end
+
+-- Plan Again: the route and the focused quest's plan ordered anew from where the player is, the trip under way
+-- dropped too
+function RT.PlanAgain()
+    local focus = NS.RouteView.FocusedPlan()
+    RT.reorder, RT.tripKey = true, nil
+    if focus then
+        focus.reorder, focus.tripKey = true, nil
+    end
+    NS.RouteView.TravelChanged()
+    RT.Update(true)
 end
 
 function RT.Update(force)

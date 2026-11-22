@@ -86,12 +86,12 @@ end
 
 -- The focused quest is planned in a plan of its own (RT.NewPlan): its travel (a flight,
 -- a warp, the passes into its zone), then its objectives by camp in route order, then its turn-in. Planned again
--- when it may have changed (a new focus, the quest's progress, a flight taken or ended, a zone entered, or the
--- player 100 yards from where it was last planned, as after a warp), not on every look; the order only changes
--- when the stops still to do do.
+-- when it may have changed (`stale`: a new focus, the quest's progress, a flight taken or ended, a zone entered), not
+-- on every look; every 100 yards in between it only follows (RT.Follow), planned again when the way there changed.
+-- The order only changes when a stop is new.
 RV.TRAVEL_RECHECK = 100
 local focusPlan, travelStale, travelX, travelY
-function RV.FocusPlan(_, x, y, map, playerKey)
+function RV.FocusPlan(_, x, y, map, playerKey, stale)
     local qid = NS.Tracker.focus
     if qid and x then
         local goal = NS.Tracker.goal
@@ -101,7 +101,7 @@ function RV.FocusPlan(_, x, y, map, playerKey)
             focusPlan.goal = goal
             focusPlan.chain = goal and NS.ZoneQuests.Chain(NS.Player.state, goal) or nil
         end
-        if RT.Replan(focusPlan, false, x, y, map, playerKey) then
+        if RT.Follow(focusPlan, stale, x, y, map, playerKey) then
             if WorldMapFrame:IsShown() and mapPath then
                 RV.DrawMap()
             end
@@ -123,7 +123,7 @@ end
 -- (RT.Elsewhere), nearest first, each in a plan of its own like a focused quest's. One whose stops were all skipped
 -- is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
 local tailPlan
-function RV.TailPlan(state, x, y, map, playerKey)
+function RV.TailPlan(state, x, y, map, playerKey, stale)
     local zoneDone = RT.active and not RT.goal and NS.db.route.elsewhere and x and not NS.Tracker.focus
         and RT.mapKey ~= nil
         and RT.NextOf(RT) == nil
@@ -136,7 +136,7 @@ function RV.TailPlan(state, x, y, map, playerKey)
             local qid = RT.Elsewhere(state, x, y, map)[1]
             tailPlan = qid and RT.NewPlan(qid) or nil
         end
-        if tailPlan and RT.Replan(tailPlan, false, x, y, map, playerKey) then
+        if tailPlan and RT.Follow(tailPlan, stale, x, y, map, playerKey) then
             NS.TrackerFrame.Refresh()
         end
     else
@@ -174,27 +174,16 @@ function RV.ShortcutFor(state, x, y, map, playerKey)
 end
 
 local lastShown
-RV.REORDER_RECHECK = 25
-local reorderX, reorderY
 local function PlanFor(state, x, y, map, playerKey)
     if x and (travelStale or not travelX or R.Distance(x, y, travelX, travelY) > RV.TRAVEL_RECHECK) then
+        local stale = travelStale
         travelStale, travelX, travelY = false, x, y
         RT.CheckWay()
-        planned = RV.FocusPlan(state, x, y, map, playerKey)
-        RV.TailPlan(state, x, y, map, playerKey)
+        planned = RV.FocusPlan(state, x, y, map, playerKey, stale)
+        RV.TailPlan(state, x, y, map, playerKey, stale)
         shortcut = RV.ShortcutFor(state, x, y, map, playerKey)
     end
     local shown = RV.ShownPlan()
-    -- every RV.REORDER_RECHECK yards between those, a much nearer stop may go first (RT.Reorder)
-    if x and shown and (not reorderX or R.Distance(x, y, reorderX, reorderY) > RV.REORDER_RECHECK) then
-        reorderX, reorderY = x, y
-        if RT.Reorder(shown, x, y, map) then
-            if WorldMapFrame:IsShown() and mapPath then
-                RV.DrawMap()
-            end
-            NS.TrackerFrame.RefreshCards()
-        end
-    end
     -- focusing or unfocusing swaps the map line for the other plan's
     if shown ~= lastShown then
         lastShown = shown
@@ -476,12 +465,10 @@ end
 local function ItemsChanged() itemDirty = true end
 NS.On("QGPS_STATE_CHANGED", ItemsChanged)
 NS.On("QGPS_ITEMS_CHANGED", ItemsChanged)
--- how to get there changed too (NS.Objectives.StepsChanged)
-NS.On("QGPS_MARKERS_CHANGED", function(travel)
+-- where to go changed: the focused quest's plan is made again on the next look, not only followed
+NS.On("QGPS_MARKERS_CHANGED", function()
     ItemsChanged()
-    if travel then
-        RV.TravelChanged()
-    end
+    RV.TravelChanged()
 end)
 
 local function Tick(_, elapsed)
