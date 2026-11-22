@@ -519,7 +519,7 @@ function RV.StopItem(stop)
 end
 local function ItemsChanged() itemDirty = true end
 NS.On("QGPS_STATE_CHANGED", ItemsChanged)
-NS.On("BAG_UPDATE", ItemsChanged)
+NS.On("QGPS_ITEMS_CHANGED", ItemsChanged)
 
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed

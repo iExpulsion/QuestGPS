@@ -758,33 +758,51 @@ function O.LockNeed(state, t)
     return text, locked and key and KeyTarget(key) or nil
 end
 
--- The items an objective's step depends on: whether each is held changes where to go (what it's made from and the
--- box that comes in, what summons or calls its creature, what using its maker takes, its own item and the conditions
--- its loot drops under, a craft's reagents and recipe, the key being fetched)
-local function Watched(t, need)
+-- The items an objective's step depends on, as { item, count } pairs: having that many or not changes where to go
+-- (what it's made from and the box that comes in, what summons or calls its creature, what using its maker takes,
+-- the conditions its loot drops under, a craft's reagents and recipe, its places' keys and what the server's code
+-- asks there). Its own item's count is the log's to follow (O.CheckMakers).
+local function Watched(t)
     local out = {}
-    local function Add(item)
-        if item and item ~= 0 then out[#out + 1] = item end
+    local function Add(item, count)
+        if item and item ~= 0 then out[#out + 1] = { item, math.max(count or 1, 1) } end
     end
     local made = t.made
     Add(made and made.item)
     Add(made and made.box)
     Add(t.summon)
     Add(t.calledBy)
-    Add(t.item)
-    Add(need and need.item)
     local maker = made and NS.Data.items[made.item]
-    for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do Add(n[1]) end
+    for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do Add(n[1], n[2]) end
     local rec = t.item and NS.Data.items[t.item]
     for _, group in ipairs(rec and rec[ITEM.LOOT_NEEDS] or NONE) do
         for _, n in ipairs(group) do
-            if n[1] == O.LOOT.HELD then Add(n[2]) end
+            if n[1] == O.LOOT.HELD then Add(n[2], n[3]) end
             for k = 2, n[1] == O.LOOT.AURA and #n or 1 do Add(n[k]) end
         end
     end
-    for _, n in ipairs(t.craft and t.craft[3] or NONE) do Add(n[1]) end
+    for _, n in ipairs(t.craft and t.craft[3] or NONE) do Add(n[1], n[2]) end
     Add(t.craft and t.craft[6])
+    for _, s in ipairs(t.sources or NONE) do
+        local obj = s[1] == "o" and NS.Data.objects[s[2]]
+        for _, w in ipairs(obj and obj[OBJ.LOCK] or NONE) do
+            if w[1] == 0 then Add(w[2]) end
+        end
+        local byKind = NS.Data.scriptNeeds and NS.Data.scriptNeeds[s[1]]
+        for _, n in ipairs(byKind and byKind[s[2]] or NONE) do Add(n[1], n[2]) end
+    end
     return out
+end
+
+-- ...kept per target, since they come from the data alone
+local watchedBy = {}
+function O.WatchedBy(t)
+    local list = watchedBy[t]
+    if not list then
+        list = Watched(t)
+        watchedBy[t] = list
+    end
+    return list
 end
 
 -- One objective's step now, the one answer every part asks (the route, map and minimap markers, the tracker,
@@ -825,7 +843,7 @@ function O.Step(state, qid, i)
             or nil
     end
     return { t = t, line = line, done = done, own = own, need = need, lockText = lockText, blocked = blocked,
-        now = now, note = note, item = item, watch = Watched(t, need) }
+        now = now, note = note, item = item, watch = O.WatchedBy(t) }
 end
 
 -- The places a quest's step is marked at: its own and what it needs first (the map, tooltips and nameplates)
@@ -963,23 +981,22 @@ function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
 -- finishing the objective plans the route again. Planning it on every item looted (a Centaur Ear per kill) took
 -- ~160 ms and 1.6 MB in a busy zone. That count takes in what a module says the server keeps outside the bags; a
 -- module calls this when that store changes.
-local makerCounts, itemCounts = {}, {}
+local haveEnough, itemCounts = {}, {}
 function O.CheckMakers(state)
     local changed, reread, regoal = false, false, false
     for qid in pairs(state.log) do
         for _, t in ipairs(NS.Data.quests[qid] and O.Targets(qid) or NONE) do
-            local made = t.made
-            local count = made and NS.Player.Held(made.item) or nil
-            if count and (count > 0) ~= (makerCounts[made.item] or false) then
-                makerCounts[made.item] = count > 0
-                changed = true
-            end
-            -- and what using it takes, while it's held (the other four Khans' gems): each one got sends the route on
-            local maker = count and count > 0 and NS.Data.items[made.item]
-            for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do
-                local has = NS.Player.Held(n[1]) >= math.max(n[2], 1)
-                if has ~= (makerCounts[n[1]] or false) then
-                    makerCounts[n[1]] = has
+            -- every item a step depends on (O.WatchedBy: the Khans' gems, a key, a summoning item, reagents), by
+            -- whether enough are held: each one got or used up can change where to go
+            for _, w in ipairs(O.WatchedBy(t)) do
+                local byCount = haveEnough[w[1]]
+                if not byCount then
+                    byCount = {}
+                    haveEnough[w[1]] = byCount
+                end
+                local has = NS.Player.Held(w[1]) >= w[2]
+                if has ~= (byCount[w[2]] or false) then
+                    byCount[w[2]] = has
                     changed = true
                 end
             end
@@ -1010,7 +1027,14 @@ function O.CheckMakers(state)
     return changed or reread
 end
 
-NS.On("BAG_UPDATE", function() O.CheckMakers(NS.Player.state) end)
+-- The bags changed, or a store a module keeps for the character (its AddHeldCount): the steps that depend on items
+-- are checked first, then everything else that follows items hears QGPS_ITEMS_CHANGED (the route's stops for
+-- quests not taken yet, the arrow's button, using quest starters)
+function O.ItemsChanged()
+    O.CheckMakers(NS.Player.state)
+    NS.Fire("QGPS_ITEMS_CHANGED")
+end
+NS.On("BAG_UPDATE", O.ItemsChanged)
 
 -- The quest log line for a target: by name first, then by its place among targets of the same type
 function O.Line(state, qid, targets, index)

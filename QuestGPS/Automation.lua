@@ -146,7 +146,7 @@ function AU.UseSoon()
     useTimer:Show()
 end
 
-NS.On("BAG_UPDATE", AU.UseSoon)
+NS.On("QGPS_ITEMS_CHANGED", AU.UseSoon)
 NS.On("QGPS_ROUTE_CHANGED", AU.UseSoon)
 NS.On("PLAYER_REGEN_ENABLED", AU.UseSoon)
 NS.On("MERCHANT_CLOSED", AU.UseSoon)

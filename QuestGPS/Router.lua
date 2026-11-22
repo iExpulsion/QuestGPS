@@ -1845,7 +1845,7 @@ function RT.ItemsChanged()
         end
     end
 end
-NS.On("BAG_UPDATE", function() RT.ItemsChanged() end)
+NS.On("QGPS_ITEMS_CHANGED", function() RT.ItemsChanged() end)
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
 -- Taking off drops the flight from the route, landing plans the rest from where the flight ended
 NS.On("PLAYER_CONTROL_LOST", RT.Soon)

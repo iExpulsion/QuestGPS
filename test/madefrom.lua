@@ -357,3 +357,16 @@ do
     GetQuestLogSpecialItemInfo, GetItemCount = special, itemCount
     NS.Player.state.entries = saved
 end
+
+-- Every item a step depends on is watched: looting the Sacred Frostsaber Meat that calls up Shy-Rotam plans again
+-- (the watch once covered only what objective items are made from)
+do
+    local itemCount, held = GetItemCount, 0
+    local st = { log = { [5056] = S.INCOMPLETE }, objectives = { [5056] = { { text = "Shy-Rotam slain: 0/1",
+        type = "monster", done = false } } }, rewarded = {}, entries = {} }
+    GetItemCount = function(id) return id == 12733 and held or 0 end
+    O.CheckMakers(st)
+    held = 1
+    check("caller loot noticed", O.CheckMakers(st) == true and O.CheckMakers(st) == false)
+    GetItemCount = itemCount
+end
