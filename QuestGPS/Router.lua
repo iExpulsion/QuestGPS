@@ -229,23 +229,16 @@ function RT.StepNote(qid, sources)
     return said or gossip
 end
 
--- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
--- Lar'korwi), from the first of its sources that has one
-local function BaitNote(sources)
-    local note
-    for _, s in ipairs(sources) do
-        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
-        local bait = rec and rec[NPC.BAIT]
-        -- what to do there, when the server's code acts on it ("Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog")
-        note = note or (rec and rec[NPC.NOTE]) or (bait and ("Use " .. table.concat(bait, ", Then ")))
-    end
-    return note
+local BaitNote = NS.Objectives.BaitNote
+
+-- The item a stop's "Use ..." note names (NS.Objectives.ItemNamed), for the button beside the arrow
+local function NoteItem(qid, note)
+    return NS.Objectives.ItemNamed(qid, note)
 end
 
 -- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
-local NoteItem
 
 -- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
 -- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
@@ -298,8 +291,7 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil,
             inside = instance, wing = instance and wing or nil }
         local stop = stops[#stops]
-        local q = NS.Data.quests[qid]
-        stop.useItem = not instance and q and NoteItem(q, NS.Objectives.Targets(qid), stop.note) or nil
+        stop.useItem = not instance and NoteItem(qid, stop.note) or nil
         if instance then
             stop.note = (board and "Aboard: " or "Inside: ") .. stop.label
             stop.label = (board and "Board " or "Enter ") .. instance
@@ -325,45 +317,6 @@ local function Patrols(sources, area)
     return out
 end
 
--- The item a "Use ..." note starts with, among the quest's own items (the one it hands over, its objectives' items and
--- what they're made from), for the button beside the arrow: the Filled Cerulean Vial of "Use Filled Cerulean Vial on
--- a Vylestem Vine"
-local itemByName
-function NoteItem(q, targets, note)
-    local found
-    local used = note and note:match("^Use (.+)")
-    -- else any item by the name before " on " or a comma (the Amulet of Spirits, used on Spirit of Kolk for the Gem
-    -- of the First Khan), from an index built the first time one's needed
-    local named = used and (used:match("^(.-) on ") or used:match("^(.-),") or used)
-    if named and not itemByName then
-        itemByName = {}
-        for id, rec in pairs(NS.Data.items) do
-            itemByName[rec[NS.ITEM.NAME]] = itemByName[rec[NS.ITEM.NAME]] or id
-        end
-    end
-    found = named and itemByName[named] or nil
-    for i = 0, used and #targets or -1 do
-        local t = targets[i]
-        local a, b = i == 0 and q[Q.SOURCE_ITEM] or t.item, t and t.made and t.made.item
-        for _, item in ipairs({ a or 0, b or 0 }) do
-            local name = NS.Data.items[item] and NS.Data.items[item][NS.ITEM.NAME]
-            local after = name and used:sub(#name + 1, #name + 1)
-            found = found or (name and used:sub(1, #name) == name and (after == "" or after == " " or after == ",")
-                and item) or nil
-        end
-    end
-    return found
-end
-
--- What an objective's stop says to use ("Use Filled Cerulean Vial on a Vylestem Vine") and that item, for addons that
--- guide where QuestGPS has no stops (InstanceGPS inside dungeons); nil when it's nothing to use
-function RT.UseNote(qid, targets, t, sources)
-    local using = t.made and sources ~= t.made.get and t.made.useNote
-    local note = using or BaitNote(sources)
-    local item = note and NoteItem(NS.Data.quests[qid], targets, note)
-    return note and note:find("^Use ") and note or nil, item
-end
-
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
@@ -376,7 +329,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
         if t.slot then
             slots[t.slot] = true
         end
-        local line = state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
+        local step = NS.Objectives.Step(state, qid, i)
+        local line = state.log[qid] and step.line
         local open = not (line and line.done) and not RT.Held(state, qid, t)
         local helper = open and NS.Objectives.Helper(state, t)
         -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
@@ -408,7 +362,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
                 pts[1], pts[2] = t.point[2], t.point[3]
             end
-            local sources = NS.Objectives.Sources(t)
+            local sources = step.own
             local instance, wing, board
             local dungeonQuest = NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] == true
             local doorPts = {}
@@ -431,7 +385,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             end
             -- objects the character can't open yet: say what they take, and get their key first when it's known
             -- where the key comes from
-            local lockText, keyTarget, blocked = NS.Objectives.LockNeed(state, t)
+            local lockText, keyTarget, blocked = step.lockText, step.need, step.blocked
             local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             -- crafted anywhere, or made by using an item held that's used anywhere (the Gem of the First Khan, with
             -- the other four gems): the missing reagents are its stops; with all of them held, it's made where you stand
@@ -491,7 +445,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     -- the profession's spell, opening its window from a button beside the arrow
                     craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
-                stops[#stops].useItem = not instance and NoteItem(q, targets, stops[#stops].note) or nil
+                -- the step's own item there, or the one its note names ("Use Felhas Ruby, Then Kill It")
+                stops[#stops].useItem = not instance and ((not keyTarget and step.item) or NoteItem(qid, stops[#stops].note))
+                    or nil
                 keys[#keys + 1] = key
                 if t.slot then
                     covered[t.slot] = true
@@ -551,7 +507,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         or (named and targets[named].made and targets[named].made.useNote)
                         or (named and targets[named].rewardedBy and NS.Objectives.FromText(state, targets[named]))
                         or (areaOnly and RT.AREA_ONLY) or nil, useItem = callItem }
-                stops[#stops].useItem = callItem or NoteItem(q, targets, stops[#stops].note)
+                stops[#stops].useItem = callItem or NoteItem(qid, stops[#stops].note)
                 keys[#keys + 1] = key
             end
         end
