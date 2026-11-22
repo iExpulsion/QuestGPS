@@ -1,0 +1,409 @@
+local _, NS = ...
+
+-- Plans (NS.Router): a zone's stops in order, the way there (a flight, a warp, a pass), and planning again as the
+-- player moves and the log changes
+
+local STATUS = NS.STATUS
+local NONE = {}
+
+local RT = NS.Router
+
+-- Flights taken: each flight stop's key and when it was taken, from the flight map's click (TakeTaxiNode, hooked
+-- in Travel.lua) or seeing the player on a taxi. instant flights (a server) flights land at once, so the player
+-- may never be seen on one; and with the world map open on another map the position stays where the flight left
+-- from. A flight taken counts as done, and isn't offered again, for RT.FLOWN_FOR seconds, or until the player is
+-- seen RT.FLOWN_LEFT yards from where it left (RT.ForgetLeftFlights): back there after that (Orgrimmar to Valormok
+-- for one delivery, back for the next), the same flight is the way again.
+RT.FLOWN_FOR, RT.FLOWN_LEFT = 300, 500
+local flown, flownMap, flownX, flownY = {}, {}, {}, {}
+
+local function Flown(key)
+    local at = flown[key]
+    return at ~= nil and GetTime() - at < RT.FLOWN_FOR
+end
+
+local function MarkFlown(plan)
+    for _, s in ipairs(plan and plan.route or NONE) do
+        if s.kind == "travel" and s.toNode and not Flown(s.key) then
+            flown[s.key], flownMap[s.key], flownX[s.key], flownY[s.key] = GetTime(), s.landMap, s.x, s.y
+        end
+    end
+end
+
+function RT.ForgetLeftFlights(map, x, y)
+    for key in pairs(flown) do
+        if map ~= flownMap[key] or NS.Route.Distance(x, y, flownX[key], flownY[key]) > RT.FLOWN_LEFT then
+            flown[key], flownMap[key], flownX[key], flownY[key] = nil, nil, nil, nil
+        end
+    end
+end
+
+-- The player took a flight: the flights planned (the route's and the focused quest's) are done, and the way on is
+-- planned again from where it lands
+function RT.TookFlight()
+    MarkFlown(RT.active and RT or nil)
+    MarkFlown(NS.RouteView.FocusedPlan())
+    NS.RouteView.TravelChanged()
+    RT.Soon(nil, true)
+end
+
+-- For tests: forget the flights taken
+function RT.ForgetFlights()
+    flown, flownMap, flownX, flownY = {}, {}, {}, {}
+end
+
+-- Whether the character has done a stop
+function RT.IsDone(stop, state)
+    local status = state.log[stop.qid]
+    local done
+    if stop.kind == "key" then
+        done = NS.Player.Held(stop.item) >= (stop.count or 1) or state.rewarded[stop.qid] == true
+    elseif stop.kind == "use" then
+        done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
+    elseif stop.kind == "travel" and stop.toZone then
+        local _, _, _, key = NS.Position.Player()
+        local area = key and NS.Spawns.MapArea(key)
+        done = area ~= nil and area[2] == stop.toZone
+    elseif stop.kind == "travel" and stop.toMap then
+        -- a ship or portal: done once on the other side
+        local x, y, map = NS.Position.Player()
+        done = map == stop.toMap and (map ~= stop.fromMap or NS.Route.Distance(x, y, stop.toX, stop.toY) < 300)
+    elseif stop.kind == "travel" then
+        done = UnitOnTaxi("player") == 1 or Flown(stop.key)
+    elseif stop.kind == "pickup" then
+        done = status ~= nil or state.rewarded[stop.qid] == true
+    elseif stop.kind == "turnin" then
+        done = status == nil and state.rewarded[stop.qid] == true
+    else
+        done = status == STATUS.COMPLETE or (status == nil and state.rewarded[stop.qid] == true)
+        local i = stop.target
+        local targets = NS.Objectives.Targets(stop.qid)
+        if not done and status == STATUS.INCOMPLETE then
+            local line = i and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
+            done = line and line.done or false
+        elseif not done and i and targets[i] then
+            done = RT.Held(state, stop.qid, targets[i])
+        end
+    end
+    return done
+end
+
+-- RT.Order's legs between the stops (index 0 the start): the way around cliffs where the zone has regions
+-- (NS.Regions), else nil for the straight line
+local function RegionLegs(list, px, py, map, zone)
+    local RG = NS.Regions
+    local grid, start = RG.At(map, px, py, zone)
+    local at, found = {}, start ~= nil
+    for i, s in ipairs(list) do
+        local g, r = RG.At(map, s.x, s.y, zone)
+        at[i] = g == grid and r or nil
+        found = found or at[i] ~= nil
+    end
+    -- one search from each stop, to every connection, prices all its legs (asked for one stop's legs after another)
+    local from, row
+    return found and grid and function(a, b)
+        local ra, ax, ay = a == 0 and start or at[a], a == 0 and px or list[a].x, a == 0 and py or list[a].y
+        local rb, s = at[b], list[b]
+        local yards
+        if ra and rb then
+            row = from == a and row or RG.LegsFrom(grid, ra, ax, ay)
+            from = a
+            yards = RG.Reach(grid, row, ra, ax, ay, rb, s.x, s.y)
+        end
+        return yards
+    end or nil
+end
+
+-- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule. With
+-- the continent `map` and AreaTable `zone`, legs go around the zone's cliffs (NS.Regions).
+function RT.Order(stops, px, py, map, zone)
+    local index = {}
+    for i, s in ipairs(stops) do index[s.key] = i end
+    local list = {}
+    for i, s in ipairs(stops) do
+        local after = {}
+        for _, k in ipairs(s.after or {}) do
+            if index[k] then after[#after + 1] = index[k] end
+        end
+        list[i] = { x = s.x, y = s.y, stay = s.stay, after = after }
+    end
+    local out = {}
+    local legs = map and zone and NS.Passes.Applies(map) and RegionLegs(list, px, py, map, zone) or nil
+    for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4, legs)) do
+        out[#out + 1] = stops[i]
+    end
+    return out
+end
+
+------------------------------------------------------------------------ the active route
+
+RT.active = false
+RT.route = {}
+RT.skipped = {}
+
+local function KeySet(stops, state, skipped)
+    local keys = {}
+    for _, s in ipairs(stops) do
+        if not skipped[s.key] and not RT.IsDone(s, state) then
+            keys[#keys + 1] = s.key
+        end
+    end
+    table.sort(keys)
+    return table.concat(keys, ",")
+end
+
+-- The way to (tx, ty on continent tmap) when riding isn't quickest: a "travel" stop, with where it lands (landX,
+-- landY, landMap). A flight's stop is at the flight master and done once in the air; a teleport's is cast where
+-- the player stands, by clicking the arrow (stop.cast). Nil in flight. `across`: the target is in another zone,
+-- the one with map key `zoneKey`; the player is in the one with `playerKey`. Riding there goes through the passes
+-- between zones (NS.Passes): when riding is quickest, the first pass on the way is the stop ("To Winterspring",
+-- "Through Timbermaw Hold"), done once the player is in the zone past it; inside one zone it goes around the zone's
+-- cliffs (NS.Regions). `owner`: the plan it's for (RT.NewPlan),
+-- the route by default.
+-- With `log` (a table), how each way was weighed goes into it (TR.Plan's opts.log), for /qgps debug travel.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner, log)
+    owner = owner or RT
+    local TR = NS.Travel
+    local area = zoneKey and NS.Spawns.MapArea(zoneKey)
+    local zone = area and area[2] or nil
+    local here = playerKey and NS.Spawns.MapArea(playerKey)
+    local pzone = here and here[2] or nil
+    -- already standing in the target's zone, whatever map key the zone came by
+    across = across and not (zone and pzone == zone)
+    local flying = UnitOnTaxi("player") == 1
+    if flying then
+        MarkFlown(owner)
+    end
+    -- every way weighed is reckoned the same way, over the regions, the player's own ride included (NS.Regions.Coarse)
+    NS.Regions.Coarse(true)
+    local yards, pass, blocked
+    if not flying and map == tmap and NS.Passes.Applies(map) then
+        if across then
+            yards, pass, blocked = NS.Passes.Way(map, x, y, pzone, tx, ty, zone)
+            -- no riding out from where the player stands: only a flight or a warp leaves
+            yards = blocked and math.huge or yards
+        else
+            yards = NS.Regions.Yards(map, x, y, tx, ty, pzone)
+        end
+    end
+    -- a follower out with the character (a summoned saber) is left behind by a warp or a flight: on foot
+    local plan = not flying and not NS.Objectives.Escorting(state) and TR.Plan(map, x, y, tmap, tx, ty, {
+        flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
+        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards, log = log }) or nil
+    NS.Regions.Coarse(false)
+    if log then
+        table.insert(log, 1, ("From %.0f, %.0f (map %s, zone %s) to %.0f, %.0f (map %s, zone %s), %s"):format(x, y,
+            tostring(map), tostring(pzone), tx, ty, tostring(tmap), tostring(zone),
+            across and "into another zone" or "inside the zone"))
+    end
+    local stop
+    local crossing = plan and plan.kind == "crossing" and NS.Data.crossings[plan.crossing]
+    -- a ship or portal far off is flown toward first; the crossing is planned again from the landing
+    if crossing and plan.reach then
+        plan = plan.reach
+    elseif crossing then
+        local land = plan.land
+        stop = { key = "cross" .. plan.crossing, kind = "travel", qid = owner.quest, x = crossing[TR.C_X],
+            y = crossing[TR.C_Y], radius = 20, label = TR.CrossingLabel(crossing), place = crossing[TR.C_FROM],
+            fromMap = map, toMap = crossing[TR.C_TO_MAP], toX = crossing[TR.C_TO_X], toY = crossing[TR.C_TO_Y],
+            landX = land[TR.C_TO_X], landY = land[TR.C_TO_Y], landMap = land[TR.C_TO_MAP] }
+        plan = nil
+    end
+    if plan and plan.kind == "flight" then
+        local from, to = NS.Data.taxiNodes[plan.from], NS.Data.taxiNodes[plan.to]
+        stop = { key = "fly" .. plan.from .. "-" .. plan.to, kind = "travel", qid = owner.quest, x = from[2],
+            y = from[3], radius = 8, label = "Fly to " .. TR.ShortName(plan.to), place = TR.ShortName(plan.from),
+            landX = to[2], landY = to[3], landMap = map, toNode = plan.to }
+        -- a flight just taken: planned again from a position still where it left from, it isn't the way on
+        stop = not Flown(stop.key) and stop or nil
+    elseif plan then
+        local t = plan.teleport
+        stop = { key = t.key, kind = "travel", qid = owner.quest, x = x, y = y, radius = math.huge, label = t.label,
+            hint = t.hint, cast = t.cast, landX = t.x, landY = t.y, landMap = t.map }
+    elseif pass then
+        local p = NS.Data.passes[map][pass]
+        local label, place, toZone = NS.Passes.Label(map, pass, pzone)
+        stop = { key = "pass" .. map .. ":" .. pass, kind = "travel", qid = owner.quest, x = p[3], y = p[4],
+            radius = 30, label = label, place = place, toZone = toZone, landX = p[3], landY = p[4], landMap = map }
+    end
+    return stop and not owner.skipped[stop.key] and stop or nil
+end
+
+local FirstStop
+
+-- For /qgps debug travel: how the way to the shown plan's next stop is weighed from where the player is now, as
+-- lines to print
+function RT.DebugTravel()
+    local plan = NS.RouteView.ShownPlan()
+    local state = NS.Player.state
+    local x, y, map, playerKey = NS.Position.Player()
+    local first = plan and x and FirstStop(plan, state)
+    local lines = {}
+    if first then
+        local mapKey = plan.mapKey or playerKey
+        local tmap = plan.area and plan.area[1] or map
+        local travel = RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey, mapKey, playerKey,
+            plan, lines)
+        table.insert(lines, 1, ("Next stop: %s; the plan's zone key %s, yours %s; it leads with %s"):format(
+            first.label or first.key, tostring(mapKey), tostring(playerKey), tostring(plan.leadKey)))
+        lines[#lines + 1] = "The way now: " .. (travel and travel.label or "riding")
+    else
+        lines[1] = "No route or focused quest with a stop ahead, or no position to plan from."
+    end
+    lines[#lines + 1] = ("Quest log updates this session: %d, %d of them changed the log"):format(
+        NS.Player.logUpdates, NS.Player.logChanges)
+    return lines
+end
+
+-- A plan of its own for one quest, zone after zone to its turn-in: the focused quest's (RouteView). The zone route
+-- is a plan too, RT itself, with no quest: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
+function RT.NewPlan(qid)
+    return { quest = qid, skipped = {}, route = {} }
+end
+
+-- The first stop of a planned route still to do, past its travel
+FirstStop = function(plan, state)
+    for _, s in ipairs(plan.route or NONE) do
+        if s.kind ~= "travel" and not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            return s
+        end
+    end
+    return nil
+end
+
+-- Orders a plan's stops again from (x, y) on `map` when that puts first a stop RT.REORDER_GAIN yards nearer on foot
+-- than the one next now (Raging Owlbeasts walked into on the way to the Ragged ones); a smaller gain keeps the order,
+-- so the arrow doesn't flip. Only a quest's own plan, and not while it leads with travel; a zone route's order is a
+-- tour of the zone. Returns whether it did.
+RT.REORDER_GAIN = 100
+function RT.Reorder(plan, x, y, map)
+    local state = NS.Player.state
+    local area = plan.area
+    local first = plan.quest and x and area and area[1] == map and not plan.leadKey and FirstStop(plan, state)
+    local todo = {}
+    for _, s in ipairs(first and plan.route or NONE) do
+        if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            todo[#todo + 1] = s
+        end
+    end
+    local route = first and RT.Order(todo, x, y, map, area[2])
+    local lead = route and route[1]
+    local better = lead and lead ~= first and NS.Regions.Yards(map, x, y, lead.x, lead.y, area[2]) + RT.REORDER_GAIN
+        < NS.Regions.Yards(map, x, y, first.x, first.y, area[2])
+    if better then
+        plan.route = route
+    end
+    return better or false
+end
+
+-- Plans `plan` again when the set of stops still to do changed (one finished, one appeared, one skipped, a flight
+-- worth taking or no longer); otherwise the order stays as it is so the arrow doesn't flip while the player walks.
+-- Returns whether it did. Plans from the player's position, or from (x, y) on `map` in zone `playerKey` when given.
+function RT.Replan(plan, force, x, y, map, playerKey)
+    local changed = false
+    if not x then
+        x, y, map, playerKey = NS.Position.Player()
+    end
+    local state = NS.Player.state
+    -- a quest's route follows it: the zone it leads to now, so it moves on once a zone's part is done
+    local mapKey, tx, ty, tmap
+    if plan.quest then
+        mapKey, _, tx, ty, tmap = RT.QuestZone(state, plan.quest, map, x, y)
+    end
+    mapKey = mapKey or plan.zoneKey or playerKey
+    local area = mapKey and NS.Spawns.MapArea(mapKey)
+    local travel = x and tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey,
+        playerKey, plan)
+    -- the stops are ordered from where the trip lands
+    local ox, oy, omap = x, y, map
+    if travel then
+        ox, oy, omap = travel.landX, travel.landY, travel.landMap
+    elseif ox and area and area[1] ~= omap then
+        -- a zone on another continent with no way there known: ordered from where the quest goes next, or a zone
+        -- route's middle; the arrow says to travel there (RV.Target)
+        local far = tx and tmap == area[1]
+        ox = far and tx or (area[6] + area[7]) / 2
+        oy = far and ty or (area[4] + area[5]) / 2
+        omap = area[1]
+    end
+    local tmap = area and area[1] or map
+    if ox and area and area[1] == omap then
+        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest, plan.chain)
+        local base = KeySet(stops, state, plan.skipped)
+        -- a zone route's way to its first stop is checked again from where the player is now, so a flight planned
+        -- from where the route started doesn't stay once the player has gone another way
+        local first = not plan.quest and FirstStop(plan, state)
+        travel = travel or (first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey,
+            mapKey, playerKey, plan))
+        local keys = base .. (travel and ("," .. travel.key) or "")
+        if force or keys ~= plan.keys or mapKey ~= plan.mapKey then
+            local todo = {}
+            for _, s in ipairs(stops) do
+                if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+                    todo[#todo + 1] = s
+                end
+            end
+            local route = RT.Order(todo, ox, oy, omap, area[2])
+            -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
+            if not plan.quest then
+                travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,
+                    mapKey ~= playerKey, mapKey, playerKey, plan)
+            end
+            if travel then
+                table.insert(route, 1, travel)
+            end
+            plan.route, plan.mapKey, plan.area = route, mapKey, area
+            plan.keys = base .. (travel and ("," .. travel.key) or "")
+            plan.leadKey = travel and travel.key or nil
+            changed = true
+        else
+            -- the same stops in the same order, their camps from where the player is now (RT.Camp weighs the walk)
+            local byKey = {}
+            for _, s in ipairs(stops) do
+                byKey[s.key] = s
+            end
+            for _, s in ipairs(plan.route) do
+                local fresh = s.kind == "objective" and byKey[s.key]
+                if fresh and (fresh.x ~= s.x or fresh.y ~= s.y) then
+                    s.x, s.y, s.points = fresh.x, fresh.y, fresh.points
+                    changed = true
+                end
+            end
+            changed = (not travel and RT.Reorder(plan, ox, oy, omap)) or changed
+        end
+    end
+    return changed
+end
+
+-- As the player moves, whether the way to the zone route's first stop (a flight, a warp, a pass) is still the one
+-- planned: a flight planned from where the route started drops once the player has gone another way. Only that way
+-- is worked out, not the stops (a whole plan takes a noticeable moment); the route is planned again when it changed.
+function RT.CheckWay()
+    local state = NS.Player.state
+    local x, y, map, playerKey = NS.Position.Player()
+    if x then
+        RT.ForgetLeftFlights(map, x, y)
+    end
+    -- a chain route travels as a quest's own plan does: planned again from here, which keeps the order unless its
+    -- stops or the way to the chain's next zone changed
+    local chain = RT.active and RT.goal ~= nil
+    local first = RT.active and not chain and x and FirstStop(RT, state)
+    local tmap = RT.area and RT.area[1] or map
+    local travel = first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, RT.mapKey ~= playerKey,
+        RT.mapKey, playerKey, RT)
+    local changed = first and (travel and travel.key or nil) ~= RT.leadKey
+    if changed then
+        RT.Update(true)
+    elseif chain then
+        changed = RT.Update()
+    end
+    return changed or false
+end
+
+function RT.Update(force)
+    local changed = RT.active and RT.Replan(RT, force)
+    if changed then
+        NS.Fire("QGPS_ROUTE_CHANGED")
+    end
+    return changed
+end

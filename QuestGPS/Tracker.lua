@@ -66,28 +66,7 @@ local function AddSpawns(out, gkind, id, map, events)
     end
 end
 
-local function Centroid(packed)
-    local pts = NS.Spawns.Unpack(packed)
-    local sx, sy = 0, 0
-    for i = 1, #pts, 2 do
-        sx, sy = sx + pts[i], sy + pts[i + 1]
-    end
-    return sx / (#pts / 2), sy / (#pts / 2)
-end
-
--- The continents' map IDs (the maps with no AreaTable zone)
-local continents
-local function Continents()
-    if not continents then
-        continents = {}
-        for _, area in pairs(NS.Data.maps) do
-            if area[2] == 0 then
-                continents[#continents + 1] = area[1]
-            end
-        end
-    end
-    return continents
-end
+local Centroid, Continents = NS.Spawns.Centroid, NS.Spawns.Continents
 
 -- Where a quest not taken yet starts: its givers, else what drops or holds the item that starts it, unless that
 -- item is in the bags already

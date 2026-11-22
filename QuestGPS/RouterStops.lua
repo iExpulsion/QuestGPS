@@ -1,0 +1,614 @@
+local _, NS = ...
+
+-- A quest's stops in one zone (NS.Router): its pickup, objectives and turn-in, and what comes before them (a key, an
+-- item that calls a creature up, an instance's door)
+
+local Q, QF, NPC, OBJ, STATUS = NS.Q, NS.QF, NS.NPC, NS.OBJ, NS.STATUS
+local band = bit.band
+local NONE = {}
+
+local RT = NS.Router
+local I = RT.internal
+local InZone, GiverPoints, Reachable, Nearest, Remaining = I.InZone, I.GiverPoints, I.Reachable, I.Nearest,
+    I.Remaining
+local Centroid = NS.Spawns.Centroid
+
+local BaitNote = NS.Objectives.BaitNote
+
+-- The item a stop's "Use ..." note names (NS.Objectives.ItemNamed), for the button beside the arrow
+local function NoteItem(qid, note)
+    return NS.Objectives.ItemNamed(qid, note)
+end
+
+-- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
+-- that quest's turn-in waits on and whether any are in this zone
+local HelperStops
+
+-- Every stop's way into an instance: for places found only inside a dungeon or raid, or aboard a ship
+-- (NS.Spawns.AddEntrances), their doors in this zone are added to `pts` (and to `doorPts` when given). `inside`: a
+-- dungeon quest's, counting doors once per spawn inside even when it's also found outside. Returns the first
+-- instance's name, its wing (Dungeon Finder entry) and whether it's a ship to board, and how many doors it added.
+local doorBuf = {}
+local function AddDoors(pts, area, sources, inside, doorPts)
+    local instance, wing, board, added = nil, nil, nil, 0
+    for _, s in ipairs(sources) do
+        for d = #doorBuf, 1, -1 do
+            doorBuf[d] = nil
+        end
+        local name, w, ship = NS.Spawns.AddEntrances(doorBuf, s[1], s[2], area[1], inside)
+        for d = 1, #doorBuf, 2 do
+            if InZone(area, doorBuf[d], doorBuf[d + 1]) then
+                pts[#pts + 1], pts[#pts + 2] = doorBuf[d], doorBuf[d + 1]
+                if doorPts then
+                    doorPts[#doorPts + 1], doorPts[#doorPts + 2] = doorBuf[d], doorBuf[d + 1]
+                end
+                board = instance == nil and ship or board
+                instance, wing = instance or name, wing or w
+                added = added + 1
+            end
+        end
+    end
+    return instance, wing, board, added
+end
+
+-- A stop that's an instance's door: "Enter Maraudon - Purple Crystals" (or "Board" a ship), what's done inside as
+-- its note ("Inside: Get Gem of the Fourth Khan"), and the instance and wing for the instance guide and queuing.
+-- Nothing to use at the door.
+local function AsDoor(stop, instance, wing, board, inner)
+    stop.note = (board and "Aboard: " or "Inside: ") .. (inner or stop.label)
+    stop.label = (board and "Board " or "Enter ") .. instance
+    stop.inside, stop.wing, stop.useItem = instance, wing, nil
+    stop.radius = 40
+    return stop
+end
+
+-- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
+-- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
+-- comes from nowhere in this zone.
+function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+    local pts = {}
+    for _, s in ipairs(keyTarget.sources) do
+        GiverPoints(s[1], s[2], area, state.events, pts)
+    end
+    -- found only inside a dungeon or raid (Maraudos, for the Gem of the Fourth Khan): its entrance; only doors
+    -- makes the stop the entrance
+    local outside = #pts
+    local instance, wing, board = AddDoors(pts, area, keyTarget.sources)
+    instance = outside == 0 and instance or nil
+    local key
+    pts = Reachable(pts, area)
+    if #pts > 0 then
+        local x, y = RT.Camp(pts, px, py, area[1], area[2])
+        -- who it comes from: the source with a spawn nearest the stop, a vendor's name as its place ("At Qia")
+        local from, best = nil, math.huge
+        for _, s in ipairs(keyTarget.sources) do
+            local own = GiverPoints(s[1], s[2], area, state.events, {})
+            for k = 1, #own, 2 do
+                local d = (own[k] - x) ^ 2 + (own[k + 1] - y) ^ 2
+                if d < best then
+                    from, best = s, d
+                end
+            end
+        end
+        local rec = from and (from[1] == "n" and NS.Data.npcs or NS.Data.objects)[from[2]]
+        local vendor = from and from[3] == "vendor"
+        key = "k" .. qid .. ":" .. i
+        stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = keyTarget.item, count = keyTarget.count,
+            x = x, y = y, radius = 40, stay = 0, after = after, points = pts,
+            label = (vendor and "Buy " or "Get ") .. (keyTarget.count > 1 and (keyTarget.count .. " ") or "")
+                .. keyTarget.name,
+            place = vendor and rec and rec[1] or nil,
+            -- what to do there, when the creature takes an item first (the Amulet of Spirits, on Spirit of Gelk)
+            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil }
+        local stop = stops[#stops]
+        stop.useItem = NoteItem(qid, stop.note)
+        if instance then
+            AsDoor(stop, instance, wing, board)
+        end
+    end
+    return key
+end
+
+-- The paths its creatures patrol in the zone (NPC.PATROLS), each a list of world points in walking order, or nil
+local function Patrols(sources, area)
+    local out
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        local byMap = rec and rec[NPC.PATROLS]
+        for _, packed in ipairs(byMap and byMap[area[1]] or NONE) do
+            local pts = NS.Spawns.Unpack(packed)
+            if InZone(area, pts[1], pts[2]) then
+                out = out or {}
+                out[#out + 1] = pts
+            end
+        end
+    end
+    return out
+end
+
+-- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet). Also says
+-- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
+local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
+    local q = NS.Data.quests[qid]
+    local targets = NS.Objectives.Targets(qid)
+    local keys = {}
+    local counts = {}
+    for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
+    for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
+    local covered, unplaced, unplacedOther, slots, helperSlots = {}, {}, false, {}, {}
+    for i, t in ipairs(targets) do
+        if t.slot then
+            slots[t.slot] = true
+        end
+        local step = NS.Objectives.Step(state, qid, i)
+        local line = state.log[qid] and step.line
+        local open = not (line and line.done) and not RT.Held(state, qid, t)
+        local helper = open and NS.Objectives.Helper(state, t)
+        -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
+        -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
+        local made = open and t.made
+        local box = made and made.box and NS.Player.Held(made.item) < 1 and NS.Player.Held(made.box) > 0 and made.box
+        if box then
+            local key = "k" .. qid .. ":" .. i
+            stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = made.item, count = 1, x = px, y = py,
+                radius = 40, stay = 0, after = after, label = "Open " .. made.boxName, place = t.name,
+                note = "For the " .. made.name }
+            keys[#keys + 1] = key
+            if t.slot then
+                covered[t.slot] = true
+            end
+        elseif helper then
+            local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after)
+            for _, k in ipairs(helperKeys) do
+                keys[#keys + 1] = k
+            end
+            if t.slot then
+                covered[t.slot] = placed or nil
+                unplaced[t.slot] = not placed or nil
+                -- its objective area is where the item is used, not got: no stop there
+                helperSlots[t.slot] = true
+            end
+        elseif open then
+            local pts = {}
+            if t.point and t.point[1] == area[1] and InZone(area, t.point[2], t.point[3]) then
+                pts[1], pts[2] = t.point[2], t.point[3]
+            end
+            local sources = step.own
+            for _, s in ipairs(sources) do
+                GiverPoints(s[1], s[2], area, state.events, pts)
+            end
+            -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone (for a
+            -- dungeon quest, also when found outside, weighed by how many are inside)
+            local dungeonQuest = NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] == true
+            local doorPts = {}
+            local instance, wing, board = AddDoors(pts, area, sources, dungeonQuest, doorPts)
+            -- objects the character can't open yet: say what they take, and get their key first when it's known
+            -- where the key comes from
+            local lockText, keyTarget, blocked = step.lockText, step.need, step.blocked
+            local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+            -- crafted anywhere, or made by using an item held that's used anywhere (the Gem of the First Khan, with
+            -- the other four gems): the missing reagents are its stops; with all of them held, it's made where you stand
+            local usedAnywhere = t.made ~= nil and t.made.use == nil and NS.Player.Held(t.made.item) > 0
+            local craftedAnywhere = (t.craft ~= nil or usedAnywhere) and #pts == 0
+            local fetchKey = craftedAnywhere and keyTarget
+                and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+            pts = Reachable(pts, area)
+            -- a recipe still to get elsewhere (Pattern: Mooncloth, sold in Everlook): no stop where it's made yet
+            if #pts > 0 and not (blocked and not keyStop) then
+                local x, y = RT.Camp(pts, px, py, area[1], area[2], Remaining(line, counts[t.slot]))
+                -- the camp is out in the zone, not at a door: no "Enter" there
+                local atDoor = false
+                for d = 1, #doorPts, 2 do
+                    atDoor = atDoor or (doorPts[d] - x) ^ 2 + (doorPts[d + 1] - y) ^ 2 < RT.CELL * RT.CELL
+                end
+                instance, wing, board = atDoor and instance or nil, atDoor and wing or nil, atDoor and board or nil
+                -- an item made from another is two steps: getting that item, then using it; each its own stop
+                local phase = t.made and (sources == t.made.get and "get" or "use") or nil
+                -- and one led to its credit (a Tamed Kodo, to Smeed) is a step of its own while it follows
+                local key = "o" .. qid .. ":" .. i .. (phase or "") .. (NS.Objectives.Leading(t) and "led" or "")
+                local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
+                -- a quest not taken yet has no log line: its count as the log would show it, items already held
+                -- counted ("Corrupted Soul Shard: 2/6")
+                local label = line and line.text
+                    or (not line and t.item and (t.count or 0) > 1
+                        and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), t.count), t.count))
+                    or t.name
+                -- used on creatures, the stop keeps the count and says what to do in its note
+                local useNote = phase == "use" and t.made.useNote or nil
+                if phase and not useNote then
+                    label = (phase == "get" and "Get " or "Use ") .. t.made.name
+                end
+                label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
+                local patrols = not instance and Patrols(sources, area) or nil
+                stops[#stops + 1] = {
+                    key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
+                    radius = t.point and (t.point[4] + 5) or 40,
+                    stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
+                    phase = phase, useNote = useNote,
+                    note = lockText or useNote
+                        or (NS.Objectives.Leading(t) and t.led.note)
+                        or NS.Objectives.RepNote(state, t)
+                        or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
+                        or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
+                        or (patrols and "Walks a Patrol")
+                        -- and which quest it's for, when that's not in the log ("For Salve via Hunting")
+                        or (not line and ("For " .. q[Q.NAME])),
+                    patrols = patrols,
+                    -- an escort under way comes first (RT.NextOf)
+                    escort = t.escort ~= nil and line ~= nil,
+                    -- the profession's spell, opening its window from a button beside the arrow
+                    craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
+                }
+                -- the step's own item there, or the one its note names ("Use Felhas Ruby, Then Kill It")
+                stops[#stops].useItem = (not keyTarget and step.item) or NoteItem(qid, stops[#stops].note)
+                -- the objective is inside: the stop is the door, named for the instance
+                if instance then
+                    AsDoor(stops[#stops], instance, wing, board, line and line.text or t.name)
+                end
+                keys[#keys + 1] = key
+                if t.slot then
+                    covered[t.slot] = true
+                end
+            elseif craftedAnywhere and (fetchKey or not lockText) then
+                keys[#keys + 1] = fetchKey or nil
+                if t.slot then
+                    covered[t.slot] = true
+                end
+            elseif t.slot then
+                unplaced[t.slot] = true
+            else
+                unplacedOther = true
+            end
+        elseif t.slot then
+            covered[t.slot] = true
+        end
+    end
+    -- Objectives nothing above could place: Blizzard's objective area on this map. An area numbered for none of
+    -- the quest's objectives (The Sacred Flame's 10) only counts while an objective without a number is unplaced.
+    for _, poi in ipairs(q[Q.POI] or {}) do
+        local slot = poi[1]
+        if slot >= 0 and not covered[slot] and not helperSlots[slot] and (slots[slot] or unplacedOther)
+            and poi[2] == area[1]
+            and poi[3] == mapKey - 1 then
+            local x, y = Centroid(poi[5])
+            if InZone(area, x, y) then
+                local key = "a" .. qid .. ":" .. slot
+                covered[slot] = true
+                local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
+                local areaOnly = label == "Objective Area"
+                -- nothing known stands there: named for its objective's log line, else the quest
+                local named
+                if areaOnly then
+                    label = q[Q.NAME]
+                    for i, t in ipairs(targets) do
+                        local line = t.slot == slot and state.log[qid] and NS.Objectives.Line(state, qid, targets, i)
+                        label = t.slot == slot and (line and line.text or t.name) or label
+                        named = t.slot == slot and i or named
+                    end
+                end
+                -- a creature an item calls up there (Shy-Rotam): "Use Sacred Frostsaber Meat", after getting it
+                local callText, keyStop, callItem
+                for i, t in ipairs(targets) do
+                    if t.slot == slot and t.calledBy and not callText then
+                        local keyTarget
+                        callText, keyTarget = NS.Objectives.LockNeed(state, t)
+                        keyStop = keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
+                        callItem = NS.Player.Held(t.calledBy) > 0 and t.calledBy or nil
+                    end
+                end
+                stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
+                    after = keyStop and { keyStop } or after, label = label, place = place, slot = slot,
+                    named = named,
+                    -- an item made by using another there says how ("Use Felhas Ruby, Then Kill It")
+                    note = callText or (place and place:find("^Use ") and place)
+                        or (named and targets[named].made and targets[named].made.useNote)
+                        or (named and targets[named].rewardedBy and NS.Objectives.FromText(state, targets[named]))
+                        or (areaOnly and RT.AREA_ONLY) or nil, useItem = callItem }
+                stops[#stops].useItem = callItem or NoteItem(qid, stops[#stops].note)
+                keys[#keys + 1] = key
+            end
+        end
+    end
+    local allPlaced = not unplacedOther
+    for slot in pairs(unplaced) do
+        allPlaced = allPlaced and covered[slot] == true
+    end
+    return keys, allPlaced
+end
+
+-- The first of these creatures that no one spawns and an item summons (an orphan, by its whistle): it and the item
+local function SummonedBy(npcs)
+    for _, npc in ipairs(npcs or NONE) do
+        local rec = NS.Data.npcs[npc]
+        local items = rec and rec[NPC.SUMMONED_BY]
+        if items then
+            return npc, items[1]
+        end
+    end
+    return nil, nil
+end
+
+-- A giver or turn-in an item summons is wherever the character uses the item: with the item held, a stop at `x, y`
+-- that says to use it; without it, getting the item first (a key stop) when this zone has it. The stop's key
+-- (prefix p or t), or nil when the item comes from nowhere here.
+local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y, after)
+    local npc, item = SummonedBy(npcs)
+    local key
+    if item then
+        local fetch = NS.Player.Held(item) < 1
+            and RT.KeyStop(stops, qid, prefix, NS.Objectives.ItemTarget(item, 1) or { sources = NONE },
+                { events = events }, area, x, y, after)
+        if fetch or NS.Player.Held(item) > 0 then
+            key = prefix .. qid
+            local rec = NS.Data.items[item]
+            stops[#stops + 1] = { key = key, kind = prefix == "t" and "turnin" or "pickup", qid = qid, x = x, y = y,
+                radius = 40, stay = 0, after = fetch and { fetch } or after, label = label,
+                place = NS.Data.npcs[npc][NPC.NAME], note = "Use " .. (rec and rec[NS.ITEM.NAME] or "the Item"),
+                useItem = not fetch and item or nil }
+        end
+    end
+    return key
+end
+
+-- Of these givers or turn-ins, one a held item calls up in zone `zone` (an AreaTable zone; nil: the player's), and
+-- the item, or nil. It's met wherever the character uses the item, whatever spot it has: such a creature has no
+-- spawn of its own, and a server module's spot for it is where it was once seen (a server places the Venomhide
+-- Hatchling at Marshal's Refuge). An item that works only in some zones (the hatchling's: Un'Goro Crater, Tanaris
+-- and Silithus) calls it up only there; elsewhere its spot is the way.
+function RT.CalledHere(npcs, zone)
+    local npc, item = SummonedBy(npcs)
+    local rec = item and NS.Data.items[item]
+    local zones = rec and rec[NS.ITEM.USE_ZONES]
+    local usable = zones == nil
+    zone = zone or (zones and NS.Position.LastZone())
+    for _, z in ipairs(not usable and zones or NONE) do
+        usable = usable or z == zone
+    end
+    local here = item ~= nil and usable and NS.Player.Held(item) > 0
+    return here and npc or nil, here and item or nil
+end
+
+-- A quest's turn-in NPCs and objects, as { "n", id } and { "o", id }
+local function Ends(q)
+    local list = {}
+    for _, n in ipairs(q[Q.END_NPCS] or NONE) do list[#list + 1] = { "n", n } end
+    for _, o in ipairs(q[Q.END_OBJECTS] or NONE) do list[#list + 1] = { "o", o } end
+    return list
+end
+
+local function TurnInStop(stops, qid, area, events, near, after)
+    local q = NS.Data.quests[qid]
+    local pts, name = {}, nil
+    local called = RT.CalledHere(q[Q.END_NPCS], area[2])
+    for _, npc in ipairs(not called and q[Q.END_NPCS] or NONE) do
+        GiverPoints("n", npc, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.npcs[npc] and NS.Data.npcs[npc][NPC.NAME])
+    end
+    for _, obj in ipairs(not called and q[Q.END_OBJECTS] or NONE) do
+        GiverPoints("o", obj, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
+    end
+    -- turned in only inside a dungeon or raid (The Madness Within's Shen'dralar Ancient): the stop is its door
+    local instance, wing, board
+    local ends = #pts == 0 and not called and Ends(q) or NONE
+    if #ends > 0 then
+        instance, wing, board = AddDoors(pts, area, ends)
+        local e = instance and ends[1]
+        name = name or (e and (e[1] == "n" and NS.Data.npcs[e[2]][NPC.NAME] or NS.Data.objects[e[2]][OBJ.NAME]))
+    end
+    local key
+    if #pts > 0 then
+        local x, y = Nearest(pts, near[1], near[2], area)
+        key = "t" .. qid
+        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0,
+            after = after, label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+        if instance then
+            AsDoor(stops[#stops], instance, wing, board)
+        end
+    else
+        key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],
+            after)
+    end
+    return key
+end
+
+-- What a pickup or turn-in stop says when its giver is seen only by the dead: "At Gaeriyan, Seen Only by the Dead",
+-- with the item to use when it can be used anywhere (one with a place of its own gets a stop there, RT.DeadUseStop);
+-- nil for any other
+function RT.DeadNote(qid, name)
+    local entry = NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    local rec = entry and entry[1] ~= 0 and #entry == 1 and NS.Data.items[entry[1]]
+    return entry and (("At %s, Seen Only by the Dead"):format(name or "?")
+        .. (rec and ("  ·  Use " .. rec[NS.ITEM.NAME]) or "")) or nil
+end
+
+-- Before a turn-in only the dead see, using the item that kills the character where it has to be used (the Videre
+-- Elixir at the Tanaris graveyard): a "use" stop, done once the character is dead. Its key, or nil when there's
+-- none here or the character is dead already.
+function RT.DeadUseStop(stops, qid, state, area, px, py)
+    local item, _, at = NS.Objectives.DeadOnly(state, qid)
+    local pts, key = {}, nil
+    for i = 2, at and not UnitIsDeadOrGhost("player") and #at or 0 do
+        GiverPoints("o", at[i], area, state.events, pts)
+    end
+    if #pts > 0 then
+        local x, y = Nearest(pts, px, py, area)
+        key = "u" .. qid
+        stops[#stops + 1] = { key = key, kind = "use", qid = qid, x = x, y = y, radius = 30, stay = 0,
+            label = "Use " .. NS.Data.items[item][NS.ITEM.NAME], place = "Then Turn In " .. NS.Data.quests[qid][Q.NAME],
+            useItem = item }
+    end
+    return key
+end
+
+local function PickupStop(stops, qid, area, events, px, py, after)
+    local q = NS.Data.quests[qid]
+    local pts, name, giverNote = {}, nil, nil
+    local called = RT.CalledHere(q[Q.START_NPCS], area[2])
+    for _, npc in ipairs(not called and q[Q.START_NPCS] or NONE) do
+        if NS.Markers.OffersQuests("n", npc) and NS.Availability.Friendly(NS.Player.state, npc) then
+            GiverPoints("n", npc, area, events, pts)
+            local rec = NS.Data.npcs[npc]
+            name = name or (#pts > 0 and rec and rec[NPC.NAME])
+            -- a giver offering it only at a stop of its walk (the Gizelton Caravan's): when
+            giverNote = giverNote or (#pts > 0 and rec and rec[NPC.NOTE]) or nil
+        end
+    end
+    for _, obj in ipairs(not called and q[Q.START_OBJECTS] or NONE) do
+        GiverPoints("o", obj, area, events, pts)
+        name = name or (#pts > 0 and NS.Data.objects[obj] and NS.Data.objects[obj][OBJ.NAME])
+    end
+    local key
+    if #pts > 0 then
+        local x, y = Nearest(pts, px, py, area)
+        key = "p" .. qid
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
+            label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) or giverNote }
+    else
+        key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+            or SummonedStop(stops, qid, q[Q.START_NPCS], "p", "Pick Up " .. q[Q.NAME], area, events, px, py, after)
+    end
+    return key
+end
+
+-- A quest only an item starts is picked up by looting the item: the nearest creature or object here that drops it
+-- as often as the item-starter markers ask (NS.Markers.ITEM_DROP_MIN). With the item already in the bags, by using
+-- it where the player is (QuestGPS uses it on its own when it can: NS.Automation.UseStartItems), the item on the
+-- route card's button.
+function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
+    local held
+    for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+        held = held or (NS.Player.Held(item) > 0 and NS.Data.items[item] and item)
+    end
+    local key
+    if held then
+        key = "p" .. qid
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = px, y = py, radius = 30, stay = 0,
+            after = after, label = "Use " .. NS.Data.items[held][NS.ITEM.NAME], item = held, useHere = true,
+            useItem = held, note = "Starts " .. q[Q.NAME] }
+    else
+        key = RT.LootStartStop(stops, qid, q, area, events, px, py, after)
+    end
+    return key
+end
+
+-- Where the item that starts a quest drops: the nearest creature or object in the zone, or, for one found only
+-- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone
+function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
+    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource
+    for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
+        local rec = NS.Data.items[item]
+        if rec then
+            for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
+                for i = 1, #list, 2 do
+                    if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
+                        local pts = GiverPoints(gkind, list[i], area, events, {})
+                        local instance, wing, board
+                        if #pts == 0 then
+                            instance, wing, board = AddDoors(pts, area, { { gkind, list[i] } })
+                        end
+                        local x, y, d = Nearest(pts, px, py, area)
+                        if d and (not best or d < best) then
+                            local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
+                            best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
+                            binstance, bwing, bboard, bsource = instance, wing, board, giver
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local key
+    if best then
+        key = "p" .. qid
+        local label = RT.LootText(bitem, bsource)
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = 30, stay = 0,
+            after = after, label = label, place = bname, note = "Use it to start " .. q[Q.NAME] }
+        if binstance then
+            AsDoor(stops[#stops], binstance, bwing, bboard)
+        end
+    end
+    return key
+end
+
+-- "Loot Strange Water Globe", or with the creature called up by using something first (its bait), "Use Fathom
+-- Stone, Then Loot Strange Water Globe"; `source` is the creature's or object's record
+function RT.LootText(item, source)
+    local bait = source and source[NPC.BAIT]
+    return (bait and ("Use " .. table.concat(bait, ", Then ") .. ", Then ") or "") .. "Loot " .. item[NS.ITEM.NAME]
+end
+
+local function Center(stops, keys, fallback)
+    local sx, sy, n = 0, 0, 0
+    local byKey = {}
+    for _, s in ipairs(stops) do byKey[s.key] = s end
+    for _, k in ipairs(keys) do
+        local s = byKey[k]
+        sx, sy, n = sx + s.x, sy + s.y, n + 1
+    end
+    return n > 0 and { sx / n, sy / n } or fallback
+end
+
+-- A quest the route picks up: its pickup, objectives and turn-in. A quest the server hands in straight away
+-- (auto-complete: never in the log, such as The Super Egg-O-Matic) has no pickup, so nothing ties it to the zone
+-- but its hand-in: it joins only when its turn-in and every item it still needs are in the zone (The Spectral
+-- Chalice's Gold Bars aren't fetched in Tanaris for a hand-in in Blackrock Depths).
+-- A focused one (`partial`) is planned a zone at a time instead: its items where they are (the Hippogryph Eggs), its
+-- hand-in once they're held.
+-- Returns the first stop's key, and the turn-in key if it's in the zone and so are all its objectives.
+local function AddNewQuest(stops, qid, state, area, mapKey, px, py, after, partial)
+    local handIn = band(NS.Data.quests[qid][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
+    local pickup = not handIn and PickupStop(stops, qid, area, state.events, px, py, after) or nil
+    local own = handIn and {} or stops
+    local first, turnIn
+    if pickup or handIn then
+        local start = pickup and { pickup } or after
+        local objectives, allPlaced = ObjectiveStops(own, qid, state, area, mapKey, px, py, start)
+        local afterAll = {}
+        for _, k in ipairs(start or {}) do afterAll[#afterAll + 1] = k end
+        for _, k in ipairs(objectives) do afterAll[#afterAll + 1] = k end
+        if allPlaced then
+            turnIn = TurnInStop(own, qid, area, state.events, Center(own, objectives, { px, py }),
+                #afterAll > 0 and afterAll or nil)
+        end
+        first = pickup or objectives[1] or turnIn
+    end
+    if handIn and (turnIn or (partial and #own > 0)) then
+        for _, s in ipairs(own) do stops[#stops + 1] = s end
+        first = first or own[1].key
+    elseif handIn then
+        first = nil
+    end
+    return first, turnIn
+end
+
+-- A quest done for an item another quest needs: in the log, or handed in straight away (auto-complete, such as
+-- Gregan's Videre Elixir for an Evoroot), its objectives then its turn-in, each zone its own part; just the turn-in
+-- once complete; not yet taken, its pickup first. Its turn-in key, or else its other keys, are what the other
+-- quest's turn-in waits on.
+HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
+    local keys, placed, turnIn = {}, false, nil
+    local status = state.log[rq]
+    local handIn = band(NS.Data.quests[rq][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
+    if status == STATUS.COMPLETE then
+        turnIn = TurnInStop(stops, rq, area, state.events, { px, py }, after)
+    elseif status or handIn then
+        local objectives, allPlaced = ObjectiveStops(stops, rq, state, area, mapKey, px, py, after)
+        for _, k in ipairs(objectives) do keys[#keys + 1] = k end
+        placed = #objectives > 0
+        turnIn = allPlaced and TurnInStop(stops, rq, area, state.events, Center(stops, objectives, { px, py }),
+            #objectives > 0 and objectives or after) or nil
+    else
+        local first
+        first, turnIn = AddNewQuest(stops, rq, state, area, mapKey, px, py, after)
+        keys[#keys + 1] = first
+        placed = first ~= nil
+    end
+    if turnIn then
+        keys = { turnIn }
+    end
+    return keys, placed or turnIn ~= nil
+end
+
+I.ObjectiveStops, I.TurnInStop, I.Center, I.AddNewQuest, I.HelperStops = ObjectiveStops, TurnInStop, Center,
+    AddNewQuest, HelperStops

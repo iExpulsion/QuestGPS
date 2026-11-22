@@ -1097,14 +1097,7 @@ local function HasSpawns(gkind, id)
     return spawns ~= nil and next(spawns) ~= nil
 end
 
-local function Centroid(packed)
-    local pts = NS.Spawns.Unpack(packed)
-    local sx, sy, n = 0, 0, #pts / 2
-    for i = 1, #pts, 2 do
-        sx, sy = sx + pts[i], sy + pts[i + 1]
-    end
-    return sx / n, sy / n
-end
+local Centroid = NS.Spawns.Centroid
 
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 

@@ -37,6 +37,31 @@ function S.Pack(points)
     return table.concat(parts)
 end
 
+-- The middle of a packed point list (a quest POI's outline)
+function S.Centroid(packed)
+    local pts = S.Unpack(packed)
+    local sx, sy, n = 0, 0, #pts / 2
+    for i = 1, #pts, 2 do
+        sx, sy = sx + pts[i], sy + pts[i + 1]
+    end
+    return sx / n, sy / n
+end
+
+-- The continents' map IDs, in order, from the continent maps (no AreaTable zone)
+local continents
+function S.Continents()
+    if not continents then
+        continents = {}
+        for _, area in pairs(NS.Data.maps) do
+            if area[2] == 0 then
+                continents[#continents + 1] = area[1]
+            end
+        end
+        table.sort(continents)
+    end
+    return continents
+end
+
 -- The zone a point on continent `map` most likely lies in, for spawns that come without one: of the zone maps
 -- holding it, the one it sits deepest inside (a point near the edge of one zone's map is usually well inside its
 -- neighbor's). 0 when no zone map holds it.

@@ -40,6 +40,10 @@ Regions.lua
 Walk.lua
 Passes.lua
 Router.lua
+RouterStops.lua
+RouterBuild.lua
+RouterPlan.lua
+RouterActive.lua
 RouteView.lua
 ZoneQuests.lua
 Sides.lua

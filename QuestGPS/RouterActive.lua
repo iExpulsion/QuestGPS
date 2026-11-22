@@ -1,0 +1,368 @@
+local _, NS = ...
+
+-- The route under way (NS.Router): its next stop, starting, stopping and skipping, chain routes, and planning again
+-- as the log, bags, auras and zone change
+
+local Q, STATUS = NS.Q, NS.STATUS
+local NONE = {}
+
+local RT = NS.Router
+local InZone = RT.internal.InZone
+local Continents = NS.Spawns.Continents
+
+-- The quest's next point (nearest on the player's continent, else on another), its continent, and the terrain
+-- zone of the spawn it is when that's known
+local function NextPoint(state, qid, pmap, px, py)
+    local bx, by, best, bi
+    local pts = (pmap and px) and NS.Tracker.Points(state, qid, pmap) or {}
+    for i = 1, #pts, 2 do
+        local dx, dy = pts[i] - px, pts[i + 1] - py
+        local d = dx * dx + dy * dy
+        if not best or d < best then
+            bx, by, best, bi = pts[i], pts[i + 1], d, i
+        end
+    end
+    if bx then
+        return bx, by, pmap, pts.zones and pts.zones[bi]
+    end
+    for _, c in ipairs(Continents()) do
+        pts = c ~= pmap and NS.Tracker.Points(state, qid, c) or {}
+        if pts[1] then
+            return pts[1], pts[2], c, pts.zones and pts.zones[1]
+        end
+    end
+    -- given or turned in by a creature no one spawns that a held item calls up (the Venomhide Hatchling): wherever
+    -- the player is
+    local q = NS.Data.quests[qid]
+    local status = state.log[qid]
+    local npcs = q and (status == STATUS.COMPLETE and q[Q.END_NPCS] or status == nil and q[Q.START_NPCS]) or nil
+    local zone = px and NS.Spawns.GuessZone(pmap, px, py)
+    if zone and RT.CalledHere(npcs, zone) then
+        return px, py, pmap, zone
+    end
+    return nil
+end
+
+-- The zone a route for this quest covers, as a map key: the zone map holding where the quest goes next, the one
+-- for the terrain zone the point's spawn is in first (map rectangles overlap: Tanaris's takes in the edge of
+-- Un'Goro Crater), then the quest's own zone, then the smallest, so a city wins over the zone around it; or the
+-- quest's own zone when it has no point at all. Also says whether that zone is on the player's continent, and
+-- gives the point (x, y, continent) when there is one.
+function RT.QuestZone(state, qid, pmap, px, py)
+    local q = NS.Data.quests[qid]
+    local questZone = q and (q[Q.SORT] or 0) > 0 and q[Q.SORT] or nil
+    local bx, by, bmap, terrain = NextPoint(state, qid, pmap, px, py)
+    local key, keyArea, size
+    for id, area in pairs(NS.Data.maps) do
+        local fits
+        if bx then
+            fits = area[1] == bmap and area[2] ~= 0 and InZone(area, bx, by)
+        else
+            fits = questZone ~= nil and area[2] == questZone
+        end
+        if fits then
+            local s = (terrain and area[2] == terrain and -1) or (area[2] == questZone and 0)
+                or math.abs((area[4] - area[5]) * (area[6] - area[7]))
+            if not size or s < size then
+                key, keyArea, size = id + 1, area, s
+            end
+        end
+    end
+    return key, keyArea ~= nil and keyArea[1] == pmap, bx, by, bmap
+end
+
+-- The zone route's quests that finish elsewhere: in the log, filed under the route's zone (the Zone Quests list's
+-- zones), with where they go next in another zone (RT.QuestZone), nearest first, those on another continent last.
+-- Words of the High Chief, from Winterspring, is turned in to Kelek Skykeeper in Felwood. The route goes on to them
+-- once its zone's own stops are done (RouteView's tail).
+function RT.Elsewhere(state, x, y, map)
+    local zone = RT.area and RT.area[2]
+    local found, far = {}, {}
+    for qid in pairs(zone and state.log or NONE) do
+        local filed = false
+        for _, z in ipairs(NS.Data.quests[qid] and NS.Data.quests[qid][Q.ZONES] or NONE) do
+            filed = filed or z == zone
+        end
+        local key, _, tx, ty, tmap
+        if filed and not RT.tailSkipped[qid] then
+            key, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
+        end
+        if key and key ~= RT.mapKey then
+            found[#found + 1] = qid
+            far[qid] = tmap == map and tx and NS.Route.Distance(x, y, tx, ty) or math.huge
+        end
+    end
+    table.sort(found, function(a, b) return far[a] < far[b] or (far[a] == far[b] and a < b) end)
+    return found
+end
+
+-- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do, then an
+-- escort's: the creature walking with the player won't wait), and how many are left
+function RT.NextOf(plan)
+    local state = NS.Player.state
+    local left, first, picked, escort = 0, nil, nil, nil
+    for _, s in ipairs(plan.route) do
+        if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            left = left + 1
+            first = first or s
+            picked = picked or (s.key == plan.picked and s) or nil
+            escort = escort or (s.escort and s) or nil
+        end
+    end
+    return picked or escort or first, left
+end
+
+function RT.Next()
+    return RT.NextOf(RT)
+end
+
+-- Whether the active route still means to pick this quest up; makes no garbage, for hooks called on a timer
+function RT.IsPlannedPickup(qid)
+    local route = RT.active and RT.route or NONE
+    for i = 1, #route do
+        local s = route[i]
+        if s.kind == "pickup" and s.qid == qid and not RT.skipped[s.key] then
+            return true
+        end
+    end
+    return false
+end
+
+-- Takes the route to this stop next, then on in its order
+function RT.GoNext(stop, plan)
+    (plan or RT).picked = stop.key
+    NS.Fire("QGPS_ROUTE_CHANGED")
+end
+
+-- Starting a route hands it the arrow: a quest left focused from before would keep it otherwise
+local function Unfocus()
+    if NS.Tracker.focus then
+        NS.Tracker.SetFocus(nil)
+    end
+end
+
+-- A route through "this zone" keeps that zone: a stop out of it (a door, a city) would otherwise replan the route
+-- for wherever the player goes
+local function ClearChain()
+    RT.goal, RT.quest, RT.chain, RT.chainLeft = nil, nil, nil, nil
+end
+
+-- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
+-- zone the player is in when it's nil
+function RT.Start(zoneKey)
+    zoneKey = zoneKey or NS.Position.Zone()
+    RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, zoneKey, nil
+    RT.tailSkipped = {}
+    ClearChain()
+    Unfocus()
+    RT.Update(true)
+end
+
+-- A chain route: through the quest chain leading to quest `goal`, zone after zone, each quest picked up once the one
+-- before is turned in. The route runs as a quest's own plan does (RT.quest the chain's first quest still to do,
+-- RT.chain the steps on to `goal`, ZoneQuests.Chain), moves on as each is turned in, and ends with `goal`'s turn-in.
+-- RT.chainLeft counts the chain's quests still to do. Returns false, starting nothing, when the chain is out of reach.
+local function ChainStep(state)
+    local step = NS.ZoneQuests.FirstStep(state, RT.goal)
+    local chain = step and NS.ZoneQuests.Chain(state, RT.goal)
+    RT.quest, RT.chain, RT.chainLeft = step, chain, chain and #chain or 0
+    return step ~= nil
+end
+
+function RT.StartChain(goal)
+    RT.goal = goal
+    local ok = ChainStep(NS.Player.state)
+    if ok then
+        RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, nil, nil
+        RT.tailSkipped = {}
+        Unfocus()
+        RT.Update(true)
+    else
+        ClearChain()
+    end
+    return ok
+end
+
+function RT.Stop()
+    RT.active, RT.route, RT.keys, RT.zoneKey, RT.picked = false, {}, nil, nil, nil
+    ClearChain()
+    NS.Fire("QGPS_ROUTE_CHANGED")
+end
+
+-- A chain route goes on to the next quest as one is turned in (or taken, for one that opens on taking it), and ends
+-- once its goal is turned in or the rest is out of reach
+NS.On("QGPS_STATE_CHANGED", function()
+    local state = NS.Player.state
+    local goal = RT.active and RT.goal
+    local before, left = RT.quest, RT.chainLeft
+    local finished = goal and state.rewarded[goal] and not state.log[goal]
+    if finished or (goal and not ChainStep(state)) then
+        RT.Stop()
+    elseif goal and (RT.quest ~= before or RT.chainLeft ~= left) then
+        RT.Update(true)
+    end
+end)
+
+-- Skips the next stop of `plan` (a focused quest's), or of the route
+function RT.Skip(plan)
+    plan = plan or RT
+    local s = RT.NextOf(plan)
+    if s and plan == RT then
+        RT.skipped[s.key] = true
+        RT.Update(true)
+    elseif s then
+        plan.skipped[s.key] = true
+        RT.Replan(plan, true)
+        NS.Fire("QGPS_ROUTE_CHANGED")
+    end
+end
+
+NS.On("QGPS_DB_READY", function()
+    NS.db.route = NS.db.route or {}
+    for k, v in pairs(RT.defaults) do
+        if NS.db.route[k] == nil then
+            NS.db.route[k] = v
+        end
+    end
+end)
+
+-- Quest log updates come in bursts: plan once they settle
+local wait, forced = 0, false
+local timer = CreateFrame("Frame")
+timer:Hide()
+RT.timer = timer
+timer:SetScript("OnUpdate", function(self, elapsed)
+    wait = wait - elapsed
+    if wait <= 0 then
+        self:Hide()
+        local force = forced
+        forced = false
+        RT.Update(force)
+    end
+end)
+
+-- Plans again shortly, or after `delay` seconds; `force` plans from scratch even when no stop changed (a
+-- teleport's cast and landing, which moves the player without finishing a stop)
+function RT.Soon(delay, force)
+    if RT.active then
+        wait = type(delay) == "number" and delay or 0.5
+        forced = forced or force == true
+        timer:Show()
+    end
+end
+
+-- An objective stop's label is its quest log line ("Kobold Vermin slain: 3/8"), read again as the count goes up;
+-- the route itself is only planned again once a stop is done. `plan`: a focused quest's (RT.NewPlan), else the
+-- route's.
+function RT.RefreshLabels(state, plan)
+    local route = plan and plan.route or (RT.active and RT.route) or NONE
+    for _, stop in ipairs(route) do
+        -- an objective area with nothing known in it is named for its line too ("Infused Burning Gem: 7/15")
+        local index = stop.target or stop.named
+        local targets = stop.kind == "objective" and index and (not stop.phase or stop.useNote) and not stop.inside
+            and NS.Objectives.Targets(stop.qid)
+        local t = targets and targets[index]
+        local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, index)
+        -- a quest not taken yet counts the items held ("Corrupted Soul Shard: 3/6")
+        local held = t and not state.log[stop.qid] and t.item and (t.count or 0) > 1 and not t.craft
+            and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), t.count), t.count)
+        stop.label = line and line.text or held or stop.label
+        -- kills toward a standing count down as reputation comes in, without planning again
+        stop.note = t and t.rep and NS.Objectives.RepNote(state, t) or stop.note
+    end
+end
+
+-- Adds to the set `out` the quests not in the log that the route, or the focused quest's plan, has objective stops
+-- of with no pickup on the way first (Salve via Hunting's soul shards, collected before it's handed in): their
+-- targets get markers like the log's quests do. Most drops come only with the quest taken (Kim'jael's "Missing"
+-- Equipment's Some Rune), so a quest still to pick up gets none.
+function RT.PlannedQuests(state, out)
+    local shown = NS.RouteView and NS.RouteView.ShownPlan()
+    for _, plan in ipairs({ RT.active and RT or NONE, shown or NONE }) do
+        for _, stop in ipairs(plan.route or NONE) do
+            if stop.kind == "objective" and stop.qid and state.log[stop.qid] == nil then
+                out[stop.qid] = true
+            end
+        end
+        for _, stop in ipairs(plan.route or NONE) do
+            if stop.kind == "pickup" and stop.qid and state.log[stop.qid] == nil then
+                out[stop.qid] = nil
+            end
+        end
+    end
+    return out
+end
+
+local function Relabel()
+    RT.RefreshLabels(NS.Player.state)
+    -- the focused quest's own plan shows its counts on the arrow just the same
+    local shown = NS.RouteView and NS.RouteView.ShownPlan()
+    if shown and shown ~= RT then
+        RT.RefreshLabels(NS.Player.state, shown)
+    end
+end
+NS.On("QGPS_STATE_CHANGED", Relabel)
+NS.On("QGPS_MARKERS_CHANGED", function(travel)
+    RT.Soon(nil, travel)
+end)
+
+-- A follower summoned (its item used up) or led (a Tamed Kodo, its aura on the player) moves its step to where it's
+-- taken, and travel goes on foot
+local escorting = false
+local function CheckEscort()
+    local now = NS.Objectives.Escorting(NS.Player.state)
+    if now ~= escorting then
+        escorting = now
+        NS.Objectives.StepsChanged(true)
+    end
+end
+
+-- The auras that mean a creature follows the player (NPC.LED_TO), from the data once; only those are looked for as
+-- the player's auras change, which they do often in a fight
+local leadAuras
+local function LeadAuraHeld()
+    if not leadAuras then
+        leadAuras = {}
+        for _, rec in pairs(NS.Data.npcs) do
+            local led = rec[NS.NPC.LED_TO]
+            if led then
+                leadAuras[#leadAuras + 1] = led[1]
+            end
+        end
+    end
+    local held = false
+    for i = 1, #leadAuras do
+        held = held or NS.Objectives.HasAura(leadAuras[i])
+    end
+    return held
+end
+
+local leadHeld = false
+NS.On("UNIT_AURA", function(unit)
+    local held = unit == "player" and LeadAuraHeld()
+    if unit == "player" and held ~= leadHeld then
+        leadHeld = held
+        CheckEscort()
+    end
+end)
+
+-- The items held changed (bags, or a store a module counts, such as a server's item bank): labels count up, and
+-- the route is planned again only when that finished a stop of a quest not taken yet (looting the Hippogryph Eggs a
+-- hand-in quest needs). Planning on every loot took ~80 ms and 1 MB with 25 quests in Desolace.
+function RT.ItemsChanged()
+    local state = NS.Player.state
+    -- items for a quest not taken yet count up as they're looted
+    Relabel()
+    CheckEscort()
+    for _, stop in ipairs(RT.active and RT.route or {}) do
+        if stop.kind == "objective" and state.log[stop.qid] == nil and RT.IsDone(stop, state) then
+            RT.Soon()
+            break
+        end
+    end
+end
+NS.On("QGPS_ITEMS_CHANGED", function() RT.ItemsChanged() end)
+NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
+-- Taking off drops the flight from the route, landing plans the rest from where the flight ended
+NS.On("PLAYER_CONTROL_LOST", RT.Soon)
+NS.On("PLAYER_CONTROL_GAINED", RT.Soon)
