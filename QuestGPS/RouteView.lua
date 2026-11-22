@@ -469,8 +469,9 @@ function RV.ShowCraft(spell, item)
             b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             b:ClearAllPoints()
             b:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * scale + 6, y * scale)
+            -- the arrow's own level, as the shortcut's: one higher shows over a windowed world map covering the arrow
             b:SetFrameStrata(arrow:GetFrameStrata())
-            b:SetFrameLevel(arrow:GetFrameLevel() + 1)
+            b:SetFrameLevel(arrow:GetFrameLevel())
             b:Show()
         else
             b:Hide()
