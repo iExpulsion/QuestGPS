@@ -43,6 +43,8 @@ end
 function RT.TookFlight()
     MarkFlown(RT.active and RT or nil)
     MarkFlown(NS.RouteView.FocusedPlan())
+    RT.CommitTrip(RT.active and RT or nil)
+    RT.CommitTrip(NS.RouteView.FocusedPlan())
     NS.RouteView.TravelChanged()
     RT.Soon(nil, true)
 end
@@ -150,6 +152,46 @@ local function KeySet(stops, state, skipped)
     end
     table.sort(keys)
     return table.concat(keys, ",")
+end
+
+-- A trip once started (a warp cast from the arrow, a flight taken) goes on to the stop it was for: planned again
+-- from where it lands, a nearer stop or another way there would win (a warp to Orgrimmar for the flight to Camp
+-- Mojache, then from Orgrimmar a stop in Dire Maul and its dungeon queue). Held RT.TRIP_FOR seconds, or until that
+-- stop is done (RT.CommitTrip).
+RT.TRIP_FOR = 300
+local function TripKey(plan)
+    return plan.tripKey and GetTime() - plan.tripAt < RT.TRIP_FOR and plan.tripKey or nil
+end
+
+-- The trip's stop put first in a newly ordered route, when nothing it waits for is still ahead of it
+local function KeepTrip(plan, route)
+    local key = TripKey(plan)
+    local at
+    for i, s in ipairs(key and route or NONE) do
+        if s.key == key then
+            at = i
+            break
+        end
+    end
+    local trip = at and route[at]
+    local free = at ~= nil and at > 1
+    if free then
+        local ahead = {}
+        for _, s in ipairs(route) do
+            ahead[s.key] = true
+        end
+        for _, k in ipairs(trip.after or NONE) do
+            free = free and not ahead[k]
+        end
+    end
+    if free then
+        table.remove(route, at)
+        table.insert(route, 1, trip)
+    end
+    if not at then
+        plan.tripKey = nil
+    end
+    return route
 end
 
 -- The way to (tx, ty on continent tmap) when riding isn't quickest: a "travel" stop, with where it lands (landX,
@@ -271,6 +313,14 @@ FirstStop = function(plan, state)
     return nil
 end
 
+-- The player set off on the plan's trip: its first stop stays first until reached (KeepTrip)
+function RT.CommitTrip(plan)
+    local first = plan and FirstStop(plan, NS.Player.state)
+    if first then
+        plan.tripKey, plan.tripAt = first.key, GetTime()
+    end
+end
+
 -- Orders a plan's stops again from (x, y) on `map` when that puts first a stop RT.REORDER_GAIN yards nearer on foot
 -- than the one next now (Raging Owlbeasts walked into on the way to the Ragged ones); a smaller gain keeps the order,
 -- so the arrow doesn't flip. Only a quest's own plan, and not while it leads with travel; a zone route's order is a
@@ -279,7 +329,8 @@ RT.REORDER_GAIN = 100
 function RT.Reorder(plan, x, y, map)
     local state = NS.Player.state
     local area = plan.area
-    local first = plan.quest and x and area and area[1] == map and not plan.leadKey and FirstStop(plan, state)
+    local first = plan.quest and x and area and area[1] == map and not plan.leadKey and not TripKey(plan)
+        and FirstStop(plan, state)
     local todo = {}
     for _, s in ipairs(first and plan.route or NONE) do
         if not plan.skipped[s.key] and not RT.IsDone(s, state) then
@@ -343,7 +394,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
                     todo[#todo + 1] = s
                 end
             end
-            local route = RT.Order(todo, ox, oy, omap, area[2])
+            local route = KeepTrip(plan, RT.Order(todo, ox, oy, omap, area[2]))
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
             if not plan.quest then
                 travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,

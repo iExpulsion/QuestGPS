@@ -144,7 +144,7 @@ end
 -- A route through "this zone" keeps that zone: a stop out of it (a door, a city) would otherwise replan the route
 -- for wherever the player goes
 local function ClearChain()
-    RT.goal, RT.quest, RT.chain, RT.chainLeft = nil, nil, nil, nil
+    RT.goal, RT.quest, RT.chain, RT.chainLeft, RT.tripKey = nil, nil, nil, nil, nil
 end
 
 -- Starts a route through the zone with this map key (GetCurrentMapAreaID's numbering), or through whichever
@@ -173,7 +173,7 @@ function RT.StartChain(goal)
     RT.goal = goal
     local ok = ChainStep(NS.Player.state)
     if ok then
-        RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked = true, {}, nil, nil, nil
+        RT.active, RT.skipped, RT.keys, RT.zoneKey, RT.picked, RT.tripKey = true, {}, nil, nil, nil, nil
         RT.tailSkipped = {}
         Unfocus()
         RT.Update(true)

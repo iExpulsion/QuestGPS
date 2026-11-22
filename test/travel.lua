@@ -292,6 +292,30 @@ check("stale travel dropped", RT.CheckWay() == true and builds == 1 and RT.route
 RT.Build = realBuild
 RT.Stop()
 
+-- A trip once started keeps the stop it was for: landing beside another stop and planning again from there still
+-- leads to it (a warp to Orgrimmar for a flight to Camp Mojache, then a Dire Maul stop nearer the landing and its
+-- queue); without the trip, the stop nearest the landing goes first
+RT.Start(nil)
+local function FirstTodo()
+    for _, s in ipairs(RT.route) do
+        if s.kind ~= "travel" then return s end
+    end
+end
+local bound = FirstTodo()
+local other
+for _, s in ipairs(RT.route) do
+    if s.kind ~= "travel" and not other and NS.Route.Distance(s.x, s.y, bound.x, bound.y) > 400 then other = s end
+end
+RT.CommitTrip(RT)
+zx, zy = NS.Spawns.ToZone(dunMorogh, other.x, other.y)
+RT.Update(true)
+check("trip kept", FirstTodo() == bound or FirstTodo().key == bound.key, FirstTodo().label)
+RT.tripKey = nil
+RT.Update(true)
+check("trip not held, nearest first", FirstTodo().key ~= bound.key, FirstTodo().label)
+zx, zy = NS.Spawns.ToZone(dunMorogh, ironforge[2], ironforge[3])
+RT.Stop()
+
 -- The arrow follows the focus's plan: from Ironforge's flight master, focusing The People's Militia points it at the
 -- flight to Sentinel Hill, with no route running
 local RV = NS.RouteView

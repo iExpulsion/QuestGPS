@@ -812,9 +812,11 @@ NS.On("PLAYER_LOGIN", function()
             local stop = target and target.stop
             if stop and stop.cast then
                 NS.Travel.NoteCast()
+                RT.CommitTrip(RV.ShownPlan())
                 stop.cast()
                 RT.Soon(15, true)
             elseif stop and stop.wing then
+                RT.CommitTrip(RV.ShownPlan())
                 NS.Travel.Queue(stop.wing)
             end
         end,
@@ -858,6 +860,7 @@ NS.On("PLAYER_LOGIN", function()
     shortcutButton:SetScript("OnClick", function()
         if shownShortcut then
             NS.Travel.NoteCast()
+            RT.CommitTrip(RV.ShownPlan())
             shownShortcut.cast()
             RT.Soon(15, true)
         end
