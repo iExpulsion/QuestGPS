@@ -491,7 +491,8 @@ local function Tick(_, elapsed)
         sincePosition = 0
         target = px and RV.Target(NS.Player.state, px, py, pmap, pkey)
     end
-    local show = NS.db.routeView.arrow and target ~= nil
+    -- an instance guide leading (InstanceGPS, through QuestGPS.API.SetInstanceGuide) has the arrow to itself
+    local show = NS.db.routeView.arrow and target ~= nil and not (NS.instanceGuide and NS.instanceGuide() == true)
     local wanted = show and not target.done and shortcut or nil
     if wanted ~= shownShortcut then
         RV.ShowShortcut(wanted)

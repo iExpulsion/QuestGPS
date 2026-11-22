@@ -208,6 +208,17 @@ check("arrow hides without position", NS.RouteView.arrow.shown == false)
 NS.Position.Player = realPlayer
 NS.RouteView.Tick(nil, 0.2)
 check("arrow back with position", NS.RouteView.arrow.shown == true)
+-- An instance guide leading (InstanceGPS, through QuestGPS.API.SetInstanceGuide) has the arrow to itself
+do
+    local guiding = true
+    QuestGPS.API.SetInstanceGuide(function() return guiding end)
+    NS.RouteView.Tick(nil, 0.01)
+    local stepsAside = NS.RouteView.arrow.shown == false
+    guiding = false
+    NS.RouteView.Tick(nil, 0.01)
+    check("arrow steps aside for a guide", stepsAside and NS.RouteView.arrow.shown == true)
+    QuestGPS.API.SetInstanceGuide(nil)
+end
 WorldMapFrame:Show()
 NS.RouteView.DrawMap()
 -- The shown rings on the map, in the order they were added

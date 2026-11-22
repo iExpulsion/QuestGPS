@@ -109,3 +109,47 @@ NS.On("PLAYER_LOGIN", function()
     claimCharFile(NS.charDB)
     NS.Player.Init()
 end)
+
+-- What other addons may use (docs/MODULES.md, "Other Addons"), looked up at use time; nothing else of QuestGPS's is
+-- theirs to touch. `version` goes up when something is added.
+local API = { version = 1 }
+NS.API = API
+
+-- What the quests in the log have to do on instance map `mapId` (NS.Objectives.InInstance)
+function API.InstanceObjectives(mapId)
+    return NS.InstanceObjectives(mapId)
+end
+
+-- Runs fn() whenever InstanceObjectives may answer differently: the log or its progress, the focus, or where to go
+-- (an item got, a reputation step reached)
+function API.OnInstanceObjectivesChanged(fn)
+    local function Call() fn() end
+    NS.On("QGPS_STATE_CHANGED", Call)
+    NS.On("QGPS_FOCUS_CHANGED", Call)
+    NS.On("QGPS_MARKERS_CHANGED", Call)
+end
+
+-- Whether QuestGPS's tracker shows inside dungeons (on, and not set to fold or hide there)
+function API.TrackerInDungeon()
+    local s = NS.db and NS.db.tracker
+    return (s and s.enabled ~= false and s.inDungeon ~= "hide" and s.inDungeon ~= "minimize") and true or false
+end
+
+-- A card on top of QuestGPS's tracker (NS.TrackerFrame.AddCard), and redrawing the cards
+function API.AddCard(fn)
+    NS.TrackerFrame.AddCard(fn)
+end
+function API.RefreshCards()
+    NS.TrackerFrame.RefreshCards()
+end
+
+-- Where a spawn inside an instance is from the player's map level (NS.AddLevelHook)
+function API.AddLevelHook(fn)
+    NS.AddLevelHook(fn)
+end
+
+-- An addon that guides inside instances says while it does: fn() returns true while its arrow leads, and QuestGPS's
+-- arrow and its button step aside
+function API.SetInstanceGuide(fn)
+    NS.instanceGuide = fn
+end
