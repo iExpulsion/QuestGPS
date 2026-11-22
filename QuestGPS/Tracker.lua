@@ -48,6 +48,15 @@ function T.SourceItem(state, qid)
     return found
 end
 
+-- The item a quest's tracker button uses, as an ID: the quest log's own item (Orwin's Shovel), else one it has you
+-- use from the bags (T.SourceItem). A turn-in gets only the latter (an item that lets the dead see the turn-in).
+function T.QuestItemId(state, qid, turnIn)
+    local entry = state.entries and state.entries[qid]
+    local link = entry and not turnIn and GetQuestLogSpecialItemInfo(entry.index)
+    local id = link and tonumber(link:match("item:(%d+)"))
+    return id or (entry and T.SourceItem(state, qid)) or nil
+end
+
 -- Forgets the points worked out, for when where to go changes without the log being read (an item looted)
 function T.InvalidatePoints()
     pointCache = {}

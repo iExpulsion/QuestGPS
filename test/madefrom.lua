@@ -341,3 +341,19 @@ do
     check("gem loot noticed", O.CheckMakers(pariah) == true and O.CheckMakers(pariah) == false)
     GetItemCount = itemCount
 end
+
+-- The arrow offers the item the tracker shows for the stop's quest when its note names none: the quest log's own item
+-- (Orwin's Shovel for Gordunni Cobalt), not on a turn-in; a note's item comes first
+do
+    local special, itemCount = GetQuestLogSpecialItemInfo, GetItemCount
+    local saved = NS.Player.state.entries
+    NS.Player.state.entries = { [2867] = { index = 4 } }
+    function GetQuestLogSpecialItemInfo(index) return index == 4 and "|cffffffff|Hitem:9466:0|h[Orwin's Shovel]|h|r" or nil end
+    local stop = { kind = "objective", qid = 2867 }
+    local dig = NS.RouteView.StopItem(stop)
+    local turnIn = NS.RouteView.StopItem({ kind = "turnin", qid = 2867 })
+    local noted = NS.RouteView.StopItem({ kind = "objective", qid = 2867, useItem = 17757 })
+    check("log item on the arrow", dig == 9466 and turnIn == nil and noted == 17757, dig)
+    GetQuestLogSpecialItemInfo, GetItemCount = special, itemCount
+    NS.Player.state.entries = saved
+end

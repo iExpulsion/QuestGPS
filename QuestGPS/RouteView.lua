@@ -505,6 +505,22 @@ function RV.ShowAim(x, y)
     end
 end
 
+-- The item beside the arrow for a stop: the one its note says to use, else the item the tracker shows for its quest
+-- (Orwin's Shovel for Gordunni Cobalt). Worked out again only when the stop, the log or the bags change.
+local itemStop, itemFor, itemDirty = nil, nil, true
+function RV.StopItem(stop)
+    if stop ~= itemStop or itemDirty then
+        itemStop, itemDirty = stop, false
+        itemFor = stop and (stop.useItem
+            or (stop.qid and stop.kind ~= "pickup"
+                and NS.Tracker.QuestItemId(NS.Player.state, stop.qid, stop.kind == "turnin"))) or nil
+    end
+    return itemFor
+end
+local function ItemsChanged() itemDirty = true end
+NS.On("QGPS_STATE_CHANGED", ItemsChanged)
+NS.On("BAG_UPDATE", ItemsChanged)
+
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
     px, py, pmap, pkey = NS.Position.Player()
@@ -518,7 +534,7 @@ local function Tick(_, elapsed)
         RV.ShowShortcut(wanted)
     end
     local stop = show and not target.done and not wanted and target.stop or nil
-    RV.ShowCraft(stop and stop.craftSpell or nil, stop and stop.useItem or nil)
+    RV.ShowCraft(stop and stop.craftSpell or nil, RV.StopItem(stop))
     if show then
         arrow:Show()
         if target.done then
