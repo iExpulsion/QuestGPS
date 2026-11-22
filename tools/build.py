@@ -1756,33 +1756,14 @@ def main():
     # target position smart_scripts gives, else where the summoner stands; a summoner placed this way places what it
     # summons in turn. An action list (source type 9, numbered owner * 100 + n) is a creature's or an object's.
     SAI_SUMMON_OBJECT = 50
-    SAI_CALL_LISTS = {80, 87, 88}
     edges = collections.defaultdict(list)
     become_bait = {}
 
-    def row_owner(r):
-        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
-        # a row for one spawn (a negative entryorguid, the spawn's guid) is that spawn's
-        return ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
-            else ("gn", -entry) if src == 0 else ("go", -entry) if src == 1 else None
-    # an action list (source type 9) belongs to whatever calls it (action 80, or 87/88 naming lists), else the
-    # creature or object its number names (owner * 100 + n)
-    list_owner = collections.defaultdict(set)
+    # who runs each row (smart.Graph): a creature or object, one spawn ("gn"/"go", by guid), or for an action list
+    # whatever calls it
     for r in ss_rows:
-        caller = row_owner(r)
-        if r[ssc_["action_type"]] in SAI_CALL_LISTS and caller:
-            lists = [r[ssc_["action_param%d" % k]] for k in range(1, 7)] if r[ssc_["action_type"]] != 80 \
-                else [r[ssc_["action_param1"]]]
-            for lid in lists:
-                if lid:
-                    list_owner[lid].add(caller)
-    for r in ss_rows:
-        src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
-                                     r[ssc_["action_param1"]])
-        listed = entry // 100 if src == 9 else 0
-        owners = sorted(list_owner[entry]) if src == 9 and list_owner.get(entry) else \
-            [("n", listed)] if src == 9 and listed in creature_tpl else [("o", listed)] if src == 9 else \
-            [row_owner(r)] if row_owner(r) else []
+        action, param = r[ssc_["action_type"]], r[ssc_["action_param1"]]
+        owners = smartg.owners(r)
         owner = owners[0] if owners else None
         tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
         at = (tx, ty, tz) if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) else None
