@@ -23,10 +23,14 @@ local CONTINENTS = {
 local EMPTY = {
     all = "No Quests Here", progress = "No Quests in Progress", available = "Nothing Available Here",
     repeatable = "No Repeatable Quests", upcoming = "No Upcoming Quests", unavailable = "Nothing Unavailable",
-    completed = "None Completed Yet",
+    completed = "None Completed Yet", sides = "No Sides to Pick Here",
 }
 -- The status column's heading for a group, and no column where there's nothing to say
-local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why" }
+local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why", sides = "Status" }
+-- The rail's last entry: the zone's quest lines that rule each other out (NS.Sides), a side picked by a click
+local SIDES = "sides"
+local HINT = { [SIDES] = "Click: Pick This Side   Right-Click: Decide Later" }
+local QUEST_HINT = "Click: Show on Map   Right-Click: Focus"
 
 ZF.defaults = { group = "available", sortKey = "level", sortDesc = false }
 
@@ -93,7 +97,23 @@ function ZF.ToggleFocus(id)
     end
 end
 
-local function Tooltip(tip, item)
+-- A side's row: its first quests, and what a click does
+local function SideTooltip(tip, item)
+    local o = item.side.options[item.index]
+    tip:AddLine(o.label, unpack(C.heading))
+    tip:AddLine(item.side.title, unpack(C.muted))
+    for _, id in ipairs(o.starts) do
+        local q = NS.Data.quests[id]
+        tip:AddLine("Starts with " .. q[Q.NAME], unpack(C.text))
+    end
+    tip:AddLine(item.picked and "Your side: the others' quests are left off your routes and map."
+        or "Picking it leaves the others' quests off your routes and map, and offers to abandon those in your log.",
+        C.muted[1], C.muted[2], C.muted[3], true)
+    tip:AddLine("Click: Pick This Side", unpack(C.heading))
+    tip:AddLine("Right-Click: Decide Later", unpack(C.heading))
+end
+
+local function QuestTooltip(tip, item)
     local q = NS.Data.quests[item.id]
     tip:AddLine(item.name, item.color[1], item.color[2], item.color[3])
     tip:AddLine(q[Q.LEVEL] == -1 and ("Scales to your level, from level %d"):format(q[Q.MIN_LEVEL] or 0)
@@ -139,6 +159,14 @@ local function Tooltip(tip, item)
         tip:AddLine("Right-Click: Stop Focusing", unpack(C.heading))
     elseif step then
         tip:AddLine("Right-Click: Focus", unpack(C.heading))
+    end
+end
+
+local function Tooltip(tip, item)
+    if item.side then
+        SideTooltip(tip, item)
+    else
+        QuestTooltip(tip, item)
     end
 end
 
@@ -200,10 +228,25 @@ function ZF.Refresh(keepScroll)
             lists[g.key], counts[g.key] = list, #list
             counts[ALL], total = counts[ALL] + #list, total + #groups[g.key]
         end
+        -- the zone's sides: a heading for each choice, a row for each side the character could take
+        local sides, choices = {}, NS.Sides.InZone(state, shownZone)
+        for _, c in ipairs(choices) do
+            local _, picked = NS.Sides.State(state, c)
+            sides[#sides + 1] = { header = c.title }
+            for i, o in ipairs(c.options) do
+                if NS.Sides.Open(state, o) then
+                    sides[#sides + 1] = { side = c, index = i, picked = picked == i, name = o.label, level = 0,
+                        levelText = "", note = picked == i and "Your Side" or (picked and "Not Picked" or "Undecided"),
+                        color = picked == i and C.heading or (picked and C.disabled or C.text) }
+                end
+            end
+        end
+        lists[SIDES], counts[SIDES] = sides, #choices
         local rail = { { key = ALL, label = "All" } }
         for _, g in ipairs(ZQ.GROUPS) do
             rail[#rail + 1] = { key = g.key, label = g.title }
         end
+        rail[#rail + 1] = { key = SIDES, label = "Sides" }
         for _, entry in ipairs(rail) do
             entry.count = counts[entry.key]
         end
@@ -223,7 +266,9 @@ function ZF.Refresh(keepScroll)
         end
         frame.table:SetColumnShown("note", NOTE_LABEL[s.group] ~= nil)
         frame.table:SetColumnLabel("note", NOTE_LABEL[s.group] or "")
-        frame.table:SetItems(items, query ~= "" and "No Quests Match" or EMPTY[s.group], keepScroll)
+        frame.table:SetItems(items or {}, query ~= "" and s.group ~= SIDES and "No Quests Match" or EMPTY[s.group],
+            keepScroll)
+        frame.hint:SetText(HINT[s.group] or QUEST_HINT)
         frame.zonePicker:SetText(ZoneName(shownMap, shownZone))
         frame.continentMenu:SetText(ContinentName(shownMap))
         frame.status:SetText(("%s  " .. S.Hex(C.muted, "|  %d in Progress  |  %d Completed")):format(
@@ -321,7 +366,9 @@ local function Create()
         tooltip = Tooltip,
         header = function(item) return item.header end,
         onClick = function(item, button)
-            if button == "RightButton" then
+            if item.side then
+                NS.SidesFrame.Pick(item.side, button ~= "RightButton" and item.index or nil)
+            elseif button == "RightButton" then
                 ZF.ToggleFocus(item.id)
             else
                 ShowZoneMap(shownZone)
@@ -336,9 +383,9 @@ local function Create()
     f.table:SetSort(Settings().sortKey, Settings().sortDesc)
     ZF.table, ZF.rail = f.table, f.rail
 
-    local hint = S.Text(main, "small", C.muted)
-    hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
-    hint:SetText("Click: Show on Map   Right-Click: Focus")
+    f.hint = S.Text(main, "small", C.muted)
+    f.hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
+    f.hint:SetText(QUEST_HINT)
     -- the shown zone's route, from wherever the player is: the route travels there first
     f.route = S.Button(main, "Route This Zone", "secondary", 120, function()
         local key = shownZone and ZoneKey(shownZone)

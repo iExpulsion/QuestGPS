@@ -42,10 +42,12 @@ Passes.lua
 Router.lua
 RouteView.lua
 ZoneQuests.lua
+Sides.lua
 QuestItems.lua
 UI\Window.lua
 UI\TrackerFrame.lua
 UI\ZoneQuestsFrame.lua
+UI\SidesFrame.lua
 UI\CleanupFrame.lua
 UI\Options.lua
 Commands.lua

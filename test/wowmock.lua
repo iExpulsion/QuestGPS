@@ -102,6 +102,7 @@ function GetRealZoneText() return "" end
 function GetCurrentMapContinent() return 0 end
 function SetMapZoom() end
 function GetTime() return 0 end
+function InCombatLockdown() return MOCK_COMBAT == true end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 PLAYER_GUID = "0x0000000000000001"
 function UnitGUID(unit) return unit == "player" and PLAYER_GUID or nil end

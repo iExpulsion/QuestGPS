@@ -931,7 +931,7 @@ end
 
 -- Of two rival factions' reputation goals (Gelkis and Magram: each side's kills cost the other five times what they
 -- earn), a route picks up only the side the character stands higher with, the lower faction ID on a tie; the other
--- side's quests are left to focus by hand
+-- side's quests are left to focus by hand. A side the player picked (NS.Sides) decides instead.
 function RT.RivalSide(qid)
     local goal = NS.Data.quests[qid] and NS.Data.quests[qid][Q.REP_GOAL]
     local rivals = goal and NS.Data.repRivals and NS.Data.repRivals[goal[1]] or NONE
@@ -940,15 +940,21 @@ function RT.RivalSide(qid)
     for _, other in ipairs(rivals) do
         losing = losing or RT.RivalLeads(goal[1], other, rep)
     end
-    return losing
+    local decided, otherSide = NS.Sides.Decided(NS.Player.state, qid)
+    return (decided and otherSide) or (not decided and losing)
 end
 
+-- A pickup of a side not picked yet asks the player to pick one (NS.Sides), once a session
 local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
+    local state = NS.Player.state
     local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
-        and not RT.RivalSide(qid)
+        and not RT.RivalSide(qid) and not NS.Sides.Excluded(state, qid)
     for _, fn in ipairs(RT.pickupFilters) do
         wanted = wanted and fn(qid) ~= false
+    end
+    if wanted then
+        NS.Sides.AskIfUndecided(state, qid)
     end
     return wanted
 end
