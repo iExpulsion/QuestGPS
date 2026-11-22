@@ -1323,11 +1323,12 @@ def main():
                                      r[ssc_["action_param1"]])
         given = ({param} & need_items) if action == SAI_ADD_ITEM else made_by.get(param, set()) \
             if action in SAI_CASTS else set()
-        listed = entry // 100 if src == 9 else 0
-        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
-            else ("n", listed) if src == 9 and listed in creature_tpl else None
+        # every creature and object that runs the row (smart.Graph), the first for the gossip text
+        runners = script_runners(r) if given else []
+        owner = runners[0] if runners else None
         for item in given if owner else set():
-            (npc_givers if owner[0] == "n" else obj_givers)[item].add(owner[1])
+            for kind, e in runners:
+                (npc_givers if kind == "n" else obj_givers)[item].add(e)
             text = option_texts.get((r[ssc_["event_param1"]], r[ssc_["event_param2"]])) \
                 if r[ssc_["event_type"]] == SAI_GOSSIP_SELECT and src == 0 else None
             if text:
@@ -1637,11 +1638,9 @@ def main():
                 npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + spell_items.get(spell, []))) or None
     summon_rows = [r for r in ss_rows if r[ssc_["action_type"]] == SAI_SUMMON and r[ssc_["action_param1"]] in unspawned]
     owners = collections.defaultdict(list)
+    # every creature and object that runs the summon (smart.Graph: an object's action list is the object's)
     for r in summon_rows:
-        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
-        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
-            else ("n", entry // 100) if src == 9 else None
-        if owner:
+        for owner in script_runners(r):
             owners[owner] = []
     for r in cr:
         if ("n", r[crc["id1"]]) in owners:
@@ -1656,28 +1655,27 @@ def main():
     # the objects whose use calls each creature up (for the quests whose item it drops, below)
     object_summoners = collections.defaultdict(set)
     for r in summon_rows:
-        src, entry, cid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
-        owner = ("n", entry) if src == 0 and entry > 0 else ("o", entry) if src == 1 and entry > 0 \
-            else ("n", entry // 100) if src == 9 else None
-        stands = owners.get(owner, [])[:10]
-        tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
-        if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) and stands:
-            stands = [(stands[0][0], tx, ty, tz)]
-        for m, x, y, z in stands:
-            if (x, y) not in npc_spawns[cid][m]:
-                npc_spawns[cid][m].append((x, y))
-                npc_heights[cid][m].append(z)
-                script_summoned += 1
-        # an object's script summons it when the object is used: using it is the bait (the Fathom Stone calls Baron
-        # Aquanis in Blackfathom Deeps); or when an item's spell hits the object, using the item on it (the Filled
-        # Cerulean Vial on a Vylestem Vine calls up Noxxious Scions in Maraudon), which wins over plain use
-        hit_by = spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []
-        go_name = go_names.get(entry, "?")
-        if stands and owner[0] == "o" and (hit_by or not npc_bait.get(cid)):
-            npc_bait[cid] = ["%s on %s %s" % (hit_by[0], "an" if go_name[:1] in "AEIOU" else "a", go_name)] \
-                if hit_by else [go_name]
-        if stands and owner[0] == "o":
-            object_summoners[cid].add(entry)
+        cid = r[ssc_["action_param1"]]
+        for owner in script_runners(r):
+            stands = owners.get(owner, [])[:10]
+            tx, ty, tz = r[ssc_["target_x"]], r[ssc_["target_y"]], r[ssc_["target_z"]]
+            if r[ssc_["target_type"]] == TARGET_POSITION and (tx or ty) and stands:
+                stands = [(stands[0][0], tx, ty, tz)]
+            for m, x, y, z in stands:
+                if (x, y) not in npc_spawns[cid][m]:
+                    npc_spawns[cid][m].append((x, y))
+                    npc_heights[cid][m].append(z)
+                    script_summoned += 1
+            # an object's script summons it when the object is used: using it is the bait (the Fathom Stone calls
+            # Baron Aquanis in Blackfathom Deeps); or when an item's spell hits the object, using the item on it (the
+            # Filled Cerulean Vial on a Vylestem Vine calls up Noxxious Scions in Maraudon), which wins over plain use
+            hit_by = spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []
+            go_name = go_names.get(owner[1], "?")
+            if stands and owner[0] == "o" and (hit_by or not npc_bait.get(cid)):
+                npc_bait[cid] = ["%s on %s %s" % (hit_by[0], "an" if go_name[:1] in "AEIOU" else "a", go_name)] \
+                    if hit_by else [go_name]
+            if stands and owner[0] == "o":
+                object_summoners[cid].add(owner[1])
     for cid, (oid, _) in overrides.SUMMONED_AT.items():
         for r in (gr if cid in unspawned else []):
             if r[grc["id"]] == oid:
