@@ -168,15 +168,25 @@ def main():
     os.makedirs(a.cache, exist_ok=True)
     report = []
 
+    # Each table is loaded once and shared by every pass (its rows are tuples; passes don't change them)
+    loaded, columns = {}, {}
+
+    def Rows(name, _cache=None):
+        if name not in loaded:
+            loaded[name] = sqlparse.rows(name, a.cache)
+        return loaded[name]
+
     def T(name):
-        return sqlparse.table(name, a.cache)
+        if name not in columns:
+            columns[name] = sqlparse.columns(name)
+        return Rows(name), columns[name]
 
     def spell_rows(fmt):
         """Spell.dbc's rows in `fmt` (dbc.load's format), with AzerothCore's spell_dbc table merged in: spells the
         server adds or replaces (the spell that hands over the Blood Knight Insignia), its columns in the same
         order as the client file's fields."""
         picked = [i for i, f in enumerate(fmt) if f != "x"]
-        added = {r[0]: [r[i] for i in picked] for r in sqlparse.rows("spell_dbc", a.cache)}
+        added = {r[0]: [r[i] for i in picked] for r in Rows("spell_dbc", a.cache)}
         for r in dbc.load(os.path.join(a.dbc, "Spell.dbc"), fmt):
             if r[0] not in added:
                 yield r
@@ -186,7 +196,7 @@ def main():
     qt, qc = T("quest_template")
     qa, qac = T("quest_template_addon")
     addon = {r[qac["ID"]]: r for r in qa}
-    disabled = {r[1] for r in sqlparse.rows("disables", a.cache) if r[0] == 1}
+    disabled = {r[1] for r in Rows("disables", a.cache) if r[0] == 1}
     quests = {}
     for r in qt:
         qid = r[qc["ID"]]
@@ -216,7 +226,7 @@ def main():
     enders = collections.defaultdict(lambda: ([], []))
     for tbl, store, kind in (("creature_queststarter", starters, 0), ("gameobject_queststarter", starters, 1),
                              ("creature_questender", enders, 0), ("gameobject_questender", enders, 1)):
-        for oid, qid in sqlparse.rows(tbl, a.cache):
+        for oid, qid in Rows(tbl, a.cache):
             if qid in quests and oid not in store[qid][kind]:
                 store[qid][kind].append(oid)
 
@@ -229,11 +239,11 @@ def main():
             start_items[sq].append(iid)
 
     triggers_for = collections.defaultdict(list)
-    for atid, qid in sqlparse.rows("areatrigger_involvedrelation", a.cache):
+    for atid, qid in Rows("areatrigger_involvedrelation", a.cache):
         if qid in quests:
             triggers_for[qid].append(atid)
 
-    seasonal_event = {q: e for q, e in sqlparse.rows("game_event_seasonal_questrelation", a.cache)}
+    seasonal_event = {q: e for q, e in Rows("game_event_seasonal_questrelation", a.cache)}
 
     # Kill credit: objective creature -> other creatures whose kills count for it
     ct, cc = T("creature_template")
@@ -297,7 +307,7 @@ def main():
                 spell_quests.add(r[4 + k])
     # and the server's own links (spell_linked_spell: casting one spell casts another, as a Lunar Fireworks rocket
     # casts its kill credit), counted as triggering it
-    for r in sqlparse.rows("spell_linked_spell", a.cache):
+    for r in Rows("spell_linked_spell", a.cache):
         if r[0] > 0 and r[1] > 0:
             triggered_by[r[1]].add(r[0])
     # and the C++ spell scripts attached to spells (spell_script_names, tools/scripts_scan.py): the spells they cast
@@ -306,7 +316,7 @@ def main():
     import scripts_scan
     by_script = scripts_scan.spell_scripts() if scripts_scan.scripts_dir() else {}
     script_creates, script_summons = collections.defaultdict(set), collections.defaultdict(set)
-    for r in sqlparse.rows("spell_script_names", a.cache):
+    for r in Rows("spell_script_names", a.cache):
         spell, s = abs(r[0]), by_script.get(r[1])
         for cast in s.casts if s else []:
             triggered_by[cast].add(spell)
@@ -377,7 +387,7 @@ def main():
                 phase_of[r[0]] |= r[4 + k]
     area_parent = {r[0]: r[2] for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "iii" + "x" * 33)}
     phase_ways = collections.defaultdict(list)
-    for spell, area, qstart, qend, aura, _, _, _, sstatus, estatus in sqlparse.rows("spell_area", a.cache):
+    for spell, area, qstart, qend, aura, _, _, _, sstatus, estatus in Rows("spell_area", a.cache):
         if phase_of[spell] and not aura:
             way = ([[COND_QUESTSTATE, qstart, sstatus, 0]] if qstart else []) + \
                   ([[COND_QUESTSTATE, qend, estatus, 0]] if qend else [])
@@ -705,7 +715,7 @@ def main():
     # the highest standing in each rank, Hated to Exalted (AzerothCore's ReputationMgr::ReputationRankToStanding)
     RANK_TOP = [-6001, -3001, -1, 2999, 8999, 20999, 41999, 42999]
     out_rep_kills, out_rep_rivals = collections.defaultdict(list), collections.defaultdict(set)
-    for r in sqlparse.rows("creature_onkill_reputation", a.cache):
+    for r in Rows("creature_onkill_reputation", a.cache):
         # (creature, faction 1, faction 2, max standing 1, team award 1, value 1, max standing 2, team award 2, value 2)
         pairs = ((r[1], r[5], r[3]), (r[2], r[8], r[6]))
         for faction, value, cap in pairs:
@@ -739,7 +749,7 @@ def main():
                   % (len(out_side_lines), sum(len(v) for v in out_side_lines.values())))
 
     # Item sources
-    ref_rows = sqlparse.rows("reference_loot_template", a.cache)
+    ref_rows = Rows("reference_loot_template", a.cache)
     refs = collections.defaultdict(list)
     for r in ref_rows:
         refs[r[0]].append(r)
@@ -779,7 +789,7 @@ def main():
         if made | dies:
             creates[r[0]], spell_focus[r[0]] = made | dies, r[1]
     # what a spell's own loot gives (spell_loot_template: an Inscription tarot spell's Darkmoon cards) is made by it
-    for r in sqlparse.rows("spell_loot_template", a.cache):
+    for r in Rows("spell_loot_template", a.cache):
         if r[1]:
             script_creates[r[0]].add(r[1])
     for spell, items in script_creates.items():
@@ -855,7 +865,7 @@ def main():
     # others are got
     makers = {maker for maker, _ in made_from.values()}
     item_contents = collections.defaultdict(set)
-    for r in sqlparse.rows("item_loot_template", a.cache):
+    for r in Rows("item_loot_template", a.cache):
         item_contents[r[0]].add(r[1])
     for qid, rec in sorted(out_quests.items()):
         given = {rec.SOURCE_ITEM} | item_contents.get(rec.SOURCE_ITEM, set()) if rec.SOURCE_ITEM else set()
@@ -915,7 +925,7 @@ def main():
         if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
             chest_of[r[goc["Data1"]]].append(oid)
     quest_objects = set(need_objects)
-    for r in sqlparse.rows("gameobject_loot_template", a.cache):
+    for r in Rows("gameobject_loot_template", a.cache):
         if r[1] in objective_items:
             quest_objects.update(chest_of.get(r[0], []))
     for oid in quest_objects:
@@ -1082,7 +1092,7 @@ def main():
             chest_objects[r[goc["Data1"]]].append(("o", oid))
     sources_of = collections.defaultdict(set)
     for table, holders in (("creature_loot_template", lootid_creatures), ("gameobject_loot_template", chest_objects)):
-        for r in sqlparse.rows(table, a.cache):
+        for r in Rows(table, a.cache):
             if r[1] in objective_items:
                 sources_of[r[1]].update(holders.get(r[0], []))
     made_by_call = {}
@@ -1099,7 +1109,7 @@ def main():
             for created in creates.get(s, set()):
                 made_by_use[created].append((maker, focus_of.get(s, 0)))
     in_containers = collections.defaultdict(set)
-    for r in sqlparse.rows("item_loot_template", a.cache):
+    for r in Rows("item_loot_template", a.cache):
         if r[1] in objective_items:
             in_containers[r[1]].add(r[0])
     for item, boxes in sorted(in_containers.items()):
@@ -1120,7 +1130,7 @@ def main():
     # (and the containers those come in, three deep: a Combat Task Briefing is in a Hive Dossier, which is in the
     # Combat Assignment a quest rewards)
     # (a container's reference loot counts as its own: the Dalaran fishing bag's recipes are in a reference)
-    box_rows = list(sqlparse.rows("item_loot_template", a.cache)) + list(sqlparse.rows("reference_loot_template",
+    box_rows = list(Rows("item_loot_template", a.cache)) + list(Rows("reference_loot_template",
                                                                                          a.cache))
     start_boxes, inner = set(), set(start_item_set) | set(start_made.values())
     for _ in range(3):
@@ -1128,8 +1138,8 @@ def main():
         start_boxes |= inner
     need_items.update(start_boxes)
     # items that simply arrive: by mail (a riding pamphlet at level 20) or in a new character's bags (a gift voucher)
-    mailed_items = {r[1] for r in sqlparse.rows("mail_loot_template", a.cache)}
-    mailed_items |= {r[2] for r in sqlparse.rows("playercreateinfo_item", a.cache)}
+    mailed_items = {r[1] for r in Rows("mail_loot_template", a.cache)}
+    mailed_items |= {r[2] for r in Rows("playercreateinfo_item", a.cache)}
 
     # Objective items a profession makes (Strong Troll's Blood Elixir, Alchemy): a spell creating the item that a
     # trainer teaches (npc_trainer, with its skill line and rank) or a recipe item does (an item spell learned on use,
@@ -1181,7 +1191,7 @@ def main():
         for _, need in loot_cond.get(iid, {}):
             need_items.update([need[1]] if need[0] == LOOT_HELD else aura_items.get(need[1], [])
                               if need[0] == LOOT_AURA else [])
-    creature_loot = expand(sqlparse.rows("creature_loot_template", a.cache), need_items)
+    creature_loot = expand(Rows("creature_loot_template", a.cache), need_items)
     loot_creatures = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
         if r[cc["lootid"]]:
@@ -1251,10 +1261,10 @@ def main():
     for oid, r in object_tpl.items():
         if r[goc["type"]] in (3, 25) and r[goc["Data1"]]:
             loot_objects[r[goc["Data1"]]].append(oid)
-    object_loot = expand(sqlparse.rows("gameobject_loot_template", a.cache), need_items)
-    item_loot = expand(sqlparse.rows("item_loot_template", a.cache), need_items)
+    object_loot = expand(Rows("gameobject_loot_template", a.cache), need_items)
+    item_loot = expand(Rows("item_loot_template", a.cache), need_items)
     vendors = collections.defaultdict(list)
-    for r in sqlparse.rows("npc_vendor", a.cache):
+    for r in Rows("npc_vendor", a.cache):
         if r[2] in need_items and r[0] not in vendors[r[2]]:
             vendors[r[2]].append(r[0])
 
@@ -1323,7 +1333,7 @@ def main():
     # Items gathered rather than looted: skinned (creature_template.skinloot into skinning_loot_template), fished in
     # a zone (fishing_loot_template, keyed by the zone or an area in it), or got by disenchanting, prospecting or
     # milling (their loot tables), each needing its profession: Enchanting, Jewelcrafting, Inscription
-    skin_loot = expand(sqlparse.rows("skinning_loot_template", a.cache), need_items)
+    skin_loot = expand(Rows("skinning_loot_template", a.cache), need_items)
     skinned_by = collections.defaultdict(list)
     for cid, r in creature_tpl.items():
         if r[cc["skinloot"]]:
@@ -1333,7 +1343,7 @@ def main():
         for item, chance in its.items():
             skins[item] += [(chance, cid) for cid in skinned_by.get(lootid, [])]
     fish_zones = collections.defaultdict(set)
-    for area, its in expand(sqlparse.rows("fishing_loot_template", a.cache), need_items).items():
+    for area, its in expand(Rows("fishing_loot_template", a.cache), need_items).items():
         for item in its:
             zone = areas.zone_of_area(area) or area
             fish_zones[item].add(zone)
@@ -1341,7 +1351,7 @@ def main():
     gather_skill = {}
     for table, skill in (("disenchant_loot_template", ENCHANTING), ("prospecting_loot_template", JEWELCRAFTING),
                          ("milling_loot_template", INSCRIPTION)):
-        for _, its in expand(sqlparse.rows(table, a.cache), need_items).items():
+        for _, its in expand(Rows(table, a.cache), need_items).items():
             for item in its:
                 gather_skill.setdefault(item, skill)
     # script givers only for items nothing ordinary gives: as sure sources they'd sort ahead of the usual drops; and
@@ -1458,8 +1468,8 @@ def main():
     # Spawns
     # Spawns that only exist while a game event runs (game_event_creature/gameobject with a positive
     # event; negative ones despawn during the event and are normal spawns otherwise) are kept apart
-    creature_event = {g: e for e, g in sqlparse.rows("game_event_creature", a.cache) if e > 0}
-    object_event = {g: e for e, g in sqlparse.rows("game_event_gameobject", a.cache) if e > 0}
+    creature_event = {g: e for e, g in Rows("game_event_creature", a.cache) if e > 0}
+    object_event = {g: e for e, g in Rows("game_event_gameobject", a.cache) if e > 0}
     nested = lambda: collections.defaultdict(lambda: collections.defaultdict(list))
     # Heights of the usual spawns, in step with their points, for telling an instance's floors apart
     cr, crc = T("creature")
@@ -1488,10 +1498,10 @@ def main():
     # path's points about PATROL_STEP yards apart, in walking order, on the spawn's map. Creatures with more spawns
     # than PATROL_MAX_SPAWNS are found by their camp.
     PATROL_STEP, PATROL_MAX_SPAWNS, WAYPOINT_MOVEMENT = 15, 3, 2
-    path_of = {r[0]: r[1] for r in sqlparse.rows("creature_addon", a.cache) if r[1]}
-    template_path = {r[0]: r[1] for r in sqlparse.rows("creature_template_addon", a.cache) if r[1]}
+    path_of = {r[0]: r[1] for r in Rows("creature_addon", a.cache) if r[1]}
+    template_path = {r[0]: r[1] for r in Rows("creature_template_addon", a.cache) if r[1]}
     waypoints = collections.defaultdict(list)
-    for r in sqlparse.rows("waypoint_data", a.cache):
+    for r in Rows("waypoint_data", a.cache):
         waypoints[r[0]].append((r[1], r[2], r[3]))
     npc_patrols = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in cr:
@@ -1777,12 +1787,12 @@ def main():
             article = ("an " if was[:1] in "AEIOU" else "a ") if many else ""
             become_bait[param] = ["%s on %s%s" % (hit_by[0], article, was)]
     # fixed summon positions (creature_summon_groups): a creature's, an object's or a map's own (Hyjal's waves)
-    for r in sqlparse.rows("creature_summon_groups", a.cache):
+    for r in Rows("creature_summon_groups", a.cache):
         summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
         owner = ("n", summoner) if kind == 0 else ("o", summoner) if kind == 1 else ("map", summoner)
         edges[("n", entry)].append((owner, (summoner, x, y, z) if kind == 2 else None, (x, y, z)))
     # a creature's own spells (creature_template_spell) that summon something put it where the creature is
-    for r in sqlparse.rows("creature_template_spell", a.cache):
+    for r in Rows("creature_template_spell", a.cache):
         cid, spell = r[0], r[2] or 0
         for thing in [("n", c) for c in spell_summoned.get(spell, ())] + [("o", o) for o in spell_places.get(spell, ())]:
             edges[thing].append((("n", cid), None, None))
@@ -1796,7 +1806,7 @@ def main():
                 edges[thing].append(((act.kind, eid), fixed, None))
     # a vehicle's passengers (vehicle_template_accessory) ride where the vehicle is, spawned or summoned (Warlord
     # Tartek on Zeptek)
-    for r in sqlparse.rows("vehicle_template_accessory", a.cache):
+    for r in Rows("vehicle_template_accessory", a.cache):
         edges[("n", r[1])].append((("n", r[0]), None, None))
     # a dungeon's scripts summoning or turning a creature into it with no owner to stand by (the instance script
     # calls Jaina in the Frozen Halls): on the dungeon's map, at the written-out spot, else where its entrance lands
@@ -2110,7 +2120,7 @@ def main():
     gat_, gatc_ = T("gameobject_template_addon")
     cond_objects = {r[gatc_["entry"]] for r in gat_ if (r[gatc_["flags"]] or 0) & GO_FLAG_INTERACT_COND}
     loot_of_object = collections.defaultdict(set)
-    for r in sqlparse.rows("gameobject_loot_template", a.cache):
+    for r in Rows("gameobject_loot_template", a.cache):
         for oid in loot_objects.get(r[0], []):
             loot_of_object[oid].add(r[1])
     needed_by = collections.defaultdict(set)
@@ -2168,7 +2178,7 @@ def main():
                 cpp_escorts += 1
     path_end = {}
     for table in ("waypoints", "script_waypoint"):
-        for r in sqlparse.rows(table, a.cache):
+        for r in Rows(table, a.cache):
             entry, point, x, y = r[0], r[1], r[2], r[3]
             if (table, entry) not in path_end or point > path_end[(table, entry)][0]:
                 path_end[(table, entry)] = (point, x, y)
@@ -2467,8 +2477,8 @@ def main():
                   "fishing_loot_template", "skinning_loot_template", "pickpocketing_loot_template",
                   "disenchant_loot_template", "prospecting_loot_template", "milling_loot_template", "mail_loot_template",
                   "spell_loot_template"):
-        obtainable.update(r[1] for r in sqlparse.rows(table, a.cache))
-    obtainable.update(r[2] for r in sqlparse.rows("npc_vendor", a.cache))
+        obtainable.update(r[1] for r in Rows(table, a.cache))
+    obtainable.update(r[2] for r in Rows("npc_vendor", a.cache))
     handed_at_start = collections.defaultdict(set)
     for qid, r in quests.items():
         obtainable.update(r[qc[k]] for k in ["RewardItem%d" % n for n in range(1, 5)]
@@ -2479,8 +2489,8 @@ def main():
     pci, pcc = T("playercreateinfo_item")
     obtainable.update(r[pcc["itemid"]] for r in pci)
     # the quest items creatures and objects are listed as giving (creature_questitem, gameobject_questitem)
-    obtainable.update(r[2] for r in sqlparse.rows("creature_questitem", a.cache))
-    obtainable.update(r[2] for r in sqlparse.rows("gameobject_questitem", a.cache))
+    obtainable.update(r[2] for r in Rows("creature_questitem", a.cache))
+    obtainable.update(r[2] for r in Rows("gameobject_questitem", a.cache))
     arw, arc = T("achievement_reward")
     obtainable.update(r[arc["ItemID"]] for r in arw if r[arc["ItemID"]])
     obtainable.update(i for items in creates.values() for i in items)
@@ -2541,7 +2551,7 @@ def main():
     for spell, made in creates.items():
         spell_leads[spell].update(("i", i) for i in made)
     event_leads = collections.defaultdict(set)
-    for r in sqlparse.rows("event_scripts", a.cache):
+    for r in Rows("event_scripts", a.cache):
         if r[2] in (EVENT_SUMMON, EVENT_CREDIT) and r[3]:
             event_leads[r[0]].add(("n", r[3]))
         elif r[2] == EVENT_QUEST and r[3]:
