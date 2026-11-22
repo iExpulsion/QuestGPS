@@ -424,59 +424,15 @@ function RV.ShowShortcut(s)
     end
 end
 -- A craft stop's profession beside the arrow (Tailoring at a moonwell), or the item a stop says to use (the Venomhide
--- Hatchling, to turn in to it), where a warp's shortcut goes: casting a spell or using an item is protected, so it's
--- a secure button on UIParent, placed over that spot and changed only out of combat (it stays as it was during a
--- fight)
-local craftButton, shownCraft, shownItem, craftX, craftY
-local function CraftButton()
-    if not craftButton then
-        craftButton = CreateFrame("Button", "QuestGPSArrowCraft", UIParent, "SecureActionButtonTemplate")
-        craftButton:SetSize(30, 30)
-        craftButton.icon = craftButton:CreateTexture(nil, "ARTWORK")
-        craftButton.icon:SetAllPoints()
-        craftButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-        craftButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if shownItem then
-                GameTooltip:SetHyperlink("item:" .. shownItem)
-            else
-                GameTooltip:AddLine("Open " .. (shownCraft or ""))
-            end
-            GameTooltip:Show()
-        end)
-        craftButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        craftButton:Hide()
-        RV.craftButton = craftButton
-    end
-    return craftButton
-end
+-- Hatchling, to turn in to it), where a warp's shortcut goes: RouteUtils' arrow button
+local craftButton
 
--- `spell`: a profession to open; else `item`, an item ID to use
+-- `spell`: a profession to open; else `item`, an item ID to use while it's in the bags
 function RV.ShowCraft(spell, item)
+    craftButton = craftButton or R.NewArrowButton(arrow, "QuestGPSArrowCraft")
+    RV.craftButton = craftButton
     item = not spell and item and NS.Player.InBags(item) > 0 and item or nil
-    local x, y = arrow:GetRight(), select(2, arrow:GetCenter())
-    local shown = spell or item
-    if not InCombatLockdown() and (spell ~= shownCraft or item ~= shownItem
-            or (shown and (x ~= craftX or y ~= craftY))) then
-        local b = CraftButton()
-        shownCraft, shownItem, craftX, craftY = spell, item, x, y
-        if shown and x then
-            local scale = arrow:GetEffectiveScale() / UIParent:GetEffectiveScale()
-            b:SetAttribute("type", spell and "spell" or "item")
-            b:SetAttribute("spell", spell)
-            b:SetAttribute("item", item and ("item:" .. item) or nil)
-            local icon = spell and select(3, GetSpellInfo(spell)) or (item and GetItemIcon(item))
-            b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            b:ClearAllPoints()
-            b:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * scale + 6, y * scale)
-            -- the arrow's own level, as the shortcut's: one higher shows over a windowed world map covering the arrow
-            b:SetFrameStrata(arrow:GetFrameStrata())
-            b:SetFrameLevel(arrow:GetFrameLevel())
-            b:Show()
-        else
-            b:Hide()
-        end
-    end
+    craftButton:Set(spell and "spell" or (item and "item") or nil, spell or item)
 end
 
 -- The way to the arrow's aim eases to each new reading over RV.ARROW_EASE seconds instead of jumping, so small changes
