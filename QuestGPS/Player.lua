@@ -228,6 +228,7 @@ end
 -- Returns whether any standing changed: UPDATE_FACTION also comes with nothing changed (the reputation panel's
 -- headers opened or closed). Read into a spare table swapped with state.rep on a change, so reading makes no garbage.
 local spareRep = {}
+P.repGain = {}
 function P.ReadReputation()
     local rep = spareRep
     for id in pairs(rep) do
@@ -257,6 +258,11 @@ function P.ReadReputation()
     local changed = false
     for id, value in pairs(rep) do
         changed = changed or old[id] ~= value
+        -- each gain kept for its faction: what a kill gives here (NS.Objectives.RepNote)
+        local gained = old[id] and value - old[id] or 0
+        if gained > 0 then
+            P.repGain[id] = gained
+        end
     end
     for id in pairs(old) do
         changed = changed or rep[id] == nil

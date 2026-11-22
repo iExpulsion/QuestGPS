@@ -215,14 +215,24 @@ function O.Targets(qid)
         if goal then
             local kills = NS.Data.repKills and NS.Data.repKills[goal[1]] or NONE
             local sources, count, usual = {}, {}, 0
+            -- named for what to kill: the faction most of those creatures belong to ("Kill Magram Clan Centaur")
+            local sides, side = {}, nil
             for k = 1, #kills, 2 do
                 local value = kills[k + 1]
                 sources[#sources + 1] = { "n", kills[k] }
                 count[value] = (count[value] or 0) + 1
                 usual = (count[value] > (count[usual] or 0) or (count[value] == count[usual] and value > usual))
                     and value or usual
+                local rec = NS.Data.npcs[kills[k]]
+                local f = rec and rec[NPC.REP_FACTION]
+                if f then
+                    sides[f] = (sides[f] or 0) + 1
+                    side = (not side or sides[f] > sides[side]) and f or side
+                end
             end
-            targets[#targets + 1] = { kind = K.KILL, name = NS.Data.factions[goal[1]] or "Reputation", sources = sources,
+            local enemy = side and NS.Data.factions[side]
+            targets[#targets + 1] = { kind = K.KILL,
+                name = enemy and ("Kill " .. enemy) or NS.Data.factions[goal[1]] or "Reputation", sources = sources,
                 rep = { faction = goal[1], value = goal[2], perKill = usual } }
         end
         -- the item the giver hands over is no objective of its own: the log lists no line for it (Zapper Fuel's
@@ -377,16 +387,19 @@ end
 -- the most one kill gives, nil once reached
 local STANDINGS = { { 42000, "Exalted" }, { 21000, "Revered" }, { 9000, "Honored" }, { 3000, "Friendly" },
     { 0, "Neutral" }, { -3000, "Unfriendly" }, { -6000, "Hostile" }, { -42000, "Hated" } }
+-- Per kill, the gain last seen for the faction (servers can give more than the database says: a server's +110 for
+-- a Magram kill against AzerothCore's +20), else the data's
 function O.RepNote(state, t)
     local goal = t.rep
     local left = goal and goal.value - ((state.rep or NONE)[goal.faction] or 0) or 0
+    local perKill = goal and (NS.Player.repGain[goal.faction] or goal.perKill) or 0
     local note
-    if left > 0 and goal.perKill > 0 then
+    if left > 0 and perKill > 0 then
         local name = "Hated"
         for k = #STANDINGS, 1, -1 do
             name = goal.value >= STANDINGS[k][1] and STANDINGS[k][2] or name
         end
-        local kills = math.ceil(left / goal.perKill)
+        local kills = math.ceil(left / perKill)
         note = ("About %d %s to %s"):format(kills, kills == 1 and "Kill" or "Kills", name)
     end
     return note

@@ -1186,6 +1186,14 @@ end)()
     st.rep[93] = 2200
     check("kill reputation replans nothing", sameKey and NS.MapPins.StateKey(st) ~= stateKey
         and note == "About 45 Kills to Friendly", note)
+    -- The target says what to kill, and the kills left go by the gain last seen per kill (a server gives +110 where
+    -- AzerothCore says +20)
+    local target = NS.Objectives.Targets(1368)[1]
+    check("named for what to kill", target.name == "Kill Magram Clan Centaur", target.name)
+    NS.Player.repGain[92] = 110
+    local seen = NS.Objectives.RepNote(st, target)
+    NS.Player.repGain[92] = nil
+    check("kills by the gain seen", seen == "About 9 Kills to Friendly", seen)
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
         st.rep = unpack(saved)
