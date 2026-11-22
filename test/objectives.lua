@@ -675,3 +675,16 @@ do
     end
     check("action list credit", lydros)
 end
+
+-- Ogre Tannin leads only to the basket that always holds it, not to Knot Thimblejack's Cache nearer by, which holds
+-- it a third of the time
+do
+    local basket, cache = false, false
+    for _, t in ipairs(O.Targets(5518)) do
+        for _, s in ipairs(t.item == 18240 and O.Sources(t) or {}) do
+            basket = basket or (s[1] == "o" and s[2] == 179499)
+            cache = cache or (s[1] == "o" and s[2] == 179501)
+        end
+    end
+    check("sure object over a chance one", basket and not cache)
+end

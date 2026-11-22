@@ -30,15 +30,22 @@ local function Name(gkind, id)
 end
 
 -- Where an item comes from: { {gkind, id, note} } of the creatures that drop it, the objects that hold it and the
--- vendors that sell it
+-- vendors that sell it. Objects holding it only by chance are left out when one always holds it: Ogre Tannin's
+-- basket upstairs always has it, Knot Thimblejack's Cache nearer by a third of the time.
 local function ItemSources(item)
     local sources = {}
     local drops, objects = item and item[ITEM.DROPS] or {}, item and item[ITEM.OBJECTS] or {}
     for i = 1, #drops, 2 do
         sources[#sources + 1] = { "n", drops[i], drops[i + 1] > 0 and (drops[i + 1] .. "%") or nil }
     end
+    local sure = 0
+    for i = 2, #objects, 2 do
+        sure = objects[i] >= 100 and 100 or sure
+    end
     for i = 1, #objects, 2 do
-        sources[#sources + 1] = { "o", objects[i], objects[i + 1] > 0 and (objects[i + 1] .. "%") or nil }
+        if objects[i + 1] >= sure then
+            sources[#sources + 1] = { "o", objects[i], objects[i + 1] > 0 and (objects[i + 1] .. "%") or nil }
+        end
     end
     for _, vendor in ipairs(item and item[ITEM.VENDORS] or {}) do
         sources[#sources + 1] = { "n", vendor, "vendor" }
