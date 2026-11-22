@@ -14,6 +14,25 @@ local state = {
 }
 P.state = state
 
+-- Items: Held is what the character has, bags and any store a server keeps for it outside them (a module's
+-- AddHeldCount: a server's item bank), for every "do I have it"; InBags is what can be used now, for buttons.
+local heldCounts = {}
+function P.AddHeldCount(fn)
+    heldCounts[#heldCounts + 1] = fn
+end
+
+function P.InBags(item)
+    return GetItemCount(item) or 0
+end
+
+function P.Held(item)
+    local count = GetItemCount(item) or 0
+    for i = 1, #heldCounts do
+        count = count + (heldCounts[i](item) or 0)
+    end
+    return count
+end
+
 function P.ReadIdentity()
     local _, race = UnitRace("player")
     local _, class = UnitClass("player")

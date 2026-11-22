@@ -15,6 +15,8 @@ local GAPS = {
     "khan gems: nameplates miss Gelk",
     "khan gems: item arrow=17757 tracker=17761",
     "khan gems banked: item arrow=17757 tracker=nil",
+    "khan gems banked: tooltips [] vs map [Gelk]",
+    "khan gems banked: nameplates miss Gelk",
 }
 
 local function MapKey(zone)

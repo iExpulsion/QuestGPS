@@ -33,16 +33,16 @@ function T.SourceItem(state, qid)
         local made = open and t.made
         -- the item that calls up the objective's creature (Sacred Frostsaber Meat for Shy-Rotam)
         local caller = open and t.calledBy
-        if made and GetItemCount(made.item) > 0 then
+        if made and NS.Player.InBags(made.item) > 0 then
             found = made.item
-        elseif made and made.box and GetItemCount(made.box) > 0 then
+        elseif made and made.box and NS.Player.InBags(made.box) > 0 then
             found = made.box
-        elseif caller and GetItemCount(caller) > 0 then
+        elseif caller and NS.Player.InBags(caller) > 0 then
             found = caller
         end
     end
     local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
-    if dead and dead[1] ~= 0 and GetItemCount(dead[1]) > 0 then
+    if dead and dead[1] ~= 0 and NS.Player.InBags(dead[1]) > 0 then
         found = dead[1]
     end
     return found
@@ -129,7 +129,7 @@ local function StartPoints(out, state, q, map)
     end
     for _, item in ipairs(#out == 0 and q[Q.START_ITEMS] or {}) do
         local rec = NS.Data.items[item]
-        if rec and NS.Router.HeldCount(item) == 0 then
+        if rec and NS.Player.Held(item) == 0 then
             for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                 for i = 1, #list, 2 do
                     if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
@@ -154,7 +154,7 @@ local function HelperPoints(out, state, helper, map)
         local handIn = bit.band(hq[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0
         local needed = false
         for _, ht in ipairs(handIn and NS.Objectives.Targets(helper) or {}) do
-            if not (ht.item and NS.Router.HeldCount(ht.item) >= (ht.count or 1)) then
+            if not (ht.item and NS.Player.Held(ht.item) >= (ht.count or 1)) then
                 needed = true
                 for _, s in ipairs(NS.Objectives.Sources(ht)) do
                     AddSpawns(out, s[1], s[2], map, state.events)

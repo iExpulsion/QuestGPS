@@ -375,10 +375,10 @@ function O.Sources(t)
     local made = t.made
     local sources = t.sources or NONE
     if made then
-        sources = (not made.anywhere and GetItemCount(made.item) > 0) and (made.use or NONE) or made.get
+        sources = (not made.anywhere and NS.Player.Held(made.item) > 0) and (made.use or NONE) or made.get
     end
     -- a follower not summoned yet: where its item summons it
-    if t.summon and GetItemCount(t.summon) > 0 then
+    if t.summon and NS.Player.Held(t.summon) > 0 then
         sources = t.follower
     end
     -- one following the player now: where it's brought
@@ -464,7 +464,7 @@ function O.Escorting(state)
         local targets = open and not escorting and O.Targets(qid) or NONE
         for i, t in ipairs(targets) do
             local step = t.summon and not escorting and not (O.Line(state, qid, targets, i) or NONE).done
-            escorting = escorting or (step and GetItemCount(t.summon) == 0) or O.Leading(t)
+            escorting = escorting or (step and NS.Player.Held(t.summon) == 0) or O.Leading(t)
         end
     end
     return escorting
@@ -510,7 +510,7 @@ function O.DeadOnly(state, qid)
     local item = entry and entry[1] ~= 0 and entry[1] or nil
     local at = item and #entry > 1 and entry or nil
     local helper
-    if item and NS.Router.HeldCount(item) < 1 then
+    if item and NS.Player.Held(item) < 1 then
         local t = itemTargets[item]
         if not t then
             local rec = NS.Data.items[item]
@@ -551,7 +551,7 @@ local function NeedsOf(list)
     local text, fetch
     for _, n in ipairs(list or NONE) do
         local want = math.max(n[2], 1)
-        if not text and NS.Router.HeldCount(n[1]) < want then
+        if not text and NS.Player.Held(n[1]) < want then
             local need = NS.Data.items[n[1]]
             text = "Needs " .. (n[2] > 1 and (n[2] .. " ") or "") .. (need and need[ITEM.NAME] or "an Item")
             fetch = KeyTarget(n[1], want)
@@ -571,7 +571,7 @@ local function Missing(state, ways)
     local open, key, skill = false, nil, nil
     for _, w in ipairs(ways) do
         if w[1] == 0 then
-            open = open or NS.Router.HeldCount(w[2]) > 0
+            open = open or NS.Player.Held(w[2]) > 0
             key = key or w[2]
         else
             local have = state.skills and state.skills[w[1]]
@@ -594,7 +594,7 @@ local function CraftNeed(state, craft)
         text = "Needs " .. name .. (craft[2] > 0 and (" " .. craft[2]) or "")
     elseif not NS.Player.KnowsRecipe(craft) then
         local recipe = (craft[6] or 0) ~= 0 and NS.Data.items[craft[6]]
-        if recipe and NS.Router.HeldCount(craft[6]) > 0 then
+        if recipe and NS.Player.Held(craft[6]) > 0 then
             text = "Use " .. recipe[ITEM.NAME]
         elseif recipe then
             text, fetch, blocked = "Needs " .. recipe[ITEM.NAME], KeyTarget(craft[6], 1), true
@@ -621,14 +621,14 @@ end
 -- held is done where you stand); nil when it's met
 local function LootLack(state, need)
     local kind, text, fetch, blocked = need[1], nil, nil, true
-    if kind == LOOT.HELD and NS.Router.HeldCount(need[2]) < need[3] then
+    if kind == LOOT.HELD and NS.Player.Held(need[2]) < need[3] then
         local item = NS.Data.items[need[2]]
         text, fetch = "Needs " .. (item and item[ITEM.NAME] or "an Item"), KeyTarget(need[2], need[3])
     elseif kind == LOOT.AURA then
         local worn, held = false, nil
         for i = 2, #need do
             worn = worn or (IsEquippedItem and IsEquippedItem(need[i])) == 1
-            held = held or (NS.Router.HeldCount(need[i]) > 0 and need[i]) or nil
+            held = held or (NS.Player.Held(need[i]) > 0 and need[i]) or nil
         end
         local item = NS.Data.items[held or need[2]]
         local name = item and item[ITEM.NAME] or "an Item"
@@ -671,14 +671,14 @@ end
 
 function O.LockNeed(state, t)
     -- a follower still to summon: its item, used where it's summoned
-    local summon = t.summon and GetItemCount(t.summon) > 0 and NS.Data.items[t.summon]
+    local summon = t.summon and NS.Player.Held(t.summon) > 0 and NS.Data.items[t.summon]
     if summon then
         return "Use " .. summon[ITEM.NAME]
     end
     -- a creature an item calls up: use it there, or get it first
     local caller = t.calledBy and NS.Data.items[t.calledBy]
     if caller then
-        local held = NS.Router.HeldCount(t.calledBy) > 0
+        local held = NS.Player.Held(t.calledBy) > 0
         return (held and "Use " or "Needs ") .. caller[ITEM.NAME], not held and KeyTarget(t.calledBy, 1) or nil
     end
     if t.craft then
@@ -686,7 +686,7 @@ function O.LockNeed(state, t)
     end
     -- an item made by using another, with that one held: what using it takes (O.UseNeed)
     local made = t.made
-    if made and NS.Router.HeldCount(made.item) > 0 then
+    if made and NS.Player.Held(made.item) > 0 then
         return O.UseNeed(made.item)
     end
     -- loot that drops only for a character meeting conditions (Corrupted Soul Shards with a Cenarion Beacon held):
@@ -804,7 +804,7 @@ function O.InInstance(state, m)
         local text = "Pick Up " .. fq[Q.NAME]
         for _, item in ipairs(#pts == 0 and fq[Q.START_ITEMS] or NONE) do
             local rec = NS.Data.items[item]
-            if rec and NS.Router.HeldCount(item) == 0 then
+            if rec and NS.Player.Held(item) == 0 then
                 local source
                 for gkind, drops in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                     for i = 1, #drops, 2 do
@@ -839,7 +839,7 @@ function O.CheckMakers(state)
     for qid in pairs(state.log) do
         for _, t in ipairs(NS.Data.quests[qid] and O.Targets(qid) or NONE) do
             local made = t.made
-            local count = made and GetItemCount(made.item) or nil
+            local count = made and NS.Player.Held(made.item) or nil
             if count and (count > 0) ~= (makerCounts[made.item] or false) then
                 makerCounts[made.item] = count > 0
                 changed = true
@@ -847,13 +847,13 @@ function O.CheckMakers(state)
             -- and what using it takes, while it's held (the other four Khans' gems): each one got sends the route on
             local maker = count and count > 0 and NS.Data.items[made.item]
             for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do
-                local has = NS.Router.HeldCount(n[1]) >= math.max(n[2], 1)
+                local has = NS.Player.Held(n[1]) >= math.max(n[2], 1)
                 if has ~= (makerCounts[n[1]] or false) then
                     makerCounts[n[1]] = has
                     changed = true
                 end
             end
-            local held = t.item and NS.Router.HeldCount(t.item) or nil
+            local held = t.item and NS.Player.Held(t.item) or nil
             if held and held ~= itemCounts[t.item] then
                 -- where to go changes only as the count leaves 0 or reaches the goal (O.Line marks it done)
                 local before = itemCounts[t.item] or 0
@@ -920,7 +920,7 @@ function O.Line(state, qid, targets, index)
     -- the log can still read "0/1" for an item already in the bags (bought or looted before it caught up), so an
     -- item objective already held (in the bags, or where a module says the server keeps it) counts as done. Only a
     -- line found by name: one matched by order may be another item's.
-    if byName and not found.done and target.item and NS.Router.HeldCount(target.item) >= (target.count or 1) then
+    if byName and not found.done and target.item and NS.Player.Held(target.item) >= (target.count or 1) then
         found.done = true
     end
     -- a reputation goal the log lists no line for (Khan Hratha's Friendly with the Gelkis) is done once the standing

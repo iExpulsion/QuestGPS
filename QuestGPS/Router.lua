@@ -382,7 +382,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
         -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
         -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
         local made = open and t.made
-        local box = made and made.box and RT.HeldCount(made.item) < 1 and RT.HeldCount(made.box) > 0 and made.box
+        local box = made and made.box and NS.Player.Held(made.item) < 1 and NS.Player.Held(made.box) > 0 and made.box
         if box then
             local key = "k" .. qid .. ":" .. i
             stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = made.item, count = 1, x = px, y = py,
@@ -435,7 +435,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             -- crafted anywhere, or made by using an item held that's used anywhere (the Gem of the First Khan, with
             -- the other four gems): the missing reagents are its stops; with all of them held, it's made where you stand
-            local usedAnywhere = t.made ~= nil and t.made.use == nil and RT.HeldCount(t.made.item) > 0
+            local usedAnywhere = t.made ~= nil and t.made.use == nil and NS.Player.Held(t.made.item) > 0
             local craftedAnywhere = (t.craft ~= nil or usedAnywhere) and #pts == 0
             local fetchKey = craftedAnywhere and keyTarget
                 and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
@@ -458,7 +458,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 -- counted ("Corrupted Soul Shard: 2/6")
                 local label = line and line.text
                     or (not line and t.item and (t.count or 0) > 1
-                        and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count))
+                        and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), t.count), t.count))
                     or t.name
                 -- used on creatures, the stop keeps the count and says what to do in its note
                 local useNote = phase == "use" and t.made.useNote or nil
@@ -540,7 +540,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         local keyTarget
                         callText, keyTarget = NS.Objectives.LockNeed(state, t)
                         keyStop = keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
-                        callItem = RT.HeldCount(t.calledBy) > 0 and t.calledBy or nil
+                        callItem = NS.Player.Held(t.calledBy) > 0 and t.calledBy or nil
                     end
                 end
                 stops[#stops + 1] = { key = key, kind = "objective", qid = qid, x = x, y = y, radius = 40, stay = 0,
@@ -582,10 +582,10 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
     local npc, item = SummonedBy(npcs)
     local key
     if item then
-        local fetch = RT.HeldCount(item) < 1
+        local fetch = NS.Player.Held(item) < 1
             and RT.KeyStop(stops, qid, prefix, NS.Objectives.ItemTarget(item, 1) or { sources = NONE },
                 { events = events }, area, x, y, after)
-        if fetch or RT.HeldCount(item) > 0 then
+        if fetch or NS.Player.Held(item) > 0 then
             key = prefix .. qid
             local rec = NS.Data.items[item]
             stops[#stops + 1] = { key = key, kind = prefix == "t" and "turnin" or "pickup", qid = qid, x = x, y = y,
@@ -611,7 +611,7 @@ function RT.CalledHere(npcs, zone)
     for _, z in ipairs(not usable and zones or NONE) do
         usable = usable or z == zone
     end
-    local here = item ~= nil and usable and RT.HeldCount(item) > 0
+    local here = item ~= nil and usable and NS.Player.Held(item) > 0
     return here and npc or nil, here and item or nil
 end
 
@@ -731,7 +731,7 @@ end
 function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
     local held
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
-        held = held or ((GetItemCount(item) or 0) > 0 and NS.Data.items[item] and item)
+        held = held or (NS.Player.Held(item) > 0 and NS.Data.items[item] and item)
     end
     local key
     if held then
@@ -1109,23 +1109,13 @@ function RT.Build(state, area, mapKey, px, py, opts, only, chain)
     return unique
 end
 
--- Counts of items a server keeps for the character outside the bags and counts toward quests (module hook)
-local heldCounts = {}
-function RT.AddHeldCount(fn)
-    heldCounts[#heldCounts + 1] = fn
-end
-
-function RT.HeldCount(item)
-    local count = GetItemCount(item) or 0
-    for i = 1, #heldCounts do
-        count = count + (heldCounts[i](item) or 0)
-    end
-    return count
-end
+-- The module hook for items a server keeps outside the bags (NS.Player.Held counts them)
+RT.AddHeldCount = NS.Player.AddHeldCount
+RT.HeldCount = NS.Player.Held
 
 -- An item objective of a quest not in the log whose items the character already has
 function RT.Held(state, qid, t)
-    return state.log[qid] == nil and t.item ~= nil and RT.HeldCount(t.item) >= t.count
+    return state.log[qid] == nil and t.item ~= nil and NS.Player.Held(t.item) >= t.count
 end
 
 -- Flights taken: each flight stop's key and when it was taken, from the flight map's click (TakeTaxiNode, hooked
@@ -1177,7 +1167,7 @@ function RT.IsDone(stop, state)
     local status = state.log[stop.qid]
     local done
     if stop.kind == "key" then
-        done = RT.HeldCount(stop.item) >= (stop.count or 1) or state.rewarded[stop.qid] == true
+        done = NS.Player.Held(stop.item) >= (stop.count or 1) or state.rewarded[stop.qid] == true
     elseif stop.kind == "use" then
         done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
     elseif stop.kind == "travel" and stop.toZone then
@@ -1801,7 +1791,7 @@ function RT.RefreshLabels(state, plan)
         local line = t and state.log[stop.qid] and NS.Objectives.Line(state, stop.qid, targets, index)
         -- a quest not taken yet counts the items held ("Corrupted Soul Shard: 3/6")
         local held = t and not state.log[stop.qid] and t.item and (t.count or 0) > 1 and not t.craft
-            and ("%s: %d/%d"):format(t.name, math.min(RT.HeldCount(t.item), t.count), t.count)
+            and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), t.count), t.count)
         stop.label = line and line.text or held or stop.label
         -- kills toward a standing count down as reputation comes in, without planning again
         stop.note = t and t.rep and NS.Objectives.RepNote(state, t) or stop.note

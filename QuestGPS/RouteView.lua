@@ -453,7 +453,7 @@ end
 
 -- `spell`: a profession to open; else `item`, an item ID to use
 function RV.ShowCraft(spell, item)
-    item = not spell and item and GetItemCount(item) > 0 and item or nil
+    item = not spell and item and NS.Player.InBags(item) > 0 and item or nil
     local x, y = arrow:GetRight(), select(2, arrow:GetCenter())
     local shown = spell or item
     if not InCombatLockdown() and (spell ~= shownCraft or item ~= shownItem
