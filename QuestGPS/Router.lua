@@ -1829,7 +1829,10 @@ NS.On("UNIT_AURA", function(unit)
     end
 end)
 
-NS.On("BAG_UPDATE", function()
+-- The items held changed (bags, or a store a module counts, such as a server's item bank): labels count up, and
+-- the route is planned again only when that finished a stop of a quest not taken yet. Planning on every loot took
+-- ~80 ms and 1 MB with 25 quests in Desolace.
+function RT.ItemsChanged()
     local state = NS.Player.state
     -- items for a quest not taken yet count up as they're looted
     Relabel()
@@ -1840,7 +1843,8 @@ NS.On("BAG_UPDATE", function()
             break
         end
     end
-end)
+end
+NS.On("BAG_UPDATE", function() RT.ItemsChanged() end)
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
 -- Taking off drops the flight from the route, landing plans the rest from where the flight ended
 NS.On("PLAYER_CONTROL_LOST", RT.Soon)
