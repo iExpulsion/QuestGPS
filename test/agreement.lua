@@ -91,6 +91,7 @@ local function Probe(fx)
         stop = stop or ((s.kind == "objective" or s.kind == "key") and s.qid == fx.qid and s) or nil
     end
     out.route = stop ~= nil
+    out.door = stop and stop.inside or nil
     out.arrowItem = stop and NS.RouteView.StopItem(stop) or nil
     out.trackerItem = NS.Tracker.QuestItemId(st, fx.qid) or nil
     -- map markers: any for the quest, and the creatures and objects they name (an instance door names the instance)
@@ -164,6 +165,10 @@ local function Disagreements(fx, p)
     end
     if p.inside == false then
         Add("nothing inside")
+    end
+    -- the route's stop is the door exactly when an instance guide has the step inside
+    if (p.door ~= nil) ~= (fx.inside ~= nil) then
+        Add(("door %s, inside %s"):format(tostring(p.door), tostring(fx.inside)))
     end
     return out
 end

@@ -63,9 +63,6 @@ function RT.ProfessionSpell(skill)
     return PROFESSION_SPELL[skill] or NS.Data.skills[skill]
 end
 
--- A source's dungeon doors, for ObjectiveStops: reused
-local doors = {}
-
 -- GiverPoints' lists, kept for the zone planned last and the world events running then: a route is planned again
 -- on every quest log change, and unpacking every source's spawns each time made megabytes of garbage. Spawns a
 -- module adds (NS.Spawns.Add) count up NS.Spawns.added, and the lists are read again.
@@ -240,30 +237,57 @@ end
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
 
+-- Every stop's way into an instance: for places found only inside a dungeon or raid, or aboard a ship
+-- (NS.Spawns.AddEntrances), their doors in this zone are added to `pts` (and to `doorPts` when given). `inside`: a
+-- dungeon quest's, counting doors once per spawn inside even when it's also found outside. Returns the first
+-- instance's name, its wing (Dungeon Finder entry) and whether it's a ship to board, and how many doors it added.
+local doorBuf = {}
+local function AddDoors(pts, area, sources, inside, doorPts)
+    local instance, wing, board, added = nil, nil, nil, 0
+    for _, s in ipairs(sources) do
+        for d = #doorBuf, 1, -1 do
+            doorBuf[d] = nil
+        end
+        local name, w, ship = NS.Spawns.AddEntrances(doorBuf, s[1], s[2], area[1], inside)
+        for d = 1, #doorBuf, 2 do
+            if InZone(area, doorBuf[d], doorBuf[d + 1]) then
+                pts[#pts + 1], pts[#pts + 2] = doorBuf[d], doorBuf[d + 1]
+                if doorPts then
+                    doorPts[#doorPts + 1], doorPts[#doorPts + 2] = doorBuf[d], doorBuf[d + 1]
+                end
+                board = instance == nil and ship or board
+                instance, wing = instance or name, wing or w
+                added = added + 1
+            end
+        end
+    end
+    return instance, wing, board, added
+end
+
+-- A stop that's an instance's door: "Enter Maraudon - Purple Crystals" (or "Board" a ship), what's done inside as
+-- its note ("Inside: Get Gem of the Fourth Khan"), and the instance and wing for the instance guide and queuing.
+-- Nothing to use at the door.
+local function AsDoor(stop, instance, wing, board, inner)
+    stop.note = (board and "Aboard: " or "Inside: ") .. (inner or stop.label)
+    stop.label = (board and "Board " or "Enter ") .. instance
+    stop.inside, stop.wing, stop.useItem = instance, wing, nil
+    stop.radius = 40
+    return stop
+end
+
 -- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
 -- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
 -- comes from nowhere in this zone.
 function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
-    local pts, doors = {}, {}
-    local instance, wing, board
+    local pts = {}
     for _, s in ipairs(keyTarget.sources) do
         GiverPoints(s[1], s[2], area, state.events, pts)
-        -- found only inside a dungeon or raid, or aboard a ship (Maraudos, for the Gem of the Fourth Khan): its
-        -- entrance, when that's in this zone
-        local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
-        if #doors > 0 then
-            instance, wing, board = instance or name, wing or w, board or ship
-        end
     end
-    local inZone = 0
-    for d = 1, #doors, 2 do
-        if InZone(area, doors[d], doors[d + 1]) then
-            pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
-            inZone = inZone + 1
-        end
-    end
-    -- only the door: the stop is the entrance, named for the instance
-    instance = inZone > 0 and #pts == inZone * 2 and instance or nil
+    -- found only inside a dungeon or raid (Maraudos, for the Gem of the Fourth Khan): its entrance; only doors
+    -- makes the stop the entrance
+    local outside = #pts
+    local instance, wing, board = AddDoors(pts, area, keyTarget.sources)
+    instance = outside == 0 and instance or nil
     local key
     pts = Reachable(pts, area)
     if #pts > 0 then
@@ -288,13 +312,11 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
                 .. keyTarget.name,
             place = vendor and rec and rec[1] or nil,
             -- what to do there, when the creature takes an item first (the Amulet of Spirits, on Spirit of Gelk)
-            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil,
-            inside = instance, wing = instance and wing or nil }
+            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil }
         local stop = stops[#stops]
-        stop.useItem = not instance and NoteItem(qid, stop.note) or nil
+        stop.useItem = NoteItem(qid, stop.note)
         if instance then
-            stop.note = (board and "Aboard: " or "Inside: ") .. stop.label
-            stop.label = (board and "Board " or "Enter ") .. instance
+            AsDoor(stop, instance, wing, board)
         end
     end
     return key
@@ -363,26 +385,14 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 pts[1], pts[2] = t.point[2], t.point[3]
             end
             local sources = step.own
-            local instance, wing, board
-            local dungeonQuest = NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] == true
-            local doorPts = {}
             for _, s in ipairs(sources) do
                 GiverPoints(s[1], s[2], area, state.events, pts)
-                -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone (for a
-                -- dungeon quest, also when found outside, weighed by how many are inside)
-                for d = #doors, 1, -1 do
-                    doors[d] = nil
-                end
-                local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1], dungeonQuest)
-                for d = 1, #doors, 2 do
-                    if InZone(area, doors[d], doors[d + 1]) then
-                        pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
-                        doorPts[#doorPts + 1], doorPts[#doorPts + 2] = doors[d], doors[d + 1]
-                        board = instance == nil and ship or board
-                        instance, wing = instance or name, wing or w
-                    end
-                end
             end
+            -- found only inside a dungeon or raid, or aboard a ship: its entrance, when it's in this zone (for a
+            -- dungeon quest, also when found outside, weighed by how many are inside)
+            local dungeonQuest = NS.QUEST_TYPE.DUNGEON[q[Q.TYPE] or 0] == true
+            local doorPts = {}
+            local instance, wing, board = AddDoors(pts, area, sources, dungeonQuest, doorPts)
             -- objects the character can't open yet: say what they take, and get their key first when it's known
             -- where the key comes from
             local lockText, keyTarget, blocked = step.lockText, step.need, step.blocked
@@ -420,16 +430,13 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     label = (phase == "get" and "Get " or "Use ") .. t.made.name
                 end
                 label = t.craft and ((t.verb or "Craft") .. " " .. t.name) or label
-                -- the objective is inside: the stop is the door, named for the instance
-                label = instance and ((board and "Board " or "Enter ") .. instance) or label
                 local patrols = not instance and Patrols(sources, area) or nil
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase, useNote = useNote,
-                    note = instance and ((board and "Aboard: " or "Inside: ") .. (line and line.text or t.name))
-                        or lockText or useNote
+                    note = lockText or useNote
                         or (NS.Objectives.Leading(t) and t.led.note)
                         or NS.Objectives.RepNote(state, t)
                         or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
@@ -438,16 +445,17 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                         -- and which quest it's for, when that's not in the log ("For Salve via Hunting")
                         or (not line and ("For " .. q[Q.NAME])),
                     patrols = patrols,
-                    inside = instance,
-                    wing = wing,
                     -- an escort under way comes first (RT.NextOf)
                     escort = t.escort ~= nil and line ~= nil,
                     -- the profession's spell, opening its window from a button beside the arrow
                     craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
                 -- the step's own item there, or the one its note names ("Use Felhas Ruby, Then Kill It")
-                stops[#stops].useItem = not instance and ((not keyTarget and step.item) or NoteItem(qid, stops[#stops].note))
-                    or nil
+                stops[#stops].useItem = (not keyTarget and step.item) or NoteItem(qid, stops[#stops].note)
+                -- the objective is inside: the stop is the door, named for the instance
+                if instance then
+                    AsDoor(stops[#stops], instance, wing, board, line and line.text or t.name)
+                end
                 keys[#keys + 1] = key
                 if t.slot then
                     covered[t.slot] = true
@@ -593,27 +601,21 @@ local function TurnInStop(stops, qid, area, events, near, after)
     end
     -- turned in only inside a dungeon or raid (The Madness Within's Shen'dralar Ancient): the stop is its door
     local instance, wing, board
-    for _, e in ipairs(#pts == 0 and not called and Ends(q) or NONE) do
-        local doors = {}
-        local dn, w, ship = NS.Spawns.AddEntrances(doors, e[1], e[2], area[1])
-        for d = 1, #doors, 2 do
-            if InZone(area, doors[d], doors[d + 1]) then
-                pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
-                board = instance == nil and ship or board
-                instance, wing = instance or dn, wing or w
-                name = name or (e[1] == "n" and NS.Data.npcs[e[2]][NPC.NAME] or NS.Data.objects[e[2]][OBJ.NAME])
-            end
-        end
+    local ends = #pts == 0 and not called and Ends(q) or NONE
+    if #ends > 0 then
+        instance, wing, board = AddDoors(pts, area, ends)
+        local e = instance and ends[1]
+        name = name or (e and (e[1] == "n" and NS.Data.npcs[e[2]][NPC.NAME] or NS.Data.objects[e[2]][OBJ.NAME]))
     end
     local key
     if #pts > 0 then
         local x, y = Nearest(pts, near[1], near[2], area)
         key = "t" .. qid
-        local label = "Turn In " .. q[Q.NAME]
-        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = instance and 40 or 6,
-            stay = 0, after = after, label = instance and ((board and "Board " or "Enter ") .. instance) or label,
-            place = name, note = instance and ((board and "Aboard: " or "Inside: ") .. label) or RT.DeadNote(qid, name),
-            inside = instance, wing = wing }
+        stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0,
+            after = after, label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+        if instance then
+            AsDoor(stops[#stops], instance, wing, board)
+        end
     else
         key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],
             after)
@@ -704,7 +706,7 @@ end
 -- Where the item that starts a quest drops: the nearest creature or object in the zone, or, for one found only
 -- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
-    local best, bx, by, bitem, bname, binstance, bwing, bsource
+    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
         if rec then
@@ -712,22 +714,15 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                 for i = 1, #list, 2 do
                     if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
                         local pts = GiverPoints(gkind, list[i], area, events, {})
-                        local instance, wing
+                        local instance, wing, board
                         if #pts == 0 then
-                            local doors = {}
-                            local dn, w = NS.Spawns.AddEntrances(doors, gkind, list[i], area[1])
-                            for d = 1, #doors, 2 do
-                                if InZone(area, doors[d], doors[d + 1]) then
-                                    pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
-                                    instance, wing = dn, w
-                                end
-                            end
+                            instance, wing, board = AddDoors(pts, area, { { gkind, list[i] } })
                         end
                         local x, y, d = Nearest(pts, px, py, area)
                         if d and (not best or d < best) then
                             local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
-                            binstance, bwing, bsource = instance, wing, giver
+                            binstance, bwing, bboard, bsource = instance, wing, board, giver
                         end
                     end
                 end
@@ -738,10 +733,11 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     if best then
         key = "p" .. qid
         local label = RT.LootText(bitem, bsource)
-        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = binstance and 40 or 30,
-            stay = 0, after = after, label = binstance and ("Enter " .. binstance) or label, place = bname,
-            note = binstance and ("Inside: " .. label) or ("Use it to start " .. q[Q.NAME]),
-            inside = binstance, wing = bwing }
+        stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = 30, stay = 0,
+            after = after, label = label, place = bname, note = "Use it to start " .. q[Q.NAME] }
+        if binstance then
+            AsDoor(stops[#stops], binstance, bwing, bboard)
+        end
     end
     return key
 end
