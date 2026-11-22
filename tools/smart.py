@@ -81,29 +81,27 @@ class Graph:
                 self._owners[k] = found
         return found
 
-    def triggers(self, r, depth=0):
-        """The events that set row r off: its own, or through the rows linking on to it, the first that isn't a
-        link; for an action list's row, the triggers of every row calling the list."""
+    def roots(self, r, depth=0):
+        """The rows whose events set row r off, with those events' parameters (which emote, which quest taken):
+        r itself, or through the rows linking on to it the first that isn't a link; for an action list's row, the
+        roots of every row calling the list (its own timed row when nothing calls it)."""
+        c = self.c
+        row, seen = r, 0
+        while row[c["event_type"]] == SAI_LINK and self.key(row) in self.linked_from and seen < MAX_DEPTH:
+            row, seen = self.linked_from[self.key(row)], seen + 1
+        out = []
+        if r[c["source_type"]] == 9:
+            for caller in self.list_callers.get(r[c["entryorguid"]], []) if depth < MAX_DEPTH else []:
+                out += self.roots(caller, depth + 1)
+        return out or [row]
+
+    def triggers(self, r):
+        """The events that set row r off (roots' event types)."""
         k = self.key(r)
         found = self._triggers.get(k)
         if found is None:
-            c = self.c
-            row, seen = r, 0
-            while row[c["event_type"]] == SAI_LINK and self.key(row) in self.linked_from and seen < MAX_DEPTH:
-                src, entry, rid = self.key(row)
-                row, seen = self.linked_from[(src, entry, rid)], seen + 1
-            out = set()
-            if k[0] == 9:
-                for caller in self.list_callers.get(k[1], []) if depth < MAX_DEPTH else []:
-                    out |= self.triggers(caller, depth + 1)
-                # an action list's own rows are timed (event 0): what runs the list is what counts
-                if not out:
-                    out.add(row[c["event_type"]])
-            else:
-                out.add(row[c["event_type"]])
-            found = frozenset(out)
-            if depth == 0:
-                self._triggers[k] = found
+            found = frozenset(root[self.c["event_type"]] for root in self.roots(r))
+            self._triggers[k] = found
         return found
 
     def with_action(self, actions):

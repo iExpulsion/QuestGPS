@@ -572,31 +572,23 @@ def main():
     # completes the quest (the Hallow's End innkeepers' /chicken), and creature scripts' ReceiveEmote handlers
     # (tools/scripts_scan.py: "Plucky" Johnson's /beckon, after which he talks). One that credits the quest makes the
     # creature where its event is done.
-    SAI_RECEIVE_EMOTE, SAI_CALL_LIST, SAI_KILL_CREDIT = 22, 80, 33
+    SAI_RECEIVE_EMOTE, SAI_KILL_CREDIT = 22, 33
     emote_names = scripts_scan.text_emotes() if scripts_scan.scripts_dir() else {}
-    ss_key = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]): r for r in ss_rows}
-    action_lists = collections.defaultdict(list)
-    for r in ss_rows:
-        if r[ssc_["source_type"]] == 9:
-            action_lists[r[ssc_["entryorguid"]]].append(r)
     quests_needing = collections.defaultdict(set)
     for qid, r in quests.items():
         for i in range(1, 5):
             if (r[qc["RequiredNpcOrGo%d" % i]] or 0) > 0:
                 quests_needing[r[qc["RequiredNpcOrGo%d" % i]]].add(qid)
     emote_steps = collections.defaultdict(dict)
-    for r in ss_rows:
-        entry, name = r[ssc_["entryorguid"]], emote_names.get(r[ssc_["event_param1"]])
-        if r[ssc_["event_type"]] == SAI_RECEIVE_EMOTE and r[ssc_["source_type"]] == 0 and entry > 0 and name:
-            chain = [r]
-            while chain[-1][ssc_["link"]] and (0, entry, chain[-1][ssc_["link"]]) in ss_key and len(chain) < 10:
-                chain.append(ss_key[(0, entry, chain[-1][ssc_["link"]])])
-            acts = chain + [x for c in chain if c[ssc_["action_type"]] == SAI_CALL_LIST
-                            for x in action_lists.get(c[ssc_["action_param1"]], [])]
-            for x in acts:
-                action, param = x[ssc_["action_type"]], x[ssc_["action_param1"]]
-                for qid in quests_needing.get(param, set()) if action == SAI_KILL_CREDIT else \
-                        {param} & set(quests) if action in SMART_COMPLETE else set():
+    # rows that credit or complete a quest, set off by an emote at a creature (smart.Graph's roots: through links
+    # and action lists)
+    for x in smartg.with_action({SAI_KILL_CREDIT} | SMART_COMPLETE):
+        action, param = x[ssc_["action_type"]], x[ssc_["action_param1"]]
+        qids = quests_needing.get(param, set()) if action == SAI_KILL_CREDIT else {param} & set(quests)
+        for root in smartg.roots(x) if qids else []:
+            name = emote_names.get(root[ssc_["event_param1"]])
+            for entry in script_creatures(root) if root[ssc_["event_type"]] == SAI_RECEIVE_EMOTE and name else []:
+                for qid in qids:
                     emote_steps[qid][entry] = [name, 0]
                     target = [entry, 0]
                     if action in SMART_COMPLETE and target not in scripted_for[qid]:
@@ -2156,27 +2148,21 @@ def main():
     # action 53 WP_START), or a path carries the quest to complete at its end (WP_START's fourth parameter, Captured
     # Arko'narin's second path); from the C++ scripts (tools/scripts_scan.py escorts), a creature that starts an
     # escort or a follow and gives the quest.
-    SAI_ACCEPTED_QUEST, SAI_LINK, SAI_WP_START = 19, 61, 53
-    by_row = {(r[ssc_["entryorguid"]], r[ssc_["source_type"]], r[ssc_["id"]]): r for r in ss_rows}
+    SAI_ACCEPTED_QUEST, SAI_WP_START = 19, 53
     escort_of, escort_path = {}, {}
-    for r in ss_rows:
+    # a walk started (action 53) for the quest it names, or set off by the quest being taken (smart.Graph's roots:
+    # through links and action lists)
+    for r in smartg.with_action({SAI_WP_START}):
         owner = script_owner(r)
-        ev, act = r[ssc_["event_type"]], r[ssc_["action_type"]]
-        if owner and act == SAI_WP_START and r[ssc_["action_param4"]] in out_quests:
-            q = r[ssc_["action_param4"]]
+        q = r[ssc_["action_param4"]]
+        if owner and q in out_quests:
             escort_of.setdefault(q, owner)
             escort_path[q] = r[ssc_["action_param2"]]
-        if owner and ev == SAI_ACCEPTED_QUEST:
-            # the row and the rows linked on from it
-            chain, seen = r, set()
-            while chain is not None and chain[ssc_["id"]] not in seen:
-                seen.add(chain[ssc_["id"]])
-                q = r[ssc_["event_param1"]]
-                if chain[ssc_["action_type"]] == SAI_WP_START and q in out_quests:
-                    escort_of.setdefault(q, owner)
-                    escort_path.setdefault(q, chain[ssc_["action_param2"]])
-                nxt = by_row.get((chain[ssc_["entryorguid"]], chain[ssc_["source_type"]], chain[ssc_["link"]]))
-                chain = nxt if chain[ssc_["link"]] and nxt and nxt[ssc_["event_type"]] == SAI_LINK else None
+        for root in smartg.roots(r) if owner else []:
+            q = root[ssc_["event_param1"]] if root[ssc_["event_type"]] == SAI_ACCEPTED_QUEST else None
+            if q in out_quests:
+                escort_of.setdefault(q, owner)
+                escort_path.setdefault(q, r[ssc_["action_param2"]])
     script_escorts = scripts_scan.escorts() if scripts_scan.scripts_dir() else {}
     cpp_escorts = 0
     for cid, r in creature_tpl.items():

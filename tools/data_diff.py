@@ -52,12 +52,15 @@ def at_ref(ref, out_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ref", nargs="?", default="HEAD")
+    ap.add_argument("to", nargs="?", default=None, help="a second commit to compare with, instead of the working data")
     ap.add_argument("--samples", type=int, default=5)
     a = ap.parse_args()
-    with tempfile.TemporaryDirectory() as old_dir:
+    with tempfile.TemporaryDirectory() as old_dir, tempfile.TemporaryDirectory() as new_dir:
         at_ref(a.ref, old_dir)
         old, _ = load(old_dir)
-        new, layouts = load(os.path.join(ADDON, "Data"))
+        if a.to:
+            at_ref(a.to, new_dir)
+        new, layouts = load(new_dir if a.to else os.path.join(ADDON, "Data"))
         keys = sorted(set(k for k, _ in old.items()) | set(k for k, _ in new.items()))
         changed_any = False
         for key in keys:
@@ -80,7 +83,9 @@ def main():
             fields = collections.defaultdict(list)
             for rid in set(ro) & set(rn):
                 fo, fn = ro[rid], rn[rid]
-                width = max(len(fo), len(fn))
+                # the highest field set (Lua's # stops at a gap, and records have them: a nil field before a set one)
+                width = max([k for k, _ in fo.items() if isinstance(k, int)] +
+                            [k for k, _ in fn.items() if isinstance(k, int)] + [0])
                 for i in range(1, width + 1):
                     if plain(fo[i]) != plain(fn[i]):
                         fields[names.get(i, "field %d" % i)].append(rid)
