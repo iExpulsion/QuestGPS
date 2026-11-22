@@ -848,15 +848,17 @@ def main():
                   for x, y in pts_]
         own = set(out_quests[qid].START_NPCS or []) | set(out_quests[qid].END_NPCS or [])
         found = set()
-        for row in cr_early:
+        for row in cr_early if areas_ else []:
             cid = row[crc_early["id1"]]
-            name = creature_tpl[cid][cc["name"]].lower().split() if cid in creature_tpl and cid not in own else []
+            # near the quest's areas first (cheap), then named in its text
+            near = cid not in found and cid in creature_tpl and cid not in own and any(
+                m == row[crc_early["map"]] and math.hypot(x - row[crc_early["position_x"]],
+                                                          y - row[crc_early["position_y"]]) < 400
+                for m, x, y in areas_)
+            name = creature_tpl[cid][cc["name"]].lower().split() if near else []
             # the whole name, its first words ("Burning Blade" of a Burning Blade Adept) or its last ("Infernals")
             says = [" ".join(name[:n]) for n in range(len(name), 1, -1)] + name[-1:]
-            if (cid not in found and any(re.search(r"\b%ss?\b" % re.escape(s), text) for s in says)
-                    and any(m == row[crc_early["map"]] and math.hypot(x - row[crc_early["position_x"]],
-                                                                      y - row[crc_early["position_y"]]) < 400
-                            for m, x, y in areas_)):
+            if near and any(re.search(r"\b%ss?\b" % re.escape(s), text) for s in says):
                 found.add(cid)
         return found
 
@@ -1829,15 +1831,25 @@ def main():
         for _, oid in pairs:
             item_holders[("o", oid)].add(item)
 
+    # the quests wanting each creature or object as an objective, and each item (indexed once: asked for many)
+    quests_wanting, quests_wanting_item = collections.defaultdict(set), collections.defaultdict(set)
+    for qid, rec in out_quests.items():
+        for o in rec.NPC_OBJECTIVES or []:
+            quests_wanting[("n", o[0]) if o[0] > 0 else ("o", -o[0])].add(qid)
+        for o in rec.ITEM_OBJECTIVES or []:
+            quests_wanting_item[o[0]].add(qid)
+
     def quest_maps_of(thing):
         found = set()
-        for qid, rec in out_quests.items():
-            wants = {o[0] for o in rec.NPC_OBJECTIVES or []} if thing[0] == "n" else {-o[0] for o in rec.NPC_OBJECTIVES or []}
-            wants_item = {o[0] for o in rec.ITEM_OBJECTIVES or []} & item_holders.get(thing, set())
-            if (thing[1] in wants or wants_item) and rec.SORT > 0 and rec.SORT in area_table_map:
+        qids = set(quests_wanting.get(thing, ()))
+        for item in item_holders.get(thing, ()):
+            qids |= quests_wanting_item.get(item, set())
+        for qid in qids:
+            rec = out_quests[qid]
+            if rec.SORT > 0 and rec.SORT in area_table_map:
                 found.add(area_table_map[rec.SORT])
             # filed under no zone (the Argent Tournament's quests): the continents its givers stand on
-            if (thing[1] in wants or wants_item) and rec.SORT <= 0:
+            if rec.SORT <= 0:
                 found.update(m for g in rec.START_NPCS or [] for m in npc_spawns.get(g, {}) if m in areas.MAPS)
         return found
 

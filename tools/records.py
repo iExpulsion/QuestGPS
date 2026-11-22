@@ -25,20 +25,20 @@ def record_type(name):
         __slots__ = ()
         FIELDS = index
 
-        def __getattr__(self, field):
-            i = index.get(field)
-            if i is None:
-                raise AttributeError(field)
+    # a property per field (the build reads fields millions of times; a property is found at once, where
+    # __getattr__ runs only after the normal lookup has failed)
+    def Field(i):
+        def get(self):
             return self[i] if i < len(self) else None
 
-        def __setattr__(self, field, value):
-            i = index.get(field)
-            if i is None:
-                raise AttributeError(field)
+        def put(self, value):
             while len(self) <= i:
                 self.append(None)
             self[i] = value
+        return property(get, put)
 
+    for field, i in index.items():
+        setattr(Record, field, Field(i))
     Record.__name__ = name + "Record"
     return Record
 
