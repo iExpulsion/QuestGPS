@@ -319,5 +319,21 @@ do
     -- ...saying to use the Amulet of Spirits on the spirit first, with the amulet on the item button
     check("next gem routed", key and key.note == "Use Amulet of Spirits on Spirit of Gelk" and key.useItem == 17757
         and gelk, key and key.note)
+    -- Inside Maraudon, with three gems held, InstanceGPS is given the fourth Khan's spirit (the route had ended)
+    held[17762], held[17763] = 1, 1
+    local inside
+    for _, e in ipairs(O.InInstance(pariah, 349)) do
+        inside = inside or (e.qid == 7067 and e)
+    end
+    check("next gem inside", inside and inside.text == "Get Gem of the Fourth Khan"
+        and inside.note == "Use Amulet of Spirits on Spirit of Maraudos" and inside.item == 17757,
+        inside and inside.text)
+    -- ...and the zone's route goes to the entrance for it (it had ended)
+    local door
+    for _, s in ipairs(RT.Build(pariah, desolace, desKey, -1509, 2853, {})) do
+        door = door or (s.kind == "key" and s.qid == 7067 and s)
+    end
+    check("next gem at the door", door and door.label:find("^Enter Maraudon") ~= nil
+        and door.note == "Inside: Get Gem of the Fourth Khan" and door.inside ~= nil, door and door.label)
     GetItemCount = itemCount
 end

@@ -251,10 +251,26 @@ local NoteItem
 -- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
 -- comes from nowhere in this zone.
 function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
-    local pts = {}
+    local pts, doors = {}, {}
+    local instance, wing, board
     for _, s in ipairs(keyTarget.sources) do
         GiverPoints(s[1], s[2], area, state.events, pts)
+        -- found only inside a dungeon or raid, or aboard a ship (Maraudos, for the Gem of the Fourth Khan): its
+        -- entrance, when that's in this zone
+        local name, w, ship = NS.Spawns.AddEntrances(doors, s[1], s[2], area[1])
+        if #doors > 0 then
+            instance, wing, board = instance or name, wing or w, board or ship
+        end
     end
+    local inZone = 0
+    for d = 1, #doors, 2 do
+        if InZone(area, doors[d], doors[d + 1]) then
+            pts[#pts + 1], pts[#pts + 2] = doors[d], doors[d + 1]
+            inZone = inZone + 1
+        end
+    end
+    -- only the door: the stop is the entrance, named for the instance
+    instance = inZone > 0 and #pts == inZone * 2 and instance or nil
     local key
     pts = Reachable(pts, area)
     if #pts > 0 then
@@ -279,9 +295,15 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
                 .. keyTarget.name,
             place = vendor and rec and rec[1] or nil,
             -- what to do there, when the creature takes an item first (the Amulet of Spirits, on Spirit of Gelk)
-            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil }
+            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil,
+            inside = instance, wing = instance and wing or nil }
+        local stop = stops[#stops]
         local q = NS.Data.quests[qid]
-        stops[#stops].useItem = q and NoteItem(q, NS.Objectives.Targets(qid), stops[#stops].note) or nil
+        stop.useItem = not instance and q and NoteItem(q, NS.Objectives.Targets(qid), stop.note) or nil
+        if instance then
+            stop.note = (board and "Aboard: " or "Inside: ") .. stop.label
+            stop.label = (board and "Board " or "Enter ") .. instance
+        end
     end
     return key
 end

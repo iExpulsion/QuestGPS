@@ -391,6 +391,18 @@ function O.Sources(t)
     return sources
 end
 
+-- Where to go for a target, and when it has nowhere of its own, where what it lacks comes from and that target (the
+-- other Khans' gems, with the Gem of the First Khan held, O.LockNeed)
+function O.SourcesOrNeed(state, t)
+    local sources, fetch = O.Sources(t), nil
+    if #sources == 0 then
+        local _, need = O.LockNeed(state, t)
+        fetch = need
+        sources = need and O.Sources(need) or NONE
+    end
+    return sources, fetch
+end
+
 -- A reputation goal's creatures whose kills still raise the standing, none once it's past every kill's rank
 function O.RepSources(state, t)
     local standing = (state.rep or NONE)[t.rep.faction] or 0
@@ -766,14 +778,18 @@ function O.InInstance(state, m)
             for i, t in ipairs(targets) do
                 local line = O.Line(state, qid, targets, i)
                 local pts, heights = {}, {}
-                local sources = not (line and line.done) and O.Sources(t) or NONE
+                local sources, fetch = NONE, nil
+                if not (line and line.done) then
+                    sources, fetch = O.SourcesOrNeed(state, t)
+                end
                 for _, s in ipairs(sources) do
                     Add(s[1], s[2], pts, heights)
                 end
                 if #pts > 0 then
                     -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
-                    local note, item = NS.Router.UseNote(qid, targets, t, sources)
-                    Entry(qid, i, title, line and line.text or t.name, "objective", pts, heights, note, item)
+                    local note, item = NS.Router.UseNote(qid, targets, fetch or t, sources)
+                    Entry(qid, i, title, fetch and ("Get " .. fetch.name) or (line and line.text) or t.name,
+                        "objective", pts, heights, note, item)
                 end
             end
         end
@@ -1031,14 +1047,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
                             end
                         end
                     end
-                    -- nowhere of its own to go: where what it lacks comes from (the other Khans' gems, with the Gem of
-                    -- the First Khan held)
-                    local sources = O.Sources(t)
-                    if #sources == 0 then
-                        local _, fetch = O.LockNeed(state, t)
-                        sources = fetch and O.Sources(fetch) or NONE
-                    end
-                    for _, s in ipairs(sources) do
+                    for _, s in ipairs((O.SourcesOrNeed(state, t))) do
                         if HasSpawns(s[1], s[2]) then
                             spawned = true
                             local pos = NS.Markers.Positions(s[1], s[2], area, mapKey, events)
