@@ -1,13 +1,16 @@
-"""Hand-written corrections for what AzerothCore's tables can't say, each with where it comes from.
+"""Hand-written corrections for what AzerothCore's tables can't say, each with where it comes from (each table's own
+comment has its layout). tools/overrides_found.py has the ones found quest by quest from the coverage report. The
+build report lists any entry naming a creature, object, item or quest AzerothCore no longer has.
 
-NO_GIVER_MARKER: quests whose giver only offers them after a script runs, so a giver marker would mislead.
-CREDIT_FROM: objective creatures (credit bunnies) the server credits from creatures its code picks, with those
-creatures, which join the objective's kill credit sources.
-SUMMONED_AT: creatures with no spawn that the server's code summons when an object is used, with that object: the
-object's spawns count as theirs, and using it is their bait.
-WING_TELEPORT: Dungeon Finder entries (LFGDungeons.dbc) whose teleporter's name in areatrigger_teleport doesn't
-match theirs, with the teleporter's ID. It gives the wing its inside point (to tell which wing a spawn is in) and
-its own door outside.
+Instances: WING_TELEPORT (a Dungeon Finder entry's teleporter, where its name doesn't match), WING_POINT (a wing with
+no teleporter of its own: a creature standing for its inside).
+Quests: NO_GIVER_MARKER (offered only after a script runs), SCRIPTED_BY (completed by C++ at a creature or object),
+SIDE_FACTIONS (picking a side by setting a faction's standing).
+Creatures: CREDIT_FROM (credit bunnies' real sources), SUMMONED_AT (summoned when an object is used), BECOMES (turned
+into by C++), NPC_NOTES (what to do there), GIVER_STOPS (walking givers' offering stop), LED_TO (followers led to
+another creature).
+Items: ITEM_FROM (handed over by C++), SCRIPT_NEEDS (what C++ checks for first).
+Walking: PASS_BLOCKED (navmesh borders players can't cross), WALK_LINKS (ground the navmesh has no polygons for).
 """
 
 WING_TELEPORT = {

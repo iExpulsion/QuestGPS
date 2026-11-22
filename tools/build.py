@@ -2635,6 +2635,20 @@ def main():
                                 "repRivals": out_rep_rivals, "sideLines": out_side_lines})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
+    # Hand-written overrides whose creature, object, item or quest AzerothCore no longer has (after an update): each
+    # is a correction that no longer applies, to look at
+    known = {"n": set(creature_tpl), "o": set(object_tpl), "i": set(items_all), "q": set(out_quests)}
+    by_kind = [("n", overrides.CREDIT_FROM), ("n", overrides.SUMMONED_AT), ("n", overrides.BECOMES),
+               ("n", overrides.NPC_NOTES), ("n", overrides.GIVER_STOPS), ("n", overrides.LED_TO),
+               ("n", overrides_found.CREDIT_AT), ("q", overrides.SCRIPTED_BY), ("q", overrides.SIDE_FACTIONS),
+               ("q", overrides.NO_GIVER_MARKER), ("q", overrides_found.NOT_ON_AZEROTHCORE),
+               ("i", overrides.ITEM_FROM), ("i", overrides_found.GIVEN_BY)]
+    stale = [("%s %s" % (kind, k)) for kind, table in by_kind for k in table if k not in known[kind]]
+    # (object 0 is a note's stand-in for the objective of hidden tracking quests, not an object)
+    stale += ["%s %s" % k for table in (overrides_found.PLACED_AT, overrides_found.TARGET_NOTES) for k in table
+              if k[1] != 0 and k[1] not in known[k[0]]]
+    report.append("overrides naming nothing AzerothCore has: %d%s" % (len(stale), (" (" + ", ".join(stale[:10]) + ")")
+                  if stale else ""))
     import coverage
     report.extend(coverage.report())
     rp =os.path.join(paths.ADDON, "build_report.txt")
