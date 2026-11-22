@@ -296,3 +296,26 @@ do
     check("no button without meat", NS.Tracker.SourceItem(st, 5056) == nil)
     GetItemCount = itemCount
 end
+
+-- The Pariah's Instructions' Amulet of Union is made by using the Gem of the First Khan, anywhere, with the other four
+-- Khans' gems held: with the first gem held, the route and the map go after the next gem (it planned nothing)
+do
+    local desKey
+    for id, area in pairs(NS.Data.maps) do desKey = area[2] == 405 and id + 1 or desKey end
+    local desolace = NS.Spawns.MapArea(desKey)
+    local pariah = { level = 48, race = NS.RACE_BIT.Orc, class = NS.CLASS_BIT.WARRIOR, rewarded = {},
+        log = { [7067] = S.INCOMPLETE }, skills = {}, rep = {}, events = {}, dailyDone = {}, entries = {},
+        objectives = { [7067] = { { text = "Amulet of Union: 0/1", type = "item", done = false } } } }
+    local itemCount, held = GetItemCount, { [17761] = 1, [17757] = 1 }
+    GetItemCount = function(id) return held[id] or 0 end
+    local key
+    for _, s in ipairs(RT.Build(pariah, desolace, desKey, -1509, 2853, {})) do
+        key = key or (s.kind == "key" and s.qid == 7067 and s)
+    end
+    local gelk = false
+    for _, m in ipairs(O.Collect(pariah, desolace, desKey, {})) do
+        gelk = gelk or (m.qid == 7067 and m.sources.Gelk ~= nil)
+    end
+    check("next gem routed", key and key.note == "From Gelk" and gelk, key and key.note)
+    GetItemCount = itemCount
+end

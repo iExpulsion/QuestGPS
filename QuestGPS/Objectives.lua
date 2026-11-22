@@ -1031,7 +1031,14 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
                             end
                         end
                     end
-                    for _, s in ipairs(O.Sources(t)) do
+                    -- nowhere of its own to go: where what it lacks comes from (the other Khans' gems, with the Gem of
+                    -- the First Khan held)
+                    local sources = O.Sources(t)
+                    if #sources == 0 then
+                        local _, fetch = O.LockNeed(state, t)
+                        sources = fetch and O.Sources(fetch) or NONE
+                    end
+                    for _, s in ipairs(sources) do
                         if HasSpawns(s[1], s[2]) then
                             spawned = true
                             local pos = NS.Markers.Positions(s[1], s[2], area, mapKey, events)

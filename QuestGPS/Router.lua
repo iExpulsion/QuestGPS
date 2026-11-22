@@ -407,8 +407,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
             -- where the key comes from
             local lockText, keyTarget, blocked = NS.Objectives.LockNeed(state, t)
             local keyStop = #pts > 0 and keyTarget and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
-            -- crafted anywhere: the missing reagents are its stops; with all of them held, it's made where you stand
-            local craftedAnywhere = t.craft ~= nil and #pts == 0
+            -- crafted anywhere, or made by using an item held that's used anywhere (the Gem of the First Khan, with
+            -- the other four gems): the missing reagents are its stops; with all of them held, it's made where you stand
+            local usedAnywhere = t.made ~= nil and t.made.use == nil and RT.HeldCount(t.made.item) > 0
+            local craftedAnywhere = (t.craft ~= nil or usedAnywhere) and #pts == 0
             local fetchKey = craftedAnywhere and keyTarget
                 and RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             pts = Reachable(pts, area)
