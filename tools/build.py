@@ -330,15 +330,21 @@ def main():
         credit_spell_for[spell].update(s.credits if s else [])
         script_creates[spell].update(s.items if s else [])
         script_summons[spell].update(s.summons if s else [])
-    credited = collections.defaultdict(set)
-    for spell, targets in list(credit_spell_for.items()):
-        todo, seen = [spell], {spell}
-        while todo:
-            s = todo.pop()
-            credited[s] |= targets
-            for p in triggered_by.get(s, set()) - seen:
-                seen.add(p)
-                todo.append(p)
+    def to_casters(effects):
+        """{spell: what it does} spread to every spell that casts or triggers it, directly or not (Spell.dbc's
+        trigger effects, spell_linked_spell, C++ spell scripts): what casting each spell ends up doing."""
+        out = collections.defaultdict(set)
+        for spell, done in effects.items():
+            todo, seen = [spell], {spell}
+            while todo and done:
+                s = todo.pop()
+                out[s] |= done
+                for p in triggered_by.get(s, set()) - seen:
+                    seen.add(p)
+                    todo.append(p)
+        return out
+
+    credited = to_casters(credit_spell_for)
 
     # a script run by one spawn (a negative entryorguid) counts as its creature's when the creature has few spawns:
     # Thassarian, who plays out Last Rites, yes; an ELM General Purpose Bunny, of which hundreds stand across
@@ -1292,16 +1298,9 @@ def main():
     # creates it, directly or by a spell it triggers (Jaina's Autograph, the orphan whistles), and C++ storing it or
     # casting such a spell (tools/scripts_scan.py: Cairne's Hoofprint). A smart_scripts row run by a gossip option
     # (event 62) gives that option for the quest's stop there.
-    SAI_ADD_ITEM, SAI_GOSSIP_SELECT, SAI_CASTS = 56, 62, {11, 85, 86, 134}
-    made_by, obj_givers_early = collections.defaultdict(set), collections.defaultdict(set)
-    for spell, items in creates.items():
-        todo, seen = [spell], {spell}
-        while todo and items & need_items:
-            s = todo.pop()
-            made_by[s] |= items & need_items
-            for p in triggered_by.get(s, set()) - seen:
-                seen.add(p)
-                todo.append(p)
+    SAI_ADD_ITEM, SAI_GOSSIP_SELECT = 56, 62
+    obj_givers_early = collections.defaultdict(set)
+    made_by = to_casters({spell: items & need_items for spell, items in creates.items()})
     # an object whose click casts such a spell gives the item (a Midsummer bonfire's flame): a goober's spell
     # (type 10, Data10) or a spell caster's (type 22, Data0)
     GO_GOOBER, GO_SPELLCASTER = 10, 22
