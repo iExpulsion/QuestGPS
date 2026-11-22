@@ -21,40 +21,13 @@ T.defaults = {
 -- objectives, or its turn-in once it's complete. Cached until the quest log is read again.
 local pointCache, pointsStamp, pointsZone = {}, nil, nil
 
--- An item in the bags the quest has you use for an objective still to do (the Etched Phial filled at the
--- moonwell, the Sacred Frostsaber Meat that calls up Shy-Rotam) or the container it comes in (Eridan's Supplies, for the Book of Aquor), or for a quest ready to turn in to someone only the dead see, the item that lets the character see them
--- (Meet at the Grave's Videre Elixir), for a quest the log gives no item button of its own; nil when there's none
+-- The item a quest's button uses (NS.Objectives.QuestItem), and that without the quest log's own (StepItem)
 function T.SourceItem(state, qid)
-    local found
-    local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
-    for i, t in ipairs(targets) do
-        local line = NS.Objectives.Line(state, qid, targets, i)
-        local open = not found and not (line and line.done)
-        local made = open and t.made
-        -- the item that calls up the objective's creature (Sacred Frostsaber Meat for Shy-Rotam)
-        local caller = open and t.calledBy
-        if made and NS.Player.InBags(made.item) > 0 then
-            found = made.item
-        elseif made and made.box and NS.Player.InBags(made.box) > 0 then
-            found = made.box
-        elseif caller and NS.Player.InBags(caller) > 0 then
-            found = caller
-        end
-    end
-    local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
-    if dead and dead[1] ~= 0 and NS.Player.InBags(dead[1]) > 0 then
-        found = dead[1]
-    end
-    return found
+    return NS.Objectives.StepItem(state, qid)
 end
 
--- The item a quest's tracker button uses, as an ID: the quest log's own item (Orwin's Shovel), else one it has you
--- use from the bags (T.SourceItem). A turn-in gets only the latter (an item that lets the dead see the turn-in).
 function T.QuestItemId(state, qid, turnIn)
-    local entry = state.entries and state.entries[qid]
-    local link = entry and not turnIn and GetQuestLogSpecialItemInfo(entry.index)
-    local id = link and tonumber(link:match("item:(%d+)"))
-    return id or (entry and T.SourceItem(state, qid)) or nil
+    return NS.Objectives.QuestItem(state, qid, turnIn)
 end
 
 -- Forgets the points worked out, for when where to go changes without the log being read (an item looted)
@@ -182,22 +155,21 @@ local function ObjectivePoints(state, qid, q, map)
         -- quest doesn't fall back to its turn-in either
         local rewarded, other = 0, 0
         for i, t in ipairs(targets) do
-            local line = NS.Objectives.Line(state, qid, targets, i)
+            local step = NS.Objectives.Step(state, qid, i)
             -- an item one quest of its own gives (NS.Objectives.Helper) leads to that quest: its points while it's
             -- in the log, its givers before
-            local helper = not (line and line.done) and NS.Objectives.Helper(state, t)
+            local helper = not step.done and NS.Objectives.Helper(state, t)
             if helper then
                 other = other + 1
                 HelperPoints(out, state, helper, map)
-            elseif not (line and line.done) then
+            elseif not step.done then
                 rewarded, other = rewarded + (t.rewardedBy and 1 or 0), other + (t.rewardedBy and 0 or 1)
                 if t.point and t.point[1] == map then
                     out[#out + 1] = t.point[2]
                     out[#out + 1] = t.point[3]
                 end
-                -- objects the character can't open lead to their key first (NS.Objectives.LockNeed)
-                local _, keyTarget = NS.Objectives.LockNeed(state, t)
-                for _, s in ipairs(keyTarget and keyTarget.sources or NS.Objectives.Sources(t)) do
+                -- where to go now: what it needs first (a key, the next Khan's gem), else its own places
+                for _, s in ipairs(step.now) do
                     AddSpawns(out, s[1], s[2], map, state.events)
                     -- found only inside a dungeon or raid: its entrance
                     NS.Spawns.AddEntrances(out, s[1], s[2], map)

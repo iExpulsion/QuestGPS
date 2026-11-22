@@ -391,16 +391,47 @@ function O.Sources(t)
     return sources
 end
 
--- Where to go for a target, and when it has nowhere of its own, where what it lacks comes from and that target (the
--- other Khans' gems, with the Gem of the First Khan held, O.LockNeed)
-function O.SourcesOrNeed(state, t)
-    local sources, fetch = O.Sources(t), nil
-    if #sources == 0 then
-        local _, need = O.LockNeed(state, t)
-        fetch = need
-        sources = need and O.Sources(need) or NONE
+-- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
+-- Lar'korwi), from the first of its sources that has one, or a source's own note when the server's code acts on it
+-- ("Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog")
+function O.BaitNote(sources)
+    local note
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        local bait = rec and rec[NPC.BAIT]
+        note = note or (rec and rec[NPC.NOTE]) or (bait and ("Use " .. table.concat(bait, ", Then ")))
     end
-    return sources, fetch
+    return note
+end
+
+-- The item a "Use ..." text starts with, by its name before " on " or a comma (the Amulet of Spirits, used on Spirit
+-- of Kolk), among the quest's own items first (the one it hands over, its objectives' items and what they're made
+-- from), else any item of that name. Nil for anything else.
+local itemByName
+function O.ItemNamed(qid, text)
+    local used = text and text:match("^Use (.+)")
+    local found
+    if used then
+        local q, targets = NS.Data.quests[qid], O.Targets(qid)
+        for i = 0, q and #targets or -1 do
+            local t = targets[i]
+            local a, b = i == 0 and q[Q.SOURCE_ITEM] or (t and t.item), t and t.made and t.made.item
+            for _, item in ipairs({ a or 0, b or 0 }) do
+                local name = NS.Data.items[item] and NS.Data.items[item][ITEM.NAME]
+                local after = name and used:sub(#name + 1, #name + 1)
+                found = found or (name and used:sub(1, #name) == name and (after == "" or after == " " or after == ",")
+                    and item) or nil
+            end
+        end
+        if not found and not itemByName then
+            itemByName = {}
+            for id, rec in pairs(NS.Data.items) do
+                itemByName[rec[ITEM.NAME]] = itemByName[rec[ITEM.NAME]] or id
+            end
+        end
+        found = found or itemByName[used:match("^(.-) on ") or used:match("^(.-),") or used]
+    end
+    return found
 end
 
 -- A reputation goal's creatures whose kills still raise the standing, none once it's past every kill's rank
@@ -727,6 +758,109 @@ function O.LockNeed(state, t)
     return text, locked and key and KeyTarget(key) or nil
 end
 
+-- The items an objective's step depends on: whether each is held changes where to go (what it's made from and the
+-- box that comes in, what summons or calls its creature, what using its maker takes, its own item and the conditions
+-- its loot drops under, a craft's reagents and recipe, the key being fetched)
+local function Watched(t, need)
+    local out = {}
+    local function Add(item)
+        if item and item ~= 0 then out[#out + 1] = item end
+    end
+    local made = t.made
+    Add(made and made.item)
+    Add(made and made.box)
+    Add(t.summon)
+    Add(t.calledBy)
+    Add(t.item)
+    Add(need and need.item)
+    local maker = made and NS.Data.items[made.item]
+    for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do Add(n[1]) end
+    local rec = t.item and NS.Data.items[t.item]
+    for _, group in ipairs(rec and rec[ITEM.LOOT_NEEDS] or NONE) do
+        for _, n in ipairs(group) do
+            if n[1] == O.LOOT.HELD then Add(n[2]) end
+            for k = 2, n[1] == O.LOOT.AURA and #n or 1 do Add(n[k]) end
+        end
+    end
+    for _, n in ipairs(t.craft and t.craft[3] or NONE) do Add(n[1]) end
+    Add(t.craft and t.craft[6])
+    return out
+end
+
+-- One objective's step now, the one answer every part asks (the route, map and minimap markers, the tracker,
+-- tooltips, nameplates, the arrow's item, an instance guide): {
+--   t, line, done: the target, its log line, and whether that's done;
+--   own: where the objective itself is done now (O.Sources), possibly nowhere (an item used anywhere);
+--   need: what has to be got first, as a target of its own ({ item, count, name, sources }), or nil, with lockText
+--     ("Needs Gem of the Second Khan", "Use Sacred Frostsaber Meat") and blocked (nothing to do there until then);
+--   now: where to go now, the need's sources while there's one, else own;
+--   note: what to do there ("Use Amulet of Spirits on Spirit of Gelk"), or nil;
+--   item: the item to use there, or nil;
+--   watch: the items whose counts change any of this }
+function O.Step(state, qid, i)
+    local targets = O.Targets(qid)
+    local t = targets[i]
+    local line = O.Line(state, qid, targets, i)
+    local done = line ~= nil and line.done == true
+    local own, lockText, need, blocked = NONE, nil, nil, nil
+    if not done then
+        own = O.Sources(t)
+        lockText, need, blocked = O.LockNeed(state, t)
+    end
+    local now = need and need.sources or own
+    local made = t.made
+    local using = made and own ~= made.get and #own > 0 and made.useNote or nil
+    local note = need and O.BaitNote(need.sources)
+        or using
+        or (lockText and lockText:find("^Use ") and lockText)
+        or O.BaitNote(own)
+    local item
+    if not done then
+        item = need and O.ItemNamed(qid, note)
+            or (t.summon and NS.Player.Held(t.summon) > 0 and t.summon)
+            or (t.calledBy and NS.Player.Held(t.calledBy) > 0 and t.calledBy)
+            or (made and NS.Player.Held(made.item) > 0 and (own ~= made.get or made.anywhere) and made.item)
+            or (made and made.box and NS.Player.Held(made.item) < 1 and NS.Player.Held(made.box) > 0 and made.box)
+            or O.ItemNamed(qid, note)
+            or nil
+    end
+    return { t = t, line = line, done = done, own = own, need = need, lockText = lockText, blocked = blocked,
+        now = now, note = note, item = item, watch = Watched(t, need) }
+end
+
+-- The places a quest's step is marked at: its own and what it needs first (the map, tooltips and nameplates)
+function O.Marked(step)
+    local out = {}
+    for _, s in ipairs(step.own) do out[#out + 1] = s end
+    for _, s in ipairs(step.need and step.need.sources or NONE) do out[#out + 1] = s end
+    return out
+end
+
+-- The item a quest's button uses, as an ID, while it's in the bags: the quest log's own item for the quest (Orwin's
+-- Shovel), else the item of its first open step, else for a turn-in only the dead see, the item that lets the
+-- character see it (the Videre Elixir). A turn-in (`turnIn`) gets only that last.
+function O.QuestItem(state, qid, turnIn)
+    local entry = state.entries and state.entries[qid]
+    local link = entry and not turnIn and GetQuestLogSpecialItemInfo(entry.index)
+    local found = link and tonumber(link:match("item:(%d+)")) or nil
+    return found or (entry and O.StepItem(state, qid)) or nil
+end
+
+-- ...that item without the quest log's own: from the quest's first open step, or the dead-only turn-in's
+function O.StepItem(state, qid)
+    local found
+    local open = state.log[qid] == STATUS.INCOMPLETE and NS.Data.quests[qid]
+    for i = 1, open and #O.Targets(qid) or 0 do
+        local item = not found and O.Step(state, qid, i).item
+        found = found or (item and NS.Player.InBags(item) > 0 and item) or nil
+    end
+    local dead = not found and state.log[qid] == STATUS.COMPLETE and NS.Data.deadOnly and NS.Data.deadOnly[qid]
+    if dead and dead[1] ~= 0 and NS.Player.InBags(dead[1]) > 0 then
+        found = dead[1]
+    end
+    return found
+end
+
 -- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
 function O.FromText(state, t)
     local list = O.RewardQuests(state, t)
@@ -776,20 +910,16 @@ function O.InInstance(state, m)
         elseif q and status == STATUS.INCOMPLETE then
             local targets = O.Targets(qid)
             for i, t in ipairs(targets) do
-                local line = O.Line(state, qid, targets, i)
+                local step = O.Step(state, qid, i)
                 local pts, heights = {}, {}
-                local sources, fetch = NONE, nil
-                if not (line and line.done) then
-                    sources, fetch = O.SourcesOrNeed(state, t)
-                end
-                for _, s in ipairs(sources) do
+                for _, s in ipairs(step.now) do
                     Add(s[1], s[2], pts, heights)
                 end
                 if #pts > 0 then
                     -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
-                    local note, item = NS.Router.UseNote(qid, targets, fetch or t, sources)
-                    Entry(qid, i, title, fetch and ("Get " .. fetch.name) or (line and line.text) or t.name,
-                        "objective", pts, heights, note, item)
+                    local note = step.note and step.note:find("^Use ") and step.note or nil
+                    Entry(qid, i, title, step.need and ("Get " .. step.need.name) or (step.line and step.line.text)
+                        or t.name, "objective", pts, heights, note, step.item)
                 end
             end
         end
@@ -1043,10 +1173,11 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
             local targets = O.Targets(qid)
             local covered = {}
             for i, t in ipairs(targets) do
-                local line = O.Line(state, qid, targets, i)
+                local step = O.Step(state, qid, i)
+                local line = step.line
                 local text = line and line.text or DEFAULT_TEXT[t.kind]:format(t.name)
                 local spawned = false
-                if not (line and line.done) then
+                if not step.done then
                     if t.point then
                         spawned = true
                         if t.point[1] == area[1] then
@@ -1056,7 +1187,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
                             end
                         end
                     end
-                    for _, s in ipairs((O.SourcesOrNeed(state, t))) do
+                    for _, s in ipairs(O.Marked(step)) do
                         if HasSpawns(s[1], s[2]) then
                             spawned = true
                             local pos = NS.Markers.Positions(s[1], s[2], area, mapKey, events)

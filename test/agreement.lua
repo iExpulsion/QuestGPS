@@ -11,12 +11,6 @@ local S, O, RT = NS.STATUS, NS.Objectives, NS.Router
 
 -- Known disagreements, "fixture: what differs"
 local GAPS = {
-    "khan gems: tooltips [] vs map [Gelk]",
-    "khan gems: nameplates miss Gelk",
-    "khan gems: item arrow=17757 tracker=17761",
-    "khan gems banked: item arrow=17757 tracker=nil",
-    "khan gems banked: tooltips [] vs map [Gelk]",
-    "khan gems banked: nameplates miss Gelk",
 }
 
 local function MapKey(zone)

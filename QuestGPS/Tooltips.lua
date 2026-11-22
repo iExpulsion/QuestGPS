@@ -38,10 +38,11 @@ function T.Build(state)
         if q and status == STATUS.INCOMPLETE then
             local targets = NS.Objectives.Targets(qid)
             for i, t in ipairs(targets) do
-                local line = NS.Objectives.Line(state, qid, targets, i)
-                if not (line and line.done) then
+                local step = NS.Objectives.Step(state, qid, i)
+                local line = step.line
+                if not step.done then
                     local text = line and line.text or t.name
-                    for _, s in ipairs(NS.Objectives.Sources(t)) do
+                    for _, s in ipairs(NS.Objectives.Marked(step)) do
                         local note = (t.kind == OK.LOOT and s[3]) and (text .. " |cff999999(" .. s[3] .. ")|r") or text
                         if s[1] == "n" then
                             Add(byNpc, s[2], qid, note)

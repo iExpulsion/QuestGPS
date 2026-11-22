@@ -34,9 +34,10 @@ function NP.Build(state)
     for qid, status in pairs(state.log) do
         local targets = NS.Data.quests[qid] and status == NS.STATUS.INCOMPLETE and NS.Objectives.Targets(qid) or {}
         for i, t in ipairs(targets) do
-            local line = NS.Objectives.Line(state, qid, targets, i)
-            local wanted = NP.ICON[t.kind] and not (line and line.done)
-            for _, s in ipairs(wanted and NS.Objectives.Sources(t) or NONE) do
+            local step = NP.ICON[t.kind] and NS.Objectives.Step(state, qid, i)
+            local line = step and step.line
+            local wanted = step and not step.done
+            for _, s in ipairs(wanted and NS.Objectives.Marked(step) or NONE) do
                 local rec = s[1] == "n" and NS.Data.npcs[s[2]]
                 if rec and not needs[rec[1]] then
                     needs[rec[1]] = { kind = t.kind, count = line and line.text:match("(%d+%s*/%s*%d+)%s*$") or "" }
