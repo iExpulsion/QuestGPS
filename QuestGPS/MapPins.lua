@@ -637,8 +637,7 @@ function P.StateKey(state)
     end
     for faction, rivals in pairs(NS.Data.repRivals or NONE) do
         for _, other in ipairs(rivals) do
-            local mine, theirs = state.rep[faction] or 0, state.rep[other] or 0
-            keyParts[#keyParts + 1] = (mine > theirs or (mine == theirs and faction < other)) and ("v" .. faction) or nil
+            keyParts[#keyParts + 1] = not NS.Router.RivalLeads(faction, other, state.rep) and ("v" .. faction) or nil
         end
     end
     return table.concat(keyParts, ",")

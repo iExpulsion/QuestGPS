@@ -907,6 +907,28 @@ local function SimCanTake(sim, qid, q, planned)
     return ok
 end
 
+-- Server modules' say on factions whose standing can't drop: fn(faction, value) returns true for one (a server that
+-- locks reputation at Exalted). A rival locked that way costs nothing to grind against.
+RT.repLocks = {}
+function RT.AddRepLock(fn)
+    RT.repLocks[#RT.repLocks + 1] = fn
+end
+
+local function Locked(faction, value)
+    local locked = false
+    for _, fn in ipairs(RT.repLocks) do
+        locked = locked or fn(faction, value) == true
+    end
+    return locked
+end
+
+-- Whether faction `other` leads its rival `faction` in standings `rep`: stands higher, or the same with the lower
+-- ID; one whose standing can't drop never leads, since grinding against it costs nothing
+function RT.RivalLeads(faction, other, rep)
+    local mine, theirs = rep[faction] or 0, rep[other] or 0
+    return (theirs > mine or (theirs == mine and other < faction)) and not Locked(other, theirs)
+end
+
 -- Of two rival factions' reputation goals (Gelkis and Magram: each side's kills cost the other five times what they
 -- earn), a route picks up only the side the character stands higher with, the lower faction ID on a tie; the other
 -- side's quests are left to focus by hand
@@ -914,11 +936,9 @@ function RT.RivalSide(qid)
     local goal = NS.Data.quests[qid] and NS.Data.quests[qid][Q.REP_GOAL]
     local rivals = goal and NS.Data.repRivals and NS.Data.repRivals[goal[1]] or NONE
     local rep = NS.Player.state.rep or NONE
-    local mine = goal and (rep[goal[1]] or 0)
     local losing = false
     for _, other in ipairs(rivals) do
-        local theirs = rep[other] or 0
-        losing = losing or theirs > mine or (theirs == mine and other < goal[1])
+        losing = losing or RT.RivalLeads(goal[1], other, rep)
     end
     return losing
 end
