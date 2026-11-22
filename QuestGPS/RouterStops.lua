@@ -126,6 +126,15 @@ local function Patrols(sources, area)
     return out
 end
 
+-- The paths a quest giver or ender among `npcs` walks in the zone (Sage Korolusk around Camp Mojache), as Patrols
+local function GiverPatrols(npcs, area)
+    local sources = {}
+    for _, n in ipairs(npcs or NONE) do
+        sources[#sources + 1] = { "n", n }
+    end
+    return Patrols(sources, area)
+end
+
 -- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet). Also says
 -- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
 local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
@@ -403,8 +412,10 @@ local function TurnInStop(stops, qid, area, events, near, after)
     if #pts > 0 then
         local x, y = Nearest(pts, near[1], near[2], area)
         key = "t" .. qid
+        local patrols = not called and GiverPatrols(q[Q.END_NPCS], area) or nil
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0,
-            after = after, label = "Turn In " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) }
+            after = after, label = "Turn In " .. q[Q.NAME], place = name, patrols = patrols,
+            note = RT.DeadNote(qid, name) or (patrols and "Walks a Patrol") or nil }
         if instance then
             AsDoor(stops[#stops], instance, wing, board)
         end
@@ -465,8 +476,10 @@ local function PickupStop(stops, qid, area, events, px, py, after)
     if #pts > 0 then
         local x, y = Nearest(pts, px, py, area)
         key = "p" .. qid
+        local patrols = not called and GiverPatrols(q[Q.START_NPCS], area) or nil
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
-            label = "Pick Up " .. q[Q.NAME], place = name, note = RT.DeadNote(qid, name) or giverNote }
+            label = "Pick Up " .. q[Q.NAME], place = name, patrols = patrols,
+            note = RT.DeadNote(qid, name) or giverNote or (patrols and "Walks a Patrol") or nil }
     else
         key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
             or SummonedStop(stops, qid, q[Q.START_NPCS], "p", "Pick Up " .. q[Q.NAME], area, events, px, py, after)

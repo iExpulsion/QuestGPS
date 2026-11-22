@@ -1402,6 +1402,13 @@ end)()
         pusillin = s.key == "t7441" and i or pusillin
     end
     check("passing turn-in done now", legends and pusillin and legends < pusillin, legends, pusillin)
+    -- Sage Korolusk walks the camp: his turn-in carries his path, so the arrow leads along it to meet him;
+    -- Azj'Tordin stands still
+    local walker, still = RT.route[legends], RT.route[pusillin]
+    check("walking ender's path", walker.patrols ~= nil and #walker.patrols > 0 and walker.note == "Walks a Patrol"
+        and still.patrols == nil, walker.note)
+    local lx, ly, on = NS.RouteView.PatrolLead(walker, walker.patrols[1][1], walker.patrols[1][2])
+    check("led along his path", on and lx ~= nil and ly ~= nil)
     RT.Stop()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
         st.objectives, st.race, st.class = unpack(saved)
