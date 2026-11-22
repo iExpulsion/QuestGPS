@@ -12376,8 +12376,9 @@ t[32423]={"Matthias Lehner","",80,80,{[571]="GzOFHd"},1,nil,{[571]="E7y"}}
 t[32429]={"Seething Hate","",73,73,{[571]="F1pEMsFwxEFUF2kEOK"},0,nil,{[571]="E+qE+qE+q"}}
 t[32430]={"Fringe Engineer Tezzla","",80,80,{[571]="Gz6FYq"},1,nil,{[571]="E7y"}}
 t[32438]={"Syreian the Bonecarver","",73,73,{[571]="F4ADwpF7HDykF5iDwSF8VDt4F9zDxvGAGDu1"},0,nil,{[571]="E+qE+qE+qE+qE+qE+q"}}
+t[32442]={"Plague Cauldron Target 02","",60,60,{[571]="GiaFQj"},0,nil,{[571]="E7y"}}
 t[32444]={"Kibli Killohertz","",80,80,{[571]="GvnFYs"},1,nil,{[571]="E7y"}}
-t[32445]={"Summoned Plague Cauldron Bunny 02","",60,60,nil,0}
+t[32445]={"Summoned Plague Cauldron Bunny 02","",60,60,{[571]="GiaFQj"},0,nil,{[571]="E7y"}}
 t[32447]={"Zul'drak Sentinel","",77,77,{[571]="GReELoGFSEei"},0,nil,{[571]="E5iE5i"},nil,nil,nil,nil,nil,{[571]={"GR8EL7GScEMYGTREMNGTmEMrGTlENSGTeEOSGTCEOkGSiEO3GSQEO5GSKEPYGSXEPmGStEPnGTAEPmGTaEPmGTyEPmGUOEPmGTyEPmGTaEPmGTAEPmGStEPnGSXEPmGR/EPlGRpEPmGRTEPnGRCEPmGQsEPmGQTEPmGP+EPmGPsEPmGP+EPmGQTEPmGQsEPmGRCEPmGRTEPnGRpEPmGR/EPlGSKEPYGSJEPBGSiEO3GTCEOkGTeEOSGTkENdGTmEMrGTREMNGScEMYGR8EL7GReELoGRAELGGQdEKqGQCEKQGPXEKQGO2EKLGOjEJrGOTEJaGN5EI8GNeEIfGNAEIcGMuEIvGMdEJMGMPEJpGMAEJ7GLlEKSGLMEKnGK2EK3GKhELMGKNELgGJzEL5GJrEMLGKBEMhGKeEM6GK5ENTGLRENqGLrEOBGMKEObGLrEOBGLRENqGK5ENTGKeEM6GKBEMhGJrEMLGJVELwGJDELZGIpELVGITEK/GH7EKnGHmEKTGHSEJ/GG2EJkGGeEJNGGDEIzGFnEIYGFQEICGE3EHqGEeEHSGELEHAGEeEHSGE3EHqGFQEICGFnEIYGGDEIzGGeEJNGG2EJkGHSEJ/GHmEKTGH7EKnGITEK/GIpELVGJDELZGJVELwGJzEL5GKNELgGKhELMGK2EK3GLMEKnGLlEKSGMAEJ7GMPEJpGMdEJMGMuEIvGNAEIcGNeEIfGNwEIzGOTEJaGOjEJrGO2EKLGPXEKQGP6EKKGQdEKqGRAELGGReELo","GFSEfKGFQEf0GFLEgGGEzEgcGETEg2GEzEgcGFLEgGGFQEf0GFSEfKGFSEeiGFSEd9GFSEdeGFSEc/GFSEcTGFSEbuGFREbNGFREaqGFREZ7GFREZTGFREYyGFjEYfGGGEYdGGlEYbGHFEYZGHmEYWGH8EYeGIXEYeGI8EYeGJaEYfGJ8EYfGJaEYfGI8EYeGIXEYeGH8EYeGHmEYWGHFEYZGGlEYbGGGEYdGFjEYfGFREYyGFREZTGFREZ7GFREaqGFREbNGFSEbuGFSEcTGFSEc/GFSEdeGFSEd9GFSEei"}}}
 t[32467]={"Skeletal Reaver","",80,80,{[571]="GhwFigGjgFfDGjSFe6GhQFjMGhbFi+GhlFiwGjgFfYGjSFfPGhiFjcGhtFjRGhyFjDGhDFjZGiCFi3GiOFihGjSFeQGjRFejGjiFeaGjhFevGjRFeAGjSFfoGiVFhkGhyFfzGmgFh2GiwFgDGmZFh1GlCFhqGi7FghGi8FiHGlAFhqGh0FgvGlIFhrGjCFfjGiAFhaGjUFiMGjoFhnGh3FhsGkxFhoGi4FidGj/FgQGjkFhpGi3Fg/GiOFe7GjEFgNGjaFh4GjOFimGkiFhmGifFhQGiOFh3GjaFgwGjsFgIGiNFft"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32471]={"Griegen","",75,75,{[571]="GIbEerGLvEhZGP9EdRGLjEaNGS/EkJGLwEd5GItEbi"},0,nil,{[571]="E5iE5iE5iE5iE5iE5iE5i"}}
@@ -12463,9 +12464,9 @@ t[33224]={"Lake Frog","",1,1,{[571]="F0LD0XF0OD0WFz8D0eFzjD1HFz+D0fFz7D0k"},0,ni
 t[33225]={"Marshal Jacob Alerius","Grand Champion of Stormwind",80,80,{[571]="G/UFCh"},1,nil,{[571]="E7y"},2,nil,nil,nil,nil,nil,72}
 t[33271]={"General Vezax","",83,83,{[603]="FVdE5x"},0,nil,nil,nil,{[603]="E92"}}
 t[33272]={"Charge Target","",80,80,{[571]="G/fFGSG+RFIlG+vFJJG/gFGKG+tFKGG/hFGCG7YFGGG+gFIf"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7y"}}
-t[33285]={"Sen'jin Valiant","",80,80,{[571]="G6YFDfG6VFDo"},0,nil,{[571]="E7yE7y"}}
 end f() end
 do local function f()
+t[33285]={"Sen'jin Valiant","",80,80,{[571]="G6YFDfG6VFDo"},0,nil,{[571]="E7yE7y"}}
 t[33288]={"Yogg-Saron","",83,83,{[603]="FXcE4GEqOE2L"},0,nil,nil,nil,{[603]="E9pE/v"}}
 t[33289]={"Lord Everblaze","",80,80,{[571]="GI3E3U"},0,nil,{[571]="Fkh"},nil,nil,nil,nil,nil,{[571]={"GI1E3GGI1E3ZGI1E3wGIuE3/GI1E3wGI1E3Z"}}}
 t[33293]={"XT-002 Deconstructor","",83,83,{[603]="FGWE4U"},0,nil,nil,nil,{[603]="E+6"},nil,nil,nil,{[603]={"FGWE4UFGPE4jFGPE43FGWE5HFGKE47FGFE4nFGGE4PFGGE36FGME3oFGXE3aFGSE3qFGRE37FGUE4Q"}}}
@@ -12865,9 +12866,9 @@ t[37635]={"Plagueborn Horror (1)","",80,80,{[658]="FEpE54FE2E6kFFGE5qFF9E6VFFaE6
 t[37636]={"Stonespine Gargoyle (1)","",80,80,{[658]="FDCE4GFDAE5R"},0,nil,nil,nil,{[658]="FAhFAf"}}
 t[37637]={"Wrathbone Coldwraith (1)","",80,80,nil,0}
 t[37638]={"Wrathbone Laborer (1)","",80,80,{[658]="FBoE7dFBJE5pFDOE5MFDnE7ZFEPE4UFCmE2pFELE2kFB2E5XFCfE8XFBkE5MFDVE4EFDvE56FFsE4IFCME4N"},0,nil,nil,nil,{[658]="FAeFAuE/jFAgE/8FAiFAhFAeFAdFAqE/VE/pFAdFAh"}}
-t[37641]={"Ymirjar Deathbringer (1)","",80,80,{[658]="FHXE5TFHVE5d"},0,nil,nil,nil,{[658]="FBYFBX"}}
 end f() end
 do local function f()
+t[37641]={"Ymirjar Deathbringer (1)","",80,80,{[658]="FHXE5TFHVE5d"},0,nil,nil,nil,{[658]="FBYFBX"}}
 t[37642]={"Ymirjar Flamebearer (1)","",80,80,{[658]="FGtE5zFG5E5lFGNE5dFGZE5N"},0,nil,nil,nil,{[658]="FBIFBOFAwFAv"}}
 t[37643]={"Ymirjar Skycaller (1)","",80,80,nil,0}
 t[37644]={"Ymirjar Wrathbringer (1)","",80,80,{[658]="FG4E55FGwE5fFGPE5JFGWE5i"},0,nil,nil,nil,{[658]="FBPFBEFApFA2"}}

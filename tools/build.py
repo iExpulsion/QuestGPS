@@ -8,7 +8,7 @@ Player::CanTakeQuest), so the addon can decide availability the way the server d
 """
 import argparse, collections, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas, records
+import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas, records, smart
 
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
@@ -285,6 +285,13 @@ def main():
     # spells that trigger it. The script's creature is where to go; an action list (source type 9) is its owner's,
     # numbered owner * 100 + n. Gameobjects' scripts are left out: credit sources are creatures.
     ss_rows, ssc_ = T("smart_scripts")
+    # every pass asks one graph who runs a script row and what sets it off (tools/smart.py)
+    got_early, goc_early = T("gameobject_template")
+    cr_guids, crc_guids = T("creature")
+    go_guids, goc_guids = T("gameobject")
+    smartg = smart.Graph(ss_rows, ssc_, set(creature_tpl), {r[goc_early["entry"]] for r in got_early},
+                         {r[crc_guids["guid"]]: r[crc_guids["id1"]] for r in cr_guids},
+                         {r[goc_guids["guid"]]: r[goc_guids["id"]] for r in go_guids})
     SPELL_KILL_CREDIT, SAI_KILLED_MONSTER, SAI_CASTS, SAI_SPELLHIT = {90, 134}, 33, {11, 85, 86, 134}, 8
     # a creature whose script turns it into the objective (action 36, the Felblood Initiates your Fel Siphon makes
     # Emaciated Felbloods) is one too
@@ -333,9 +340,25 @@ def main():
                 seen.add(p)
                 todo.append(p)
 
+    # a script run by one spawn (a negative entryorguid) counts as its creature's when the creature has few spawns:
+    # Thassarian, who plays out Last Rites, yes; an ELM General Purpose Bunny, of which hundreds stand across
+    # Northrend, no
+    SPAWN_SCOPED_MAX = 3
+    spawn_count = collections.Counter(r[crc_guids["id1"]] for r in cr_guids)
+
+    def script_creatures(r):
+        """The creatures (by entry) that run a script row (smart.Graph)."""
+        out = []
+        for o in smartg.owners(r):
+            e = o[1] if o[0] == "n" else smartg.entry_of(o) if o[0] == "gn" else None
+            if e and (o[0] == "n" or spawn_count[e] <= SPAWN_SCOPED_MAX) and e not in out:
+                out.append(e)
+        return out
+
     def script_owner(r):
-        src, entry = r[ssc_["source_type"]], r[ssc_["entryorguid"]]
-        return entry if src == 0 and entry > 0 else entry // 100 if src == 9 else None
+        """The creature that runs a script row, when one alone does, else None."""
+        owners = script_creatures(r)
+        return owners[0] if len(owners) == 1 else None
     # only for objectives whose own creature never spawns (credit bunnies), so real targets keep their markers alone
     spawned_creatures = set()
     cr_early, crc_early = T("creature")
@@ -343,7 +366,7 @@ def main():
         spawned_creatures.update((r[crc_early["id1"]], r[crc_early["id2"]], r[crc_early["id3"]]))
     derived = 0
     for r in ss_rows:
-        owner, act = script_owner(r), r[ssc_["action_type"]]
+        act = r[ssc_["action_type"]]
         targets = set()
         if act in (SAI_KILLED_MONSTER, SAI_UPDATE_TEMPLATE):
             targets.add(r[ssc_["action_param1"]])
@@ -351,10 +374,12 @@ def main():
             targets |= credited.get(r[ssc_["action_param1"]], set())
         if r[ssc_["event_type"]] == SAI_SPELLHIT:
             targets |= credited.get(r[ssc_["event_param1"]], set())
-        for target in targets - spawned_creatures:
-            if owner in creature_tpl and owner != target and owner not in credit_from[target]:
-                credit_from[target].append(owner)
-                derived += 1
+        # every creature that runs it (an action list two cauldron targets call is both theirs)
+        for owner in script_creatures(r) if targets - spawned_creatures else ():
+            for target in targets - spawned_creatures:
+                if owner in creature_tpl and owner != target and owner not in credit_from[target]:
+                    credit_from[target].append(owner)
+                    derived += 1
     report.append("kill credit sources from creatures' scripts: %d" % derived)
 
     conds, condc = T("conditions")
