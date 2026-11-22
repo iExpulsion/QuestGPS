@@ -346,14 +346,22 @@ def main():
     SPAWN_SCOPED_MAX = 3
     spawn_count = collections.Counter(r[crc_guids["id1"]] for r in cr_guids)
 
-    def script_creatures(r):
-        """The creatures (by entry) that run a script row (smart.Graph)."""
+    object_spawn_count = collections.Counter(r[goc_guids["id"]] for r in go_guids)
+
+    def script_runners(r):
+        """The creatures ("n", entry) and objects ("o", entry) that run a script row (smart.Graph)."""
         out = []
         for o in smartg.owners(r):
-            e = o[1] if o[0] == "n" else smartg.entry_of(o) if o[0] == "gn" else None
-            if e and (o[0] == "n" or spawn_count[e] <= SPAWN_SCOPED_MAX) and e not in out:
-                out.append(e)
+            kind = o[0][-1]
+            e = o[1] if o[0] in ("n", "o") else smartg.entry_of(o)
+            few = (spawn_count if kind == "n" else object_spawn_count)[e] <= SPAWN_SCOPED_MAX if e else False
+            if e and (o[0] in ("n", "o") or few) and (kind, e) not in out:
+                out.append((kind, e))
         return out
+
+    def script_creatures(r):
+        """The creatures (by entry) that run a script row."""
+        return [e for kind, e in script_runners(r) if kind == "n"]
 
     def script_owner(r):
         """The creature that runs a script row, when one alone does, else None."""
@@ -509,13 +517,13 @@ def main():
     report.append("dungeon quest areas on a continent the dungeon isn't on, left out: %d" % misfiled)
 
     # Objectives a script completes (smart_scripts actions 15 and 26, "area explored or event happened" for the
-    # quest in action_param1), from the creature or object whose script it is: the Crystal Pylons of Un'Goro, done by
-    # choosing their gossip. A row linked from another (event 61) takes the event of the row it follows; a creature
-    # whose script runs on its death (event 6) is killed, anything else is used or talked to.
-    SMART_COMPLETE, SMART_LINK, SMART_DEATH = {15, 26}, 61, 6
-    ss_event = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]): r[ssc_["event_type"]] for r in ss_rows}
-    ss_from = {(r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["link"]]): r[ssc_["id"]]
-               for r in ss_rows if r[ssc_["link"]]}
+    # quest in action_param1), from every creature or object that runs the row (smart.Graph: its own script, an
+    # action list it calls): the Crystal Pylons of Un'Goro, done by choosing their gossip; Lorekeeper Lydros, at the
+    # end of his story. A creature that runs it on its death (event 6, through links and list calls) is killed,
+    # anything else is used or talked to. An action list an escort's walk runs is left out: the escort's done where
+    # its walk ends (found below).
+    SMART_COMPLETE, SMART_DEATH = {15, 26}, 6
+    SMART_WALK_EVENTS = {40, 55, 56, 57, 58}
     scripted_for = collections.defaultdict(list)
     # A creature whose script acts only once it's near another (event 75, its param2 the other's entry) does its
     # part there: the summoned Common Kitten, following the player, offers its gossip only beside Winna Hazzard
@@ -523,34 +531,18 @@ def main():
     near_of = {r[ssc_["entryorguid"]]: r[ssc_["event_param2"]] for r in ss_rows
                if r[ssc_["source_type"]] == 0 and r[ssc_["event_type"]] == SAI_NEAR_CREATURE and r[ssc_["event_param2"]]}
     scripted_near = {}
-    # the events that run each action list (action 80 names it): waypoint reached, paused or ended are an escort's walk
-    SMART_CALL_LIST, SMART_WALK_EVENTS = 80, {40, 55, 56, 57, 58}
-    list_callers, from_lists = collections.defaultdict(set), set()
-    for r in ss_rows:
-        if r[ssc_["action_type"]] == SMART_CALL_LIST:
-            list_callers[r[ssc_["action_param1"]]].add(r[ssc_["event_type"]])
-    for r in ss_rows:
-        src, entry, rid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]
-        if r[ssc_["action_type"]] in SMART_COMPLETE and src == 0 and entry in near_of:
-            scripted_near[(r[ssc_["action_param1"]], entry)] = near_of[entry]
-        if r[ssc_["action_type"]] in SMART_COMPLETE and src in (0, 1) and entry > 0:
-            event, seen = r[ssc_["event_type"]], 0
-            while event == SMART_LINK and (src, entry, rid) in ss_from and seen < 10:
-                rid, seen = ss_from[(src, entry, rid)], seen + 1
-                event = ss_event[(src, entry, rid)]
-            target = [entry if src == 0 else -entry, 1 if src == 0 and event == SMART_DEATH else 0]
-            if target not in scripted_for[r[ssc_["action_param1"]]]:
-                scripted_for[r[ssc_["action_param1"]]].append(target)
-        # an action list's (source type 9, numbered owner * 100 + n) is its creature's, talked to: Lorekeeper Lydros
-        # credits Elven Legends at the end of his story in Dire Maul's library. Not one an escort's walk runs (its
-        # end is the escort's, found below), nor one run on the creature's death (killed, as above).
-        owner, callers = entry // 100, list_callers.get(entry, set())
-        if r[ssc_["action_type"]] in SMART_COMPLETE and src == 9 and owner in creature_tpl \
-                and not callers & SMART_WALK_EVENTS:
-            target = [owner, 1 if SMART_DEATH in callers else 0]
-            if target not in scripted_for[r[ssc_["action_param1"]]]:
-                scripted_for[r[ssc_["action_param1"]]].append(target)
-                from_lists.add((r[ssc_["action_param1"]], owner))
+    from_lists = set()
+    for r in smartg.with_action(SMART_COMPLETE):
+        src, entry, qid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
+        if src == 0 and entry in near_of:
+            scripted_near[(qid, entry)] = near_of[entry]
+        triggers = smartg.triggers(r)
+        for kind, e in script_runners(r) if not (src == 9 and triggers & SMART_WALK_EVENTS) else ():
+            target = [e if kind == "n" else -e, 1 if kind == "n" and SMART_DEATH in triggers else 0]
+            if target not in scripted_for[qid]:
+                scripted_for[qid].append(target)
+                if src == 9:
+                    from_lists.add((qid, e))
     # and those the server's C++ completes (tools/overrides.py SCRIPTED_BY: An Apexis Relic's relics)
     for qid, (kind, oid, _) in overrides.SCRIPTED_BY.items():
         target = [oid if kind == "n" else -oid, 0]
