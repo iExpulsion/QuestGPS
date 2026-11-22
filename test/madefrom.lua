@@ -316,6 +316,8 @@ do
     for _, m in ipairs(O.Collect(pariah, desolace, desKey, {})) do
         gelk = gelk or (m.qid == 7067 and m.sources.Gelk ~= nil)
     end
-    check("next gem routed", key and key.note == "From Gelk" and gelk, key and key.note)
+    -- ...saying to use the Amulet of Spirits on the spirit first, with the amulet on the item button
+    check("next gem routed", key and key.note == "Use Amulet of Spirits on Spirit of Gelk" and key.useItem == 17757
+        and gelk, key and key.note)
     GetItemCount = itemCount
 end

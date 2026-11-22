@@ -245,6 +245,7 @@ end
 -- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
+local NoteItem
 
 -- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
 -- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
@@ -277,7 +278,10 @@ function RT.KeyStop(stops, qid, i, keyTarget, state, area, px, py, after)
             label = (vendor and "Buy " or "Get ") .. (keyTarget.count > 1 and (keyTarget.count .. " ") or "")
                 .. keyTarget.name,
             place = vendor and rec and rec[1] or nil,
-            note = not vendor and rec and ("From " .. rec[1]) or nil }
+            -- what to do there, when the creature takes an item first (the Amulet of Spirits, on Spirit of Gelk)
+            note = BaitNote({ from }) or (not vendor and rec and ("From " .. rec[1])) or nil }
+        local q = NS.Data.quests[qid]
+        stops[#stops].useItem = q and NoteItem(q, NS.Objectives.Targets(qid), stops[#stops].note) or nil
     end
     return key
 end
@@ -303,7 +307,7 @@ end
 -- what they're made from), for the button beside the arrow: the Filled Cerulean Vial of "Use Filled Cerulean Vial on
 -- a Vylestem Vine"
 local itemByName
-local function NoteItem(q, targets, note)
+function NoteItem(q, targets, note)
     local found
     local used = note and note:match("^Use (.+)")
     -- else any item by the name before " on " or a comma (the Amulet of Spirits, used on Spirit of Kolk for the Gem
