@@ -38,32 +38,7 @@ end
 NS.On("QGPS_MARKERS_CHANGED", function() T.InvalidatePoints() end)
 
 local function AddSpawns(out, gkind, id, map, events)
-    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
-    if rec then
-        local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-        local packed = spawns and spawns[map]
-        local list = { packed }
-        local eventSpawns = rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS]
-        for event, byMap in pairs(eventSpawns or {}) do
-            if events and events[event] and byMap[map] then
-                list[#list + 1] = byMap[map]
-            end
-        end
-        -- the usual spawns' terrain zones, kept in out.zones by the index of each point's x
-        local zoneLists = rec[gkind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
-        local zones = zoneLists and zoneLists[map] and NS.Spawns.Unpack(zoneLists[map]) or {}
-        for n, p in pairs(list) do
-            local pts = NS.Spawns.Unpack(p)
-            for i = 1, #pts, 2 do
-                local z = n == 1 and zones[(i + 1) / 2] or 0
-                if z ~= 0 then
-                    out.zones = out.zones or {}
-                    out.zones[#out + 1] = z
-                end
-                out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
-            end
-        end
-    end
+    NS.Spawns.Points(gkind, id, map, events, out)
 end
 
 local Centroid, Continents = NS.Spawns.Centroid, NS.Spawns.Continents

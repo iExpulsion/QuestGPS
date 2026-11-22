@@ -31,27 +31,13 @@ end
 
 -- World points of an NPC's or object's spawns in the zone: on its map, and not put in another zone by the terrain
 local function UnpackGiver(gkind, id, area, events, out)
-    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
-    local lists, zoneLists = {}, {}
-    if rec then
-        local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
-        local zones = rec[gkind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
-        lists[1], zoneLists[1] = spawns and spawns[area[1]], zones and zones[area[1]]
-        for event, byMap in pairs(rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] or {}) do
-            if events and events[event] then
-                lists[#lists + 1] = byMap[area[1]]
-            end
-        end
-    end
-    for n, packed in pairs(lists) do
-        local pts = NS.Spawns.Unpack(packed)
-        local zone = zoneLists[n] and NS.Spawns.Unpack(zoneLists[n]) or {}
-        for i = 1, #pts, 2 do
-            local z = zone[(i + 1) / 2] or 0
-            if InZone(area, pts[i], pts[i + 1]) and (z == 0 or z == area[2]) then
-                out[#out + 1] = pts[i]
-                out[#out + 1] = pts[i + 1]
-            end
+    local pts = NS.Spawns.Points(gkind, id, area[1], events, {})
+    local zones = pts.zones or NONE
+    for i = 1, #pts, 2 do
+        local z = zones[i] or 0
+        if InZone(area, pts[i], pts[i + 1]) and (z == 0 or z == area[2]) then
+            out[#out + 1] = pts[i]
+            out[#out + 1] = pts[i + 1]
         end
     end
     return out

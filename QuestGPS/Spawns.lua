@@ -37,6 +37,37 @@ function S.Pack(points)
     return table.concat(parts)
 end
 
+-- A creature's or object's spawns on continent `map`, its usual ones and those of the world events running
+-- (`events`), added to `out` as world points; the usual spawns' terrain zones go in out.zones, by the index of each
+-- point's x
+function S.Points(gkind, id, map, events, out)
+    local NPC, OBJ = NS.NPC, NS.OBJ
+    local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    if rec then
+        local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
+        local list = { spawns and spawns[map] }
+        for event, byMap in pairs(rec[gkind == "n" and NPC.EVENT_SPAWNS or OBJ.EVENT_SPAWNS] or NONE) do
+            if events and events[event] and byMap[map] then
+                list[#list + 1] = byMap[map]
+            end
+        end
+        local zoneLists = rec[gkind == "n" and NPC.SPAWN_ZONES or OBJ.SPAWN_ZONES]
+        local zones = zoneLists and zoneLists[map] and S.Unpack(zoneLists[map]) or NONE
+        for n, packed in pairs(list) do
+            local pts = S.Unpack(packed)
+            for i = 1, #pts, 2 do
+                local z = n == 1 and zones[(i + 1) / 2] or 0
+                if z ~= 0 then
+                    out.zones = out.zones or {}
+                    out.zones[#out + 1] = z
+                end
+                out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
+            end
+        end
+    end
+    return out
+end
+
 -- The middle of a packed point list (a quest POI's outline)
 function S.Centroid(packed)
     local pts = S.Unpack(packed)
