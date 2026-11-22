@@ -25,6 +25,20 @@ check("breadcrumbs left out", SD.ChoiceOf(11981) == nil)
 local eng = SD.ChoiceOf(3630)
 check("copies merged", eng ~= nil and #eng.options == 2 and SD.ChoiceOf(3637) == eng, eng and #eng.options)
 
+-- Frenzyheart or the Oracles: each side is the quests rewarding its tribe (Misc `sideLines`), not the quests both
+-- tribes' chains lead through before the choice (Mischief in the Making)
+local tribes, fi = SD.ChoiceOf(12582)
+local _, oi = SD.ChoiceOf(12689)
+local _, daily = SD.ChoiceOf(12703)
+check("sholazar tribes", tribes ~= nil and fi ~= oi and daily == fi and SD.ChoiceOf(12535) == nil,
+    tribes and tribes.title)
+-- ...and nothing is asked before the choice quests can be taken
+local early, asksEarly = State({ level = 76 }), 0
+local function Count() asksEarly = asksEarly + 1 end
+NS.On("QGPS_SIDE_NEEDED", Count)
+SD.AskIfUndecided(early, 12703)
+check("no ask before the choice", asksEarly == 0, asksEarly)
+
 -- Orgrim's Hammer or The Skybreaker splits by faction: a Horde character has one side, so it's no choice for them
 local horde = State()
 local open = SD.State(horde, SD.ChoiceOf(13224))
@@ -68,7 +82,7 @@ NS.Player.state = saved
 -- A route reaching an undecided choice asks once a session
 local asks = 0
 NS.On("QGPS_SIDE_NEEDED", function() asks = asks + 1 end)
-local ask = State()
+local ask = State({ rewarded = { [10211] = true } })
 SD.AskIfUndecided(ask, 10551)
 SD.AskIfUndecided(ask, 10552)
 check("asked once", asks == 1, asks)

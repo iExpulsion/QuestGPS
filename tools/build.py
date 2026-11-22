@@ -692,6 +692,26 @@ def main():
     out_rep_rivals = {f: sorted(r) for f, r in out_rep_rivals.items() if r}
     report.append("quests with a reputation goal: %d, factions whose kills raise one: %d, with rivals: %d"
                   % (len(rep_goal), len(out_rep_kills), len(out_rep_rivals)))
+    # A side picked by a faction's standing (tools/overrides.py SIDE_FACTIONS: Frenzyheart or the Oracles): its quests
+    # are those rewarding that faction's reputation, but for the ones leading up to the choice, which every side
+    # does. Misc `sideLines`: {[quest that picks the side] = {quest, ...}}.
+    before_choice = set()
+    pending = [q for q in overrides.SIDE_FACTIONS if q in quests]
+    while pending:
+        q = pending.pop()
+        for p in [abs(x) for x in prev.get(q, ())] + list(prev_chain.get(q, ())):
+            if p not in before_choice:
+                before_choice.add(p)
+                pending.append(p)
+    reward_cols = [(qc["RewardFactionID%d" % k], qc["RewardFactionValue%d" % k]) for k in range(1, 6)]
+    out_side_lines = {}
+    for start, (faction, _) in overrides.SIDE_FACTIONS.items():
+        line = [qid for qid in sorted(out_quests) if qid != start and qid not in before_choice
+                and any(quests[qid][f] == faction and (quests[qid][v] or 0) > 0 for f, v in reward_cols)]
+        if line:
+            out_side_lines[start] = line
+    report.append("sides picked by a faction's standing: %d, their quests: %d"
+                  % (len(out_side_lines), sum(len(v) for v in out_side_lines.values())))
 
     # Item sources
     ref_rows = sqlparse.rows("reference_loot_template", a.cache)
@@ -2579,7 +2599,7 @@ def main():
                                 "spellFocus": out_spell_focus, "targetNotes": out_notes,
                                 "killAfterUse": {m: True for m in sorted(kill_after_use)},
                                 "itemQuests": out_item_quests, "repKills": out_rep_kills,
-                                "repRivals": out_rep_rivals})
+                                "repRivals": out_rep_rivals, "sideLines": out_side_lines})
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     import coverage

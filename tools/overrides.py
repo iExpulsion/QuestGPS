@@ -151,3 +151,14 @@ WALK_LINKS = {
         ((-7522, -1049, 182), (-7535, -1072, 182), "Blackrock Mountain floor by the Blackrock Depths door"),
     ],
 }
+
+# SIDE_FACTIONS: quests of an exclusive group that pick a side by setting a faction's standing through a scripted
+# spell, which no table says: quest -> (faction, why). That side's quests are those rewarding the faction's
+# reputation (tools/build.py, Misc `sideLines`; the addon's Sides.lua).
+SIDE_FACTIONS = {
+    # Sholazar Basin: Frenzyheart Champion's reward spell 53492 casts 53487, a dummy effect (base points 1103, 9000)
+    # the server's script reads as Honored with the Frenzyheart Tribe; Hand of the Oracles' 54016 casts 54015 (1104,
+    # 9000) for the Oracles. The other tribe turns Hated, and its givers won't talk to you.
+    12582: (1104, "Frenzyheart Champion: Honored with the Frenzyheart Tribe"),
+    12689: (1105, "Hand of the Oracles: Honored with the Oracles"),
+}

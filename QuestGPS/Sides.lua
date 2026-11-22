@@ -124,8 +124,18 @@ function SD.Choices()
                     stop[id] = true
                 end
             end
+            -- a side picked by a faction's standing also has the quests rewarding it (Misc `sideLines`: Frenzyheart
+            -- or the Oracles)
+            local lines = NS.Data.sideLines or NONE
             for _, o in ipairs(c.options) do
-                o.quests = Line(follow, o.starts, stop)
+                local seeds = {}
+                for _, id in ipairs(o.starts) do
+                    seeds[#seeds + 1] = id
+                    for _, more in ipairs(lines[id] or NONE) do
+                        seeds[#seeds + 1] = more
+                    end
+                end
+                o.quests = Line(follow, seeds, stop)
                 for id in pairs(o.quests) do
                     count[id] = (count[id] or 0) + 1
                 end
@@ -231,7 +241,20 @@ function SD.Decided(state, qid)
     return decided, decided and picked ~= i
 end
 
--- A route reaching a quest of a choice not decided asks once a session (QGPS_SIDE_NEEDED, UI/SidesFrame.lua)
+-- Whether one of choice `c`'s first quests can be taken now: until then a side's quests can come first without
+-- deciding (Sholazar's tribes each have quests before the choice)
+local function Reached(state, c)
+    local reached = false
+    for _, o in ipairs(c.options) do
+        for _, id in ipairs(o.starts) do
+            reached = reached or NS.Availability.CanTake(state, id) == true
+        end
+    end
+    return reached
+end
+
+-- A route reaching a quest of a choice not decided, once the choice can be made, asks once a session
+-- (QGPS_SIDE_NEEDED, UI/SidesFrame.lua)
 local asked = {}
 function SD.AskIfUndecided(state, qid)
     local c = SD.ChoiceOf(qid)
@@ -239,7 +262,7 @@ function SD.AskIfUndecided(state, qid)
     if c and not asked[c.key] then
         open, picked = SD.State(state, c)
     end
-    if open >= 2 and picked == nil then
+    if open >= 2 and picked == nil and Reached(state, c) then
         asked[c.key] = true
         NS.Fire("QGPS_SIDE_NEEDED", c)
     end
