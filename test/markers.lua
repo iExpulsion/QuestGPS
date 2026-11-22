@@ -106,6 +106,11 @@ NS.db.markers.trackedOnly = true
 check("untracked hidden", not M.Wanted(7, K.COMPLETE, "map"))
 NS.Player.state.entries[7].tracked = true
 check("tracked shown", M.Wanted(7, K.COMPLETE, "map"))
+-- ...and one focused shows untracked
+NS.Player.state.entries[7].tracked = false
+NS.Tracker.focus = 7
+check("focused shown", M.Wanted(7, K.COMPLETE, "map"))
+NS.Tracker.focus = nil
 NS.db.markers.trackedOnly, NS.Player.state.log, NS.Player.state.entries = false, {}, {}
 
 -- An orc gets no marker on Deputy Willem

@@ -923,7 +923,7 @@ end
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 
 -- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
--- each quest gets markers of its own, in its color. With trackedOnly, only for tracked quests.
+-- each quest gets markers of its own, in its color. With trackedOnly, only for tracked or focused quests.
 -- Points join a marker of their quest (areas apart from the rest) whose middle so far is within O.CELL, the
 -- nearest such; a fixed grid instead split packs that straddle its lines into markers side by side
 local function NearestCell(group, x, y)
@@ -1007,7 +1007,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
     -- shards, collected before it's picked up)
     local quests = {}
     for qid, status in pairs(hasBounds and state.log or NONE) do
-        quests[qid] = status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.IsTracked(state, qid)) or nil
+        quests[qid] = status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.MarkersShown(state, qid)) or nil
     end
     if hasBounds then
         NS.Router.PlannedQuests(state, quests)

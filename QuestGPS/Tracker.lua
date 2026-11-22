@@ -419,6 +419,11 @@ function T.IsTracked(state, qid)
     return entry ~= nil and entry.tracked == true
 end
 
+-- Whether a quest's markers show when they're limited to tracked quests: tracked, or focused
+function T.MarkersShown(state, qid)
+    return T.IsTracked(state, qid) or T.focus == qid or T.goal == qid
+end
+
 -- Tracks or untracks the quest in the game's own list, as the Quest Log's Shift-click does: the game tracks at most
 -- MAX_WATCHABLE_QUESTS, and says so when that's reached
 function T.ToggleTracked(qid)

@@ -106,7 +106,7 @@ function M.Wanted(qid, kind, where)
     local fields = s and M.TYPE_FIELD[where]
     return not s or (s[fields[M.Type(qid, kind)]] ~= false
         and (kind ~= K.REPEATABLE or s[fields.Repeatable] ~= false)
-        and not (s.trackedOnly and inLog and not NS.Tracker.IsTracked(state, qid))
+        and not (s.trackedOnly and inLog and not NS.Tracker.MarkersShown(state, qid))
         and not NS.Sides.Excluded(state, qid))
 end
 
