@@ -1374,3 +1374,35 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
         st.objectives, NS.Objectives.Helper, st.race = unpack(saved)
 end)()
+
+-- At Camp Mojache's flight master with Dire Maul's Elven Legends (7481) and Pusillin (7441) done: Sage Korolusk is
+-- 30 yards off, Azj'Tordin 340 down the road. A tour ending back at the camp found Elven Legends the same length
+-- now or last, and left it near the end; it's handed in as the route passes, before Azj'Tordin
+;(function()
+    local feralas
+    for id, a in pairs(NS.Data.maps) do feralas = a[2] == 357 and id + 1 or feralas end
+    local node = NS.Data.taxiNodes[1]
+    for _, n in pairs(NS.Data.taxiNodes) do
+        node = n[4] == "Camp Mojache, Feralas" and n or node
+    end
+    local zx, zy = NS.Spawns.ToZone(NS.Spawns.MapArea(feralas), node[2], node[3])
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.race, st.class }
+    function GetCurrentMapAreaID() return feralas end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.race, st.class = 80, (st.readAt or 0) + 1, NS.RACE_BIT.BloodElf, NS.CLASS_BIT.DEATHKNIGHT
+    st.log = { [7441] = S.COMPLETE, [7481] = S.COMPLETE }
+    st.objectives = {}
+    RT.Stop()
+    RT.Start(nil)
+    local legends, pusillin
+    for i, s in ipairs(RT.route) do
+        legends = s.key == "t7481" and i or legends
+        pusillin = s.key == "t7441" and i or pusillin
+    end
+    check("passing turn-in done now", legends and pusillin and legends < pusillin, legends, pusillin)
+    RT.Stop()
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.race, st.class = unpack(saved)
+end)()

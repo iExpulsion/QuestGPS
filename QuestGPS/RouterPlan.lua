@@ -116,6 +116,43 @@ local function RegionLegs(list, px, py, map, zone)
     end or nil
 end
 
+-- A pickup or turn-in the route passes close by is done as it passes, not on a later visit: a tour coming back to
+-- where it started finds a camp's turn-ins the same length now or at its end, and left to the end they wait for no
+-- reason. One moves up when doing it there costs at most RT.PASS_BY yards more, and nothing it waits for is after.
+RT.PASS_BY = 30
+local function PassBy(out, px, py)
+    local D = NS.Route.Distance
+    local inRoute, placed = {}, {}
+    for _, s in ipairs(out) do
+        inRoute[s.key] = true
+    end
+    for k = 1, #out do
+        local cx, cy = k > 1 and out[k - 1].x or px, k > 1 and out[k - 1].y or py
+        local nx, ny = out[k].x, out[k].y
+        local best, bestCost
+        for j = k + 1, #out do
+            local s, prev, nxt = out[j], out[j - 1], out[j + 1]
+            local ready = s.kind == "turnin" or s.kind == "pickup"
+            for _, a in ipairs(ready and s.after or NONE) do
+                ready = ready and (placed[a] or not inRoute[a])
+            end
+            if ready then
+                local saving = D(prev.x, prev.y, s.x, s.y)
+                    + (nxt and D(s.x, s.y, nxt.x, nxt.y) - D(prev.x, prev.y, nxt.x, nxt.y) or 0)
+                local cost = D(cx, cy, s.x, s.y) + D(s.x, s.y, nx, ny) - D(cx, cy, nx, ny) - saving
+                if cost <= RT.PASS_BY and (not bestCost or cost < bestCost) then
+                    best, bestCost = j, cost
+                end
+            end
+        end
+        if best then
+            table.insert(out, k, table.remove(out, best))
+        end
+        placed[out[k].key] = true
+    end
+    return out
+end
+
 -- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule. With
 -- the continent `map` and AreaTable `zone`, legs go around the zone's cliffs (NS.Regions).
 function RT.Order(stops, px, py, map, zone)
@@ -134,7 +171,7 @@ function RT.Order(stops, px, py, map, zone)
     for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4, legs)) do
         out[#out + 1] = stops[i]
     end
-    return out
+    return PassBy(out, px, py)
 end
 
 ------------------------------------------------------------------------ the active route
