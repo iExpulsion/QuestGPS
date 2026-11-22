@@ -426,7 +426,8 @@ function T.Rows(state, opts)
     local groups, byHeader = {}, {}
     for _, qid in ipairs(state.order or {}) do
         local entry = state.entries[qid]
-        local wanted = entry and (opts.mode ~= "tracked" or entry.tracked)
+        -- tracked only: the tracked quests and the focused one, as the markers' Only Tracked Quests (T.MarkersShown)
+        local wanted = entry and (opts.mode ~= "tracked" or T.MarkersShown(state, qid))
             and (opts.mode ~= "zone" or entry.header == opts.zone)
             and not (opts.finished == "hide" and state.log[qid] == STATUS.COMPLETE)
         if wanted then

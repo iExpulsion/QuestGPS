@@ -48,6 +48,12 @@ check("current zone first", rows[1].kind == "header" and rows[1].text == "Westfa
 check("zone mode", Kinds(T.Rows(st, Opts({ mode = "zone", zone = "Westfall" }))) == "#Westfall 36 .")
 st.entries[18].tracked = true
 check("tracked mode", Kinds(T.Rows(st, Opts({ mode = "tracked" }))) == "#Elwynn Forest 18 .")
+-- ...and the focused quest, tracked or not, as the markers' Only Tracked Quests has it
+T.focus = 36
+local focusRows = Kinds(T.Rows(st, Opts({ mode = "tracked" })))
+T.focus = nil
+check("tracked mode keeps focus", focusRows:find("36", 1, true) ~= nil and focusRows:find("18", 1, true) ~= nil,
+    focusRows)
 st.entries[18].tracked = nil
 -- A collapsed heading hides its quests and shows how many there are
 local collapsed = T.Rows(st, Opts({ collapsed = { ["Elwynn Forest"] = true } }))
