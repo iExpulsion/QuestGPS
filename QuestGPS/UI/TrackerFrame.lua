@@ -720,10 +720,119 @@ local function DrawCardSlice(b, r)
     return c
 end
 
--- One row drawn for its kind: a zone heading (+ or - toggle, name, a rule to its count), a quest (level badge, title,
--- distance or time left), an objective (a check on turn-ins, label, count, progress bar) or the route card
+-- A zone heading: + or - toggle, name, a rule to its count
+local function DrawHeader(b, r, s, width, rowH)
+    b.toggle:SetText(r.collapsed and "+" or "-")
+    b.toggle:Show()
+    S.SetFont(b.text, "small")
+    b.text:SetTextColor(unpack(r.here and C.heading or C.muted))
+    b.text:SetText(r.text)
+    b.text:SetHeight(rowH)
+    b.text:SetPoint("LEFT", HEADER_X, 0)
+    b.right:SetText(r.count)
+    b.right:SetHeight(rowH)
+    b.right:SetPoint("RIGHT", -PAD, 0)
+    b.rule:ClearAllPoints()
+    b.rule:SetHeight(b.ruleH)
+    b.rule:SetPoint("LEFT", HEADER_X + b.text:GetStringWidth() + 6, 0)
+    b.rule:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+    b.rule:Show()
+end
+
+-- A quest: level badge, title, distance or time left, its color swatch
+local function DrawQuest(b, r, s, width, rowH)
+    local c = DrawCardSlice(b, r)
+    local top = -(CARD_GAP + 3)
+    if s.levels then
+        b.badgeBg:ClearAllPoints()
+        b.badgeBg:SetPoint("TOPLEFT", BADGE_X, top - 1)
+        b.badgeBg:SetHeight(rowH - 2)
+        b.badgeBg:SetVertexColor(c.r, c.g, c.b, 0.22)
+        b.badgeBg:Show()
+        b.badge:SetText(r.level)
+        b.badge:SetTextColor(c.r, c.g, c.b)
+        b.badge:Show()
+    end
+    SizeFont(b.text, "normal", s.titleSize)
+    b.text:SetTextColor(unpack(r.status == STATUS.FAILED and C.bad or r.focused and C.accent or C.text))
+    b.text:SetText(r.text .. NS.QuestBadge(r.qid))
+    b.right:SetText(r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance))
+    -- a fixed height keeps long titles to one line, cut with an ellipsis
+    b.text:SetHeight(rowH)
+    b.right:SetHeight(rowH)
+    local qc = NS.QuestColor(r.qid)
+    b.swatch:ClearAllPoints()
+    b.swatch:SetPoint("RIGHT", b, "TOPRIGHT", -PAD - 4, top - rowH / 2)
+    b.swatch:SetVertexColor(qc[1], qc[2], qc[3])
+    b.swatch:Show()
+    b.right:SetPoint("TOPRIGHT", -PAD - 8 - SWATCH, top)
+    b.text:SetPoint("TOPLEFT", titleX, top)
+    b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
+end
+
+-- A module's entry (an achievement, a task): its icon, name and progress
+local function DrawEntry(b, r, s, width, rowH)
+    DrawCardSlice(b, r)
+    local top = -(CARD_GAP + 3)
+    b.entryIcon:ClearAllPoints()
+    b.entryIcon:SetSize(rowH - 2, rowH - 2)
+    b.entryIcon:SetPoint("TOP", b, "TOPLEFT", BADGE_X + BADGE_W / 2, top - 1)
+    b.entryIcon:SetTexture(r.icon)
+    b.entryIcon:Show()
+    SizeFont(b.text, "normal", s.titleSize)
+    b.text:SetTextColor(unpack(r.completed and C.good or C.text))
+    b.text:SetText(r.text)
+    b.right:SetText(r.progress or "")
+    b.text:SetHeight(rowH)
+    b.right:SetHeight(rowH)
+    b.right:SetPoint("TOPRIGHT", -PAD - 4, top)
+    b.text:SetPoint("TOPLEFT", TITLE_X, top)
+    b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
+end
+
+-- An objective: a check on turn-ins, label, count, progress bar
+local function DrawObjective(b, r, s, width)
+    DrawCardSlice(b, r)
+    local x = TITLE_X
+    if r.turnIn then
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("TOPLEFT", x, -2)
+        b.icon:Show()
+        x = x + 14
+    end
+    SizeFont(b.text, "small", s.objectiveSize)
+    b.text:SetTextColor(unpack(r.turnIn and C.good or r.failed and C.bad or r.done and C.disabled or C.muted))
+    b.text:SetText(r.from and (r.text .. "  " .. FROM_COLOR .. r.from .. "|r") or r.text)
+    b.text:SetHeight(objectiveH)
+    b.right:SetHeight(objectiveH)
+    b.right:SetPoint("TOPRIGHT", -PAD - 4, -1)
+    b.text:SetPoint("TOPLEFT", x, -1)
+    b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
+    if r.need then
+        b.right:SetText(r.count or (r.have .. "/" .. r.need))
+        b.right:SetTextColor(unpack(r.done and C.good or C.muted))
+        b.track:ClearAllPoints()
+        b.track:SetPoint("TOPLEFT", TITLE_X, -(objectiveH + 3))
+        b.track:SetPoint("TOPRIGHT", -PAD - 4, -(objectiveH + 3))
+        b.track:Show()
+        local share = math.min(1, r.have / r.need)
+        if share > 0 then
+            b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
+            b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
+            b.fill:Show()
+        end
+    end
+end
+
+local function DrawCardRow(b, r)
+    b.card:Show()
+    DrawCard(b.card, r)
+end
+
+local DRAW = { route = DrawCardRow, card = DrawCardRow, header = DrawHeader, quest = DrawQuest, entry = DrawEntry }
+
+-- One row drawn for its kind, its parts from the last row it showed hidden first
 local function DrawRow(b, r, s, width, rowH)
-    local kind = r.kind
     for _, part in ipairs(b.parts) do
         part:Hide()
     end
@@ -732,102 +841,8 @@ local function DrawRow(b, r, s, width, rowH)
     b.text:ClearAllPoints()
     b.right:ClearAllPoints()
     b.right:SetTextColor(unpack(C.muted))
-    if kind == "route" or kind == "card" then
-        b.card:Show()
-        DrawCard(b.card, r)
-    elseif kind == "header" then
-        b.toggle:SetText(r.collapsed and "+" or "-")
-        b.toggle:Show()
-        S.SetFont(b.text, "small")
-        b.text:SetTextColor(unpack(r.here and C.heading or C.muted))
-        b.text:SetText(r.text)
-        b.text:SetHeight(rowH)
-        b.text:SetPoint("LEFT", HEADER_X, 0)
-        b.right:SetText(r.count)
-        b.right:SetHeight(rowH)
-        b.right:SetPoint("RIGHT", -PAD, 0)
-        b.rule:ClearAllPoints()
-        b.rule:SetHeight(b.ruleH)
-        b.rule:SetPoint("LEFT", HEADER_X + b.text:GetStringWidth() + 6, 0)
-        b.rule:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
-        b.rule:Show()
-    elseif kind == "quest" then
-        local c = DrawCardSlice(b, r)
-        local top = -(CARD_GAP + 3)
-        if s.levels then
-            b.badgeBg:ClearAllPoints()
-            b.badgeBg:SetPoint("TOPLEFT", BADGE_X, top - 1)
-            b.badgeBg:SetHeight(rowH - 2)
-            b.badgeBg:SetVertexColor(c.r, c.g, c.b, 0.22)
-            b.badgeBg:Show()
-            b.badge:SetText(r.level)
-            b.badge:SetTextColor(c.r, c.g, c.b)
-            b.badge:Show()
-        end
-        SizeFont(b.text, "normal", s.titleSize)
-        b.text:SetTextColor(unpack(r.status == STATUS.FAILED and C.bad or r.focused and C.accent or C.text))
-        b.text:SetText(r.text .. NS.QuestBadge(r.qid))
-        b.right:SetText(r.timeLeft and T.FormatTime(r.timeLeft) or T.FormatDistance(r.distance))
-        -- a fixed height keeps long titles to one line, cut with an ellipsis
-        b.text:SetHeight(rowH)
-        b.right:SetHeight(rowH)
-        local qc = NS.QuestColor(r.qid)
-        b.swatch:ClearAllPoints()
-        b.swatch:SetPoint("RIGHT", b, "TOPRIGHT", -PAD - 4, top - rowH / 2)
-        b.swatch:SetVertexColor(qc[1], qc[2], qc[3])
-        b.swatch:Show()
-        b.right:SetPoint("TOPRIGHT", -PAD - 8 - SWATCH, top)
-        b.text:SetPoint("TOPLEFT", titleX, top)
-        b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
-    elseif kind == "entry" then
-        DrawCardSlice(b, r)
-        local top = -(CARD_GAP + 3)
-        b.entryIcon:ClearAllPoints()
-        b.entryIcon:SetSize(rowH - 2, rowH - 2)
-        b.entryIcon:SetPoint("TOP", b, "TOPLEFT", BADGE_X + BADGE_W / 2, top - 1)
-        b.entryIcon:SetTexture(r.icon)
-        b.entryIcon:Show()
-        SizeFont(b.text, "normal", s.titleSize)
-        b.text:SetTextColor(unpack(r.completed and C.good or C.text))
-        b.text:SetText(r.text)
-        b.right:SetText(r.progress or "")
-        b.text:SetHeight(rowH)
-        b.right:SetHeight(rowH)
-        b.right:SetPoint("TOPRIGHT", -PAD - 4, top)
-        b.text:SetPoint("TOPLEFT", TITLE_X, top)
-        b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
-    else
-        DrawCardSlice(b, r)
-        local x = TITLE_X
-        if r.turnIn then
-            b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPLEFT", x, -2)
-            b.icon:Show()
-            x = x + 14
-        end
-        SizeFont(b.text, "small", s.objectiveSize)
-        b.text:SetTextColor(unpack(r.turnIn and C.good or r.failed and C.bad or r.done and C.disabled or C.muted))
-        b.text:SetText(r.from and (r.text .. "  " .. FROM_COLOR .. r.from .. "|r") or r.text)
-        b.text:SetHeight(objectiveH)
-        b.right:SetHeight(objectiveH)
-        b.right:SetPoint("TOPRIGHT", -PAD - 4, -1)
-        b.text:SetPoint("TOPLEFT", x, -1)
-        b.text:SetPoint("RIGHT", b.right, "LEFT", -4, 0)
-        if r.need then
-            b.right:SetText(r.count or (r.have .. "/" .. r.need))
-            b.right:SetTextColor(unpack(r.done and C.good or C.muted))
-            b.track:ClearAllPoints()
-            b.track:SetPoint("TOPLEFT", TITLE_X, -(objectiveH + 3))
-            b.track:SetPoint("TOPRIGHT", -PAD - 4, -(objectiveH + 3))
-            b.track:Show()
-            local share = math.min(1, r.have / r.need)
-            if share > 0 then
-                b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
-                b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
-                b.fill:Show()
-            end
-        end
-    end
+    local draw = DRAW[r.kind] or DrawObjective
+    draw(b, r, s, width, rowH)
 end
 
 ------------------------------------------------------------------------ quest item buttons
@@ -986,6 +1001,84 @@ function TF.RefreshPending()
     end
 end
 
+-- The rows to show, each card's last row marked, with room made for the item buttons
+local function BuildRows(s, rowH)
+    local list = T.Rows(NS.Player.state, Options())
+    for i, r in ipairs(list) do
+        local nextRow = list[i + 1]
+        r.last = (r.kind == "quest" or r.kind == "entry" or r.kind == "objective")
+            and not (nextRow and nextRow.kind == "objective")
+    end
+    MakeRoomForItems(list, rowH)
+    return list
+end
+
+-- Sizes the frame and its scroll view for the rows: the rows scroll inside a view at most the room high, with the
+-- scroll bar beside them when they don't fit. Returns the view's height, the rows' width and their total height.
+local function SizeFrame(s, folded, rowH)
+    local edge = S.metrics.edge
+    titleX = s.levels and TITLE_X or BADGE_X
+    local room = s.maxHeight - TITLE_H - PAD - 2 * edge
+    local total = 0
+    for _, r in ipairs(rows) do
+        total = total + RowHeight(r, rowH)
+    end
+    local viewH = folded and 0 or math.min(total, room)
+    barWanted = viewH > 0 and total > room
+    local barW = barWanted and SCROLL_W or 0
+    local width = s.width - 2 * edge - barW
+    frame:SetWidth(s.width)
+    frame:SetHeight(TITLE_H + 2 * edge + (viewH > 0 and (viewH + PAD) or 0))
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", edge, -edge - TITLE_H)
+    scroll:SetPoint("TOPRIGHT", -edge - barW, -edge - TITLE_H)
+    scroll:SetHeight(math.max(1, viewH))
+    content:SetWidth(width)
+    content:SetHeight(math.max(1, total))
+    Toggle(scroll, viewH > 0)
+    Toggle(scrollBar, barWanted)
+    chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
+    chip:SetWidth(chipText:GetStringWidth() + 10)
+    minimize.label:SetText(folded and "+" or "-")
+    PaintIcon(routeButton)
+    return viewH, width, total
+end
+
+-- Lays the rows down the scroll view from the row pool, the pool's spare rows hidden
+local function PlaceRows(s, viewH, width, total, rowH)
+    for i = #visible, 1, -1 do
+        visible[i] = nil
+    end
+    local y = 0
+    for i = 1, viewH > 0 and #rows or 0 do
+        local r = rows[i]
+        local b = rowPool[i]
+        if not b then
+            b = NewRow()
+            rowPool[i] = b
+        end
+        local h = RowHeight(r, rowH)
+        b.row = r
+        b.y, b.h = y, h
+        b:SetHeight(h)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+        b:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
+        DrawRow(b, r, s, width, rowH)
+        b:Show()
+        visible[i] = b
+        y = y - h
+    end
+    for i = #visible + 1, #rowPool do
+        rowPool[i]:Hide()
+    end
+    scroll:UpdateScrollChildRect()
+    local most = math.max(0, total - viewH)
+    if scroll:GetVerticalScroll() > most then
+        scroll:SetVerticalScroll(most)
+    end
+end
+
 function TF.Refresh()
     refreshWanted = false
     if frame then
@@ -993,17 +1086,9 @@ function TF.Refresh()
         local hidden, folded = Situation(s)
         local shown = s.enabled and (#NS.Player.state.order > 0 or NS.Router.active or #TF.Cards() > 0
             or #TF.Sections() > 0) and not hidden
-        local newRows = shown and T.Rows(NS.Player.state, Options())
         local rowH = s.titleSize + 4
         objectiveH = s.objectiveSize + 4
-        for i, r in ipairs(newRows or {}) do
-            local nextRow = newRows[i + 1]
-            r.last = (r.kind == "quest" or r.kind == "entry" or r.kind == "objective")
-                and not (nextRow and nextRow.kind == "objective")
-        end
-        if newRows then
-            MakeRoomForItems(newRows, rowH)
-        end
+        local newRows = shown and BuildRows(s, rowH)
         local layout = newRows and Layout(newRows, rowH) or 0
         layoutHeld = InCombatLockdown() and ItemsShown() and layout ~= shownLayout
         if layoutHeld then
@@ -1012,64 +1097,8 @@ function TF.Refresh()
             shownLayout = layout
             rows = newRows
             frame:Show()
-            local edge = S.metrics.edge
-            titleX = s.levels and TITLE_X or BADGE_X
-            local room = s.maxHeight - TITLE_H - PAD - 2 * edge
-            local total = 0
-            for _, r in ipairs(rows) do
-                total = total + RowHeight(r, rowH)
-            end
-            -- the rows scroll inside a view at most the room high, with the scroll bar beside them when they
-            -- don't fit
-            local viewH = folded and 0 or math.min(total, room)
-            barWanted = viewH > 0 and total > room
-            local barW = barWanted and SCROLL_W or 0
-            local width = s.width - 2 * edge - barW
-            frame:SetWidth(s.width)
-            frame:SetHeight(TITLE_H + 2 * edge + (viewH > 0 and (viewH + PAD) or 0))
-            scroll:ClearAllPoints()
-            scroll:SetPoint("TOPLEFT", edge, -edge - TITLE_H)
-            scroll:SetPoint("TOPRIGHT", -edge - barW, -edge - TITLE_H)
-            scroll:SetHeight(math.max(1, viewH))
-            content:SetWidth(width)
-            content:SetHeight(math.max(1, total))
-            Toggle(scroll, viewH > 0)
-            Toggle(scrollBar, barWanted)
-            chipText:SetText(#NS.Player.state.order .. " / " .. (MAX_QUESTLOG_QUESTS or 25))
-            chip:SetWidth(chipText:GetStringWidth() + 10)
-            minimize.label:SetText(folded and "+" or "-")
-            PaintIcon(routeButton)
-            for i = #visible, 1, -1 do
-                visible[i] = nil
-            end
-            local y = 0
-            for i = 1, viewH > 0 and #rows or 0 do
-                local r = rows[i]
-                local b = rowPool[i]
-                if not b then
-                    b = NewRow()
-                    rowPool[i] = b
-                end
-                local h = RowHeight(r, rowH)
-                b.row = r
-                b.y, b.h = y, h
-                b:SetHeight(h)
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
-                b:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
-                DrawRow(b, r, s, width, rowH)
-                b:Show()
-                visible[i] = b
-                y = y - h
-            end
-            for i = #visible + 1, #rowPool do
-                rowPool[i]:Hide()
-            end
-            scroll:UpdateScrollChildRect()
-            local most = math.max(0, total - viewH)
-            if scroll:GetVerticalScroll() > most then
-                scroll:SetVerticalScroll(most)
-            end
+            local viewH, width, total = SizeFrame(s, folded, rowH)
+            PlaceRows(s, viewH, width, total, rowH)
             PlaceItems()
         else
             frame:Hide()
