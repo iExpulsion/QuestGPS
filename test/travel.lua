@@ -292,9 +292,9 @@ check("stale travel dropped", RT.CheckWay() == true and builds == 1 and RT.route
 RT.Build = realBuild
 RT.Stop()
 
--- A trip once started keeps the stop it was for: landing beside another stop and planning again from there still
--- leads to it (a warp to Orgrimmar for a flight to Camp Mojache, then a Dire Maul stop nearer the landing and its
--- queue); without the trip, the stop nearest the landing goes first
+-- A trip once started keeps the stop it was for: landing in another zone and planning anew from there still leads to
+-- it (a warp to Orgrimmar for a flight to Camp Mojache, then a Dire Maul stop nearer the landing and its queue). In
+-- the stop's own zone the trip is over, and the stops beside the landing go first (Camp Mojache's turn-ins).
 RT.Start(nil)
 local function FirstTodo()
     for _, s in ipairs(RT.route) do
@@ -307,16 +307,25 @@ for _, s in ipairs(RT.route) do
     if s.kind ~= "travel" and not other and NS.Route.Distance(s.x, s.y, bound.x, bound.y) > 400 then other = s end
 end
 RT.CommitTrip(RT)
+local lochKey
+for id, area in pairs(NS.Data.maps) do
+    if area[8] == "Loch Modan" then lochKey = id + 1 end
+end
+RT.reorder = true
+RT.Replan(RT, true, other.x, other.y, dunMorogh[1], lochKey)
+check("trip kept", FirstTodo().key == bound.key and RT.tripKey == bound.key, FirstTodo().label)
 zx, zy = NS.Spawns.ToZone(dunMorogh, other.x, other.y)
+RT.reorder = true
 RT.Update(true)
-check("trip kept", FirstTodo() == bound or FirstTodo().key == bound.key, FirstTodo().label)
+local near = FirstTodo()
+check("trip ends in its zone", near.key ~= bound.key and RT.tripKey == nil, near.label)
 -- Planned again from far off with the same stops, the order stays; Plan Again orders anew from there, the nearest
 -- first
-RT.tripKey = nil
+zx, zy = NS.Spawns.ToZone(dunMorogh, ironforge[2], ironforge[3])
 RT.Update(true)
-check("forced plan keeps the order", FirstTodo().key == bound.key, FirstTodo().label)
+check("forced plan keeps the order", FirstTodo().key == near.key, FirstTodo().label)
 RT.PlanAgain()
-check("plan again, nearest first", FirstTodo().key ~= bound.key and not RT.reorder, FirstTodo().label)
+check("plan again, nearest first", FirstTodo().key ~= near.key and not RT.reorder, FirstTodo().label)
 -- A stop skipped (or done) leaves the rest in the order they had
 local order = {}
 for _, s in ipairs(RT.route) do

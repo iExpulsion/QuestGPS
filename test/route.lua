@@ -976,6 +976,24 @@ do
     check("not without a count", not RT.Recamp(plan, 50, 0, 99) and s.x > 1900)
 end
 
+-- A planned order is kept while the stops left were all in it, and dropped once a turn-in's objectives are done
+-- ahead of their turn
+do
+    local KeptOrder = RT.internal.KeptOrder
+    local a, o, b, t = { key = "a" }, { key = "o1:1" }, { key = "b" }, { key = "t1", after = { "o1:1" } }
+    local plan = { route = { a, o, b, t } }
+    -- a stop done that nothing waits on leaves the rest in order
+    local kept = KeptOrder(plan, { b, t, o })
+    check("order kept", kept and kept[1] == o and kept[2] == b and kept[3] == t)
+    -- the objective done in its turn leaves the turn-in where it was
+    plan.route = { o, b, t }
+    kept = KeptOrder(plan, { b, t })
+    check("done in turn, kept", kept and kept[1] == b and kept[2] == t)
+    -- done early, before the stop ahead of it, it frees the turn-in to come sooner
+    plan.route = { a, o, b, t }
+    check("freed turn-in orders anew", KeptOrder(plan, { a, b, t }) == nil)
+end
+
 -- The Super Egg-O-Matic (2741) is handed in straight away at a machine in Gadgetzan, for a Hippogryph Egg from nests
 -- in Thousand Needles. Focused in Gadgetzan without an egg it leads to the eggs (it planned nothing there and said
 -- No Way There Found Yet); with one in the bags, to the machine. (Its own function: the file is at Lua's local limit.)

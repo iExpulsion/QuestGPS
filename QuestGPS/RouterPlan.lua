@@ -322,21 +322,31 @@ function RT.CommitTrip(plan)
 end
 
 -- The stops still to do in the plan's own order, when every one of them was in it already: stops done, skipped or
--- gone leave the rest as they were, and only a stop that wasn't there, another zone or Plan Again orders anew
+-- gone leave the rest as they were. A stop that wasn't there, one freed by a stop it waited on done ahead of its turn
+-- (a turn-in placed after objectives that finished early, along the way), another zone or Plan Again orders anew.
 local function KeptOrder(plan, todo)
-    local at = {}
+    local at, left = {}, {}
     for i, s in ipairs(plan.route or NONE) do
         at[s.key] = i
+    end
+    local first = math.huge
+    for _, s in ipairs(todo) do
+        left[s.key] = true
+        first = math.min(first, at[s.key] or math.huge)
     end
     local kept = #todo > 0
     for _, s in ipairs(todo) do
         kept = kept and at[s.key] ~= nil
+        for _, k in ipairs(s.after or NONE) do
+            kept = kept and not (at[k] and at[k] > first and not left[k])
+        end
     end
     if kept then
         table.sort(todo, function(a, b) return at[a.key] < at[b.key] end)
     end
     return kept and todo or nil
 end
+RT.internal.KeptOrder = KeptOrder
 
 -- Each objective stop's camp picked again from (x, y) on `map`, as the player moves (RT.Camp weighs the walk), from
 -- the points it was built with; not while the plan leads with travel, whose camps are picked from where it lands.
@@ -399,6 +409,9 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             mapKey, playerKey, plan))
         local keys = base .. (travel and ("," .. travel.key) or "")
         if force or plan.reorder or keys ~= plan.keys or mapKey ~= plan.mapKey then
+            -- in the trip's zone the trip is over: the stops beside where it landed may go first
+            local here = playerKey and NS.Spawns.MapArea(playerKey)
+            plan.tripKey = not (here and here[2] == area[2]) and plan.tripKey or nil
             local todo = {}
             for _, s in ipairs(stops) do
                 if not plan.skipped[s.key] and not RT.IsDone(s, state) then
