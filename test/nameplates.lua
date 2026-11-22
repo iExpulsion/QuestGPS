@@ -98,3 +98,15 @@ for _ = 1, 2000 do NP.Watch(nil, 0.3) end
 local made = collectgarbage("count") - before
 collectgarbage("restart")
 check("watch makes none", made < 1, ("%.2f KB"):format(made))
+-- ...nor with counts shown on the target only, which refreshes every plate four times a second (the placement spy
+-- set above is a test's own garbage: put back the mock's)
+kobold.qgpsMark.SetPoint = nil
+NS.db.nameplates.textTargetOnly = true
+for _ = 1, 50 do NP.Watch(nil, 0.3) end
+collectgarbage("stop")
+before = collectgarbage("count")
+for _ = 1, 2000 do NP.Watch(nil, 0.3) end
+made = collectgarbage("count") - before
+collectgarbage("restart")
+NS.db.nameplates.textTargetOnly = false
+check("target-only watch makes none", made < 1, ("%.2f KB"):format(made))

@@ -18,13 +18,21 @@ def columns(table):
 def table(name, cache_dir=None):
     """(rows, column index) for a table."""
     return rows(name, cache_dir), columns(name)
+def _stamp(path):
+    """What the cache is kept for: the SQL file's size and modification time, so an AzerothCore update reparses."""
+    st = os.stat(path)
+    return (st.st_size, st.st_mtime_ns)
 def rows(table, cache_dir=None):
     """Yield tuples from `INSERT INTO table VALUES (...),(...)` statements of <table>.sql."""
+    paths.need("AC_WORLD_SQL")
+    sql = os.path.join(paths.AC_WORLD_SQL, table + '.sql')
+    stamp = _stamp(sql)
     if cache_dir:
         cp = os.path.join(cache_dir, table + '.pkl')
-        if os.path.exists(cp): return pickle.load(open(cp,'rb'))
-    paths.need("AC_WORLD_SQL")
-    txt = open(os.path.join(paths.AC_WORLD_SQL, table + '.sql'), encoding='utf8', errors='replace').read()
+        cached = pickle.load(open(cp, 'rb')) if os.path.exists(cp) else None
+        if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == stamp:
+            return cached[1]
+    txt = open(sql, encoding='utf8', errors='replace').read()
     out = []; i = 0; n = len(txt)
     marker = 'INSERT INTO `%s`' % table
     while True:
@@ -58,5 +66,5 @@ def rows(table, cache_dir=None):
                         i += 1
                 out.append(tuple(row))
             else: i += 1
-    if cache_dir: pickle.dump(out, open(cp,'wb'))
+    if cache_dir: pickle.dump((stamp, out), open(cp, 'wb'))
     return out
