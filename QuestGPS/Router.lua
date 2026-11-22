@@ -83,10 +83,43 @@ local function GiverPoints(gkind, id, area, events, out)
     return out
 end
 
+-- What's worked out from a set of spawn points alone, kept by the set's contents: spawns don't move, and a route is
+-- planned again with its stops' points mostly as they were, while looking up each point's region is most of a
+-- plan's cost. Cleared when it grows past RT.POINT_SETS.
+RT.POINT_SETS = 2000
+local pointSets, pointSetCount = {}, 0
+local function PointSet(pts, map, zone)
+    local sx, sy = 0, 0
+    for i = 1, #pts, 2 do
+        sx, sy = sx + pts[i], sy + pts[i + 1]
+    end
+    local key = tostring(map) .. ":" .. tostring(zone) .. ":" .. #pts .. ":" .. sx .. ":" .. sy
+    local set = pointSets[key]
+    if not set then
+        if pointSetCount >= RT.POINT_SETS then
+            pointSets, pointSetCount = {}, 0
+        end
+        set = {}
+        pointSets[key], pointSetCount = set, pointSetCount + 1
+    end
+    return set
+end
+-- a zone's point sets are no use in the next one
+function RT.ForgetPointSets()
+    pointSets, pointSetCount = {}, 0
+end
+NS.On("ZONE_CHANGED_NEW_AREA", RT.ForgetPointSets)
+
 -- The points of pts in the zone `area` someone can walk to, leaving out ground no one reaches (a mesa top) when
 -- there's other ground (NS.Regions)
 local function Reachable(pts, area)
-    return NS.Passes.Applies(area[1]) and NS.Regions.Reachable(area[1], pts, area[2]) or pts
+    local reachable = pts
+    if NS.Passes.Applies(area[1]) then
+        local set = PointSet(pts, area[1], area[2])
+        set.reachable = set.reachable or NS.Regions.Reachable(area[1], pts, area[2])
+        reachable = set.reachable
+    end
+    return reachable
 end
 
 -- The point of pts nearest (x, y) on foot in the zone `area`, around its cliffs (NS.Regions), and its yards; points
@@ -108,8 +141,9 @@ end
 -- behind Maraudon's door, five heals to go).
 RT.CAMP_WALK, RT.CAMP_SHORT = 150, 600
 local REGION_SPAN, ROW_SPAN = 8192, 8192 * 8192
-function RT.Camp(pts, px, py, map, zone, need)
-    local walk = map and zone and NS.Passes.Applies(map)
+-- The cells of a set of points, worked out once per set (PointSet): { { x, y, around }, ... }, each cell's center
+-- and how many points are in it and the eight cells next to it, in the same region
+local function Cells(pts, map, zone, walk)
     local cells, list = {}, {}
     for i = 1, #pts, 2 do
         local region = walk and select(2, NS.Regions.At(map, pts[i], pts[i + 1], zone)) or 0
@@ -124,7 +158,7 @@ function RT.Camp(pts, px, py, map, zone, need)
         end
         c.n, c.sx, c.sy = c.n + 1, c.sx + pts[i], c.sy + pts[i + 1]
     end
-    local best, bestScore, bestDist
+    local out = {}
     for _, c in ipairs(list) do
         local around = 0
         for di = -1, 1 do
@@ -133,14 +167,25 @@ function RT.Camp(pts, px, py, map, zone, need)
                 around = around + (other and other.n or 0)
             end
         end
-        local cx, cy = c.sx / c.n, c.sy / c.n
+        out[#out + 1] = { c.sx / c.n, c.sy / c.n, around }
+    end
+    return out
+end
+
+function RT.Camp(pts, px, py, map, zone, need)
+    local walk = map and zone and NS.Passes.Applies(map)
+    local set = PointSet(pts, map, zone)
+    set.cells = set.cells or Cells(pts, map, zone, walk)
+    local bestX, bestY, bestScore, bestDist
+    for _, c in ipairs(set.cells) do
+        local cx, cy, around = c[1], c[2], c[3]
         local d = walk and NS.Regions.Yards(map, px, py, cx, cy, zone) or math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2)
         local score = around * RT.CAMP_WALK - math.max(0, (need or 0) - around) * RT.CAMP_SHORT - d
-        if not best or score > bestScore or (score == bestScore and d < bestDist) then
-            best, bestScore, bestDist = c, score, d
+        if not bestX or score > bestScore or (score == bestScore and d < bestDist) then
+            bestX, bestY, bestScore, bestDist = cx, cy, score, d
         end
     end
-    return best and best.sx / best.n, best and best.sy / best.n
+    return bestX, bestY
 end
 
 -- How many are still needed, from a log line such as "Kobold Vermin slain: 3/8"
