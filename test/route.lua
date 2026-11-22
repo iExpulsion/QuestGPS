@@ -1194,6 +1194,19 @@ end)()
     local seen = NS.Objectives.RepNote(st, target)
     NS.Player.repGain[92] = nil
     check("kills by the gain seen", seen == "About 9 Kills to Friendly", seen)
+    -- Khan Hratha (1380) keeps Friendly with the Gelkis as a goal the log lists no line for: done once it's reached,
+    -- so the route stops sending a Friendly character to kill Magram
+    local hratha = NS.Objectives.Targets(1380)
+    local repIndex
+    for i, t in ipairs(hratha) do repIndex = repIndex or (t.rep and i) or nil end
+    local lines = { { text = "Maraudine Key Fragment: 0/1", type = "item", done = false } }
+    st.objectives[1380], st.log[1380] = lines, S.INCOMPLETE
+    st.rep[92] = 2900
+    local short = NS.Objectives.Line(st, 1380, hratha, repIndex)
+    st.rep[92] = 3110
+    local reached = NS.Objectives.Line(st, 1380, hratha, repIndex)
+    st.objectives[1380], st.log[1380] = nil, nil
+    check("reputation reached is done", repIndex and not short and reached and reached.done)
     NS.Tracker.SetFocus(nil)
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
         st.rep = unpack(saved)

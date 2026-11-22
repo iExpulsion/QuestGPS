@@ -15,6 +15,8 @@ local LINE_TYPE = { [K.KILL] = "monster", [K.OBJECT] = "object", [K.LOOT] = "ite
 local SCRIPTED_SLOT = 16
 
 -- The quest log line type a target's line has: a scripted objective's is an event
+local REP_DONE = { text = "Reputation Reached", type = "reputation", done = true }
+
 local function LineType(t)
     return (t.rep and "reputation") or (t.scripted and "event") or LINE_TYPE[t.kind]
 end
@@ -231,8 +233,10 @@ function O.Targets(qid)
                 end
             end
             local enemy = side and NS.Data.factions[side]
+            -- matched to its log line by the faction's name ("Gelkis Clan Centaur: Neutral / Friendly")
+            local faction = NS.Data.factions[goal[1]] or "Reputation"
             targets[#targets + 1] = { kind = K.KILL,
-                name = enemy and ("Kill " .. enemy) or NS.Data.factions[goal[1]] or "Reputation", sources = sources,
+                name = enemy and ("Kill " .. enemy) or faction, lower = faction:lower(), sources = sources,
                 rep = { faction = goal[1], value = goal[2], perKill = usual } }
         end
         -- the item the giver hands over is no objective of its own: the log lists no line for it (Zapper Fuel's
@@ -867,7 +871,11 @@ function O.Line(state, qid, targets, index)
     if byName and not found.done and target.item and NS.Router.HeldCount(target.item) >= (target.count or 1) then
         found.done = true
     end
-    return found
+    -- a reputation goal the log lists no line for (Khan Hratha's Friendly with the Gelkis) is done once the standing
+    -- is reached
+    local goal = not found and target.rep
+    local reached = goal and ((state.rep or NONE)[goal.faction] or 0) >= goal.value
+    return found or (reached and REP_DONE) or nil
 end
 
 local function HasSpawns(gkind, id)
