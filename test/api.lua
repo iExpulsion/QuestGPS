@@ -53,3 +53,37 @@ check("entry shape", entry ~= nil and entry.id == "7067:1" and entry.qid == 7067
     and type(entry.title) == "string" and type(entry.text) == "string" and entry.kind == "objective"
     and #entry.points >= 2 and #entry.heights * 2 == #entry.points
     and entry.note == "Use Amulet of Spirits on Spirit of Maraudos" and entry.item == 17757)
+
+-- QuestGPS.Module, what a server module may use (docs/MODULES.md): versioned, the data and layouts to read
+local Module = QuestGPS.Module
+check("module api", Module.version == 1 and Module.Data == NS.Data and Module.Q == NS.Q and Module.REASON ~= nil
+    and Module.Options == NS.Options)
+-- every documented hook kind is taken, and one that isn't is refused
+local kinds = { "verdict", "pickupFilter", "badge", "repLock", "heldCount", "flightTime", "teleports", "shortcuts",
+    "debugLine", "trackerSection", "menuOption" }
+local refused = {}
+for _, kind in ipairs(kinds) do
+    if not pcall(Module.Provide, kind, function() end) then refused[#refused + 1] = kind end
+end
+check("provide kinds", #refused == 0 and not pcall(Module.Provide, "nothing", function() end),
+    table.concat(refused, ", "))
+check("changed kinds refused", not pcall(Module.Changed, "nothing"))
+-- a held count provided counts as held
+local itemCount = GetItemCount
+GetItemCount = function() return 0 end
+Module.Provide("heldCount", function(item) return item == 990001 and 3 or nil end)
+check("held count provided", NS.Player.Held(990001) == 3)
+GetItemCount = itemCount
+-- Patch.Quest moving the quest a chain leads to keeps the previous-chain lists in step
+local Q = NS.Q
+NS.Data.quests[990010] = { "Patch From" }
+NS.Data.quests[990011] = { "Old Next", [Q.PREV_CHAIN] = { 990010 } }
+NS.Data.quests[990012] = { "New Next" }
+NS.Data.quests[990010][Q.NEXT_CHAIN] = 990011
+local changed = Module.Patch.Quest(990010, { [Q.NEXT_CHAIN] = 990012 })
+local unchanged = Module.Patch.Quest(990010, { [Q.NEXT_CHAIN] = 990012 })
+check("patch chain", changed and not unchanged and NS.Data.quests[990011][Q.PREV_CHAIN] == nil
+    and NS.Data.quests[990012][Q.PREV_CHAIN][1] == 990010)
+-- a starter added is one of the quest's givers
+Module.Patch.AddStarter(990010, "n", 990020)
+check("patch starter", NS.Data.quests[990010][Q.START_NPCS][1] == 990020)

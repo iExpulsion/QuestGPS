@@ -153,3 +153,150 @@ end
 function API.SetInstanceGuide(fn)
     NS.instanceGuide = fn
 end
+
+-- What a server module (docs/MODULES.md) may use: QuestGPS's data to read, by the layouts in Fields.lua
+-- (docs/DATA.md), and to change only through Patch; its hooks through Provide; Changed to say what changed; and the
+-- queries and actions below. `version` goes up when something is added. Looked up when used, so load order doesn't
+-- matter.
+local Module = { version = 1 }
+NS.Module = Module
+
+-- The data and its layouts, to read (Patch changes them). Set at load: NS.Data's tables are filled after Core.
+-- (Options: the options window's page list and builders, for a module's page: Options.PAGES, Section, Check, ...)
+local READ = { Data = true, Q = true, NPC = true, OBJ = true, ITEM = true, QF = true, STATUS = true, Options = true }
+setmetatable(Module, { __index = function(_, k)
+    return (READ[k] and NS[k]) or (k == "REASON" and NS.Availability and NS.Availability.REASON) or nil
+end })
+
+-- The character's state as QuestGPS reads it (NS.Player.state: level, race, class, log, rewarded, ...), to read
+function Module.State()
+    return NS.Player.state
+end
+
+-- Game events and QuestGPS's messages (QGPS_DB_READY, QGPS_STATE_CHANGED), as NS.On
+function Module.On(event, fn)
+    NS.On(event, fn)
+end
+
+function Module.Print(msg)
+    NS.Print(msg)
+end
+
+-- Hooks, by kind (MODULES.md has what each fn is asked and how answers combine)
+local PROVIDERS = {
+    verdict = function(fn) NS.Availability.AddVerdict(fn) end,
+    pickupFilter = function(fn) NS.Router.AddPickupFilter(fn) end,
+    badge = function(fn) NS.AddQuestBadge(fn) end,
+    repLock = function(fn) NS.Router.AddRepLock(fn) end,
+    heldCount = function(fn) NS.Player.AddHeldCount(fn) end,
+    flightTime = function(fn) NS.Travel.AddFlightTime(fn) end,
+    teleports = function(fn) NS.Travel.AddTeleports(fn) end,
+    shortcuts = function(fn) NS.Travel.AddShortcuts(fn) end,
+    debugLine = function(fn) NS.AddDebugLine(fn) end,
+    trackerSection = function(fn) NS.TrackerFrame.AddSection(fn) end,
+    menuOption = function(fn) NS.TrackerFrame.AddMenuOption(fn) end,
+}
+function Module.Provide(kind, fn)
+    local add = PROVIDERS[kind]
+    if not add then
+        error("QuestGPS.Module.Provide: no kind " .. tostring(kind), 2)
+    end
+    add(fn)
+end
+
+-- Changing the data. QuestGPS keeps what's derived from it in step: a quest's previous chain quests follow the
+-- quests that lead on to it, and what's offered is worked out again (call Changed("data") once done).
+local Patch = {}
+Module.Patch = Patch
+
+-- Sets fields of quest `qid` ({ [NS.Q field] = value }); true when any changed
+function Patch.Quest(qid, fields)
+    local quests, Q = NS.Data.quests, NS.Q
+    local q = quests[qid]
+    local changed = false
+    for field, value in pairs(q and fields or {}) do
+        if q[field] ~= value then
+            -- the quest it leads straight on to moved: listed under the new one's previous chain quests instead
+            if field == Q.NEXT_CHAIN then
+                local old = quests[q[field] or 0] and quests[q[field]][Q.PREV_CHAIN]
+                for i = #(old or {}), 1, -1 do
+                    if old[i] == qid then table.remove(old, i) end
+                end
+                if old and not old[1] then quests[q[field]][Q.PREV_CHAIN] = nil end
+                local target = quests[value]
+                if target then
+                    target[Q.PREV_CHAIN] = target[Q.PREV_CHAIN] or {}
+                    table.insert(target[Q.PREV_CHAIN], qid)
+                end
+            end
+            q[field] = value
+            changed = true
+        end
+    end
+    return changed
+end
+
+-- Adds a creature ("n") or object ("o") as one of quest `qid`'s givers
+function Patch.AddStarter(qid, kind, id)
+    local q, Q = NS.Data.quests[qid], NS.Q
+    local field = kind == "n" and Q.START_NPCS or Q.START_OBJECTS
+    if q then
+        q[field] = q[field] or {}
+        table.insert(q[field], id)
+    end
+end
+
+-- Places spawns for a creature or object (NS.Spawns.Add): kind "n" or "o", its id and name, a continent map and
+-- its points { x1, y1, ... } in world yards, and whether it's a quest giver
+function Patch.Spawns(kind, id, name, map, points, questGiver)
+    NS.Spawns.Add(kind, id, name, map, points, questGiver)
+end
+
+-- Something QuestGPS depends on changed outside it:
+-- "data": quest records or spawns (after Patch): what's offered, the markers and the route are worked out again;
+-- "items": a store of items it counts (a "heldCount" provider), as a bag update does;
+-- "travel": warps, flights or shortcuts: travel and the route are worked out again;
+-- "route": a setting that changes what the route picks up: planned again at once;
+-- "display": a setting that changes what's shown: markers and the tracker are drawn again.
+function Module.Changed(kind)
+    if kind == "data" then
+        NS.Availability.Reset()
+        NS.MapPins.Invalidate()
+    elseif kind == "items" then
+        NS.Objectives.ItemsChanged()
+    elseif kind == "travel" then
+        NS.RouteView.TravelChanged()
+        NS.Router.Soon(nil, true)
+    elseif kind == "route" then
+        if NS.Router.active then NS.Router.Update(true) end
+    elseif kind == "display" then
+        NS.MapPins.Invalidate()
+        if WorldMapFrame:IsShown() then NS.MapPins.Draw() end
+        NS.TrackerFrame.Refresh()
+    else
+        error("QuestGPS.Module.Changed: no kind " .. tostring(kind), 2)
+    end
+end
+
+-- Queries
+function Module.CanTake(qid) return NS.Availability.CanTake(NS.Player.state, qid) end
+function Module.Targets(qid) return NS.Objectives.Targets(qid) end
+function Module.Sources(t) return NS.Objectives.Sources(t) end
+function Module.Step(qid, i) return NS.Objectives.Step(NS.Player.state, qid, i) end
+function Module.PlayerPosition() return NS.Position.Player() end
+function Module.Distance(x1, y1, x2, y2) return NS.Route.Distance(x1, y1, x2, y2) end
+function Module.WingAt(map, x, y) return NS.Spawns.WingAt(map, x, y) end
+function Module.IsPlannedPickup(qid) return NS.Router.IsPlannedPickup(qid) end
+function Module.Chain(qid) return NS.ZoneQuests.Chain(NS.Player.state, qid) end
+function Module.FirstStep(qid) return NS.ZoneQuests.FirstStep(NS.Player.state, qid) end
+-- the focused quest and the Upcoming quest it's a step to, or nil
+function Module.Focused() return NS.Tracker.focus, NS.Tracker.goal end
+-- the quest a chain route leads to, while one runs
+function Module.RouteGoal() return NS.Router.active and NS.Router.goal or nil end
+
+-- Actions
+function Module.Focus(qid, goal) NS.Tracker.SetFocus(qid, goal) end
+function Module.StopRoute() NS.Router.Stop() end
+function Module.StartChain(goal) NS.Router.StartChain(goal) end
+function Module.QueueWing(wing) return NS.Travel.Queue(wing) end
+function Module.RefreshTracker() NS.TrackerFrame.Refresh() end
