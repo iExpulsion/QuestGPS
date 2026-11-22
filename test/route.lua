@@ -75,11 +75,12 @@ NS.MapPins.Invalidate()
 local loot = Picks({ completionist = true }).p990500
 check("item quest loot stop", loot and loot.label == "Loot Test Claw" and loot.place == "Kobold Vermin"
     and loot.note == "Use it to start Claw of the Test", loot and (loot.label .. " / " .. tostring(loot.place)))
--- With the item looted, the stop is to use it where the player stands, the item on the route card's button
+-- With the item looted, the stop is to use it where the player stands, the item on the route card's button and the
+-- arrow's
 ITEM_COUNTS[990501] = 1
 local use = Picks({ completionist = true }).p990500
 check("item in bags, use stop", use and use.label == "Use Test Claw" and use.item == 990501 and use.useHere
-    and use.x == wx and use.y == wy, use and use.label)
+    and use.useItem == 990501 and use.x == wx and use.y == wy, use and use.label)
 ITEM_COUNTS[990501] = nil
 NS.Data.quests[990500], NS.Data.items[990501] = nil, nil
 NS.MapPins.Invalidate()

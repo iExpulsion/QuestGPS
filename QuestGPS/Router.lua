@@ -660,7 +660,8 @@ function RT.DeadUseStop(stops, qid, state, area, px, py)
         local x, y = Nearest(pts, px, py, area)
         key = "u" .. qid
         stops[#stops + 1] = { key = key, kind = "use", qid = qid, x = x, y = y, radius = 30, stay = 0,
-            label = "Use " .. NS.Data.items[item][NS.ITEM.NAME], place = "Then Turn In " .. NS.Data.quests[qid][Q.NAME] }
+            label = "Use " .. NS.Data.items[item][NS.ITEM.NAME], place = "Then Turn In " .. NS.Data.quests[qid][Q.NAME],
+            useItem = item }
     end
     return key
 end
@@ -709,7 +710,7 @@ function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
         key = "p" .. qid
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = px, y = py, radius = 30, stay = 0,
             after = after, label = "Use " .. NS.Data.items[held][NS.ITEM.NAME], item = held, useHere = true,
-            note = "Starts " .. q[Q.NAME] }
+            useItem = held, note = "Starts " .. q[Q.NAME] }
     else
         key = RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     end
