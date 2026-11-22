@@ -8,7 +8,7 @@ Player::CanTakeQuest), so the addon can decide availability the way the server d
 """
 import argparse, collections, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas
+import paths, sqlparse, dbc, luawrite, overrides, overrides_found, areas, records
 
 # Quest flags (quest_template.Flags) and special flags (quest_template_addon.SpecialFlags), from QuestDef.h
 QF_TRACKING, QF_DAILY, QF_PVP, QF_UNAVAILABLE, QF_WEEKLY, QF_AUTOCOMPLETE = 0x400, 0x1000, 0x2000, 0x4000, 0x8000, 0x10000
@@ -669,17 +669,23 @@ def main():
         if g("RequiredFactionId2"):
             max_rep += [g("RequiredFactionId2"), g("RequiredFactionValue2")]
         conds_q = [grp for _, grp in sorted(quest_conds.get(qid, {}).items())]
-        out_quests[qid] = [
-            g("LogTitle"), g("QuestLevel"), g("MinLevel") or 0, ad(qid, "MaxLevel"), sort,
-            races, ad(qid, "AllowableClasses"), flags,
-            st[0], st[1], start_items.get(qid, []), en[0], en[1],
-            prev.get(qid, []), prev_chain.get(qid, []), g("RewardNextQuest") or 0,
-            ad(qid, "ExclusiveGroup"), ad(qid, "BreadcrumbForQuestId"),
-            ad(qid, "RequiredSkillID"), ad(qid, "RequiredSkillPoints"),
-            ad(qid, "RequiredMinRepFaction"), ad(qid, "RequiredMinRepValue"), max_rep,
-            npc_obj, item_obj, triggers_for.get(qid, []), seasonal_event.get(qid, 0),
-            conds_q, src_item, poi_for.get(qid, []), g("QuestInfoID") or 0,
-        ]
+        # fields by name (records.Quest, laid out by Fields.lua's NS.Q); later passes fill the rest the same way
+        rec = records.Quest()
+        rec.NAME, rec.LEVEL, rec.MIN_LEVEL, rec.MAX_LEVEL, rec.SORT = \
+            g("LogTitle"), g("QuestLevel"), g("MinLevel") or 0, ad(qid, "MaxLevel"), sort
+        rec.RACES, rec.CLASSES, rec.FLAGS = races, ad(qid, "AllowableClasses"), flags
+        rec.START_NPCS, rec.START_OBJECTS, rec.START_ITEMS, rec.END_NPCS, rec.END_OBJECTS = \
+            st[0], st[1], start_items.get(qid, []), en[0], en[1]
+        rec.PREV, rec.PREV_CHAIN, rec.NEXT_CHAIN = prev.get(qid, []), prev_chain.get(qid, []), g("RewardNextQuest") or 0
+        rec.EXCLUSIVE, rec.BREADCRUMB_FOR = ad(qid, "ExclusiveGroup"), ad(qid, "BreadcrumbForQuestId")
+        rec.SKILL, rec.SKILL_POINTS = ad(qid, "RequiredSkillID"), ad(qid, "RequiredSkillPoints")
+        rec.MIN_REP_FACTION, rec.MIN_REP_VALUE, rec.MAX_REP = \
+            ad(qid, "RequiredMinRepFaction"), ad(qid, "RequiredMinRepValue"), max_rep
+        rec.NPC_OBJECTIVES, rec.ITEM_OBJECTIVES, rec.TRIGGERS, rec.EVENT = \
+            npc_obj, item_obj, triggers_for.get(qid, []), seasonal_event.get(qid, 0)
+        rec.CONDITIONS, rec.SOURCE_ITEM, rec.POI, rec.TYPE = \
+            conds_q, src_item, poi_for.get(qid, []), g("QuestInfoID") or 0
+        out_quests[qid] = rec
     report.append("quests only one faction's items start, kept to that faction: %d" % item_sided)
 
     # Reputation goals: a quest done once the character reaches a standing with a faction (RequiredFactionId1 and
@@ -780,7 +786,7 @@ def main():
         if items:
             creates[spell] = creates.get(spell, set()) | items
             spell_focus.setdefault(spell, focus_of.get(spell, 0))
-    objective_items ={o[0] for rec in out_quests.values() for o in rec[24]}
+    objective_items ={o[0] for rec in out_quests.values() for o in rec.ITEM_OBJECTIVES}
     made_from, made_by_spell = {}, {}
     for maker, r in items_all.items():
         for k in range(1, 6):
@@ -805,7 +811,7 @@ def main():
     poi_map_of = {(r[poic["QuestID"]], r[poic["id"]]): r[poic["MapID"]] for r in poi_rows}
     needed_by = collections.defaultdict(list)
     for qid, rec in out_quests.items():
-        for o in rec[24]:
+        for o in rec.ITEM_OBJECTIVES:
             needed_by[o[0]].append(qid)
 
     def named_in_text(qid):
@@ -813,7 +819,7 @@ def main():
         text = " ".join(str(r[qc[k]] or "") for k in ("QuestDescription", "LogDescription")).lower()
         areas_ = [(poi_map_of[key], x, y) for key, pts_ in poi_pts.items() if key[0] == qid and key in poi_map_of
                   for x, y in pts_]
-        own = set(out_quests[qid][8] or []) | set(out_quests[qid][11] or [])
+        own = set(out_quests[qid].START_NPCS or []) | set(out_quests[qid].END_NPCS or [])
         found = set()
         for row in cr_early:
             cid = row[crc_early["id1"]]
@@ -852,8 +858,8 @@ def main():
     for r in sqlparse.rows("item_loot_template", a.cache):
         item_contents[r[0]].add(r[1])
     for qid, rec in sorted(out_quests.items()):
-        given = {rec[28]} | item_contents.get(rec[28], set()) if rec[28] else set()
-        for o in rec[24]:
+        given = {rec.SOURCE_ITEM} | item_contents.get(rec.SOURCE_ITEM, set()) if rec.SOURCE_ITEM else set()
+        for o in rec.ITEM_OBJECTIVES:
             for maker in sorted(given - {o[0]} - makers):
                 r = items_all.get(maker)
                 for k in range(1, 6):
@@ -867,7 +873,7 @@ def main():
     # recipe teaches (Pilgrim's Bounty's Spice Bread Stuffing proxy, credited for learning the recipe): the objective
     # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
     # anywhere when it has none
-    npc_objectives = {o[0] for rec in out_quests.values() for o in (rec[23] or []) if o[0] > 0}
+    npc_objectives = {o[0] for rec in out_quests.values() for o in (rec.NPC_OBJECTIVES or []) if o[0] > 0}
     credit_from_item = {}
     for maker in sorted(items_all):
         r = items_all[maker]
@@ -977,7 +983,7 @@ def main():
     # appear where the option's owner is, and need what the spell takes
     gossip_summons = {}
     for step in gossip_steps:
-        kills = {o[0] for o in out_quests[step.quest][23] or []} if step.quest in out_quests else set()
+        kills = {o[0] for o in out_quests[step.quest].NPC_OBJECTIVES or []} if step.quest in out_quests else set()
         for spell in step.spells:
             for cid in spell_summoned.get(spell, set()) & kills:
                 gossip_summons.setdefault(cid, (step, spell))
@@ -1224,8 +1230,8 @@ def main():
         rec = out_quests.get(qid)
         found = set()
         if rec and depth >= 0:
-            found |= {o[0] for o in rec[24] or []} | ({rec[28]} if rec[28] else set())
-            for p in rec[13] or []:
+            found |= {o[0] for o in rec.ITEM_OBJECTIVES or []} | ({rec.SOURCE_ITEM} if rec.SOURCE_ITEM else set())
+            for p in rec.PREV or []:
                 found |= quest_items(abs(p), depth - 1)
         return found
     def use_focus(iid):
@@ -1234,7 +1240,7 @@ def main():
         return sorted({o for s in spells for o in focus_objects.get(focus_of.get(s, 0), [])})
     out_dead_only = {}
     for qid, rec in out_quests.items():
-        if ghosts & set((rec[8] or []) + (rec[11] or [])):
+        if ghosts & set((rec.START_NPCS or []) + (rec.END_NPCS or [])):
             items = sorted(quest_items(qid, 3) & suicide_items)
             # the item, then the objects it has to be used at (the Videre Elixir: at the Tanaris graveyard)
             out_dead_only[qid] = [items[0]] + use_focus(items[0]) if items else [0]
@@ -1434,10 +1440,10 @@ def main():
                 if skin or fish_zones.get(iid) or gather_skill.get(iid) else None
             loot_needs = LootNeeds(iid)
             loot_held += bool(loot_needs)
-            out_items[iid] = [r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
-                              only_rewarded or None, use_needs(iid), craft, gather,
-                              1 if iid in mailed_items and not elsewhere else None, loot_needs,
-                              use_zones.get(iid)]
+            out_items[iid] = records.Item([r[ic["name"]], d, o, c, v, r[ic["startquest"]] or 0, made,
+                                           only_rewarded or None, use_needs(iid), craft, gather,
+                                           1 if iid in mailed_items and not elsewhere else None, loot_needs,
+                                           use_zones.get(iid)])
     report.append("objective items only quests reward: %d" % reward_only)
     report.append("items dropping only while another is held: %d" % loot_held)
     sourceless = [u for u in used_at_place if u[1] in out_items and not any(out_items[u[1]][1:5])]
@@ -1445,7 +1451,7 @@ def main():
         len(used_at_place), len(sourceless)))
     if os.environ.get("QGPS_LIST_USED_AT_PLACE"):
         for qid, item, maker in sourceless:
-            print("used at place", qid, out_quests[qid][0], "|", items_all[item][ic["name"]], "<-",
+            print("used at place", qid, out_quests[qid].NAME, "|", items_all[item][ic["name"]], "<-",
                   items_all[maker][ic["name"]])
     report.append("items: %d (%d with sources capped at %d)" % (len(out_items), capped, MAX_ITEM_SOURCES))
 
@@ -1820,13 +1826,13 @@ def main():
     def quest_maps_of(thing):
         found = set()
         for qid, rec in out_quests.items():
-            wants = {o[0] for o in rec[23] or []} if thing[0] == "n" else {-o[0] for o in rec[23] or []}
-            wants_item = {o[0] for o in rec[24] or []} & item_holders.get(thing, set())
-            if (thing[1] in wants or wants_item) and rec[4] > 0 and rec[4] in area_table_map:
-                found.add(area_table_map[rec[4]])
+            wants = {o[0] for o in rec.NPC_OBJECTIVES or []} if thing[0] == "n" else {-o[0] for o in rec.NPC_OBJECTIVES or []}
+            wants_item = {o[0] for o in rec.ITEM_OBJECTIVES or []} & item_holders.get(thing, set())
+            if (thing[1] in wants or wants_item) and rec.SORT > 0 and rec.SORT in area_table_map:
+                found.add(area_table_map[rec.SORT])
             # filed under no zone (the Argent Tournament's quests): the continents its givers stand on
-            if (thing[1] in wants or wants_item) and rec[4] <= 0:
-                found.update(m for g in rec[8] or [] for m in npc_spawns.get(g, {}) if m in areas.MAPS)
+            if (thing[1] in wants or wants_item) and rec.SORT <= 0:
+                found.update(m for g in rec.START_NPCS or [] for m in npc_spawns.get(g, {}) if m in areas.MAPS)
         return found
 
     def stands_of(kind, eid):
@@ -2024,30 +2030,32 @@ def main():
         if r is not None:
             flagged = (r[cc["npcflag"]] or 0) & UNIT_NPC_FLAG_QUESTGIVER
             giver = 1 if flagged and cid not in scripted_off else 0
-            out_npcs[cid] = [r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
-                             spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
-                             spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
-                             spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
-                             npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
-                             {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())}
-                             if cid in npc_patrols else None, rep_faction(r[cc["faction"]]),
-                             list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None]
+            out_npcs[cid] = records.Npc([
+                r[cc["name"]], r[cc["subname"]] or "", r[cc["minlevel"]], r[cc["maxlevel"]],
+                spawns(npc_spawns.get(cid, {})), giver, event_spawns(npc_event_spawns.get(cid, {})),
+                spawn_zones(npc_spawns.get(cid, {})), talks_to(r[cc["faction"]]),
+                spawn_heights(npc_spawns.get(cid, {}), npc_heights.get(cid, {})), npc_bait.get(cid),
+                npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
+                {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())} if cid in npc_patrols else None,
+                rep_faction(r[cc["faction"]]),
+                list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None])
     report.append("npcs one side only: %d Horde, %d Alliance" % (
-        sum(1 for v in out_npcs.values() if v[8] == 1), sum(1 for v in out_npcs.values() if v[8] == 2)))
+        sum(1 for v in out_npcs.values() if v.SIDE == 1), sum(1 for v in out_npcs.values() if v.SIDE == 2)))
     out_objects, keyed = {}, 0
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)
         if r is not None:
             lock = object_lock(oid)
             keyed += bool(lock)
-            out_objects[oid] = [r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
-                                event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
-                                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock]
+            out_objects[oid] = records.Object([
+                r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
+                event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
+                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock])
     report.append("objects needing a key or a profession to open: %d" % keyed)
     report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (
-        len(out_npcs), sum(1 for v in out_npcs.values() if not v[4]),
-        len(out_objects), sum(1 for v in out_objects.values() if not v[2])))
+        len(out_npcs), sum(1 for v in out_npcs.values() if not v.SPAWNS),
+        len(out_objects), sum(1 for v in out_objects.values() if not v.SPAWNS)))
 
     # Each quest's zones, for the zone quest list: its QuestSortID area up AreaTable's parents to a zone with a map
     # (a dungeon's area goes to the zone its entrance is in, from Map.dbc's corpse point), else the terrain zones
@@ -2079,17 +2087,17 @@ def main():
 
     zoned = collections.Counter()
     for qid, rec in out_quests.items():
-        zone = area_zone(rec[4]) if rec[4] > 0 else 0
-        zones = {zone} if zone else spawn_zone_set("n", rec[8]) | spawn_zone_set("o", rec[9])
-        zones = zones or spawn_zone_set("n", rec[11]) | spawn_zone_set("o", rec[12])
-        rec.append(sorted(zones))
+        zone = area_zone(rec.SORT) if rec.SORT > 0 else 0
+        zones = {zone} if zone else spawn_zone_set("n", rec.START_NPCS) | spawn_zone_set("o", rec.START_OBJECTS)
+        zones = zones or spawn_zone_set("n", rec.END_NPCS) | spawn_zone_set("o", rec.END_OBJECTS)
+        rec.ZONES = sorted(zones)
         zoned["sort" if zone else ("spawns" if zones else "none")] += 1
     report.append("quest zones: %d from their sort, %d from givers or turn-ins, %d with none" % (
         zoned["sort"], zoned["spawns"], zoned["none"]))
     for qid, rec in out_quests.items():
         # each [creature or -object, killed], and the creature it's done beside when its script acts only there
-        rec.append([t + [scripted_near[(qid, t[0])]] if (qid, t[0]) in scripted_near else t
-                    for t in scripted_for[qid]] if scripted_for.get(qid) else None)
+        rec.SCRIPTED = [t + [scripted_near[(qid, t[0])]] if (qid, t[0]) in scripted_near else t
+                        for t in scripted_for[qid]] if scripted_for.get(qid) else None
     report.append("quests a script completes, with its creature or object: %d"
                   % sum(1 for q in out_quests if scripted_for.get(q)))
 
@@ -2107,19 +2115,19 @@ def main():
             loot_of_object[oid].add(r[1])
     needed_by = collections.defaultdict(set)
     for qid, rec in out_quests.items():
-        for o in rec[24] or []:
+        for o in rec.ITEM_OBJECTIVES or []:
             needed_by[o[0]].add(qid)
     during = 0
     for qid, rec in out_quests.items():
         windows, free = set(), False
-        for item in rec[10] or []:
+        for item in rec.START_ITEMS or []:
             for _, cid in drops.get(item, []):
                 gates = {q for o in object_summoners.get(cid, ()) if o in cond_objects
                          for i in loot_of_object.get(o, ()) for q in needed_by.get(i, ()) if q != qid}
                 windows |= gates if cid not in spawned_ids else set()
                 free = free or not gates or cid in spawned_ids
         gated = sorted(windows) if windows and not free else None
-        rec.append(gated)
+        rec.START_DURING = gated
         during += 1 if gated else 0
     report.append("quests starting from an item got only while another quest is in the log: %d" % during)
 
@@ -2155,7 +2163,7 @@ def main():
     cpp_escorts = 0
     for cid, r in creature_tpl.items():
         for q in script_escorts.get(r[cc["ScriptName"]], ()) if r[cc["ScriptName"]] else ():
-            if q in out_quests and cid in (out_quests[q][8] or []) and q not in escort_of:
+            if q in out_quests and cid in (out_quests[q].START_NPCS or []) and q not in escort_of:
                 escort_of[q] = cid
                 cpp_escorts += 1
     path_end = {}
@@ -2165,22 +2173,21 @@ def main():
             if (table, entry) not in path_end or point > path_end[(table, entry)][0]:
                 path_end[(table, entry)] = (point, x, y)
     escorts_out = 0
-    SCRIPTED_FIELD = 32
     for qid, rec in out_quests.items():
         cid = escort_of.get(qid)
         end = path_end.get(("waypoints", escort_path.get(qid))) or path_end.get(("script_waypoint", cid))
         home = next(iter(npc_spawns.get(cid, {})), None) if cid else None
-        rec.append(([cid, home, round(end[1], 1), round(end[2], 1)] if end and home is not None else [cid])
-                   if cid else None)
+        rec.ESCORT = ([cid, home, round(end[1], 1), round(end[2], 1)] if end and home is not None else [cid]) \
+            if cid else None
         escorts_out += 1 if cid else 0
         # an escort is done where its walk ends: an action list crediting it (Rescue OOX-17/TN!) is no place to go
-        kept = [t for t in rec[SCRIPTED_FIELD] or [] if (qid, t[0]) not in from_lists] if cid else rec[SCRIPTED_FIELD]
-        rec[SCRIPTED_FIELD] = kept or None
+        kept = [t for t in rec.SCRIPTED or [] if (qid, t[0]) not in from_lists] if cid else rec.SCRIPTED
+        rec.SCRIPTED = kept or None
     report.append("escort quests: %d (%d from C++ scripts), %d with where the walk ends"
-                  % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec[-1] and len(rec[-1]) > 1)))
-    # last, the reputation goal: {faction, standing} (worked out with the quests)
+                  % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec.ESCORT and len(rec.ESCORT) > 1)))
+    # the reputation goal: {faction, standing} (worked out with the quests)
     for qid, rec in out_quests.items():
-        rec.append(rep_goal.get(qid))
+        rec.REP_GOAL = rep_goal.get(qid)
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")
@@ -2425,7 +2432,7 @@ def main():
     # the option a creature's script hands an objective item over for (Jaina's Autograph)
     item_quests = collections.defaultdict(list)
     for qid, rec in out_quests.items():
-        for o in rec[24] or []:
+        for o in rec.ITEM_OBJECTIVES or []:
             item_quests[o[0]].append(qid)
     for item, cid, text in gossip_gives:
         for qid in item_quests.get(item, []) if cid in out_npcs else []:
@@ -2488,21 +2495,21 @@ def main():
         # an item a quest hands over at its start counts for that quest, and for a quest started by it, only when
         # another quest hands it over (the promotional gift vouchers start their own quest and come from nowhere)
         got = lambda item: item in obtainable or bool(handed_at_start.get(item, set()) - {qid})
-        missing = [o[0] for o in rec[24] or [] if not (got(o[0]) or qid in handed_at_start.get(o[0], ()))]
-        only_items = rec[10] and not rec[8] and not rec[9]
-        missing += [i for i in rec[10] or [] if only_items and not got(i)]
-        if missing and not rec[7] & F["UNAVAILABLE"]:
-            rec[7] |= F["UNAVAILABLE"]
+        missing = [o[0] for o in rec.ITEM_OBJECTIVES or [] if not (got(o[0]) or qid in handed_at_start.get(o[0], ()))]
+        only_items = rec.START_ITEMS and not rec.START_NPCS and not rec.START_OBJECTS
+        missing += [i for i in rec.START_ITEMS or [] if only_items and not got(i)]
+        if missing and not rec.FLAGS & F["UNAVAILABLE"]:
+            rec.FLAGS |= F["UNAVAILABLE"]
             unobtainable += 1
             if os.environ.get("QGPS_LIST_UNOBTAINABLE"):
-                print("unobtainable", qid, rec[0], "|", ", ".join(items_all[i][ic["name"]] if i in items_all else str(i)
+                print("unobtainable", qid, rec.NAME, "|", ", ".join(items_all[i][ic["name"]] if i in items_all else str(i)
                                                                   for i in missing))
     report.append("quests needing an item nothing gives, marked unavailable: %d" % unobtainable)
     # and those research found AzerothCore can't complete (tools/overrides_found.py NOT_ON_AZEROTHCORE: an Alterac
     # Valley commander it never spawns, the old Naxxramas runes)
     not_on_ac = [q for q in overrides_found.NOT_ON_AZEROTHCORE if q in out_quests]
     for qid in not_on_ac:
-        out_quests[qid][7] |= F["UNAVAILABLE"]
+        out_quests[qid].FLAGS |= F["UNAVAILABLE"]
     report.append("quests AzerothCore can't complete, from research: %d" % len(not_on_ac))
     # what to do, for what research found no place for (TARGET_NOTES): {["n123"] = note}, by kind and ID
     out_notes = {"%s%d" % key: note for key, (note, _) in overrides_found.TARGET_NOTES.items()}
@@ -2556,11 +2563,11 @@ def main():
     # what each item, creature and object is part of
     part_of = collections.defaultdict(set)
     for qid, rec in out_quests.items():
-        for o in rec[23] or []:
+        for o in rec.NPC_OBJECTIVES or []:
             part_of[("n", o[0]) if o[0] > 0 else ("o", -o[0])].add(qid)
             for credit in o[3:]:
                 part_of[("n", credit)].add(qid)
-        for o in rec[24] or []:
+        for o in rec.ITEM_OBJECTIVES or []:
             part_of[("i", o[0])].add(qid)
             # a creature or object is part of the quest by dropping its item: a quest item, or one it gives at least
             # half the time (Urok's Warosh's Mojo); not Runecloth, which Urok drops like most creatures there
@@ -2571,7 +2578,7 @@ def main():
             for chance, oid in obj_drops.get(o[0], []):
                 if quest_drop or chance >= ITEM_USE_SURE_DROP:
                     part_of[("o", oid)].add(qid)
-        for i in ([rec[28]] if rec[28] else []) + list(rec[10] or []):
+        for i in ([rec.SOURCE_ITEM] if rec.SOURCE_ITEM else []) + list(rec.START_ITEMS or []):
             part_of[("i", i)].add(qid)
     for iid, r in items_all.items():
         if r[ic["startquest"]] in out_quests:
