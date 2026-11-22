@@ -219,12 +219,14 @@ function O.Targets(qid)
             local sources, count, usual = {}, {}, 0
             -- named for what to kill: the faction most of those creatures belong to ("Kill Magram Clan Centaur")
             local sides, side = {}, nil
-            for k = 1, #kills, 2 do
+            local tops = {}
+            for k = 1, #kills, 3 do
                 local value = kills[k + 1]
                 sources[#sources + 1] = { "n", kills[k] }
                 count[value] = (count[value] or 0) + 1
                 usual = (count[value] > (count[usual] or 0) or (count[value] == count[usual] and value > usual))
                     and value or usual
+                tops[kills[k + 2]] = true
                 local rec = NS.Data.npcs[kills[k]]
                 local f = rec and rec[NPC.REP_FACTION]
                 if f then
@@ -232,12 +234,23 @@ function O.Targets(qid)
                     side = (not side or sides[f] > sides[side]) and f or side
                 end
             end
+            -- kills raise the standing only up to a rank (the Magram's to Honored): for each highest standing, from
+            -- the lowest, the creatures still raising it below that
+            local byTop = {}
+            for top in pairs(tops) do
+                local list = {}
+                for k = 1, #kills, 3 do
+                    list[#list + 1] = kills[k + 2] >= top and sources[(k + 2) / 3] or nil
+                end
+                byTop[#byTop + 1] = { top = top, sources = list }
+            end
+            table.sort(byTop, function(a, b) return a.top < b.top end)
             local enemy = side and NS.Data.factions[side]
             -- matched to its log line by the faction's name ("Gelkis Clan Centaur: Neutral / Friendly")
             local faction = NS.Data.factions[goal[1]] or "Reputation"
             targets[#targets + 1] = { kind = K.KILL,
                 name = enemy and ("Kill " .. enemy) or faction, lower = faction:lower(), sources = sources,
-                rep = { faction = goal[1], value = goal[2], perKill = usual } }
+                rep = { faction = goal[1], value = goal[2], perKill = usual, byTop = byTop } }
         end
         -- the item the giver hands over is no objective of its own: the log lists no line for it (Zapper Fuel's
         -- Unloaded Zapper)
@@ -372,7 +385,21 @@ function O.Sources(t)
     if O.Leading(t) then
         sources = t.led.at
     end
+    if t.rep then
+        sources = O.RepSources(NS.Player.state, t)
+    end
     return sources
+end
+
+-- A reputation goal's creatures whose kills still raise the standing, none once it's past every kill's rank
+function O.RepSources(state, t)
+    local standing = (state.rep or NONE)[t.rep.faction] or 0
+    for _, tier in ipairs(t.rep.byTop) do
+        if tier.top > standing then
+            return tier.sources
+        end
+    end
+    return NONE
 end
 
 -- Whether the player has an aura, helpful or harmful, by its spell's name (3.3.5's UnitAura takes names, and finds
@@ -398,7 +425,7 @@ function O.RepNote(state, t)
     local left = goal and goal.value - ((state.rep or NONE)[goal.faction] or 0) or 0
     local perKill = goal and (NS.Player.repGain[goal.faction] or goal.perKill) or 0
     local note
-    if left > 0 and perKill > 0 then
+    if left > 0 and perKill > 0 and #O.RepSources(state, t) > 0 then
         local name = "Hated"
         for k = #STANDINGS, 1, -1 do
             name = goal.value >= STANDINGS[k][1] and STANDINGS[k][2] or name

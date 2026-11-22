@@ -1194,6 +1194,11 @@ end)()
     local seen = NS.Objectives.RepNote(st, target)
     NS.Player.repGain[92] = nil
     check("kills by the gain seen", seen == "About 9 Kills to Friendly", seen)
+    -- Magram kills raise the Gelkis only up to Honored (MaxStanding 5): past it they lead nowhere
+    local capped = { rep = { [92] = 20999 } }
+    check("kills below their cap", #NS.Objectives.RepSources(st, target) > 0
+        and #NS.Objectives.RepSources(capped, target) == 0
+        and #NS.Objectives.RepSources({ rep = { [92] = 20998 } }, target) > 0)
     -- Khan Hratha (1380) keeps Friendly with the Gelkis as a goal the log lists no line for: done once it's reached,
     -- so the route stops sending a Friendly character to kill Magram
     local hratha = NS.Objectives.Targets(1380)

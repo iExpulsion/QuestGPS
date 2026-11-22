@@ -669,7 +669,8 @@ def main():
     # Reputation goals: a quest done once the character reaches a standing with a faction (RequiredFactionId1 and
     # RequiredFactionValue1: Gelkis Alliance, Friendly with the Gelkis Clan Centaur), and the creatures whose kills
     # raise it (creature_onkill_reputation: Magram centaurs, +20 Gelkis each), which become that goal's kill stops.
-    # Misc `repKills`: {[faction] = {creature, reputation per kill, ...}}.
+    # A kill raises the standing only up to the top of its MaxStanding rank (5: Honored, 20999 for the Magram).
+    # Misc `repKills`: {[faction] = {creature, reputation per kill, highest standing it raises, ...}}.
     rep_goal = {}
     for qid in out_quests:
         r = quests[qid]
@@ -679,15 +680,17 @@ def main():
     # Two goal factions are rivals when kills raising one lower the other (Gelkis and Magram): a route works toward
     # one only. Misc `repRivals`: {[faction] = {faction, ...}}.
     goal_factions = {g[0] for g in rep_goal.values()}
+    # the highest standing in each rank, Hated to Exalted (AzerothCore's ReputationMgr::ReputationRankToStanding)
+    RANK_TOP = [-6001, -3001, -1, 2999, 8999, 20999, 41999, 42999]
     out_rep_kills, out_rep_rivals = collections.defaultdict(list), collections.defaultdict(set)
     for r in sqlparse.rows("creature_onkill_reputation", a.cache):
         # (creature, faction 1, faction 2, max standing 1, team award 1, value 1, max standing 2, team award 2, value 2)
-        pairs = ((r[1], r[5]), (r[2], r[8]))
-        for faction, value in pairs:
+        pairs = ((r[1], r[5], r[3]), (r[2], r[8], r[6]))
+        for faction, value, cap in pairs:
             if faction in goal_factions and value > 0:
-                out_rep_kills[faction] += [r[0], round(value)]
+                out_rep_kills[faction] += [r[0], round(value), RANK_TOP[min(cap, 7)]]
                 need_npcs.add(r[0])
-                out_rep_rivals[faction] |= {f for f, v in pairs if f in goal_factions and v < 0}
+                out_rep_rivals[faction] |= {f for f, v, _ in pairs if f in goal_factions and v < 0}
     out_rep_kills = dict(out_rep_kills)
     out_rep_rivals = {f: sorted(r) for f, r in out_rep_rivals.items() if r}
     report.append("quests with a reputation goal: %d, factions whose kills raise one: %d, with rivals: %d"
