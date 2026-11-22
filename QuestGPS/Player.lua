@@ -159,10 +159,8 @@ end
 
 -- A change to the known recipes: routes, the focused quest's plan and the tracker are worked out again
 local function RecipesChanged()
-    NS.Tracker.InvalidatePoints()
     NS.Fire("QGPS_STATE_CHANGED")
-    NS.RouteView.TravelChanged()
-    NS.Router.Soon(nil, true)
+    NS.Objectives.StepsChanged(true)
 end
 
 -- The recipes the character knows, by profession, from the profession window as it opens and changes: each

@@ -520,6 +520,13 @@ end
 local function ItemsChanged() itemDirty = true end
 NS.On("QGPS_STATE_CHANGED", ItemsChanged)
 NS.On("QGPS_ITEMS_CHANGED", ItemsChanged)
+-- how to get there changed too (NS.Objectives.StepsChanged)
+NS.On("QGPS_MARKERS_CHANGED", function(travel)
+    ItemsChanged()
+    if travel then
+        RV.TravelChanged()
+    end
+end)
 
 local function Tick(_, elapsed)
     sincePosition, sinceMinimap = sincePosition + elapsed, sinceMinimap + elapsed
@@ -943,9 +950,7 @@ end
 -- Dying or coming back changes where a turn-in only the dead see leads (RT.DeadUseStop)
 for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
     NS.On(event, function()
-        NS.Tracker.InvalidatePoints()
-        RV.TravelChanged()
-        RT.Soon(nil, true)
+        NS.Objectives.StepsChanged(true)
     end)
 end
 for _, event in ipairs({ "QGPS_STATE_CHANGED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do

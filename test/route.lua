@@ -1194,6 +1194,9 @@ end)()
     local seen = NS.Objectives.RepNote(st, target)
     NS.Player.repGain[92] = nil
     check("kills by the gain seen", seen == "About 9 Kills to Friendly", seen)
+    -- ...and reaching that cap is a change of step, so the markers and route are worked out again
+    local below = NS.Availability.RepStep(92, 20998)
+    check("kill cap is a step", NS.Availability.RepStep(92, 20999) == below + 1)
     -- Magram kills raise the Gelkis only up to Honored (MaxStanding 5): past it they lead nowhere
     local capped = { rep = { [92] = 20999 } }
     check("kills below their cap", #NS.Objectives.RepSources(st, target) > 0

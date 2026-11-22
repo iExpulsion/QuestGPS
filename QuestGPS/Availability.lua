@@ -170,7 +170,13 @@ local repThresholds
 local function AddThreshold(faction, value)
     local list = repThresholds[faction] or {}
     repThresholds[faction] = list
-    list[#list + 1] = value
+    local seen = false
+    for _, v in ipairs(list) do
+        seen = seen or v == value
+    end
+    if not seen then
+        list[#list + 1] = value
+    end
 end
 local function RepThresholds()
     if not repThresholds then
@@ -195,6 +201,19 @@ local function RepThresholds()
             local faction = rec[NS.NPC.REP_FACTION]
             if faction then
                 AddThreshold(faction, 0)
+            end
+        end
+        -- where to go for a reputation goal changes as it's reached, and as each kill's highest standing is (the
+        -- Magram's kills stop raising the Gelkis at the top of Honored)
+        for _, q in pairs(NS.Data.quests) do
+            local goal = q[Q.REP_GOAL]
+            if goal then
+                AddThreshold(goal[1], goal[2])
+            end
+        end
+        for faction, kills in pairs(NS.Data.repKills or NONE) do
+            for k = 3, #kills, 3 do
+                AddThreshold(faction, kills[k])
             end
         end
     end

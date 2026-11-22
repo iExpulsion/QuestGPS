@@ -1784,8 +1784,8 @@ local function Relabel()
     end
 end
 NS.On("QGPS_STATE_CHANGED", Relabel)
-NS.On("QGPS_MARKERS_CHANGED", function()
-    RT.Soon()
+NS.On("QGPS_MARKERS_CHANGED", function(travel)
+    RT.Soon(nil, travel)
 end)
 -- Looting the items a hand-in quest needs (the Hippogryph Egg) finishes its objective stop
 local escorting = false
@@ -1795,9 +1795,7 @@ local function CheckEscort()
     local now = NS.Objectives.Escorting(NS.Player.state)
     if now ~= escorting then
         escorting = now
-        NS.Tracker.InvalidatePoints()
-        NS.RouteView.TravelChanged()
-        RT.Soon(nil, true)
+        NS.Objectives.StepsChanged(true)
     end
 end
 

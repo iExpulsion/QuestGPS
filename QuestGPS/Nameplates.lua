@@ -206,6 +206,10 @@ NS.On("QGPS_STATE_CHANGED", function()
     needs = nil
     NP.Refresh()
 end)
+NS.On("QGPS_MARKERS_CHANGED", function()
+    needs = nil
+    NP.Refresh()
+end)
 NS.On("PLAYER_TARGET_CHANGED", NP.Refresh)
 
 NS.On("QGPS_DB_READY", function()

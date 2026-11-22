@@ -1018,13 +1018,20 @@ function O.CheckMakers(state)
         NS.Fire("QGPS_STATE_CHANGED")
     end
     if changed then
-        NS.Tracker.InvalidatePoints()
         -- where to go changed with no quest's status or objective done: the markers are worked out again regardless
+        -- (MapPins.Invalidate fires QGPS_MARKERS_CHANGED, O.StepsChanged's signal)
         NS.MapPins.Invalidate()
         NS.Fire("QGPS_STATE_CHANGED")
-        NS.Router.Soon()
     end
     return changed or reread
+end
+
+-- Where to go changed with no quest's status or objective changing (an item got, a follower summoned, a recipe
+-- learned, dying): everything that shows where to go works it out again, through QGPS_MARKERS_CHANGED (markers,
+-- tracker points, tooltips, nameplates, the route). `travel`: how to get there changed too (going on foot with a
+-- follower, a dead-only turn-in), so travel is worked out again and the route plans even if its stops stay.
+function O.StepsChanged(travel)
+    NS.Fire("QGPS_MARKERS_CHANGED", travel == true)
 end
 
 -- The bags changed, or a store a module keeps for the character (its AddHeldCount): the steps that depend on items

@@ -300,10 +300,9 @@ function SD.Pick(c, index)
     NS.charDB.sides[c.key] = index and c.options[index].label or nil
     asked[c.key] = true
     SD.version = SD.version + 1
-    NS.Tracker.InvalidatePoints()
+    -- which quests are marked changes, and with it where to go (MapPins.Invalidate fires QGPS_MARKERS_CHANGED)
     NS.MapPins.Invalidate()
     NS.Fire("QGPS_STATE_CHANGED")
-    NS.Fire("QGPS_MARKERS_CHANGED")
     NS.Fire("QGPS_SIDES_CHANGED", c)
 end
 
