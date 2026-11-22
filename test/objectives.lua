@@ -663,3 +663,15 @@ check("horde laundry note", NS.Router.GossipNote(24556, { { "o", 201384 } })
     NS.Router.GossipNote(24556, { { "o", 201384 } }))
 check("alliance laundry note", (NS.Router.GossipNote(20438, { { "o", 201384 } }) or ""):find("Arcanist Tybalin") ~= nil,
     NS.Router.GossipNote(20438, { { "o", 201384 } }))
+
+-- Elven Legends is done by hearing Lorekeeper Lydros out in Dire Maul, credited by an action list of his: he's its
+-- objective (with none, the route went straight to the turn-in)
+do
+    local lydros = false
+    for _, t in ipairs(NS.Objectives.Targets(7481)) do
+        for _, s in ipairs(t.sources or {}) do
+            lydros = lydros or (s[1] == "n" and s[2] == 14368)
+        end
+    end
+    check("action list credit", lydros)
+end

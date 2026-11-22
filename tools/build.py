@@ -488,6 +488,12 @@ def main():
     near_of = {r[ssc_["entryorguid"]]: r[ssc_["event_param2"]] for r in ss_rows
                if r[ssc_["source_type"]] == 0 and r[ssc_["event_type"]] == SAI_NEAR_CREATURE and r[ssc_["event_param2"]]}
     scripted_near = {}
+    # the events that run each action list (action 80 names it): waypoint reached, paused or ended are an escort's walk
+    SMART_CALL_LIST, SMART_WALK_EVENTS = 80, {40, 55, 56, 57, 58}
+    list_callers, from_lists = collections.defaultdict(set), set()
+    for r in ss_rows:
+        if r[ssc_["action_type"]] == SMART_CALL_LIST:
+            list_callers[r[ssc_["action_param1"]]].add(r[ssc_["event_type"]])
     for r in ss_rows:
         src, entry, rid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["id"]]
         if r[ssc_["action_type"]] in SMART_COMPLETE and src == 0 and entry in near_of:
@@ -500,6 +506,16 @@ def main():
             target = [entry if src == 0 else -entry, 1 if src == 0 and event == SMART_DEATH else 0]
             if target not in scripted_for[r[ssc_["action_param1"]]]:
                 scripted_for[r[ssc_["action_param1"]]].append(target)
+        # an action list's (source type 9, numbered owner * 100 + n) is its creature's, talked to: Lorekeeper Lydros
+        # credits Elven Legends at the end of his story in Dire Maul's library. Not one an escort's walk runs (its
+        # end is the escort's, found below), nor one run on the creature's death (killed, as above).
+        owner, callers = entry // 100, list_callers.get(entry, set())
+        if r[ssc_["action_type"]] in SMART_COMPLETE and src == 9 and owner in creature_tpl \
+                and not callers & SMART_WALK_EVENTS:
+            target = [owner, 1 if SMART_DEATH in callers else 0]
+            if target not in scripted_for[r[ssc_["action_param1"]]]:
+                scripted_for[r[ssc_["action_param1"]]].append(target)
+                from_lists.add((r[ssc_["action_param1"]], owner))
     # and those the server's C++ completes (tools/overrides.py SCRIPTED_BY: An Apexis Relic's relics)
     for qid, (kind, oid, _) in overrides.SCRIPTED_BY.items():
         target = [oid if kind == "n" else -oid, 0]
@@ -2149,6 +2165,7 @@ def main():
             if (table, entry) not in path_end or point > path_end[(table, entry)][0]:
                 path_end[(table, entry)] = (point, x, y)
     escorts_out = 0
+    SCRIPTED_FIELD = 32
     for qid, rec in out_quests.items():
         cid = escort_of.get(qid)
         end = path_end.get(("waypoints", escort_path.get(qid))) or path_end.get(("script_waypoint", cid))
@@ -2156,6 +2173,9 @@ def main():
         rec.append(([cid, home, round(end[1], 1), round(end[2], 1)] if end and home is not None else [cid])
                    if cid else None)
         escorts_out += 1 if cid else 0
+        # an escort is done where its walk ends: an action list crediting it (Rescue OOX-17/TN!) is no place to go
+        kept = [t for t in rec[SCRIPTED_FIELD] or [] if (qid, t[0]) not in from_lists] if cid else rec[SCRIPTED_FIELD]
+        rec[SCRIPTED_FIELD] = kept or None
     report.append("escort quests: %d (%d from C++ scripts), %d with where the walk ends"
                   % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec[-1] and len(rec[-1]) > 1)))
     # last, the reputation goal: {faction, standing} (worked out with the quests)
