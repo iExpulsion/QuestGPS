@@ -166,6 +166,9 @@ function RemoveTrackedAchievement(id)
     end
 end
 function GetItemIcon() return nil end
+function GetItemCooldown() return 0, 0, 1 end
+function GetSpellCooldown() return 0, 0, 1 end
+function CooldownFrame_SetTimer() end
 -- given a file path, the thumb is a texture of its own, as in the client
 FrameMethods.SetThumbTexture = function(self, tex)
     self.thumb_ = type(tex) == "table" and tex or self:CreateTexture()
