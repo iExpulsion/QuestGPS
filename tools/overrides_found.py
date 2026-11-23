@@ -592,4 +592,7 @@ NOT_ON_AZEROTHCORE = {
     12811: 'never spawned (pre-3.0 Zombie Infestation event NPC): no creature/game_event row, no summo: data/sql/base/db_world/creature_template.sql:22080; data/sql/base/db_world/creature_queste',
     13481: 'Never spawned or summoned; escort unscripted: data/sql/base/db_world/creature_template.sql:26359 (no AI); data/sql/base/db_world/creatur',
     13482: 'Never spawned or summoned; escort unscripted: data/sql/base/db_world/creature_template.sql:26359 (no AI); data/sql/base/db_world/creatur',
+    # The Gordok Taste Test: Stomper Kreeg gives and takes it back at once, but he's a hostile Gordok ogre (faction
+    # 45) and nothing makes him friendly; King Gordok's death turns only Cho'Rush (faction 35)
+    5528: "Stomper Kreeg 14322 stays hostile: creature_template.sql:8869 (faction 45); no faction change for him in smart_scripts.sql or src/server/scripts; only Cho'Rush 14324 (smart_scripts.sql:15284)",
 }
