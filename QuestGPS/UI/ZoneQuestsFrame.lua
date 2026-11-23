@@ -211,6 +211,8 @@ end
 -- How far through the zone the character is, beside the Route button: done out of the quests they can finish (not
 -- the Unavailable or Repeatable ones), a bar, and what's left by group
 local PROGRESS_W = 120
+-- The footer row's height, room for the progress line and what's left under it, and the space between the two
+local FOOTER_H, LINE_GAP = 36, 5
 local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" } }
 function ZF.ShowProgress(groups)
     local done, left, parts = #groups.completed, 0, {}
@@ -358,7 +360,7 @@ local function Create()
     f.continentMenu:SetOptions(CONTINENTS)
 
     local top = -S.PAD - S.CONTROL_H - S.GAP
-    local footerH = S.PAD + S.CONTROL_H + S.PAD
+    local footerH = S.PAD + FOOTER_H + S.PAD
     local listH = height + top - footerH
     f.rail = S.Table.New(main, "QuestGPSZoneQuestsGroups", RAIL_W, listH, {
         columns = { { key = "label", label = "Group", width = 110, sortable = false },
@@ -405,7 +407,7 @@ local function Create()
     ZF.table, ZF.rail = f.table, f.rail
 
     f.hint = S.Text(main, "small", C.muted)
-    f.hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + S.CONTROL_H / 2)
+    f.hint:SetPoint("RIGHT", main, "BOTTOMRIGHT", -S.PAD, S.PAD + FOOTER_H / 2)
     f.hint:SetText(QUEST_HINT)
     -- the shown zone's route, from wherever the player is: the route travels there first
     f.route = S.Button(main, "Route This Zone", "secondary", 120, function()
@@ -417,15 +419,16 @@ local function Create()
         end
         ZF.Refresh(true)
     end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
-    f.route:SetPoint("BOTTOMLEFT", S.PAD, S.PAD)
+    f.route:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + FOOTER_H / 2)
+    -- the progress line above the button's middle, what's left below it
     f.status = S.Text(main, "small")
-    f.status:SetPoint("TOPLEFT", f.route, "TOPRIGHT", S.GAP, -1)
+    f.status:SetPoint("BOTTOMLEFT", f.route, "RIGHT", S.PAD, LINE_GAP / 2)
     f.progress = S.ProgressBar(main, PROGRESS_W)
     f.progress:SetPoint("LEFT", f.status, "RIGHT", S.GAP, 0)
     f.percent = S.Text(main, "small", C.muted)
     f.percent:SetPoint("LEFT", f.progress, "RIGHT", 6, 0)
     f.left = S.Text(main, "small", C.muted)
-    f.left:SetPoint("BOTTOMLEFT", f.route, "BOTTOMRIGHT", S.GAP, 1)
+    f.left:SetPoint("TOPLEFT", f.route, "RIGHT", S.PAD, -LINE_GAP / 2)
     return f
 end
 
