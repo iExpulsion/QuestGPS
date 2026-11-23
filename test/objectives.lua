@@ -692,3 +692,18 @@ do
     end
     check("sure object over a chance one", basket and not cache)
 end
+
+-- Zorbin's Ultra-Shrinker zaps five kinds of giant: the note names the first and counts the rest, and the item is
+-- still found from it; two creatures are both named
+do
+    local note = O.BaitNote({ { "n", 14603 }, { "n", 14604 }, { "n", 14638 }, { "n", 14639 }, { "n", 14640 } })
+    check("several used-on counted", note == "Use Zorbin's Ultra-Shrinker on a Shore Strider or 4 Others", note)
+    check("item from counted note", O.ItemNamed(7003, note) == 18904)
+    note = O.BaitNote({ { "n", 14603 }, { "n", 14604 } })
+    check("two used-on named", note == "Use Zorbin's Ultra-Shrinker on a Shore Strider or a Land Walker", note)
+    -- one creature made from four (Discordant Surge) is counted the same way
+    note = O.BaitNote({ { "n", 13279 } })
+    check("one made from many", note == "Use Aspect of Neptulon on a Blighted Horror or 3 Others", note)
+    -- one alone keeps its own note
+    check("one used-on alone", O.BaitNote({ { "n", 14603 } }) == "Use Zorbin's Ultra-Shrinker on a Shore Strider")
+end

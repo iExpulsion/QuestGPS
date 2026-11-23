@@ -401,12 +401,32 @@ end
 -- "Use Fresh Carcass" for a target a bait summons (Preserved Threshadon Meat, Then Preserved Pheromone Mixture for
 -- Lar'korwi), from the first of its sources that has one, or a source's own note when the server's code acts on it
 -- ("Use Warts-B-Gone Lip Balm, Then /kiss a Lake Frog")
+-- An item used on any of several creatures (Zorbin's Ultra-Shrinker on five kinds of giant, NPC.USED_ON) names the
+-- first and counts the rest: "Use Zorbin's Ultra-Shrinker on a Shore Strider or 4 Others"; two are both named.
+local function Article(name)
+    return name:find("^[AEIOU]") and "an " or "a "
+end
+
 function O.BaitNote(sources)
-    local note
+    local note, item
+    local on, seen = {}, {}
     for _, s in ipairs(sources) do
         local rec = s[1] == "n" and NS.Data.npcs[s[2]]
         local bait = rec and rec[NPC.BAIT]
+        local used = rec and rec[NPC.USED_ON] and bait and #bait == 1 and bait[1]:match("^(.-) on ")
+        item = item or (not note and used) or nil
         note = note or (rec and rec[NPC.NOTE]) or (bait and ("Use " .. table.concat(bait, ", Then ")))
+        for _, name in ipairs(used and used == item and rec[NPC.USED_ON] or NONE) do
+            if not seen[name] then
+                seen[name] = true
+                on[#on + 1] = name
+            end
+        end
+    end
+    if #on == 2 then
+        note = ("Use %s on %s%s or %s%s"):format(item, Article(on[1]), on[1], Article(on[2]), on[2])
+    elseif #on > 2 then
+        note = ("Use %s on %s%s or %d Others"):format(item, Article(on[1]), on[1], #on - 1)
     end
     return note
 end
