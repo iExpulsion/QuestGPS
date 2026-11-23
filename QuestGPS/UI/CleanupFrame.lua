@@ -20,8 +20,8 @@ local frame
 local shown = {}
 
 local function Kept()
-    NS.charDB.keptQuestItems = NS.charDB.keptQuestItems or {}
-    return NS.charDB.keptQuestItems
+    NS.db.keptQuestItems = NS.db.keptQuestItems or {}
+    return NS.db.keptQuestItems
 end
 
 -- The entries Delete These takes: the shown ones not kept

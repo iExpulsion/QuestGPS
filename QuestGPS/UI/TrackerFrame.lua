@@ -132,7 +132,7 @@ local function Options()
         end
     end
     return {
-        mode = s.mode, zone = GetRealZoneText(), collapsed = NS.charDB.collapsed,
+        mode = s.mode, zone = GetRealZoneText(), collapsed = NS.db.collapsed,
         distances = distances, focus = T.focus, now = GetTime(), doneAt = doneAt, fade = s.fade, sort = s.sort,
         groupRank = nearestFirst and groupRank or nil,
         finished = s.finished,
@@ -501,7 +501,7 @@ local function OnRowClick(self, button)
             e.click(e, IsShiftKeyDown() and true or false)
         end
     elseif r.kind == "header" then
-        NS.charDB.collapsed[r.text] = not NS.charDB.collapsed[r.text] or nil
+        NS.db.collapsed[r.text] = not NS.db.collapsed[r.text] or nil
         TF.Refresh()
     elseif r.kind == "route" then
         OpenMenu(self, TF.RouteMenuOptions())
@@ -1367,7 +1367,7 @@ NS.On("QGPS_DB_READY", function()
             NS.db.tracker[k] = v
         end
     end
-    NS.charDB.collapsed = NS.charDB.collapsed or {}
+    NS.db.collapsed = NS.db.collapsed or {}
 end)
 
 NS.On("PLAYER_LOGIN", function()

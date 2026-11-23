@@ -1,27 +1,27 @@
--- The per-character file follows the character GUID: one left by another character with this name (a deleted
--- character's name reused) is reset, at load or at PLAYER_LOGIN when the GUID isn't known at load (a fresh login),
--- this character's own is kept, and either way it's stamped.
-
-QuestGPSCharDB = { guid = "0x00000000000000B0", daily = { [9000] = 1 }, collapsed = { Westfall = true } }
-NS.Fire("ADDON_LOADED", "QuestGPS")
-print("other character's file reset:", tostring(NS.charDB.daily[9000] == nil
-    and not (NS.charDB.collapsed and NS.charDB.collapsed.Westfall)))
-print("stamped:", tostring(NS.charDB.guid == PLAYER_GUID and QuestGPSCharDB == NS.charDB))
-
-QuestGPSCharDB = { guid = PLAYER_GUID, daily = { [9000] = 1 } }
-NS.Fire("ADDON_LOADED", "QuestGPS")
-print("own file kept:", tostring(NS.charDB.daily[9000] == 1))
-
-QuestGPSCharDB = { daily = { [9000] = 1 } }
-NS.Fire("ADDON_LOADED", "QuestGPS")
-print("unstamped file adopted:", tostring(NS.charDB.daily[9000] == 1 and NS.charDB.guid == PLAYER_GUID))
+-- Each character's data lives in the account file by GUID, so characters sharing a name (and the client's
+-- per-character file) keep their own. With the GUID unknown at load (a fresh login), it's found at PLAYER_LOGIN and
+-- copied into the tables other files already hold.
 
 local me = PLAYER_GUID
+
+-- with the GUID known at load, this character's saved data is used and another's is left alone
+QuestGPSDB = { chars = { [me] = { daily = { [9000] = 1 } }, ["0x00000000000000B0"] = { daily = { [9001] = 1 } } } }
+NS.Fire("ADDON_LOADED", "QuestGPS")
+print("own data at load:", tostring(NS.charDB.daily[9000] == 1 and NS.charDB.daily[9001] == nil))
+print("same table saved:", tostring(QuestGPSDB.chars[me] == NS.charDB))
+print("other character kept:", tostring(QuestGPSDB.chars["0x00000000000000B0"].daily[9001] == 1))
+
+-- a new character starts empty and is saved under its GUID
+QuestGPSDB = { chars = { ["0x00000000000000B0"] = { daily = { [9001] = 1 } } } }
+NS.Fire("ADDON_LOADED", "QuestGPS")
+print("new character empty:", tostring(next(NS.charDB.daily) == nil and QuestGPSDB.chars[me] == NS.charDB))
+
+-- with no GUID at load nothing is saved yet
 PLAYER_GUID = nil
-QuestGPSCharDB = { guid = "0x00000000000000B0", daily = { [9000] = 1 } }
+QuestGPSDB = { chars = { [me] = { daily = { [9000] = os.time() + 3600 }, taxi = { [2] = true } } } }
 NS.Fire("ADDON_LOADED", "QuestGPS")
 local daily = NS.charDB.daily
-print("unknown at load, kept:", tostring(daily[9000] == 1))
+print("unknown at load, empty:", tostring(next(daily) == nil and QuestGPSDB.chars[me] ~= NS.charDB))
 PLAYER_GUID = me
 -- what the other login handlers need
 function GetQuestGreenRange() return 5 end
@@ -51,4 +51,6 @@ WorldMapButton = CreateFrame()
 WatchFrame = CreateFrame()
 GameTooltip, ItemRefTooltip, WorldMapTooltip = CreateFrame(), CreateFrame(), CreateFrame()
 NS.Fire("PLAYER_LOGIN")
-print("reset at login in place:", tostring(daily[9000] == nil and NS.charDB.daily == daily and NS.charDB.guid == me))
+-- at PLAYER_LOGIN the saved data fills the tables in place, and the live table is what's saved
+print("filled at login in place:", tostring(daily[9000] ~= nil and NS.charDB.daily == daily
+    and NS.charDB.taxi[2] == true and QuestGPSDB.chars[me] == NS.charDB))

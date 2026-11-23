@@ -104,10 +104,10 @@ GameTooltip = CreateFrame()
 function GetItemIcon() return "Interface\\Icons\\INV_Misc_QuestionMark" end
 CF.Open()
 check("window lists the items", #CF.ToDelete() == 2, #CF.ToDelete())
-NS.charDB.keptQuestItems = { [item] = true }
+NS.db.keptQuestItems = { [item] = true }
 CF.Refresh()
 check("kept item stays", #CF.ToDelete() == 1 and CF.ToDelete()[1].item == mageItem)
-NS.charDB.keptQuestItems = nil
+NS.db.keptQuestItems = nil
 
 -- /qgps debug items: a summary, each bag quest item with its verdict, then the items quests use that aren't filed
 -- as quest items (Runecloth in the bags, if a quest uses it)

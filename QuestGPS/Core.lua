@@ -77,36 +77,38 @@ function NS.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33bbffQuestGPS|r " .. msg)
 end
 
--- The client stores a per-character file by name, so a new character reusing a deleted one's name would inherit
--- it. UnitGUID("player") is nil at ADDON_LOADED on a fresh login, so this runs again at PLAYER_LOGIN, when other
--- files already hold its subtables: a reset empties them in place.
-local function claimCharFile(t)
+-- Each character's data lives in the account file by GUID: characters can share a name, and with it the client's
+-- per-character file. UnitGUID("player") is nil at ADDON_LOADED on a fresh login, so the data is found again at
+-- PLAYER_LOGIN, when other files already hold its subtables: the saved entries are copied into them.
+local function claimCharData()
     local guid = UnitGUID("player")
-    if guid and t.guid and t.guid ~= guid then
-        for k, v in pairs(t) do
-            if type(v) == "table" then
-                for key in pairs(v) do v[key] = nil end
+    local saved = guid and NS.db.chars[guid]
+    if saved and saved ~= NS.charDB then
+        for k, v in pairs(saved) do
+            local live = NS.charDB[k]
+            if type(v) == "table" and type(live) == "table" then
+                for key, value in pairs(v) do live[key] = value end
             else
-                t[k] = nil
+                NS.charDB[k] = v
             end
         end
     end
-    t.guid = guid or t.guid
+    if guid then NS.db.chars[guid] = NS.charDB end
 end
 
 NS.On("ADDON_LOADED", function(name)
     if name == addonName then
         QuestGPSDB = QuestGPSDB or {}
-        QuestGPSCharDB = QuestGPSCharDB or {}
-        claimCharFile(QuestGPSCharDB)
-        QuestGPSCharDB.daily = QuestGPSCharDB.daily or {}
-        NS.db, NS.charDB = QuestGPSDB, QuestGPSCharDB
+        QuestGPSDB.chars = QuestGPSDB.chars or {}
+        NS.db, NS.charDB = QuestGPSDB, {}
+        claimCharData()
+        NS.charDB.daily = NS.charDB.daily or {}
         NS.Fire("QGPS_DB_READY")
     end
 end)
 
 NS.On("PLAYER_LOGIN", function()
-    claimCharFile(NS.charDB)
+    claimCharData()
     NS.Player.Init()
 end)
 
