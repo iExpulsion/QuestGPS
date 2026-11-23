@@ -229,7 +229,7 @@ function P.FillObjective(tip, pin)
                 .. NS.QuestBadge(e.qid))
             lastQuest = e.qid
         end
-        tip:AddLine("  " .. e.text, 0.85, 0.85, 0.85)
+        tip:AddLine("  " .. NS.Objectives.EntryText(NS.Player.state, e), 0.85, 0.85, 0.85)
     end
     if pin.kind == OK.AREA then
         tip:AddLine(NS.Router.AREA_ONLY, 0.6, 0.6, 0.6)

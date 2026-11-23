@@ -31,6 +31,10 @@ local n, m = Marks(open, 7, K.KILL)
 check("kobold kill markers", n > 0 and m.sources["Kobold Vermin"] ~= nil, n)
 check("kobold markers in northshire", m and m.x > 0.4 and m.x < 0.6 and m.y > 0.3 and m.y < 0.5, m and (m.x .. "," .. m.y))
 check("log line shown", m and m.entries[1].text == "Kobold Vermin slain: 3/8")
+-- A kill moves the count without the markers being made again: the tooltip reads the line as it is now
+open.objectives[7][1].text = "Kobold Vermin slain: 4/8"
+check("tooltip count current", m and O.EntryText(open, m.entries[1]) == "Kobold Vermin slain: 4/8",
+    m and O.EntryText(open, m.entries[1]))
 -- Finished objectives lose their markers
 local done = Char({ [7] = S.INCOMPLETE }, { [7] = { { text = "Kobold Vermin slain: 8/8", type = "monster", done = true } } })
 check("finished objective hidden", Marks(done, 7, K.KILL) == 0)

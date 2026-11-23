@@ -1161,8 +1161,16 @@ local function MergeClose(group)
     return out
 end
 
+-- A marker entry's line as the quest log has it now: counts go up without the markers being made again
+function O.EntryText(state, e)
+    local line = e.target and O.Line(state, e.qid, O.Targets(e.qid), e.target)
+    return line and line.text or e.text
+end
+
 function O.Collect(state, area, mapKey, events, trackedOnly)
     local groups, list = {}, {}
+    -- the objective the entries added now are for, so a tooltip reads its count when shown (O.EntryText)
+    local target
     local function Add(x, y, kind, qid, text, sourceName, note)
         local key = qid .. (kind == K.AREA and "a" or "o")
         local group = groups[key]
@@ -1185,7 +1193,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
         local entryKey = qid .. ":" .. text
         if not cell.seen[entryKey] then
             cell.seen[entryKey] = true
-            cell.entries[#cell.entries + 1] = { qid = qid, text = text, kind = kind }
+            cell.entries[#cell.entries + 1] = { qid = qid, text = text, kind = kind, target = target }
         end
     end
     local hasBounds = area and area[4] ~= area[5] and area[6] ~= area[7]
@@ -1204,6 +1212,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
             local targets = O.Targets(qid)
             local covered = {}
             for i, t in ipairs(targets) do
+                target = i
                 local step = O.Step(state, qid, i)
                 local line = step.line
                 local text = line and line.text or DEFAULT_TEXT[t.kind]:format(t.name)
@@ -1241,6 +1250,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
                     covered[t.slot] = true
                 end
             end
+            target = nil
             -- Blizzard's objective areas, for objectives nothing above could place (summoned or scripted targets)
             for _, poi in ipairs(q[Q.POI] or {}) do
                 local slot = poi[1]
@@ -1253,11 +1263,13 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
                         if t.slot == slot then
                             local line = O.Line(state, qid, targets, i)
                             text = line and line.text or DEFAULT_TEXT[t.kind]:format(t.name)
+                            target = i
                         end
                     end
                     if x then
                         Add(x, y, K.AREA, qid, text, nil)
                     end
+                    target = nil
                 end
             end
         end
