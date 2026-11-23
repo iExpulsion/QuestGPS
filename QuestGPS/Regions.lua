@@ -331,9 +331,42 @@ function RG.SetPlayer(x, y, inCave)
     playerX, playerY, playerInCave, now = x, y, inCave, GetTime()
 end
 
--- Zones wholly under another's ground: Undercity under the ruins of Lordaeron (Tirisfal's). Their cells' top is
--- the ruins, so every point looked up in them, the player and a warp's landing included, reads the floor below
-RG.UNDERGROUND = { [1497] = true }
+-- Zones wholly under another's ground, by the height in yards no ground of theirs reaches: Undercity under the ruins
+-- of Lordaeron (Tirisfal's). Their cells' top is the ruins, so every point looked up in them, the player and a warp's
+-- landing included, reads the floor below. Where the data has no floor under a cell, the nearest floor around is
+-- taken: part of the Royal Quarter read the ruins, 2,200 yards' walk from Sylvanas, so the route warped away.
+RG.UNDERGROUND = { [1497] = 0 }
+-- Cells around (each way) searched for an underground zone's floor
+RG.FLOOR_REACH = 3
+
+local function RegionHeight(g, r)
+    return Two(g.heights, (r - 1) * 2 + 1) * HEIGHT_UNIT + HEIGHT_FLOOR
+end
+
+-- The floor region nearest cell (i, j) of underground grid g, lying under `ceiling`: the cave floor of a cell
+-- around, else its top; nil when none is within RG.FLOOR_REACH. Kept per cell.
+local function FloorNear(g, i, j, ceiling)
+    g.floorNear = g.floorNear or {}
+    local index = i * g.w + j
+    local found = g.floorNear[index]
+    if found == nil then
+        local caves = RG.CaveCells(g)
+        found = false
+        for k = 1, RG.FLOOR_REACH do
+            for ci = i - k, i + k do
+                for cj = j - k, j + k do
+                    local edge = ci == i - k or ci == i + k or cj == j - k or cj == j + k
+                    if not found and edge and ci >= 0 and ci < g.h and cj >= 0 and cj < g.w then
+                        local r = caves[ci * g.w + cj] or CellOf(g, ci, cj)
+                        found = r > 0 and RegionHeight(g, r) < ceiling and r or false
+                    end
+                end
+            end
+        end
+        g.floorNear[index] = found
+    end
+    return found or nil
+end
 
 -- The zone grid holding (x, y) on continent `map` and its region there, or nil. With `zone` (an AreaTable zone),
 -- only that zone's grid; otherwise the first with ground at the point. A spawn the build found standing under its
@@ -352,10 +385,15 @@ function RG.At(map, x, y, zone)
                 end
                 local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
                 local isPlayer = x == playerX and y == playerY
-                local below = (playerInCave and isPlayer) or RG.UNDERGROUND[g.zone]
+                local ceiling = RG.UNDERGROUND[g.zone]
+                local below = (playerInCave and isPlayer) or ceiling
                 local under = (rx % 1 == 0 and ry % 1 == 0 and g.lowSpawn[rx * LOW_KEY + ry])
                     or (below and RG.CaveCells(g)[i * g.w + j])
                 local r = under or PointOf(g, i, j, rx, ry)
+                if ceiling and not under and r > 0 and RegionHeight(g, r) >= ceiling then
+                    under = FloorNear(g, i, j, ceiling)
+                    r = under or r
+                end
                 if isPlayer and not under and r > 0 and g.cutoff[r] then
                     r = PlayerGround(g, i, j, rx, ry, r)
                 end
@@ -787,7 +825,7 @@ local function Release(g)
     g.cells, g.heights, g.rows, g.cx, g.cy, g.ra, g.rb, g.n = nil, nil, nil, nil, nil, nil, nil, nil
     g.pa, g.pb, g.regFirst, g.regCount, g.regConn, g.regPair = nil, nil, nil, nil, nil, nil
     g.walk, g.caves, g.caveCell, g.lowSpawn, g.ground, g.cutoff = nil, nil, nil, nil, nil, nil
-    g.split, g.splitText = nil, nil
+    g.split, g.splitText, g.floorNear = nil, nil, nil
     Forget(points, g)
     Forget(legs, g)
     passedGrid = passedGrid ~= g and passedGrid or nil
@@ -842,7 +880,7 @@ RG.CLIMB = 15
 -- The mean height in yards of the region at (x, y) in zone `zone`'s grid, or nil off the grid
 function RG.HeightAt(map, x, y, zone)
     local g, r = RG.At(map, x, y, zone)
-    return g and Two(g.heights, (r - 1) * 2 + 1) * HEIGHT_UNIT + HEIGHT_FLOOR or nil
+    return g and RegionHeight(g, r) or nil
 end
 
 -- For tests: how many of continent `map`'s zone grids are set up, of how many

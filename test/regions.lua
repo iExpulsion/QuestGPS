@@ -632,6 +632,24 @@ if built and #built > 0 then
         toHillsbrad and (toHillsbrad.kind .. " " .. toHillsbrad.seconds))
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
+    -- Part of the Royal Quarter (1350-1400, 290-320) has no floor under the ruins in the data: it takes the nearest
+    -- floor around, so every spot between the Apothecarium and Sylvanas is a short walk from her (it read the ruins,
+    -- 2,200 yards off, and the route warped back to Undercity on the way)
+    do
+        local highest, farthest = -math.huge, 0
+        RG.Coarse(true)
+        for y = 290, 440, 10 do
+            for x = 1270, 1450, 10 do
+                RG.SetPlayer(x, y, false)
+                highest = math.max(highest, RG.HeightAt(0, x, y, 1497) or -math.huge)
+                farthest = math.max(farthest, RG.Yards(0, x, y, 1290, 316, 1497) or 0)
+            end
+        end
+        RG.SetPlayer(nil, nil, false)
+        RG.Coarse(false)
+        check("royal quarter on the floor", highest < 0 and farthest < 400,
+            ("highest %.0f, farthest %.0f yd"):format(highest, farthest))
+    end
 
     -- The build's walks between passes are the ones worked out here
     NS.Data.regions = realRegions
