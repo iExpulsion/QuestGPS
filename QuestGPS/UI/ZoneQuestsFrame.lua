@@ -230,6 +230,13 @@ function ZF.ShowProgress(groups)
     frame.percent:SetText(finishable > 0 and ("%d%%"):format(math.floor(done / finishable * 100)) or "")
     frame.left:SetText(left > 0 and (("%d Left: "):format(left) .. table.concat(parts, "  ·  "))
         or (finishable > 0 and "All Done" or ""))
+    -- with no line under it, the status sits level with the button
+    frame.status:ClearAllPoints()
+    if finishable > 0 then
+        frame.status:SetPoint("BOTTOMLEFT", frame.route, "RIGHT", S.PAD, LINE_GAP / 2)
+    else
+        frame.status:SetPoint("LEFT", frame.route, "RIGHT", S.PAD, 0)
+    end
 end
 
 -- Draws the shown zone: the rail's counts, the chosen group's quests (every group under its heading for All),
@@ -422,7 +429,6 @@ local function Create()
     f.route:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + FOOTER_H / 2)
     -- the progress line above the button's middle, what's left below it
     f.status = S.Text(main, "small")
-    f.status:SetPoint("BOTTOMLEFT", f.route, "RIGHT", S.PAD, LINE_GAP / 2)
     f.progress = S.ProgressBar(main, PROGRESS_W)
     f.progress:SetPoint("LEFT", f.status, "RIGHT", S.GAP, 0)
     f.percent = S.Text(main, "small", C.muted)

@@ -110,6 +110,17 @@ check("progress line", f.status:GetText() == ("%d of %d Done"):format(#g.complet
     and math.abs(f.progress:GetValue() - #g.completed / finishable) < 1e-9
     and f.left:GetText():find(("%d Available"):format(#g.available), 1, true) ~= nil,
     f.status:GetText() .. " / " .. tostring(f.left:GetText()))
+-- A zone with nothing to finish says so level with the button, with no bar and no line under it
+local placed = {}
+f.status.SetPoint = function(_, point, to, toPoint) placed[1], placed[2], placed[3] = point, to, toPoint end
+ZF.ShowProgress({ completed = {}, progress = {}, available = {}, upcoming = {} })
+check("nothing to finish", f.status:GetText() == "Nothing to Finish Here" and not f.progress:IsShown()
+    and f.left:GetText() == "" and placed[1] == "LEFT" and placed[2] == f.route and placed[3] == "RIGHT",
+    tostring(placed[1]))
+-- With a line under it, the status sits above the button's middle
+ZF.ShowProgress(g)
+check("status above the middle", placed[1] == "BOTTOMLEFT" and placed[3] == "RIGHT", tostring(placed[1]))
+f.status.SetPoint = nil
 local function Pick(key) rail.onClick(RailEntry(key)) end
 -- Available quests have no status column; Unavailable shows why
 local function NoteShown()
