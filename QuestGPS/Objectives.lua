@@ -375,6 +375,19 @@ function O.AreaCounts(targets, slot)
     return false
 end
 
+-- Whether Blizzard's objective area numbered `slot` should stand in for one of the quest's targets: it belongs to
+-- one (O.AreaCounts) that no other quest gives. One that does leads to that quest wherever it is: A Sample of
+-- Slime's Corrupted Felwood Sample comes from a Felwood quest, and its area marked in Undercity made it look like an
+-- Undercity quest, so a zone route there ended with it unfinished. Route stops skip such areas too (helperSlots).
+function O.AreaNeeded(state, targets, slot)
+    for _, t in ipairs(targets) do
+        if (t.slot == slot or (t.slot == nil and not t.point)) and not O.Helper(state, t) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
 -- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides).
 -- An item used anywhere keeps leading to where more of it comes from.
@@ -1274,7 +1287,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
             -- Blizzard's objective areas, for objectives nothing above could place (summoned or scripted targets)
             for _, poi in ipairs(q[Q.POI] or {}) do
                 local slot = poi[1]
-                if slot >= 0 and not covered[slot] and O.AreaCounts(targets, slot) and poi[2] == area[1]
+                if slot >= 0 and not covered[slot] and O.AreaNeeded(state, targets, slot) and poi[2] == area[1]
                     and poi[3] == mapKey - 1 then
                     local wx, wy = Centroid(poi[5])
                     local x, y = NS.Spawns.ToZone(area, wx, wy)

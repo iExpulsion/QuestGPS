@@ -132,7 +132,7 @@ local function ObjectivePoints(state, qid, q, map)
         end
         out.rewardOnly = rewarded > 0 and other == 0
         for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
-            if poi[1] >= 0 and poi[2] == map and NS.Objectives.AreaCounts(targets, poi[1]) then
+            if poi[1] >= 0 and poi[2] == map and NS.Objectives.AreaNeeded(state, targets, poi[1]) then
                 local x, y = Centroid(poi[5])
                 out[#out + 1] = x
                 out[#out + 1] = y

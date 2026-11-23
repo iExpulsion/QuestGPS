@@ -55,3 +55,20 @@ NS.db.route.elsewhere = true
 RT.route = { { key = "x", kind = "pickup", qid = 99999, x = X, y = Y, after = {} } }
 check("zone first", RV.TailPlan(st, X, Y, 1, wsKey) == nil)
 RT.active = false
+
+-- Undercity's slime quests need samples other quests give in Felwood and Un'Goro: they finish elsewhere, though
+-- Blizzard marks their objective area in Undercity (that made the Undercity route end with both unfinished)
+do
+    local ucKey
+    for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
+    st.log = { [4293] = S.INCOMPLETE, [4294] = S.INCOMPLETE }
+    st.objectives = { [4293] = { { text = "Corrupted Felwood Sample: 0/1", type = "item", done = false } },
+        [4294] = { { text = "Pure Un'Goro Sample: 0/1", type = "item", done = false } } }
+    st.readAt = (st.readAt or 0) + 1
+    RT.active, RT.route, RT.skipped, RT.tailSkipped = true, {}, {}, {}
+    RT.mapKey, RT.area = ucKey, NS.Spawns.MapArea(ucKey)
+    local slime = RT.Elsewhere(st, 1586, 240, 0)
+    check("helper quests elsewhere", #slime == 2 and #NS.Tracker.Points(st, 4293, 0) == 0
+        and #NS.Tracker.Points(st, 4293, 1) > 0, table.concat(slime, ","))
+    RT.active = false
+end
