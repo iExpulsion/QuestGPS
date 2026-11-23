@@ -52,14 +52,11 @@ function NP.Build(state)
                 Put(step.own, t.kind, count, NP.ICON[t.kind])
                 local used = step.item and GetItemIcon(step.item) or NP.ICON[t.kind]
                 Put(step.need and step.need.sources or NONE, t.kind, count, used)
-                -- what a source is made from, by name: "Zorbin's Ultra-Shrinker on a Shore Strider"
+                -- the creatures a source is made from by using the item on them
                 for _, s in ipairs(step.own) do
                     local rec = s[1] == "n" and NS.Data.npcs[s[2]]
-                    for _, b in ipairs(rec and rec[NS.NPC.BAIT] or NONE) do
-                        local on = b:match(" on an? (.+)$") or b:match(" on (.+)$")
-                        if on and not needs[on] then
-                            needs[on] = { kind = t.kind, count = count, icon = used }
-                        end
+                    for _, on in ipairs(rec and rec[NS.NPC.USED_ON] or NONE) do
+                        needs[on] = needs[on] or { kind = t.kind, count = count, icon = used }
                     end
                 end
             end

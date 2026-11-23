@@ -1751,6 +1751,8 @@ def main():
     SAI_SUMMON_OBJECT = 50
     edges = collections.defaultdict(list)
     become_bait = {}
+    # each creature an item's spell turns into another: the names of the creatures it's used on, {name: article}
+    become_from, npc_used_on = {}, {}
 
     # who runs each row (smart.Graph): a creature or object, one spawn ("gn"/"go", by guid), or for an action list
     # whatever calls it
@@ -1774,7 +1776,9 @@ def main():
             was = creature_tpl[owner[1]][cc["name"]]
             many = sum(len(pts) for pts in npc_spawns.get(owner[1], {}).values()) > 1
             article = ("an " if was[:1] in "AEIOU" else "a ") if many else ""
-            become_bait[param] = ["%s on %s%s" % (hit_by[0], article, was)]
+            become_from.setdefault(param, {}).setdefault(was, article)
+            become_bait[param] = ["%s on %s" % (hit_by[0], " or ".join(
+                "%s%s" % (art, name) for name, art in sorted(become_from[param].items())))]
     # fixed summon positions (creature_summon_groups): a creature's, an object's or a map's own (Hyjal's waves)
     for r in Rows("creature_summon_groups", a.cache):
         summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
@@ -1882,6 +1886,7 @@ def main():
     for cid, bait in become_bait.items():
         if cid in need_npcs and not npc_bait.get(cid):
             npc_bait[cid] = bait
+            npc_used_on[cid] = sorted(become_from[cid])
     # heroic copies of creatures placed only now, as summons (Nazan (1), once Nazan is placed where Vazruden calls him)
     late_copies = 0
     for cid, base in base_of.items():
@@ -2047,7 +2052,7 @@ def main():
                 npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
                 {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())} if cid in npc_patrols else None,
                 rep_faction(r[cc["faction"]]),
-                list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None])
+                list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None, npc_used_on.get(cid)])
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v.SIDE == 1), sum(1 for v in out_npcs.values() if v.SIDE == 2)))
     out_objects, keyed = {}, 0

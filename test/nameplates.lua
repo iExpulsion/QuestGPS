@@ -137,3 +137,8 @@ do
     check("loot from the zapped one", zapped.qgpsMark and Icon(zapped) == NP.ICON[NS.Objectives.KIND.LOOT])
     GetItemIcon, ITEM_COUNTS[18904] = saved, nil
 end
+-- An item used on any of several creatures names them all: the Aspect of Neptulon makes a Discordant Surge (13279)
+-- from four kinds of plagued creature, where only the last one read was kept
+local surge = NS.Data.npcs[13279][NS.NPC.USED_ON]
+check("used on every creature", surge and #surge == 4 and surge[1] == "Blighted Horror"
+    and surge[4] == "Plague Ravager", surge and table.concat(surge, ", "))
