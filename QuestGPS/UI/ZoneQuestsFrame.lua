@@ -208,14 +208,36 @@ local function Item(state, id, group)
         note = ZQ.Note(state, id, group), color = scales and C.text or { d.r, d.g, d.b } }
 end
 
+-- How far through the zone the character is, beside the Route button: done out of the quests they can finish (not
+-- the Unavailable or Repeatable ones), a bar, and what's left by group
+local PROGRESS_W = 120
+local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" } }
+function ZF.ShowProgress(groups)
+    local done, left, parts = #groups.completed, 0, {}
+    for _, p in ipairs(LEFT_PARTS) do
+        local n = #groups[p[1]]
+        left = left + n
+        if n > 0 then
+            parts[#parts + 1] = p[2]:format(n)
+        end
+    end
+    local finishable = done + left
+    frame.status:SetText(finishable > 0 and ("%d of %d Done"):format(done, finishable) or "Nothing to Finish Here")
+    frame.progress:SetValue(done, finishable)
+    if finishable > 0 then frame.progress:Show() else frame.progress:Hide() end
+    frame.percent:SetText(finishable > 0 and ("%d%%"):format(math.floor(done / finishable * 100)) or "")
+    frame.left:SetText(left > 0 and (("%d Left: "):format(left) .. table.concat(parts, "  ·  "))
+        or (finishable > 0 and "All Done" or ""))
+end
+
 -- Draws the shown zone: the rail's counts, the chosen group's quests (every group under its heading for All),
--- the pickers and the status line
+-- the pickers and the progress line
 function ZF.Refresh(keepScroll)
     if frame and frame:IsShown() and shownZone then
         local state, s = NS.Player.state, Settings()
         local query = (frame.search:GetText() or ""):lower()
         local groups = ZQ.ForZone(state, shownZone)
-        local lists, counts, total = {}, { [ALL] = 0 }, 0
+        local lists, counts = {}, { [ALL] = 0 }
         for _, g in ipairs(ZQ.GROUPS) do
             local list = {}
             for _, id in ipairs(groups[g.key]) do
@@ -226,7 +248,7 @@ function ZF.Refresh(keepScroll)
             end
             Sort(list)
             lists[g.key], counts[g.key] = list, #list
-            counts[ALL], total = counts[ALL] + #list, total + #groups[g.key]
+            counts[ALL] = counts[ALL] + #list
         end
         -- the zone's sides: a heading for each choice, a row for each side the character could take
         local sides, choices = {}, NS.Sides.InZone(state, shownZone)
@@ -271,8 +293,7 @@ function ZF.Refresh(keepScroll)
         frame.hint:SetText(HINT[s.group] or QUEST_HINT)
         frame.zonePicker:SetText(ZoneName(shownMap, shownZone))
         frame.continentMenu:SetText(ContinentName(shownMap))
-        frame.status:SetText(("%s  " .. S.Hex(C.muted, "|  %d in Progress  |  %d Completed")):format(
-            S.Count(total, "Quest"), #groups.progress, #groups.completed))
+        ZF.ShowProgress(groups)
         frame.route:SetLabel(ZF.Routing() and "Stop Route" or "Route This Zone")
     end
 end
@@ -398,7 +419,13 @@ local function Create()
     end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
     f.route:SetPoint("BOTTOMLEFT", S.PAD, S.PAD)
     f.status = S.Text(main, "small")
-    f.status:SetPoint("LEFT", f.route, "RIGHT", S.GAP, 0)
+    f.status:SetPoint("TOPLEFT", f.route, "TOPRIGHT", S.GAP, -1)
+    f.progress = S.ProgressBar(main, PROGRESS_W)
+    f.progress:SetPoint("LEFT", f.status, "RIGHT", S.GAP, 0)
+    f.percent = S.Text(main, "small", C.muted)
+    f.percent:SetPoint("LEFT", f.progress, "RIGHT", 6, 0)
+    f.left = S.Text(main, "small", C.muted)
+    f.left:SetPoint("BOTTOMLEFT", f.route, "BOTTOMRIGHT", S.GAP, 1)
     return f
 end
 

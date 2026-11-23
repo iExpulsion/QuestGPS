@@ -103,7 +103,13 @@ local total = 0
 for _, list in pairs(g) do total = total + #list end
 check("rail counts", rail.items[1].key == "all" and RailEntry("all").count == total
     and RailEntry("available").count == #g.available, RailEntry("all").count)
-check("status line", f.status:GetText():find(total .. " Quests", 1, true) ~= nil, f.status:GetText())
+-- The progress line counts done out of what can be finished (not Unavailable or Repeatable), fills the bar to it,
+-- and lists what's left by group
+local finishable = #g.completed + #g.progress + #g.available + #g.upcoming
+check("progress line", f.status:GetText() == ("%d of %d Done"):format(#g.completed, finishable)
+    and math.abs(f.progress:GetValue() - #g.completed / finishable) < 1e-9
+    and f.left:GetText():find(("%d Available"):format(#g.available), 1, true) ~= nil,
+    f.status:GetText() .. " / " .. tostring(f.left:GetText()))
 local function Pick(key) rail.onClick(RailEntry(key)) end
 -- Available quests have no status column; Unavailable shows why
 local function NoteShown()
