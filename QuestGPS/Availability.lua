@@ -22,7 +22,7 @@ A.REASON = {
     LEVEL_LOW = "levelLow", LEVEL_HIGH = "levelHigh", SKILL = "skill", REPUTATION = "reputation",
     PREVIOUS = "previous", TIMED = "timed", NEXT_CHAIN = "nextChain", PREV_CHAIN = "prevChain",
     BREADCRUMB = "breadcrumb", PERIOD = "period", EVENT = "event", CONDITIONS = "conditions",
-    NOT_OFFERED = "notOffered", START_DURING = "startDuring", START_GONE = "startGone",
+    NOT_OFFERED = "notOffered", START_DURING = "startDuring", START_GONE = "startGone", UNAVAILABLE = "unavailable",
     -- reasons a server module's verdict can give: the server turned the quest off, or counts it as done
     SERVER = "server", DONE = "done",
 }
@@ -49,6 +49,7 @@ A.REASON_TEXT = {
     notOffered = "isn't offered by anyone",
     startDuring = "needs another quest in your log first",
     startGone = "can't be started any more",
+    unavailable = "can't be done on AzerothCore",
     server = "is turned off on this server",
     done = "is already done, by the server's count",
 }
@@ -448,6 +449,8 @@ function A.CanTake(state, id)
         local prev, conditions = q[Q.PREV], q[Q.CONDITIONS]
         if Status(state, id) ~= STATUS.NONE then
             reason = R.STATUS
+        elseif Has(q, QF.UNAVAILABLE) then
+            reason = R.UNAVAILABLE
         elseif not ExclusiveGroup(state, id, q) then
             reason = R.EXCLUSIVE
         elseif classes ~= 0 and band(classes, state.class) == 0 then

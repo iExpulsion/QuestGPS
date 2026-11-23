@@ -636,7 +636,10 @@ check("ahune chest placed", NS.Data.objects[188192][NS.OBJ.SPAWNS] ~= nil and NS
 check("unspawned commander hidden", bit.band(NS.Data.quests[6846][NS.Q.FLAGS], NS.QF.UNAVAILABLE) ~= 0)
 -- The Gordok Taste Test's Stomper Kreeg never turns friendly on AzerothCore: the quest is hidden, not routed into
 -- Dire Maul
-check("taste test hidden", bit.band(NS.Data.quests[5528][NS.Q.FLAGS], NS.QF.UNAVAILABLE) ~= 0)
+local tasteOk, tasteWhy = NS.Availability.CanTake({ level = 60, race = NS.RACE_BIT.Orc, class = NS.CLASS_BIT.WARRIOR,
+    rewarded = {}, log = {}, objectives = {}, skills = {}, rep = {}, events = {} }, 5528)
+check("taste test hidden", bit.band(NS.Data.quests[5528][NS.Q.FLAGS], NS.QF.UNAVAILABLE) ~= 0 and not tasteOk
+    and tasteWhy == NS.Availability.REASON.UNAVAILABLE, tasteWhy)
 
 -- Items a script hands over: Jaina's Autograph comes from Lady Jaina's database script on a gossip option, which is
 -- the step's note; Linen Bandage, which First Aid has from the start, is crafted with no rank to name
