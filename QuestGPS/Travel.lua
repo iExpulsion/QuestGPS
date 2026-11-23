@@ -75,13 +75,23 @@ function TR.Learn()
     return added
 end
 
--- How many known nodes are on each continent: { [map] = count }
+-- Zones on map 530 that the game's flight map shows with another continent: Quel'Thalas with the Eastern Kingdoms,
+-- the Draenei isles with Kalimdor
+local FLIGHT_MAP_OF_ZONE = { [3430] = 0, [3433] = 0, [4080] = 0, [3524] = 1, [3525] = 1, [3557] = 1 }
+
+-- The continent whose flight map lists the node (0, 1, 530 or 571)
+function TR.FlightMap(id)
+    local n = NS.Data.taxiNodes[id]
+    return n and (FLIGHT_MAP_OF_ZONE[n[ZONE]] or n[MAP])
+end
+
+-- How many known nodes are on each continent's flight map: { [map] = count }
 function TR.KnownCounts()
     local counts = {}
     for id in pairs(NS.charDB.taxi) do
-        local n = NS.Data.taxiNodes[id]
-        if n then
-            counts[n[MAP]] = (counts[n[MAP]] or 0) + 1
+        local map = TR.FlightMap(id)
+        if map then
+            counts[map] = (counts[map] or 0) + 1
         end
     end
     return counts

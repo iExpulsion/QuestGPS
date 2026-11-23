@@ -33,6 +33,8 @@ local known = NS.charDB.taxi
 check("learned", known[STORMWIND] and known[SENTINEL_HILL] and known[IRONFORGE] and not known[LAKESHIRE])
 check("learned once", TR.Learn() == 0)
 check("counts", TR.KnownCounts()[0] == 3)
+-- Silvermoon (map 530) is on the Eastern Kingdoms flight map and The Exodar on Kalimdor's, not Outland's
+check("quel'thalas and the isles", TR.FlightMap(82) == 0 and TR.FlightMap(94) == 1 and TR.FlightMap(99) == 530)
 
 -- From Stormwind's flight master to Sentinel Hill's at level 1, flying wins; a short trip, or nothing known, rides
 local sw, sh = nodes[STORMWIND], nodes[SENTINEL_HILL]
@@ -493,6 +495,16 @@ RV.TravelChanged()
 RV.Target(st, ifx, ify, 0, KEY)
 -- In Westfall itself there's no shortcut, and none once unfocused
 check("no shortcut in its own zone", RV.ShortcutFor(st, ifx, ify, 0, WESTFALL) == nil)
+-- The warp follows the zone the shown plan leads to: a plan already in the player's zone (a route's tail going on
+-- to Azshara from an Undercity route) offers none
+local realShown = RV.ShownPlan
+local herePlan = RT.NewPlan(12)
+herePlan.mapKey = KEY
+RV.ShownPlan = function() return herePlan end
+check("no shortcut when the plan is here", RV.ShortcutFor(st, ifx, ify, 0, KEY) == nil)
+herePlan.mapKey = WESTFALL
+check("shortcut to the plan's zone", (RV.ShortcutFor(st, ifx, ify, 0, KEY) or {}).label == "Warp to Westfall")
+RV.ShownPlan = realShown
 NS.Tracker.focus = nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 RV.Target(st, ifx, ify, 0, KEY)
