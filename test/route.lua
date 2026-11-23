@@ -486,6 +486,17 @@ local warpButton = NS.RouteView.shortcutButton
 check("warp button shown", warpButton:IsShown())
 warpButton:GetScript("OnClick")(warpButton)
 check("warp button casts", shortcutCasts == 1)
+-- A stop with an item to use takes the place beside the arrow from the warp
+do
+    local realStopItem, realInBags = NS.RouteView.StopItem, NS.Player.InBags
+    NS.RouteView.StopItem = function() return 10689 end
+    NS.Player.InBags = function() return 1 end
+    NS.RouteView.Tick(nil, 1)
+    check("item over warp", not warpButton:IsShown())
+    NS.RouteView.StopItem, NS.Player.InBags = realStopItem, realInBags
+    NS.RouteView.Tick(nil, 1)
+    check("warp back without the item", warpButton:IsShown())
+end
 NS.Tracker.focus = nil
 NS.Fire("QGPS_FOCUS_CHANGED")
 NS.RouteView.Tick(nil, 1)

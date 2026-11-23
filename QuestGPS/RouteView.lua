@@ -164,11 +164,13 @@ end
 local shortcut
 function RV.ShortcutFor(state, x, y, map, playerKey)
     local qid = NS.Tracker.focus
-    local zoneKey = qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey) or nil
+    local plan = RV.ShownPlan()
+    -- the zone the shown plan leads to: a route's tail goes on to another zone than the route's own
+    local zoneKey = plan and plan.mapKey
+        or (qid and RT.QuestZone(state, qid, map, x, y) or (RT.active and RT.mapKey)) or nil
     -- none while a follower is out with the character, which a warp would leave behind
     local s = zoneKey and zoneKey ~= playerKey and not NS.Objectives.Escorting(state) and NS.Travel.Shortcut(zoneKey)
         or nil
-    local plan = RV.ShownPlan()
     local own = plan and RT.NextOf(plan) or nil
     return s and not (own and (own.key == s.key or own.cast)) and s or nil
 end
@@ -416,12 +418,13 @@ end
 -- Hatchling, to turn in to it), where a warp's shortcut goes: RouteUtils' arrow button
 local craftButton
 
--- `spell`: a profession to open; else `item`, an item ID to use while it's in the bags
+-- `spell`: a profession to open; else `item`, an item ID to use while it's in the bags. Returns whether either shows.
 function RV.ShowCraft(spell, item)
     craftButton = craftButton or R.NewArrowButton(arrow, "QuestGPSArrowCraft")
     RV.craftButton = craftButton
     item = not spell and item and NS.Player.InBags(item) > 0 and item or nil
     craftButton:Set(spell and "spell" or (item and "item") or nil, spell or item)
+    return (spell or item) ~= nil
 end
 
 -- The way to the arrow's aim eases to each new reading over RV.ARROW_EASE seconds instead of jumping, so small changes
@@ -480,12 +483,13 @@ local function Tick(_, elapsed)
     end
     -- an instance guide leading (InstanceGPS, through QuestGPS.API.SetInstanceGuide) has the arrow to itself
     local show = NS.db.routeView.arrow and target ~= nil and not (NS.instanceGuide and NS.instanceGuide() == true)
-    local wanted = show and not target.done and shortcut or nil
+    -- the stop's profession or item and a warp share the place beside the arrow: what to do here comes first
+    local stop = show and not target.done and target.stop or nil
+    local using = RV.ShowCraft(stop and stop.craftSpell or nil, RV.StopItem(stop))
+    local wanted = show and not target.done and not using and shortcut or nil
     if wanted ~= shownShortcut then
         RV.ShowShortcut(wanted)
     end
-    local stop = show and not target.done and not wanted and target.stop or nil
-    RV.ShowCraft(stop and stop.craftSpell or nil, RV.StopItem(stop))
     if show then
         arrow:Show()
         if target.done then
