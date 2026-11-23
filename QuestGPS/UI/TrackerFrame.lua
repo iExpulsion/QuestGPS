@@ -602,15 +602,11 @@ local function NewRow()
     b.text = S.Text(b, "normal")
     b.right = S.Text(b, "small", C.muted)
     b.right:SetJustifyH("RIGHT")
-    b.track = S.Solid(b, "ARTWORK", C.border)
-    b.track:SetHeight(BAR_H)
-    b.fill = S.Solid(b, "OVERLAY", C.accent)
-    b.fill:SetHeight(BAR_H)
-    b.fill:SetPoint("LEFT", b.track, "LEFT")
+    b.progress = S.ProgressBar(b, 1, BAR_H)
     b.slice = { b.bg, b.difficulty, b.tint }
     b.card = NewCard(b)
     b.parts = { b.card, b.bg, b.tint, b.difficulty, b.badgeBg, b.badge, b.swatch, b.icon, b.entryIcon, b.toggle, b.rule,
-        b.track, b.fill }
+        b.progress }
     b:SetScript("OnClick", OnRowClick)
     b:SetScript("OnEnter", RowOnEnter)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -811,16 +807,11 @@ local function DrawObjective(b, r, s, width)
     if r.need then
         b.right:SetText(r.count or (r.have .. "/" .. r.need))
         b.right:SetTextColor(unpack(r.done and C.good or C.muted))
-        b.track:ClearAllPoints()
-        b.track:SetPoint("TOPLEFT", TITLE_X, -(objectiveH + 3))
-        b.track:SetPoint("TOPRIGHT", -PAD - 4, -(objectiveH + 3))
-        b.track:Show()
-        local share = math.min(1, r.have / r.need)
-        if share > 0 then
-            b.fill:SetWidth((width - TITLE_X - PAD - 4) * share)
-            b.fill:SetVertexColor(unpack(r.done and C.good or C.accent))
-            b.fill:Show()
-        end
+        b.progress:ClearAllPoints()
+        b.progress:SetPoint("TOPLEFT", TITLE_X, -(objectiveH + 3))
+        b.progress:SetWidth(width - TITLE_X - PAD - 4)
+        b.progress:SetValue(r.have, r.need)
+        b.progress:Show()
     end
 end
 

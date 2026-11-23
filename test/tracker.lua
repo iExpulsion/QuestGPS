@@ -245,7 +245,8 @@ check("card", questRow.difficulty.shown and questRow.bg.shown and questRow.badge
 -- The quest row shows its quest's color as a swatch, matching its markers on the map
 check("quest swatch", questRow.swatch.shown == true)
 check("turn-in check", koboldTurnIn.icon.shown and koboldTurnIn.bg.shown)
-check("progress bar", bandanaRow.track.shown and bandanaRow.right:GetText() == "4/12")
+check("progress bar", bandanaRow.progress.shown and bandanaRow.right:GetText() == "4/12"
+    and math.abs(bandanaRow.progress:GetValue() - 4 / 12) < 1e-9)
 -- The last line of a card takes its bottom padding
 check("card end", koboldTurnIn.row.last and not questRow.row.last)
 -- The title bar's route button routes the zone, then stops the route, its tooltip saying which it'll do
@@ -523,7 +524,7 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("achievement drawn", tf.shown and achRow ~= nil and achRow.entryIcon.shown and not achRow.badge.shown
     and not achRow.tint.shown)
-check("achievement line", pestLine ~= nil and pestLine.right:GetText() == "3/10" and pestLine.track.shown)
+check("achievement line", pestLine ~= nil and pestLine.right:GetText() == "3/10" and pestLine.progress.shown)
 -- Right-click opens its menu, and Stop Tracking takes it off the tracker
 achRow.scripts.OnClick(achRow, "RightButton")
 local achMenu = {}
