@@ -609,6 +609,27 @@ if built and #built > 0 then
     local inCity = RG.Yards(0, 1584, 240, 1389, 347, 1497)
     RG.SetPlayer(nil, nil, false)
     check("undercity is under the ruins", math.abs(inCity - Dist(1584, 240, 1389, 347)) < 1, inCity)
+    -- Just warped in beside the bat handler and bound for Hillsbrad, the player flies from there: the warp to Swamp of
+    -- Sorrows and a flight back isn't quicker. In game the bat handler 31 yards off walked about 1,280 yards from the
+    -- player (2026-11-23), which the walk here doesn't reproduce, so the walk is made that long
+    TR.AddTeleports(function()
+        return { { key = "warpSwamp", label = "Warp to Swamp of Sorrows", seconds = 5, map = 0, x = -10334,
+            y = -3510, cast = function() end } }
+    end)
+    local hordeEK = {}
+    for _, id in ipairs({ 10, 11, 13, 17, 18, 20, 21, 56, 68, 70, 75, 76 }) do
+        hordeEK[id] = true
+    end
+    local realYards = RG.Yards
+    RG.Yards = function(map, ax, ay, ...)
+        return (ax == 1586 and ay == 241) and 1280 or realYards(map, ax, ay, ...)
+    end
+    local toHillsbrad = TR.Plan(0, 1586, 241, 0, -40, -937, { speed = TR.RideSpeed(80), known = hordeEK, side = 1,
+        flights = true, zone = 267, fromZone = 1497, across = true, rideYards = 3079 })
+    RG.Yards = realYards
+    table.remove(TR.teleportHooks)
+    check("flies from beside the bat handler", toHillsbrad and toHillsbrad.kind == "flight",
+        toHillsbrad and (toHillsbrad.kind .. " " .. toHillsbrad.seconds))
     table.remove(TR.teleportHooks)
     table.remove(TR.flightTimeHooks)
 
