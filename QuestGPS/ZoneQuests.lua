@@ -186,12 +186,14 @@ function ZQ.ForZone(state, zone)
     return groups
 end
 
--- The zones with a quest list on continent `map`, as { { zone, name } } by name
+-- The zones with a quest list on continent `map` as the world map shows it (Quel'Thalas in the Eastern Kingdoms), as
+-- { { zone, name } } by name
 function ZQ.Zones(map)
     local out, seen = {}, {}
     local idx = ZQ.Index()
     for _, area in pairs(NS.Data.maps) do
-        if area[1] == map and area[2] ~= 0 and idx[area[2]] and not seen[area[2]] then
+        local shown = area[2] ~= 0 and NS.Spawns.ShownContinent(area[1], area[2]) == map
+        if shown and idx[area[2]] and not seen[area[2]] then
             seen[area[2]] = true
             out[#out + 1] = { zone = area[2], name = area[8] }
         end

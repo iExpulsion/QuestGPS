@@ -75,14 +75,10 @@ function TR.Learn()
     return added
 end
 
--- Zones on map 530 that the game's flight map shows with another continent: Quel'Thalas with the Eastern Kingdoms,
--- the Draenei isles with Kalimdor
-local FLIGHT_MAP_OF_ZONE = { [3430] = 0, [3433] = 0, [4080] = 0, [3524] = 1, [3525] = 1, [3557] = 1 }
-
--- The continent whose flight map lists the node (0, 1, 530 or 571)
+-- The continent whose flight map lists the node (0, 1, 530 or 571): Quel'Thalas's are the Eastern Kingdoms'
 function TR.FlightMap(id)
     local n = NS.Data.taxiNodes[id]
-    return n and (FLIGHT_MAP_OF_ZONE[n[ZONE]] or n[MAP])
+    return n and NS.Spawns.ShownContinent(n[MAP], n[ZONE])
 end
 
 -- How many known nodes are on each continent's flight map: { [map] = count }

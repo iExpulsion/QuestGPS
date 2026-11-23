@@ -147,6 +147,15 @@ S.added = 0
 -- The continents' map IDs, where spawns are placed as they are; anywhere else is inside an instance
 S.CONTINENTS = { [0] = true, [1] = true, [530] = true, [571] = true, [609] = true }
 
+-- Zones on map 530 that the game's maps show with another continent: Quel'Thalas with the Eastern Kingdoms, the
+-- Draenei isles with Kalimdor
+local SHOWN_WITH = { [3430] = 0, [3433] = 0, [3487] = 0, [4080] = 0, [3524] = 1, [3525] = 1, [3557] = 1 }
+
+-- The continent the world map and flight map list zone `zone` of map `map` under
+function S.ShownContinent(map, zone)
+    return map == 530 and SHOWN_WITH[zone] or map
+end
+
 -- The wing of instance map `m` that a spawn there is in: the Dungeon Finder entry { id, name, inside x, inside y,
 -- door map, door x, door y } whose inside point is nearest the spawn (the only one for most instances), or nil.
 -- A wing with no inside point (0, 0) doesn't compete.

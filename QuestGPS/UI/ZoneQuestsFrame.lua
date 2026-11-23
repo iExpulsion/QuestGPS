@@ -448,9 +448,9 @@ function ZF.Open()
     local zone = area and area[2] ~= 0 and ZQ.Index()[area[2]] and area[2]
     NS.Window.Show(frame)
     if zone then
-        ZF.SetZone(area[1], zone)
+        ZF.SetZone(NS.Spawns.ShownContinent(area[1], zone), zone)
     else
-        SetContinent(map or 1)
+        SetContinent(NS.Spawns.ShownContinent(map or 1, area and area[2]))
     end
 end
 

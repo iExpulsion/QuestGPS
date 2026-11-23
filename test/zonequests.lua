@@ -78,6 +78,14 @@ check("by level", ordered)
 local names = {}
 for _, z in ipairs(ZQ.Zones(0)) do names[z.name] = z.zone end
 check("zone list", names["Elwynn Forest"] == ELWYNN and names["Thunder Bluff"] == nil)
+-- Quel'Thalas is listed with the Eastern Kingdoms and the Draenei isles with Kalimdor, as the world map shows them,
+-- not with Outland, whose map they're on
+local kalimdor, outland = {}, {}
+for _, z in ipairs(ZQ.Zones(1)) do kalimdor[z.name] = true end
+for _, z in ipairs(ZQ.Zones(530)) do outland[z.name] = true end
+check("zones by shown continent", names["Eversong Woods"] and names["Silvermoon City"] and kalimdor["Azuremyst Isle"]
+    and kalimdor["The Exodar"] and outland["Hellfire Peninsula"] and not outland["Azuremyst Isle"]
+    and not outland["Eversong Woods"])
 
 -- The window opens on the player's zone, Available first, one row per quest; another group shows its own
 local elwynn = NS.Spawns.MapArea(31)
