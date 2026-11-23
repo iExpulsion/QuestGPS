@@ -431,7 +431,7 @@ function T.Rows(state, opts)
         rows[#rows + 1] = { kind = "route", text = first and first.label, place = first and first.place,
             qid = first and first.qid, item = first and first.item,
             distance = first and first.distance, left = opts.route.left, quests = opts.route.quests, later = later,
-            done = first == nil }
+            goal = opts.route.goal, done = first == nil }
     end
     for _, section in ipairs(opts.sections or {}) do
         SectionRows(rows, section, opts.collapsed and opts.collapsed[section.title])

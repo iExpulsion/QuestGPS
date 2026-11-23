@@ -119,22 +119,40 @@ function RV.FocusedPlan()
     return NS.Tracker.focus and focusPlan and focusPlan.quest == NS.Tracker.focus and focusPlan or nil
 end
 
--- The route's tail: once the zone's own stops are done, the route goes on to its zone's quests that finish elsewhere
--- (RT.Elsewhere), nearest first, each in a plan of its own like a focused quest's. One whose stops were all skipped
--- is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
+-- The route's tail: once the zone's own stops are done, the route goes on to its zone's quests that go on elsewhere
+-- (RT.Elsewhere), nearest first, each in a plan of its own like a focused quest's; a chain leading to one of the
+-- zone's Upcoming quests is followed quest by quest, as focusing that quest would (plan.goal, plan.chain). One whose
+-- stops were all skipped is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
 local tailPlan
+
+-- Whether the tail is done with its plan: its quest left the log (a chain's: the chain moved past it), or its stops
+-- are all done or skipped; and whether that was by skipping them
+local function TailPassed(state, plan)
+    local current = plan.goal and NS.ZoneQuests.FirstStep(state, plan.goal) == plan.quest
+        or (not plan.goal and state.log[plan.quest] ~= nil)
+    local empty = current and RT.NextOf(plan) == nil
+    return not current or empty, empty
+end
+
 function RV.TailPlan(state, x, y, map, playerKey, stale)
     local zoneDone = RT.active and not RT.goal and NS.db.route.elsewhere and x and not NS.Tracker.focus
         and RT.mapKey ~= nil
         and RT.NextOf(RT) == nil
     if zoneDone then
-        local passed = tailPlan and (state.log[tailPlan.quest] == nil or RT.NextOf(tailPlan) == nil)
-        if passed and state.log[tailPlan.quest] ~= nil then
-            RT.tailSkipped[tailPlan.quest] = true
+        local passed, skipped = false, false
+        if tailPlan then
+            passed, skipped = TailPassed(state, tailPlan)
+        end
+        if skipped then
+            RT.tailSkipped[tailPlan.goal or tailPlan.quest] = true
         end
         if not tailPlan or passed then
-            local qid = RT.Elsewhere(state, x, y, map)[1]
+            local list, goals = RT.Elsewhere(state, x, y, map)
+            local qid = list[1]
             tailPlan = qid and RT.NewPlan(qid) or nil
+            if tailPlan and goals[qid] then
+                tailPlan.goal, tailPlan.chain = goals[qid], NS.ZoneQuests.Chain(state, goals[qid])
+            end
         end
         if tailPlan and RT.Follow(tailPlan, stale, x, y, map, playerKey) then
             NS.TrackerFrame.Refresh()
@@ -354,7 +372,8 @@ function RV.ArrowText(t, dist)
     -- a step on the way to an Upcoming quest (NS.Tracker.goal) or a chain route's goal says which; a focused quest not
     -- open yet says the level it opens at (the player stops focusing it when they like)
     local state, focus = NS.Player.state, NS.Tracker.focus
-    local goalId = NS.Tracker.goal or (chainLeft and RT.goal)
+    local tail = RV.Tail()
+    local goalId = NS.Tracker.goal or (chainLeft and RT.goal) or (tail and RV.ShownPlan() == tail and tail.goal)
     local goal = goalId and NS.Data.quests[goalId]
     local opens = focus and state.log[focus] == nil and NS.Availability.OpensAtLevel(state, focus)
     if goal then

@@ -115,7 +115,7 @@ local function Options()
         -- once the zone is done, its tail: a quest from the zone that finishes elsewhere
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
-        route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, stops = {} }
+        route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, goal = plan.goal, stops = {} }
         local shown = NS.RouteView.ShownTarget()
         for _, stop in ipairs(plan.route or {}) do
             if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
@@ -682,6 +682,9 @@ local function DrawCard(card, r)
         card.title:SetText(r.text)
         card.distance:SetText(T.FormatTrip(r.distance, NS.Player.state.level))
         local left = NS.RouteView.LeftText(r.left, r.quests)
+        -- the tail following a chain says which of the zone's quests it opens
+        local goal = r.goal and NS.Data.quests[r.goal]
+        left = goal and (left .. "  ·  For " .. goal[NS.Q.NAME]) or left
         card.where:SetText(r.place and (r.place .. "  ·  " .. left) or left)
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end

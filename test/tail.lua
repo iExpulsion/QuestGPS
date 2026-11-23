@@ -21,6 +21,9 @@ st.rewarded = {}
 -- the zone route is done: no stops of its own left
 RT.active, RT.route, RT.skipped, RT.tailSkipped = true, {}, {}, {}
 RT.mapKey, RT.area = wsKey, NS.Spawns.MapArea(wsKey)
+-- the quests in the log first; the zone's Upcoming quests' chains are checked at the end
+local realForZone = NS.ZoneQuests.ForZone
+NS.ZoneQuests.ForZone = function() return { upcoming = {} } end
 
 -- the zone's quests finishing elsewhere, nearest first: Felwood before Thunder Bluff
 local list = RT.Elsewhere(st, X, Y, 1)
@@ -70,5 +73,28 @@ do
     local slime = RT.Elsewhere(st, 1586, 240, 0)
     check("helper quests elsewhere", #slime == 2 and #NS.Tracker.Points(st, 4293, 0) == 0
         and #NS.Tracker.Points(st, 4293, 1) > 0, table.concat(slime, ","))
+    RT.active = false
+end
+NS.ZoneQuests.ForZone = realForZone
+
+-- An Upcoming quest of the zone that opens after a chain elsewhere: once the zone is done, the tail takes the
+-- chain's first quest, plans the chain on to it, and the route card says which zone quest it's for
+do
+    st.log, st.objectives, st.rewarded = {}, {}, {}
+    st.readAt = (st.readAt or 0) + 1
+    RT.active, RT.route, RT.skipped, RT.tailSkipped = true, {}, {}, {}
+    RT.mapKey, RT.area = wsKey, NS.Spawns.MapArea(wsKey)
+    local list, goals = RT.Elsewhere(st, X, Y, 1)
+    local step = list[1]
+    local goal = step and goals[step]
+    check("chain elsewhere", goal ~= nil and NS.ZoneQuests.FirstStep(st, goal) == step
+        and NS.ZoneQuests.GroupOf(st, goal) == "upcoming", table.concat(list, ","))
+    local chainTail = RV.TailPlan(st, X, Y, 1, wsKey)
+    check("tail follows the chain", chainTail and chainTail.quest == step and chainTail.goal == goal
+        and chainTail.chain[#chainTail.chain] == goal and RV.Tail() == chainTail, chainTail and chainTail.quest)
+    -- every stop skipped: that zone quest is passed over, not its chain's quest
+    for _, s in ipairs(chainTail.route) do chainTail.skipped[s.key] = true end
+    RV.TailPlan(st, X, Y, 1, wsKey)
+    check("skipped chain passed over", RT.tailSkipped[goal] == true and select(2, RT.Elsewhere(st, X, Y, 1))[step] ~= goal)
     RT.active = false
 end

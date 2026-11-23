@@ -71,29 +71,45 @@ function RT.QuestZone(state, qid, pmap, px, py)
     return key, keyArea ~= nil and keyArea[1] == pmap, bx, by, bmap
 end
 
--- The zone route's quests that finish elsewhere: in the log, filed under the route's zone (the Zone Quests list's
--- zones), with where they go next in another zone (RT.QuestZone), nearest first, those on another continent last.
--- Words of the High Chief, from Winterspring, is turned in to Kelek Skykeeper in Felwood. The route goes on to them
--- once its zone's own stops are done (RouteView's tail).
+-- The zone route's quests that go on elsewhere, so the route can finish every quest of its zone. In the log, filed
+-- under the route's zone (the Zone Quests list's zones), with where they go next in another zone (RT.QuestZone):
+-- Words of the High Chief, from Winterspring, is turned in to Kelek Skykeeper in Felwood. And the zone's Upcoming
+-- quests that open after a chain whose first open quest can be taken now, by that quest, wherever it is: The Star,
+-- the Hand and the Heart opens after quests elsewhere. Nearest first, those on another continent last. Returns the
+-- quests to do and, for a chain's quest, the zone quest it's for: { qid }, { [qid] = goal }. The route goes on to
+-- them once its zone's own stops are done (RouteView's tail).
+local function Filed(qid, zone)
+    local filed = false
+    for _, z in ipairs(NS.Data.quests[qid] and NS.Data.quests[qid][Q.ZONES] or NONE) do
+        filed = filed or z == zone
+    end
+    return filed
+end
+
 function RT.Elsewhere(state, x, y, map)
     local zone = RT.area and RT.area[2]
-    local found, far = {}, {}
-    for qid in pairs(zone and state.log or NONE) do
-        local filed = false
-        for _, z in ipairs(NS.Data.quests[qid] and NS.Data.quests[qid][Q.ZONES] or NONE) do
-            filed = filed or z == zone
-        end
-        local key, _, tx, ty, tmap
-        if filed and not RT.tailSkipped[qid] then
-            key, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
-        end
-        if key and key ~= RT.mapKey then
+    local found, far, goals = {}, {}, {}
+    local function Add(qid, goal)
+        local key, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
+        if key and key ~= RT.mapKey and far[qid] == nil then
             found[#found + 1] = qid
-            far[qid] = tmap == map and tx and NS.Route.Distance(x, y, tx, ty) or math.huge
+            far[qid], goals[qid] = tmap == map and tx and NS.Route.Distance(x, y, tx, ty) or math.huge, goal
+        end
+    end
+    for qid in pairs(zone and state.log or NONE) do
+        if Filed(qid, zone) and not RT.tailSkipped[qid] then
+            Add(qid, nil)
+        end
+    end
+    -- a chain quest in the zone itself is the zone route's to plan, by its settings
+    for _, goal in ipairs(zone and NS.ZoneQuests.ForZone(state, zone).upcoming or NONE) do
+        local step = not RT.tailSkipped[goal] and NS.ZoneQuests.FirstStep(state, goal)
+        if step and step ~= goal and (state.log[step] ~= nil or NS.Availability.CanTake(state, step)) then
+            Add(step, goal)
         end
     end
     table.sort(found, function(a, b) return far[a] < far[b] or (far[a] == far[b] and a < b) end)
-    return found
+    return found, goals
 end
 
 -- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do, then an
