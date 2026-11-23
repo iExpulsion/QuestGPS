@@ -27,20 +27,40 @@ local function Settings()
     return NS.db.nameplates
 end
 
--- Creature name -> the first unfinished kill or loot objective that needs it: { kind, count }
+-- Creature name -> the first unfinished kill or loot objective that needs it: { kind, count, icon }. A creature the
+-- objective needs an item used on first (Zorbin's Ultra-Shrinker on a Shore Strider, for the residue the zapped
+-- giant drops) shows that item's icon, so the plate says what to use on it.
 local needs
+local function Put(sources, kind, count, icon)
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        if rec and not needs[rec[1]] then
+            needs[rec[1]] = { kind = kind, count = count, icon = icon }
+        end
+    end
+end
+
 function NP.Build(state)
     needs = {}
     for qid, status in pairs(state.log) do
         local targets = NS.Data.quests[qid] and status == NS.STATUS.INCOMPLETE and NS.Objectives.Targets(qid) or {}
         for i, t in ipairs(targets) do
             local step = NP.ICON[t.kind] and NS.Objectives.Step(state, qid, i)
-            local line = step and step.line
             local wanted = step and not step.done
-            for _, s in ipairs(wanted and NS.Objectives.Marked(step) or NONE) do
-                local rec = s[1] == "n" and NS.Data.npcs[s[2]]
-                if rec and not needs[rec[1]] then
-                    needs[rec[1]] = { kind = t.kind, count = line and line.text:match("(%d+%s*/%s*%d+)%s*$") or "" }
+            if wanted then
+                local count = step.line and step.line.text:match("(%d+%s*/%s*%d+)%s*$") or ""
+                Put(step.own, t.kind, count, NP.ICON[t.kind])
+                local used = step.item and GetItemIcon(step.item) or NP.ICON[t.kind]
+                Put(step.need and step.need.sources or NONE, t.kind, count, used)
+                -- what a source is made from, by name: "Zorbin's Ultra-Shrinker on a Shore Strider"
+                for _, s in ipairs(step.own) do
+                    local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+                    for _, b in ipairs(rec and rec[NS.NPC.BAIT] or NONE) do
+                        local on = b:match(" on an? (.+)$") or b:match(" on (.+)$")
+                        if on and not needs[on] then
+                            needs[on] = { kind = t.kind, count = count, icon = used }
+                        end
+                    end
                 end
             end
         end
@@ -138,7 +158,7 @@ function NP.Update(plate)
         else
             m.text:SetPoint("LEFT", m, "RIGHT", 3, 0)
         end
-        m.icon:SetTexture(NP.ICON[need.kind])
+        m.icon:SetTexture(need.icon)
         local targeted = UnitExists("target") and plate:GetAlpha() >= 0.99
         m.text:SetText((s.text and (targeted or not s.textTargetOnly)) and need.count or "")
         m:Show()

@@ -110,3 +110,30 @@ made = collectgarbage("count") - before
 collectgarbage("restart")
 NS.db.nameplates.textTargetOnly = false
 check("target-only watch makes none", made < 1, ("%.2f KB"):format(made))
+
+-- Zapped Giants (7003): the residue drops from a zapped giant once Zorbin's Ultra-Shrinker (18904) is used on a Shore
+-- Strider. The strider's plate shows the Shrinker's icon, what to use on it; the zapped one's the loot bag.
+do
+    local saved = GetItemIcon
+    function GetItemIcon(id) return id == 18904 and "shrinker icon" or nil end
+    ITEM_COUNTS[18904] = 1
+    st.level = 48
+    st.log = { [7003] = S.INCOMPLETE }
+    st.objectives = { [7003] = { { text = "Miniaturization Residue: 3/15", type = "item", done = false } } }
+    local strider, zapped = Plate("Shore Strider"), Plate("Zapped Shore Strider")
+    children[#children + 1] = strider
+    children[#children + 1] = zapped
+    NS.Fire("QGPS_STATE_CHANGED")
+    NP.Watch(nil, 1)
+    local function Icon(p)
+        local tex
+        p.qgpsMark.icon.SetTexture = function(_, t) tex = t end
+        NP.Update(p)
+        p.qgpsMark.icon.SetTexture = nil
+        return tex
+    end
+    check("use item on its target", strider.qgpsMark and Icon(strider) == "shrinker icon",
+        strider.qgpsMark and Icon(strider))
+    check("loot from the zapped one", zapped.qgpsMark and Icon(zapped) == NP.ICON[NS.Objectives.KIND.LOOT])
+    GetItemIcon, ITEM_COUNTS[18904] = saved, nil
+end
