@@ -262,7 +262,17 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     covered[t.slot] = true
                 end
             elseif craftedAnywhere and (fetchKey or not lockText) then
+                -- made where the player stands once its reagents are in hand: a stop of its own, so the turn-in
+                -- doesn't come first (Turtle Scale Helms for Wild Leather Leggings)
+                local key = "o" .. qid .. ":" .. i
+                stops[#stops + 1] = { key = key, kind = "objective", qid = qid, target = i, x = px, y = py,
+                    radius = 30, stay = 0, after = fetchKey and { fetchKey } or after,
+                    label = (t.verb or "Craft") .. " " .. t.name, place = t.name, useHere = true,
+                    note = t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")) or nil,
+                    craftSpell = t.craft and not t.verb and RT.ProfessionSpell(t.craft[1]) or nil,
+                    useItem = not t.craft and usedAnywhere and step.item or nil }
                 keys[#keys + 1] = fetchKey or nil
+                keys[#keys + 1] = key
                 if t.slot then
                     covered[t.slot] = true
                 end

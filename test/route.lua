@@ -1375,6 +1375,43 @@ end)()
         st.objectives, NS.Objectives.Helper, st.race = unpack(saved)
 end)()
 
+-- Wild Leather Leggings (2859) at Camp Mojache, a leatherworker holding every reagent: the Turtle Scale Helms and
+-- Bracers are crafted where the player stands before the turn-in, which came first with no stop for them
+;(function()
+    local feralas
+    for id, a in pairs(NS.Data.maps) do feralas = a[2] == 357 and id + 1 or feralas end
+    local node = NS.Data.taxiNodes[1]
+    for _, n in pairs(NS.Data.taxiNodes) do
+        node = n[4] == "Camp Mojache, Feralas" and n or node
+    end
+    local zx, zy = NS.Spawns.ToZone(NS.Spawns.MapArea(feralas), node[2], node[3])
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.race, st.class, st.skills }
+    function GetCurrentMapAreaID() return feralas end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.race, st.class = 80, (st.readAt or 0) + 1, NS.RACE_BIT.BloodElf, NS.CLASS_BIT.DEATHKNIGHT
+    st.skills = { [165] = 300 }
+    ITEM_COUNTS[4304], ITEM_COUNTS[8167], ITEM_COUNTS[8343] = 22, 36, 2
+    st.log = { [2859] = S.INCOMPLETE }
+    st.objectives = { [2859] = {
+        { text = "Turtle Scale Helm: 0/2", type = "item", done = false },
+        { text = "Turtle Scale Bracers: 0/2", type = "item", done = false },
+        { text = "Wildvine: 2/2", type = "item", done = true } } }
+    RT.Stop()
+    RT.Start(nil)
+    local at = {}
+    for i, s in ipairs(RT.route) do at[s.key] = i end
+    local helm = RT.route[at["o2859:1"] or 0]
+    check("craft held reagents first", at["o2859:1"] and at["o2859:2"] and at.t2859
+        and at["o2859:1"] < at.t2859 and at["o2859:2"] < at.t2859 and helm.label == "Craft Turtle Scale Helm"
+        and helm.useHere == true, helm and helm.label)
+    RT.Stop()
+    ITEM_COUNTS[4304], ITEM_COUNTS[8167], ITEM_COUNTS[8343] = nil, nil, nil
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.race, st.class, st.skills = unpack(saved)
+end)()
+
 -- At Camp Mojache's flight master with Dire Maul's Elven Legends (7481) and Pusillin (7441) done: Sage Korolusk is
 -- 30 yards off, Azj'Tordin 340 down the road. A tour ending back at the camp found Elven Legends the same length
 -- now or last, and left it near the end; it's handed in as the route passes, before Azj'Tordin
