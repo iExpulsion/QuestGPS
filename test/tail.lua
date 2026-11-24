@@ -210,6 +210,25 @@ do
     st.log, st.objectives = {}, {}
 end
 
+-- Melding of Influences: its Merged Ooze Sample drops from Un'Goro's Gargantuan Oozes, so the quest leads to Un'Goro
+-- and the Undercity route has no stop at the objective area Blizzard marks in the Apothecarium ("Quest Area, Exact
+-- Spot Unknown")
+do
+    local MELDING = 4642
+    local ucKey
+    for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
+    st.log, st.rewarded = { [MELDING] = S.INCOMPLETE }, { [4293] = true, [4294] = true }
+    st.objectives = { [MELDING] = { { text = "Merged Ooze Sample: 0/1", type = "item", done = false } } }
+    st.readAt = (st.readAt or 0) + 1
+    NS.Tracker.InvalidatePoints()
+    local stops = RT.Build(st, NS.Spawns.MapArea(ucKey), ucKey, 1586, 240, NS.db.route, MELDING, nil)
+    local area
+    for _, s in ipairs(stops) do area = area or (s.qid == MELDING and s.kind == "objective" and s) end
+    check("placed elsewhere, no area", area == nil and #NS.Tracker.Points(st, MELDING, 0) == 0
+        and #NS.Tracker.Points(st, MELDING, 1) > 0, area and area.label)
+    st.log, st.objectives, st.rewarded = {}, {}, {}
+end
+
 -- ... and a Batch of Ooze at 0/5 takes five hand-ins of Testing for Impurities (repeatable, handed in at once): all
 -- five Un'Goro Slime Samples are got in Un'Goro before the trip to the Testing Equipment, not one per trip
 do

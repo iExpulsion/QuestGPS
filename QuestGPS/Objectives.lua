@@ -936,6 +936,12 @@ function O.Step(state, qid, i)
         now = now, note = note, item = item, watch = O.WatchedBy(t) }
 end
 
+-- Whether a step's own places spawn somewhere, in any zone: then Blizzard's objective area doesn't stand in for it
+-- (Melding of Influences marks the Apothecarium, while its Merged Ooze Sample drops from Un'Goro's Gargantuan Oozes)
+function O.Placed(step)
+    return AnySpawned(step.own)
+end
+
 -- The places a quest's step is marked at: its own and what it needs first (the map, tooltips and nameplates)
 function O.Marked(step)
     local out = {}

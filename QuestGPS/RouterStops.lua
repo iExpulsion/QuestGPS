@@ -146,7 +146,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
     times = times or 1
     for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] * times end
     for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] * times end
-    local covered, unplaced, unplacedOther, slots, helperSlots = {}, {}, false, {}, {}
+    local covered, unplaced, unplacedOther, slots, helperSlots, elsewhere = {}, {}, false, {}, {}, {}
     for i, t in ipairs(targets) do
         if t.slot then
             slots[t.slot] = true
@@ -287,6 +287,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                 end
             elseif t.slot then
                 unplaced[t.slot] = true
+                elsewhere[t.slot] = NS.Objectives.Placed(step) or nil
             else
                 unplacedOther = true
             end
@@ -296,17 +297,23 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
     end
     -- Objectives nothing above could place: Blizzard's objective area on this map. An area numbered for none of
     -- the quest's objectives (The Sacred Flame's 10) only counts while an objective without a number is unplaced.
+    -- One placed in another zone is done there, not at an area here with nothing of it (NS.Objectives.Placed); an
+    -- area its spawn stands at still leads to it (the Ancient Brazier, on ground the terrain counts as the Barrens).
     for _, poi in ipairs(q[Q.POI] or {}) do
         local slot = poi[1]
-        if slot >= 0 and not covered[slot] and not helperSlots[slot] and (slots[slot] or unplacedOther)
+        if slot >= 0 and not covered[slot] and not helperSlots[slot]
+            and (slots[slot] or unplacedOther)
             and poi[2] == area[1]
             and poi[3] == mapKey - 1 then
             local x, y = Centroid(poi[5])
+            local label, place
             if InZone(area, x, y) then
+                label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
+            end
+            local areaOnly = label == "Objective Area"
+            if label and not (areaOnly and elsewhere[slot]) then
                 local key = "a" .. qid .. ":" .. slot
                 covered[slot] = true
-                local label, place = RT.AreaTarget(q, targets, slot, area[1], x, y)
-                local areaOnly = label == "Objective Area"
                 -- nothing known stands there: named for its objective's log line, else the quest
                 local named
                 if areaOnly then
