@@ -577,42 +577,16 @@ do
     table.remove(TR.teleportHooks)
 end
 
--- After a warp cast from the arrow, no warp landing back where it was cast from is planned for a while, so a route
--- can't send the player back and forth; the debug log says why it was passed over
+-- A warp back to where the last one was cast is planned like any other when it's the quickest way: there's no guard
+-- against it (one kept Warp to Undercity from a player bringing Un'Goro Slime Samples back, through the Swamp of
+-- Sorrows instead); the loops it guarded against came from mispriced landings, priced right since
 do
     TR.AddTeleports(function()
         return { { key = "warpBack", label = "Warp Back", seconds = 5, map = 1, x = 6723, y = -4655 } }
     end)
-    local position = NS.Position.Player
-    NS.Position.Player = function() return 6730, -4650, 1, nil end
-    TR.NoteCast()
-    NS.Position.Player = position
-    local log = {}
-    local plan = TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {}, log = log })
-    check("no warp back where it was cast", plan == nil, plan and plan.teleport.label)
-    check("log says so", table.concat(log, "\n"):find("back where you cast from", 1, true) ~= nil, table.concat(log, "\n"))
-    -- a quest taken where the warp landed: going back is a trip of its own (Solution to Doom in the Badlands, then
-    -- back to Undercity, was sent through the Swamp of Sorrows)
-    NS.Player.logChanges = NS.Player.logChanges + 1
-    check("warp back after the log changed", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80),
-        known = {} }) or {}).kind == "teleport")
-    -- items got that change where to go are progress too: five Un'Goro Slime Samples to take back to Undercity's
-    -- Testing Equipment, with no quest log change (the route sent the player through the Swamp of Sorrows)
-    NS.Position.Player = function() return 6730, -4650, 1, nil end
-    TR.NoteCast()
-    NS.Position.Player = position
-    local held = NS.Player.Held
-    local st = { log = { [4294] = NS.STATUS.INCOMPLETE }, objectives = { [4294] = { { text = "Pure Un'Goro Sample: 0/5",
-        type = "item", done = false } } }, rewarded = {}, entries = {} }
-    NS.Objectives.CheckMakers(st)
-    NS.Player.Held = function(id) return id == 12235 and 1 or 0 end
-    NS.Objectives.CheckMakers(st)
-    NS.Player.Held = held
-    check("warp back after items got", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80),
-        known = {} }) or {}).kind == "teleport")
-    TR.ForgetCast()
-    check("warp back once forgotten", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {} })
-        or {}).kind == "teleport")
+    local plan = TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {} })
+    check("warp back planned", plan and plan.kind == "teleport" and plan.teleport.key == "warpBack",
+        plan and plan.kind)
     table.remove(TR.teleportHooks)
 end
 

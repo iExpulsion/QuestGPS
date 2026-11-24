@@ -317,30 +317,8 @@ end
 -- zone (opts.zone, an AreaTable ID), or a warp to where the player already stands would look quicker. Where the
 -- passes between zones join the two (NS.Passes), riding goes their way instead: opts.rideYards from the player,
 -- worked out here from a landing.
--- A teleport landing within TR.RETURN_YARDS of where the player last cast one from the arrow isn't planned for
--- TR.RETURN_SECONDS after, so a route never sends them back and forth between two warps; once the quest log changes
--- (a quest taken or handed in where they landed) or items got change where to go (the Un'Goro Slime Samples to take
--- back to Undercity), going back is a trip of its own and is planned again.
 -- With opts.log (a table), each way weighed adds a line to it, for /qgps debug travel.
 -- Returns { kind = "flight", from, to, seconds } or { kind = "teleport", teleport, seconds }, or nil.
-TR.RETURN_YARDS, TR.RETURN_SECONDS = 300, 300
-local castFrom
-
--- The player casts a teleport from the arrow (or its shortcut button): where they stood, for the guard above
-function TR.NoteCast()
-    local x, y, map = NS.Position.Player()
-    castFrom = x and { map, x, y, GetTime(), NS.Player.logChanges, NS.Objectives.itemSteps } or nil
-end
-
-function TR.ForgetCast()
-    castFrom = nil
-end
-
-local function GoesBack(t)
-    return castFrom ~= nil and t.map == castFrom[1] and GetTime() - castFrom[4] < TR.RETURN_SECONDS
-        and NS.Player.logChanges == castFrom[5] and NS.Objectives.itemSteps == castFrom[6]
-        and R.Distance(t.x, t.y, castFrom[2], castFrom[3]) < TR.RETURN_YARDS
-end
 
 ------------------------------------------------------------------------ ships and portals
 
@@ -460,8 +438,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
             or nil
         local total = t.seconds + (fly and fly.seconds or onward)
         local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
-        local back = GoesBack(t)
-        if t.map == tmap and away and not back and total < best - (t.saving or TR.TELEPORT_SAVING)
+        if t.map == tmap and away and total < best - (t.saving or TR.TELEPORT_SAVING)
                 and total < chosen then
             chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
         end
@@ -470,7 +447,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
                 t.label or t.key, t.x, t.y, tostring(landZone), outside and ", outside" or "", t.seconds,
                 fly and "flight" or (way and "passes" or (outside and "straight line" or "riding")),
                 fly and fly.seconds or onward, total,
-                (not away and ", lands here") or (back and ", back where you cast from") or "")
+                not away and ", lands here" or "")
         end
     end
     -- a ship or a portal, when it beats riding, flying and the teleports
