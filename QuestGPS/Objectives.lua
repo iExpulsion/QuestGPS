@@ -1072,6 +1072,7 @@ function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end
 -- ~160 ms and 1.6 MB in a busy zone. That count takes in what a module says the server keeps outside the bags; a
 -- module calls this when that store changes.
 local haveEnough, itemCounts = {}, {}
+O.itemSteps = 0
 function O.CheckMakers(state)
     local changed, reread, regoal = false, false, false
     for qid in pairs(state.log) do
@@ -1111,6 +1112,8 @@ function O.CheckMakers(state)
         NS.Fire("QGPS_STATE_CHANGED")
     end
     if changed then
+        -- counted, as progress made like a log change (NS.Travel's warp-back guard lifts on it)
+        O.itemSteps = O.itemSteps + 1
         -- where to go changed with no quest's status or objective done: the markers are worked out again regardless
         -- (MapPins.Invalidate fires QGPS_MARKERS_CHANGED, O.StepsChanged's signal)
         NS.MapPins.Invalidate()

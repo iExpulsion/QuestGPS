@@ -596,6 +596,20 @@ do
     NS.Player.logChanges = NS.Player.logChanges + 1
     check("warp back after the log changed", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80),
         known = {} }) or {}).kind == "teleport")
+    -- items got that change where to go are progress too: five Un'Goro Slime Samples to take back to Undercity's
+    -- Testing Equipment, with no quest log change (the route sent the player through the Swamp of Sorrows)
+    NS.Position.Player = function() return 6730, -4650, 1, nil end
+    TR.NoteCast()
+    NS.Position.Player = position
+    local held = NS.Player.Held
+    local st = { log = { [4294] = NS.STATUS.INCOMPLETE }, objectives = { [4294] = { { text = "Pure Un'Goro Sample: 0/5",
+        type = "item", done = false } } }, rewarded = {}, entries = {} }
+    NS.Objectives.CheckMakers(st)
+    NS.Player.Held = function(id) return id == 12235 and 1 or 0 end
+    NS.Objectives.CheckMakers(st)
+    NS.Player.Held = held
+    check("warp back after items got", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80),
+        known = {} }) or {}).kind == "teleport")
     TR.ForgetCast()
     check("warp back once forgotten", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {} })
         or {}).kind == "teleport")
