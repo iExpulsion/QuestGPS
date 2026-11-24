@@ -84,7 +84,7 @@ function RT.IsDone(stop, state)
             local line = i and targets[i] and NS.Objectives.Line(state, stop.qid, targets, i)
             done = line and line.done or false
         elseif not done and i and targets[i] then
-            done = RT.Held(state, stop.qid, targets[i])
+            done = RT.Held(state, stop.qid, targets[i], stop.need)
         end
     end
     return done

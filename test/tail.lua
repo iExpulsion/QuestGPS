@@ -107,13 +107,13 @@ do
     RT.Stop()
     NS.Position.Player = position
 end
--- A Sample of Slime... at 1/5 with Felwood Slime Samples in the bags and Testing for Corruption (repeatable) handed in
--- once: the Testing Equipment is still the way to the rest, not the turn-in
+-- A Sample of Slime... at 1/5 with Felwood Slime Samples for the other four in the bags and Testing for Corruption
+-- (repeatable) handed in once: the Testing Equipment is still the way to the rest, not the turn-in
 do
     local ucKey
     for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
     local held = NS.Player.Held
-    NS.Player.Held = function(id) return id == 12230 and 3 or (id == 12234 and 1 or 0) end
+    NS.Player.Held = function(id) return id == 12230 and 4 or (id == 12234 and 1 or 0) end
     st.log, st.rewarded = { [4293] = S.INCOMPLETE }, { [4661] = true }
     st.objectives = { [4293] = { { text = "Corrupted Felwood Sample: 1/5", type = "item", done = false } } }
     st.readAt = (st.readAt or 0) + 1
@@ -202,4 +202,31 @@ do
     check("finished objective's area left out", #NS.Tracker.Points(st, STAR, 0) == 0
         and #NS.Tracker.Points(st, STAR, 1) > 0 and tmap == 1, tmap)
     st.log, st.objectives = {}, {}
+end
+
+-- ... and a Batch of Ooze at 0/5 takes five hand-ins of Testing for Impurities (repeatable, handed in at once): all
+-- five Un'Goro Slime Samples are got in Un'Goro before the trip to the Testing Equipment, not one per trip
+do
+    local OOZE, SLIME = 4294, 12235
+    local ugKey
+    for id, area in pairs(NS.Data.maps) do ugKey = area[2] == 490 and id + 1 or ugKey end
+    st.log, st.rewarded = { [OOZE] = S.INCOMPLETE }, { [4561] = true }
+    st.objectives = { [OOZE] = { { text = "Pure Un'Goro Sample: 0/5", type = "item", done = false } } }
+    local held, slime = NS.Player.Held, 1
+    NS.Player.Held = function(id) return id == SLIME and slime or 0 end
+    local function Gather()
+        st.readAt = (st.readAt or 0) + 1
+        NS.Tracker.InvalidatePoints()
+        local stops = RT.Build(st, NS.Spawns.MapArea(ugKey), ugKey, -7300, -1500, NS.db.route, OOZE, nil)
+        local found
+        for _, s in ipairs(stops) do found = found or (s.kind == "objective" and s.qid == 4561 and s) end
+        return found, #NS.Tracker.Points(st, OOZE, 1), #NS.Tracker.Points(st, OOZE, 0)
+    end
+    local one, kalimdor = Gather()
+    slime = 5
+    local five, kalimdor5, kingdoms5 = Gather()
+    NS.Player.Held = held
+    check("all samples first", one and one.label == "Un'Goro Slime Sample: 1/5" and not RT.IsDone(one, st)
+        and kalimdor > 0 and kalimdor5 == 0 and kingdoms5 > 0, one and one.label)
+    st.log, st.objectives, st.rewarded = {}, {}, {}
 end

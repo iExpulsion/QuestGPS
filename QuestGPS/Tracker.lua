@@ -70,8 +70,9 @@ local function StartPoints(out, state, q, map)
 end
 
 -- Where a quest done for another's item leads (NS.Objectives.Helper): its points while it's in the log; one handed
--- in straight away (Gregan's elixir for an Evoroot) to the items it takes first, then its giver; else its giver
-local function HelperPoints(out, state, helper, map)
+-- in straight away (Gregan's elixir for an Evoroot) to the items it takes first, enough for `times` hand-ins
+-- (NS.Objectives.HelperTimes), then its giver; else its giver
+local function HelperPoints(out, state, helper, map, times)
     if state.log[helper] then
         for _, v in ipairs(T.Points(state, helper, map)) do
             out[#out + 1] = v
@@ -81,7 +82,7 @@ local function HelperPoints(out, state, helper, map)
         local handIn = bit.band(hq[Q.FLAGS] or 0, NS.QF.AUTOCOMPLETE) ~= 0
         local needed = false
         for _, ht in ipairs(handIn and NS.Objectives.Targets(helper) or {}) do
-            if not (ht.item and NS.Player.Held(ht.item) >= (ht.count or 1)) then
+            if not (ht.item and NS.Player.Held(ht.item) >= (ht.count or 1) * (times or 1)) then
                 needed = true
                 for _, s in ipairs(NS.Objectives.Sources(ht)) do
                     AddSpawns(out, s[1], s[2], map, state.events)
@@ -120,7 +121,7 @@ local function ObjectivePoints(state, qid, q, map)
             local helper = not step.done and NS.Objectives.Helper(state, t)
             if helper then
                 other = other + 1
-                HelperPoints(out, state, helper, map)
+                HelperPoints(out, state, helper, map, NS.Objectives.HelperTimes(t, helper))
             elseif not step.done then
                 rewarded, other = rewarded + (t.rewardedBy and 1 or 0), other + (t.rewardedBy and 0 or 1)
                 if t.point and t.point[1] == map then

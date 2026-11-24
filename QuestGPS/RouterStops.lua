@@ -137,13 +137,15 @@ end
 
 -- Objective stops for a quest; lines are its quest log lines (none for a quest not picked up yet). Also says
 -- whether every unfinished objective got a stop: one done in another zone keeps the turn-in out of the route.
-local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
+-- `times`: how many hand-ins its items are got for at once (a repeatable helper, NS.Objectives.HelperTimes).
+local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, times)
     local q = NS.Data.quests[qid]
     local targets = NS.Objectives.Targets(qid)
     local keys = {}
     local counts = {}
-    for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
-    for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] end
+    times = times or 1
+    for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do counts[o[3]] = o[2] * times end
+    for _, o in ipairs(q[Q.ITEM_OBJECTIVES] or {}) do counts[o[3]] = o[2] * times end
     local covered, unplaced, unplacedOther, slots, helperSlots = {}, {}, false, {}, {}
     for i, t in ipairs(targets) do
         if t.slot then
@@ -151,7 +153,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
         end
         local step = NS.Objectives.Step(state, qid, i)
         local line = state.log[qid] and step.line
-        local open = not (line and line.done) and not RT.Held(state, qid, t)
+        local need = (t.count or 1) * times
+        local open = not (line and line.done) and not RT.Held(state, qid, t, need)
         local helper = open and NS.Objectives.Helper(state, t)
         -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
         -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
@@ -167,7 +170,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 covered[t.slot] = true
             end
         elseif helper then
-            local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after)
+            local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after,
+                NS.Objectives.HelperTimes(t, helper))
             for _, k in ipairs(helperKeys) do
                 keys[#keys + 1] = k
             end
@@ -221,8 +225,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 -- a quest not taken yet has no log line: its count as the log would show it, items already held
                 -- counted ("Corrupted Soul Shard: 2/6")
                 local label = line and line.text
-                    or (not line and t.item and (t.count or 0) > 1
-                        and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), t.count), t.count))
+                    or (not line and t.item and need > 1
+                        and ("%s: %d/%d"):format(t.name, math.min(NS.Player.Held(t.item), need), need))
                     or t.name
                 -- used on creatures, the stop keeps the count and says what to do in its note
                 local useNote = phase == "use" and t.made.useNote or nil
@@ -233,6 +237,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 local patrols = not instance and Patrols(sources, area) or nil
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
+                    need = times > 1 and need or nil,
                     radius = t.point and (t.point[4] + 5) or 40,
                     stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
                     phase = phase, useNote = useNote,
@@ -616,7 +621,7 @@ end
 -- Gregan's Videre Elixir for an Evoroot), its objectives then its turn-in, each zone its own part; just the turn-in
 -- once complete; not yet taken, its pickup first. Its turn-in key, or else its other keys, are what the other
 -- quest's turn-in waits on.
-HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
+HelperStops = function(stops, rq, state, area, mapKey, px, py, after, times)
     local keys, placed, turnIn = {}, false, nil
     local before = #stops
     local status = state.log[rq]
@@ -624,7 +629,9 @@ HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
     if status == STATUS.COMPLETE then
         turnIn = TurnInStop(stops, rq, area, state.events, { px, py }, after)
     elseif status or handIn then
-        local objectives, allPlaced = ObjectiveStops(stops, rq, state, area, mapKey, px, py, after)
+        -- handed in straight away, its items for every hand-in are got first
+        local objectives, allPlaced = ObjectiveStops(stops, rq, state, area, mapKey, px, py, after,
+            not status and times or nil)
         for _, k in ipairs(objectives) do keys[#keys + 1] = k end
         placed = #objectives > 0
         turnIn = allPlaced and TurnInStop(stops, rq, area, state.events, Center(stops, objectives, { px, py }),

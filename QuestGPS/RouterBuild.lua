@@ -257,6 +257,6 @@ RT.AddHeldCount = NS.Player.AddHeldCount
 RT.HeldCount = NS.Player.Held
 
 -- An item objective of a quest not in the log whose items the character already has
-function RT.Held(state, qid, t)
-    return state.log[qid] == nil and t.item ~= nil and NS.Player.Held(t.item) >= t.count
+function RT.Held(state, qid, t, need)
+    return state.log[qid] == nil and t.item ~= nil and NS.Player.Held(t.item) >= (need or t.count)
 end

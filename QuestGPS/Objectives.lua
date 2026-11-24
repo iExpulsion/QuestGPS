@@ -602,6 +602,15 @@ function O.Helper(state, t)
     return ok and id or nil
 end
 
+-- How many times helper quest `helper` is to be done for target t: once for each of t's items still missing when it
+-- repeats (five Pure Un'Goro Samples are five hand-ins of Testing for Impurities, whose slime samples are all got
+-- first), else once
+function O.HelperTimes(t, helper)
+    local flags = NS.Data.quests[helper] and NS.Data.quests[helper][Q.FLAGS] or 0
+    local missing = t.item and (t.count or 1) - NS.Player.Held(t.item) or 1
+    return bit.band(flags, NS.QF.REPEATABLE) ~= 0 and math.max(missing, 1) or 1
+end
+
 -- A quest whose giver or turn-in only the dead see (Meet at the Grave's Gaeriyan): the item that kills the character
 -- to see them (the Videre Elixir), or nil when the data names none; while that item isn't held, the quest that gives
 -- it (O.Helper), to be done first; and the objects it has to be used at (its spell focus at the Tanaris graveyard),
@@ -854,11 +863,14 @@ local function Watched(t)
     end
     for _, n in ipairs(t.craft and t.craft[3] or NONE) do Add(n[1], n[2]) end
     Add(t.craft and t.craft[6])
-    -- what a quest giving the item takes (Testing for Impurities' Un'Goro Slime Sample): once held, the way goes on
-    -- to handing that quest in, in another zone
+    -- what a quest giving the item takes (Testing for Impurities' Un'Goro Slime Sample), at every count up to what
+    -- all of t's items take (O.HelperTimes): once enough are held, the way goes on to handing that quest in, in
+    -- another zone
     for _, h in ipairs(t.rewardedBy or NONE) do
         local hq = NS.Data.quests[h]
-        for _, o in ipairs(hq and hq[Q.ITEM_OBJECTIVES] or NONE) do Add(o[1], o[2]) end
+        for _, o in ipairs(hq and hq[Q.ITEM_OBJECTIVES] or NONE) do
+            for n = 1, math.min(o[2] * (t.count or 1), 40) do Add(o[1], n) end
+        end
     end
     for _, s in ipairs(t.sources or NONE) do
         local obj = s[1] == "o" and NS.Data.objects[s[2]]
