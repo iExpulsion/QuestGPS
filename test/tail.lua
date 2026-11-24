@@ -77,7 +77,8 @@ do
 end
 
 -- The slime sample got in Felwood: the tail's stops are all done, not skipped, and the Undercity route takes up the
--- turn-in it plans, rather than ending ("Route Done" until the player rode on)
+-- turn-in at Undercity's Testing Equipment (not Ironforge's, for this Orc), rather than ending ("Route Done" until
+-- the player rode on)
 do
     local ucKey
     for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
@@ -98,12 +99,17 @@ do
     st.objectives[TESTING][1].text, st.objectives[TESTING][1].done = "Felwood Slime Sample: 1/1", true
     st.readAt = st.readAt + 1
     NS.Tracker.InvalidatePoints()
-    -- the arrow looks again before the tail's plan follows the quest on to its turn-in
+    -- the route plans again on the log change, and the arrow looks again
+    RT.Update(true)
     RV.TravelChanged()
     RV.Target(st, FX, FY, 1, ucKey)
     local stop = RT.NextOf(RV.ShownPlan())
+    local turnIn
+    for _, s in ipairs(RV.ShownPlan() and RV.ShownPlan().route or {}) do
+        turnIn = turnIn or (s.kind == "turnin" and s.qid == TESTING and s)
+    end
     check("turn-in after the sample", slimeTail and slimeTail.quest == TESTING and not RT.tailSkipped[TESTING]
-        and stop ~= nil and stop.qid == TESTING, stop and stop.label)
+        and stop ~= nil and turnIn and turnIn.x > 0, stop and stop.label)
     RT.Stop()
     NS.Position.Player = position
 end

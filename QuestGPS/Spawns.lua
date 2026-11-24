@@ -39,10 +39,14 @@ end
 
 -- A creature's or object's spawns on continent `map`, its usual ones and those of the world events running
 -- (`events`), added to `out` as world points; the usual spawns' terrain zones go in out.zones, by the index of each
--- point's x
+-- point's x. An object's spawns in the other side's capital are left out: out of reach (Ironforge's Testing
+-- Equipment for a Horde character, who has Undercity's).
 function S.Points(gkind, id, map, events, out)
     local NPC, OBJ = NS.NPC, NS.OBJ
     local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
+    local state = NS.Player.state
+    local side = gkind == "o" and (state.race or 0) ~= 0 and NS.Availability.Side(state) or nil
+    local capitals = side and NS.Data.capitals or NONE
     if rec then
         local spawns = rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
         local list = { spawns and spawns[map] }
@@ -57,11 +61,14 @@ function S.Points(gkind, id, map, events, out)
             local pts = S.Unpack(packed)
             for i = 1, #pts, 2 do
                 local z = n == 1 and zones[(i + 1) / 2] or 0
-                if z ~= 0 then
+                local reach = capitals[z] == nil or capitals[z] == side
+                if reach and z ~= 0 then
                     out.zones = out.zones or {}
                     out.zones[#out + 1] = z
                 end
-                out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
+                if reach then
+                    out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
+                end
             end
         end
     end

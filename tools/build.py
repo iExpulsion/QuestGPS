@@ -2621,6 +2621,15 @@ def main():
                 out_item_quests[iid] = quests
     report.append("quest items led to a quest by their use: %d" % len(out_item_quests))
 
+    # The capitals (AreaTable flag AREA_FLAG_CAPITAL) and whose they are (team 2 Alliance, 4 Horde), as QuestGPS's
+    # sides (1 Horde, 2 Alliance): an object in the other side's capital is out of reach (Ironforge's Testing
+    # Equipment for a Horde character, whose own is in Undercity)
+    AREA_FLAG_CAPITAL, TEAM_SIDE = 0x100, {2: 2, 4: 1}
+    out_capitals = {r[0]: TEAM_SIDE[r[2]]
+                    for r in dbc.load(os.path.join(a.dbc, "AreaTable.dbc"), "ixxxi" + "x" * 23 + "i" + "x" * 7)
+                    if r[1] & AREA_FLAG_CAPITAL and r[2] in TEAM_SIDE}
+    report.append("capitals: %d" % len(out_capitals))
+
     luawrite.write_split(os.path.join(a.out, "Quests.lua"), "quests", out_quests)
     luawrite.write_split(os.path.join(a.out, "NPCs.lua"), "npcs", out_npcs)
     luawrite.write_split(os.path.join(a.out, "Objects.lua"), "objects", out_objects)
@@ -2630,7 +2639,7 @@ def main():
                                 "holidays": out_holidays, "taxiNodes": out_taxi_nodes, "taxiPaths": out_taxi_paths,
                                 "crossings": out_crossings,
                                 "floors": out_floors, "instances": out_instances, "wings": dict(out_wings),
-                                "battlegrounds": out_battlegrounds,
+                                "battlegrounds": out_battlegrounds, "capitals": out_capitals,
                                 "caves": out_caves, "creditItems": out_credit_items, "passes": out_passes,
                                 "regions": out_regions, "deadOnly": out_dead_only, "scriptNeeds": out_script_needs,
                                 "gossipNotes": dict(out_gossip), "emoteNotes": out_emotes,

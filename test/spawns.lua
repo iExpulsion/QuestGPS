@@ -39,3 +39,25 @@ check("dire maul doors", dm and dm[1][6] ~= dm[2][6] and dm[2][6] ~= dm[3][6])
 -- Emperor Dagran Thaurissan in Blackrock Depths' Upper City, High Interrogator Gerstahn in its Prison
 check("stand-in wings", Wing(12201) == "Maraudon - Pristine Waters" and Wing(9019) == "Blackrock Depths - Upper City"
     and Wing(9018) == "Blackrock Depths - Prison", tostring(Wing(12201)) .. " / " .. tostring(Wing(9019)))
+
+-- The Testing Equipment stands in Undercity and Ironforge: a Horde character is led to Undercity's only (the route
+-- warped to Loch Modan for Ironforge's), an Alliance one to Ironforge's, and one with no race known yet to both
+do
+    local state = NS.Player.state
+    local race = state.race
+    local function Xs()
+        local out = NS.Spawns.Points("o", 175265, 0, nil, {})
+        local xs = {}
+        for i = 1, #out, 2 do xs[#xs + 1] = out[i] end
+        return xs
+    end
+    state.race = NS.RACE_BIT.Orc
+    local horde = Xs()
+    state.race = NS.RACE_BIT.Dwarf
+    local alliance = Xs()
+    state.race = nil
+    local unknown = Xs()
+    state.race = race
+    check("enemy capital left out", #horde == 1 and horde[1] > 0 and #alliance == 1 and alliance[1] < 0
+        and #unknown == 2, table.concat(horde, ",") .. " / " .. table.concat(alliance, ","))
+end
