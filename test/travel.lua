@@ -591,6 +591,11 @@ do
     local plan = TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {}, log = log })
     check("no warp back where it was cast", plan == nil, plan and plan.teleport.label)
     check("log says so", table.concat(log, "\n"):find("back where you cast from", 1, true) ~= nil, table.concat(log, "\n"))
+    -- a quest taken where the warp landed: going back is a trip of its own (Solution to Doom in the Badlands, then
+    -- back to Undercity, was sent through the Swamp of Sorrows)
+    NS.Player.logChanges = NS.Player.logChanges + 1
+    check("warp back after the log changed", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80),
+        known = {} }) or {}).kind == "teleport")
     TR.ForgetCast()
     check("warp back once forgotten", (TR.Plan(1, 1675, -4317, 1, 6700, -4600, { speed = TR.RideSpeed(80), known = {} })
         or {}).kind == "teleport")
