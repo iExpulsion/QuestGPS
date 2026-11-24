@@ -135,6 +135,16 @@ local function TailPassed(state, plan)
     return not current or empty, empty and (next(plan.skipped) ~= nil or #plan.route == 0)
 end
 
+local function NextTail(state, x, y, map)
+    local list, goals = RT.Elsewhere(state, x, y, map)
+    local qid = list[1]
+    local plan = qid and RT.NewPlan(qid) or nil
+    if plan and goals[qid] then
+        plan.goal, plan.chain = goals[qid], NS.ZoneQuests.Chain(state, goals[qid])
+    end
+    return plan
+end
+
 function RV.TailPlan(state, x, y, map, playerKey, stale)
     local zoneDone = RT.active and not RT.goal and NS.db.route.elsewhere and x and not NS.Tracker.focus
         and RT.mapKey ~= nil
@@ -147,15 +157,20 @@ function RV.TailPlan(state, x, y, map, playerKey, stale)
         if skipped then
             RT.tailSkipped[tailPlan.goal or tailPlan.quest] = true
         end
-        if not tailPlan or passed then
-            local list, goals = RT.Elsewhere(state, x, y, map)
-            local qid = list[1]
-            tailPlan = qid and RT.NewPlan(qid) or nil
-            if tailPlan and goals[qid] then
-                tailPlan.goal, tailPlan.chain = goals[qid], NS.ZoneQuests.Chain(state, goals[qid])
+        local fresh = not tailPlan or passed
+        local changed, unplaced = false, false
+        repeat
+            if fresh then
+                tailPlan = NextTail(state, x, y, map)
             end
-        end
-        if tailPlan and RT.Follow(tailPlan, stale, x, y, map, playerKey) then
+            changed = tailPlan and RT.Follow(tailPlan, stale, x, y, map, playerKey) or changed
+            -- a new plan that places no stop is passed over now, not once the player has moved on
+            unplaced = fresh and tailPlan ~= nil and #tailPlan.route == 0
+            if unplaced then
+                RT.tailSkipped[tailPlan.goal or tailPlan.quest] = true
+            end
+        until not unplaced
+        if changed then
             NS.TrackerFrame.Refresh()
         end
     else

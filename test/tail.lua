@@ -163,7 +163,8 @@ do
 end
 
 -- A quest whose stops the route can't place where it goes (Warp to Alterac Mountains led to nothing, the route's end):
--- no warp for it, and the tail goes on to the next
+-- no warp for it, and the tail goes on to the next in the same check, not once the player has moved on ("Route Done"
+-- while standing in Undercity)
 do
     st.log, st.rewarded = { [WORDS] = S.COMPLETE, [SECRETS] = S.COMPLETE }, {}
     st.objectives = { [WORDS] = { { text = "Words of the High Chief: 1/1", type = "item", done = true } },
@@ -179,12 +180,26 @@ do
     RT.Build = function(state, area, mapKey, px, py, opts, quest, chain)
         return quest == WORDS and {} or build(state, area, mapKey, px, py, opts, quest, chain)
     end
-    local empty = RV.TailPlan(st, X, Y, 1, wsKey)
-    local noTrip = empty and empty.quest == WORDS and #empty.route == 0
-    local nextTail = RV.TailPlan(st, X, Y, 1, wsKey, true)
+    local nextTail = RV.TailPlan(st, X, Y, 1, wsKey)
     RT.Build, NS.Position.Player = build, position
-    check("unplaced quest passed over", noTrip and RT.tailSkipped[WORDS] == true and nextTail
-        and nextTail.quest == SECRETS, nextTail and nextTail.quest)
+    check("unplaced quest passed over", RT.tailSkipped[WORDS] == true and nextTail
+        and nextTail.quest == SECRETS and #nextTail.route > 0, nextTail and nextTail.quest)
     NS.ZoneQuests.ForZone = realForZone
     RT.active = false
+end
+
+-- The Star, the Hand and the Heart with the Star and the Heart got: only Dagun, in Kalimdor, is left, so the quest
+-- leads there; the Star's objective area in Alterac (got there already) made the route warp to Alterac for nothing
+do
+    local STAR = 736
+    st.log, st.rewarded = { [STAR] = S.INCOMPLETE }, {}
+    st.objectives = { [STAR] = { { text = "Star of Xil'yeh: 1/1", type = "item", done = true },
+        { text = "Hand of Dagun: 0/1", type = "item", done = false },
+        { text = "The Legacy Heart: 1/1", type = "item", done = true } } }
+    st.readAt = (st.readAt or 0) + 1
+    NS.Tracker.InvalidatePoints()
+    local _, _, _, _, tmap = RT.QuestZone(st, STAR, 0, 1586, 240)
+    check("finished objective's area left out", #NS.Tracker.Points(st, STAR, 0) == 0
+        and #NS.Tracker.Points(st, STAR, 1) > 0 and tmap == 1, tmap)
+    st.log, st.objectives = {}, {}
 end

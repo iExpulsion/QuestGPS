@@ -108,8 +108,13 @@ local function ObjectivePoints(state, qid, q, map)
         -- an objective only quests reward is done by doing those, so it leads nowhere; while it's all that's left the
         -- quest doesn't fall back to its turn-in either
         local rewarded, other = 0, 0
+        -- a finished objective's area leads nowhere (The Star, the Hand and the Heart's Star, in Alterac, once got)
+        local finished = {}
         for i, t in ipairs(targets) do
             local step = NS.Objectives.Step(state, qid, i)
+            if step.done and t.slot then
+                finished[t.slot] = true
+            end
             -- an item one quest of its own gives (NS.Objectives.Helper) leads to that quest: its points while it's
             -- in the log, its givers before
             local helper = not step.done and NS.Objectives.Helper(state, t)
@@ -132,7 +137,8 @@ local function ObjectivePoints(state, qid, q, map)
         end
         out.rewardOnly = rewarded > 0 and other == 0
         for _, poi in ipairs(#out == 0 and q[Q.POI] or {}) do
-            if poi[1] >= 0 and poi[2] == map and NS.Objectives.AreaNeeded(state, targets, poi[1]) then
+            if poi[1] >= 0 and poi[2] == map and not finished[poi[1]]
+                and NS.Objectives.AreaNeeded(state, targets, poi[1]) then
                 local x, y = Centroid(poi[5])
                 out[#out + 1] = x
                 out[#out + 1] = y
