@@ -107,6 +107,24 @@ do
     RT.Stop()
     NS.Position.Player = position
 end
+-- A Sample of Slime... at 1/5 with Felwood Slime Samples in the bags and Testing for Corruption (repeatable) handed in
+-- once: the Testing Equipment is still the way to the rest, not the turn-in
+do
+    local ucKey
+    for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
+    local held = NS.Player.Held
+    NS.Player.Held = function(id) return id == 12230 and 3 or (id == 12234 and 1 or 0) end
+    st.log, st.rewarded = { [4293] = S.INCOMPLETE }, { [4661] = true }
+    st.objectives = { [4293] = { { text = "Corrupted Felwood Sample: 1/5", type = "item", done = false } } }
+    st.readAt = (st.readAt or 0) + 1
+    NS.Tracker.InvalidatePoints()
+    local stops = RT.Build(st, NS.Spawns.MapArea(ucKey), ucKey, 1482, 449, NS.db.route, 4293, nil)
+    local testing = false
+    for _, s in ipairs(stops) do testing = testing or (s.qid == 4661 and not RT.IsDone(s, st)) end
+    check("repeatable helper again", testing)
+    NS.Player.Held = held
+    st.rewarded = {}
+end
 NS.ZoneQuests.ForZone = realForZone
 
 -- An Upcoming quest of the zone that opens after a chain elsewhere: once the zone is done, the tail takes the

@@ -614,6 +614,7 @@ end
 -- quest's turn-in waits on.
 HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
     local keys, placed, turnIn = {}, false, nil
+    local before = #stops
     local status = state.log[rq]
     local handIn = band(NS.Data.quests[rq][Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0
     if status == STATUS.COMPLETE then
@@ -632,6 +633,11 @@ HelperStops = function(stops, rq, state, area, mapKey, px, py, after)
     end
     if turnIn then
         keys = { turnIn }
+    end
+    -- a repeatable helper (Testing for Corruption, a fifth of the samples a time) handed in before is done again
+    local again = band(NS.Data.quests[rq][Q.FLAGS] or 0, QF.REPEATABLE) ~= 0
+    for k = before + 1, again and #stops or 0 do
+        stops[k].again = stops[k].qid == rq or nil
     end
     return keys, placed or turnIn ~= nil
 end

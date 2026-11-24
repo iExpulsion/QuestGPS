@@ -73,11 +73,11 @@ function RT.IsDone(stop, state)
     elseif stop.kind == "travel" then
         done = UnitOnTaxi("player") == 1 or Flown(stop.key)
     elseif stop.kind == "pickup" then
-        done = status ~= nil or state.rewarded[stop.qid] == true
+        done = status ~= nil or (not stop.again and state.rewarded[stop.qid] == true)
     elseif stop.kind == "turnin" then
-        done = status == nil and state.rewarded[stop.qid] == true
+        done = status == nil and not stop.again and state.rewarded[stop.qid] == true
     else
-        done = status == STATUS.COMPLETE or (status == nil and state.rewarded[stop.qid] == true)
+        done = status == STATUS.COMPLETE or (status == nil and not stop.again and state.rewarded[stop.qid] == true)
         local i = stop.target
         local targets = NS.Objectives.Targets(stop.qid)
         if not done and status == STATUS.INCOMPLETE then
