@@ -75,6 +75,38 @@ do
         and #NS.Tracker.Points(st, 4293, 1) > 0, table.concat(slime, ","))
     RT.active = false
 end
+
+-- The slime sample got in Felwood: the tail's stops are all done, not skipped, and the Undercity route takes up the
+-- turn-in it plans, rather than ending ("Route Done" until the player rode on)
+do
+    local ucKey
+    for id, area in pairs(NS.Data.maps) do ucKey = area[2] == 1497 and id + 1 or ucKey end
+    local position = NS.Position.Player
+    local FX, FY = 5450, -700
+    NS.Position.Player = function() return FX, FY, 1, nil end
+    local TESTING = 4661
+    st.log = { [TESTING] = S.INCOMPLETE }
+    st.objectives = { [TESTING] = { { text = "Felwood Slime Sample: 0/1", type = "item", done = false } } }
+    st.readAt = (st.readAt or 0) + 1
+    RT.Start(ucKey)
+    for _, s in ipairs(RT.route) do RT.skipped[s.key] = true end
+    RT.Update(true)
+    RV.TravelChanged()
+    RV.Target(st, FX, FY, 1, ucKey)
+    local slimeTail = RV.Tail()
+    st.log[TESTING] = S.COMPLETE
+    st.objectives[TESTING][1].text, st.objectives[TESTING][1].done = "Felwood Slime Sample: 1/1", true
+    st.readAt = st.readAt + 1
+    NS.Tracker.InvalidatePoints()
+    -- the arrow looks again before the tail's plan follows the quest on to its turn-in
+    RV.TravelChanged()
+    RV.Target(st, FX, FY, 1, ucKey)
+    local stop = RT.NextOf(RV.ShownPlan())
+    check("turn-in after the sample", slimeTail and slimeTail.quest == TESTING and not RT.tailSkipped[TESTING]
+        and stop ~= nil and stop.qid == TESTING, stop and stop.label)
+    RT.Stop()
+    NS.Position.Player = position
+end
 NS.ZoneQuests.ForZone = realForZone
 
 -- An Upcoming quest of the zone that opens after a chain elsewhere: once the zone is done, the tail takes the

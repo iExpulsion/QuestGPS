@@ -547,6 +547,8 @@ end
 function RT.Update(force)
     local changed = RT.active and RT.Replan(RT, force)
     if changed then
+        -- the tail goes when the zone has stops again (a quest finished elsewhere comes back to be turned in)
+        NS.RouteView.TravelChanged()
         NS.Fire("QGPS_ROUTE_CHANGED")
     end
     return changed
