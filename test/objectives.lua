@@ -217,6 +217,15 @@ local scionBait = NS.Data.npcs[13696][NS.NPC.BAIT]
 local kolkBait = NS.Data.npcs[13742][NS.NPC.BAIT]
 check("amulet on the spirit", kolkBait and kolkBait[1] == "Amulet of Spirits on Spirit of Kolk", kolkBait and kolkBait[1])
 check("vial on the vine",scionBait and scionBait[1] == "Filled Cerulean Vial on a Vylestem Vine", scionBait and scionBait[1])
+-- A Gargantuan Ooze comes from a Primal Ooze's script once the Encased Corrupt Ooze's spell hits it (Melding of
+-- Influences; the hit sets a phase, a later row summons): the bait names both, and the Merged Ooze Sample's stop
+-- says to use it
+local oozeBait = NS.Data.npcs[9621][NS.NPC.BAIT]
+check("ooze on a primal ooze", oozeBait and oozeBait[1] == "Encased Corrupt Ooze on a Primal Ooze", oozeBait and oozeBait[1])
+local melding = Char({ [4642] = S.INCOMPLETE }, { [4642] = { { text = "Merged Ooze Sample: 0/1", type = "item",
+    done = false } } })
+check("melding says to use it", O.Step(melding, 4642, 1).note == "Use Encased Corrupt Ooze on a Primal Ooze",
+    O.Step(melding, 4642, 1).note)
 
 -- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: with a carcass held, a
 -- loot marker in the cave, and no objective area (his 4 is covered, his 11 belongs to no objective); without one,

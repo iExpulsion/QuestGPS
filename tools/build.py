@@ -1630,6 +1630,14 @@ def main():
                 summoned += 1
                 npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + spell_items.get(spell, []))) or None
     summon_rows = [r for r in ss_rows if r[ssc_["action_type"]] == SAI_SUMMON and r[ssc_["action_param1"]] in unspawned]
+    # the items whose on-use spell a creature's script reacts to (a spell hit row): the Primal Ooze's goes on, once hit
+    # by the Encased Corrupt Ooze's Releasing Corrupt Ooze, to summon a Gargantuan Ooze
+    creature_hit_items = collections.defaultdict(list)
+    for r in ss_rows:
+        for item in spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []:
+            for kind, e in script_runners(r):
+                if kind == "n" and item not in creature_hit_items[e]:
+                    creature_hit_items[e].append(item)
     owners = collections.defaultdict(list)
     # every creature and object that runs the summon (smart.Graph: an object's action list is the object's)
     for r in summon_rows:
@@ -1667,6 +1675,17 @@ def main():
             if stands and owner[0] == "o" and (hit_by or not npc_bait.get(cid)):
                 npc_bait[cid] = ["%s on %s %s" % (hit_by[0], "an" if go_name[:1] in "AEIOU" else "a", go_name)] \
                     if hit_by else [go_name]
+            # a creature's script that summons it once an item's spell hits that creature, anywhere in the script
+            # (the Encased Corrupt Ooze on a Primal Ooze, whose phase it sets, calls up a Gargantuan Ooze): using the
+            # item on it is the bait; a creature no one can target (a trigger, flags_extra 0x80, or unselectable,
+            # unit_flags 0x02000000: the Signal Fire Invisman) isn't named, the item alone is
+            hits = creature_hit_items.get(owner[1], []) if owner[0] == "n" else []
+            if stands and hits and not npc_bait.get(cid) and owner[1] in creature_tpl:
+                was = creature_tpl[owner[1]][cc["name"]]
+                trigger = (creature_tpl[owner[1]][cc["flags_extra"]] or 0) & 0x80 \
+                    or (creature_tpl[owner[1]][cc["unit_flags"]] or 0) & 0x02000000
+                npc_bait[cid] = [hits[0] if trigger else
+                                 "%s on %s %s" % (hits[0], "an" if was[:1] in "AEIOU" else "a", was)]
             if stands and owner[0] == "o":
                 object_summoners[cid].add(owner[1])
     for cid, (oid, _) in overrides.SUMMONED_AT.items():

@@ -4339,7 +4339,7 @@ t[9616]={"Laris Geardawdle","",50,50,{[0]="DvLEj/"},1,nil,{[0]="FQh"},2,nil,nil,
 t[9618]={"Karna Remtravel","",49,49,{[1]="DWGEmB"},1,nil,{[1]="FAK"}}
 t[9619]={"Torwa Pathfinder","",51,51,{[1]="C+AEXb"},1,nil,{[1]="FAK"}}
 t[9620]={"Dreka'Sur","",50,50,{[1]="GIYEy5"},1,nil,{[1]="E+J"},1,nil,nil,nil,nil,nil,76}
-t[9621]={"Gargantuan Ooze","",50,52,{[1]="DCJEntDAeEfQDDcEmqDBmEjIDI7EdlDHhEfuDBUEgYDRPElbDSFEmKDACEk8"},0,nil,{[1]="FAKFAKFAKFAKFAKFAKFAKFAKFAKFAK"}}
+t[9621]={"Gargantuan Ooze","",50,52,{[1]="DCJEntDAeEfQDDcEmqDBmEjIDI7EdlDHhEfuDBUEgYDRPElbDSFEmKDACEk8"},0,nil,{[1]="FAKFAKFAKFAKFAKFAKFAKFAKFAKFAK"},nil,nil,{"Encased Corrupt Ooze on a Primal Ooze"}}
 t[9622]={"U'cha","",55,55,{[1]="DWbEZc"},0,nil,{[1]="FAK"}}
 t[9623]={"A-Me 01","",48,48,{[1]="DU0EZu"},1,nil,{[1]="FAK"}}
 t[9636]={"Kireena","Trade Goods",41,41,{[1]="EmfFW2"},1,nil,{[1]="E+1"},1,nil,nil,nil,nil,nil,81}
@@ -7625,7 +7625,7 @@ t[19294]={"Earthbinder Galandria Nightbreeze","",64,64,{[530]="Ez5GCL"},1,nil,{[
 t[19295]={"Shattered Hand Grenadier","",61,61,{[530]="ErqFr2EuBFr3EvYFqF"},0,nil,{[530]="Fu7Fu7Fu7"}}
 t[19296]={"Innkeeper Biribi","Innkeeper",60,60,{[530]="EK6F3V"},0,nil,{[530]="Fvf"},2}
 t[19298]={"Warbringer Arix'Amal","",62,62,{[530]="FBaFkO"},0,nil,{[530]="Fu7"}}
-t[19305]={"Goliathon","King of the Colossi",63,63,{[530]="E6SGEK"},0,nil,{[530]="Fu7"}}
+t[19305]={"Goliathon","King of the Colossi",63,63,{[530]="E6SGEK"},0,nil,{[530]="Fu7"},nil,nil,{"Seed of Revitalization"}}
 t[19306]={"Mana Leech","",64,64,{[557]="E08E4YE1AE4ZE1CE4WE1CE4dE1GE4ZE08E48E0/E4+E1BE48E1FE4+E1BE4zE01E1wE0yE1yE09E1wE4RE08E4XE09E4SE1EE4YE1IE4dE1DE3sE0sE3kE0zE3lE0pEyoE1HEykE1NEykE1J"},0,nil,nil,nil,{[557]="E4xE4xE4xE4xE4xE4xE4xE4xE4xE4xE4fE4fE4fE4iE4iE4hE4hE4iE4fE4gE4gE4fE4fE4f"}}
 t[19307]={"Nexus Terror","",64,64,{[557]="EytE3EE1QE0eE2sE1UE0aE1nE0pE4pE0FE4cEysE4mEygE3aEyrE2M"},0,nil,nil,nil,{[557]="E4fE4fE4fE4fE4xE4xE4oE4fE4f"}}
 t[19308]={"Marshal Isildor","",71,71,{[530]="Et3Fi1"},1,nil,{[530]="Fu7"},2,nil,nil,nil,nil,nil,946}
@@ -10247,7 +10247,7 @@ t[26227]={"Slay Loguhn Kill Credit Bunny","",1,1,nil,0}
 t[26228]={"Trapper Mau'i","",71,71,{[571]="FkLFG5"},1,nil,{[571]="E5h"},nil,nil,nil,nil,nil,nil,1073}
 t[26231]={"Saragosa","Consort of Malygos",73,73,{[571]="F2tGoM"},0,nil,{[571]="Fvx"},nil,nil,nil,nil,nil,{[571]={"F2lGoDF21GokF2/Go/F3MGpqF3VGqNF3aGqh"}}}
 t[26232]={"Saragosa","",73,73,{[571]="F2tGoM"},0,nil,{[571]="Fvx"}}
-t[26237]={"Keristrasza","",80,80,{[571]="F4qGm+"},0,nil,{[571]="Fvx"}}
+t[26237]={"Keristrasza","",80,80,{[571]="F4qGm+"},0,nil,{[571]="Fvx"},nil,nil,{"Raelorasz' Spark"}}
 t[26245]={"Tua'kea","",70,70,{[571]="FjJFHI"},1,nil,{[571]="E5h"},nil,nil,nil,nil,nil,nil,1073}
 t[26248]={"Northern Sinkhole Kill Credit","",60,60,{[571]="FexGNsFfGGMKFfIGNG"},0,nil,{[571]="FvxFvxFvx"}}
 t[26249]={"Southern Sinkhole Kill Credit","",60,60,{[571]="FaKGQ+FZnGQmFZiGRP"},0,nil,{[571]="FvxFvxFvx"}}
@@ -12344,7 +12344,7 @@ t[32288]={"Freed Remnant","",80,80,nil,0}
 t[32289]={"Damned Apothecary","Cult of the Damned",79,80,{[571]="G3EFdiG3LFdmG2ZFctG2nFcoG2MFdOG1xFdTG1tFduG1KFdPG1MFcs"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32290]={"Cult Alchemist","Cult of the Damned",79,80,{[571]="G2zFc5G2xFdSG1hFcmG1pFdnG1ZFdgG1CFdBG1dFdQG2UFdUG18Fd0"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32291]={"Overseer Savryn","Cult of the Damned",80,80,{[571]="G3bFdK"},0,nil,{[571]="E7y"}}
-t[32292]={"Aldur'thar Sentry","",79,79,{[571]="Gt9FaYGtpFYqGuBFZfGuCFYuGuQFZNGtyFX+"},0,nil,{[571]="E7yE7yE7yE7yE7yE7y"}}
+t[32292]={"Aldur'thar Sentry","",79,79,{[571]="Gt9FaYGtpFYqGuBFZfGuCFYuGuQFZNGtyFX+"},0,nil,{[571]="E7yE7yE7yE7yE7yE7y"},nil,nil,{"Orb of Illusion on a Dark Subjugator"}}
 t[32297]={"Cult Researcher","Cult of the Damned",79,80,{[571]="G38FbsG3sFcDG4DFbtG4BFblG4mFcCG44FbpG34FZvG4DFZvG4PFZwG4mFZVG4cFZVG4JFZVG3+FZXG3xFZVG3lFZVG3iFZVG4nFaLG4fFaLG4jFaFG3nFaGG3rFaNG3vFaHG4DFZ2"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7yE7y"}}
 t[32299]={"Bone Sentinel","",80,80,{[571]="GxzFYrGvvFYsGzXFYqGlzFLbGySFieG4uFdxGvmFhr"},0,nil,{[571]="E7yE7yE7yE7yE7yE7yE7y"}}
 t[32300]={"Alumeth the Ascended","Cult of the Damned",81,81,{[571]="G47Far"},0,nil,{[571]="E7y"}}
