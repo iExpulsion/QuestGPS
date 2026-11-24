@@ -55,7 +55,8 @@ function AU.LogQuestByTitle(title)
     return nil
 end
 
--- Whether the accept rules take a quest: repeatable and low-level ones only when their switches are on.
+-- Whether the accept rules take a quest: repeatable and low-level ones only when their switches are on, or when the
+-- route plans to take it (Testing for Corruption, repeated for A Sample of Slime...'s samples).
 -- trivial and repeatable come from the game when it says (gossip lists), otherwise from the data.
 function AU.Wanted(qid, trivial, repeatable)
     local s = Settings()
@@ -66,7 +67,8 @@ function AU.Wanted(qid, trivial, repeatable)
     if q and trivial == nil then
         trivial = NS.Markers.IsLow(q, NS.Player.state.level, GetQuestGreenRange())
     end
-    return (s.repeatable or not repeatable) and (s.low or not trivial)
+    local planned = qid ~= nil and NS.Router.IsPlannedPickup(qid)
+    return planned or ((s.repeatable or not repeatable) and (s.low or not trivial))
 end
 
 local function NpcId()

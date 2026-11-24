@@ -368,14 +368,20 @@ RT.RefreshLabels(labelState)
 check("label follows count", RT.route[1].label == "Kobold Vermin slain: 3/8", RT.route[1].label)
 RT.active, RT.route = false, {}
 
--- A quest the active route picks up is a planned pickup; one it only turns in, one it doesn't have, and a skipped
--- pickup aren't, and nothing is once the route stops
+-- A quest the active route picks up is a planned pickup, and so is one it hands in on taking (a turn-in of a quest
+-- not in the log); one in the log it only turns in, one it doesn't have, and a skipped pickup aren't, and nothing is
+-- once the route stops
 RT.active, RT.skipped = true, {}
 RT.route = { { key = "p7", kind = "pickup", qid = 7 }, { key = "t33", kind = "turnin", qid = 33 },
-    { key = "p34", kind = "pickup", qid = 34 } }
+    { key = "p34", kind = "pickup", qid = 34 }, { key = "t35", kind = "turnin", qid = 35 } }
 RT.skipped.p34 = true
-check("planned pickup", RT.IsPlannedPickup(7) == true and RT.IsPlannedPickup(33) == false
-    and RT.IsPlannedPickup(8) == false and RT.IsPlannedPickup(34) == false)
+do
+    local logBefore = NS.Player.state.log
+    NS.Player.state.log = { [33] = S.COMPLETE }
+    check("planned pickup", RT.IsPlannedPickup(7) == true and RT.IsPlannedPickup(33) == false
+        and RT.IsPlannedPickup(8) == false and RT.IsPlannedPickup(34) == false and RT.IsPlannedPickup(35) == true)
+    NS.Player.state.log = logBefore
+end
 RT.active = false
 check("no route, no pickup", RT.IsPlannedPickup(7) == false)
 RT.route, RT.skipped = {}, {}

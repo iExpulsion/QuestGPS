@@ -148,4 +148,12 @@ check("already in the log", #USED == 0)
 st.log, AU.started = {}, {}
 AU.OnDetail()
 check("other windows left alone", #did == 0)
+-- A repeatable is taken with Repeatable Quests off when the route plans it (Testing for Corruption, repeated for A
+-- Sample of Slime...'s samples), and only then
+s.repeatable = false
+planned = {}
+local notPlanned = AU.Wanted(4661)
+planned[4661] = true
+check("planned repeatable taken", not notPlanned and AU.Wanted(4661) and AU.Wanted(4661, true, true))
+s.repeatable = true
 NS.Router.IsPlannedPickup, BAGS, USED = isPlanned, {}, {}
