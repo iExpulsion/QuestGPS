@@ -402,8 +402,10 @@ function RG.At(map, x, y, zone)
                     r = passedTo
                 end
                 -- the ground the player walked onto, followed along the walk graph's links (NS.Walk), before all
-                -- of the above
-                r = isPlayer and NS.Walk.PlayerRegion(g, i, j) or r
+                -- of the above; never the ground over an underground zone (the ruins above Undercity, where the
+                -- walk can pick up the cell's top node)
+                local walked = isPlayer and NS.Walk.PlayerRegion(g, i, j)
+                r = walked and not (ceiling and RegionHeight(g, walked) >= ceiling) and walked or r
                 if r > 0 then
                     return g, r
                 end

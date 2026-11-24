@@ -651,6 +651,19 @@ if built and #built > 0 then
             ("highest %.0f, farthest %.0f yd"):format(highest, farthest))
     end
 
+    -- The walk tracker on the ruins' node over the Apothecarium (region 2, the cells' top): the player stays on the
+    -- floor, and Testing for Corruption's turn-in is a short walk (it read 1,862 yards, so the route warped)
+    do
+        local playerRegion = NS.Walk.PlayerRegion
+        NS.Walk.PlayerRegion = function() return 2 end
+        RG.SetPlayer(1482, 449, false)
+        local _, r = RG.At(0, 1482, 449, 1497)
+        local yards = RG.Yards(0, 1482, 449, 1408, 414, 1497)
+        RG.SetPlayer(nil, nil, false)
+        NS.Walk.PlayerRegion = playerRegion
+        check("walk tracker kept off the ruins", r ~= 2 and yards < 400, ("region %s, %.0f yd"):format(r, yards))
+    end
+
     -- The build's walks between passes are the ones worked out here
     NS.Data.regions = realRegions
     RG.Reset()
