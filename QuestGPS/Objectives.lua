@@ -854,6 +854,12 @@ local function Watched(t)
     end
     for _, n in ipairs(t.craft and t.craft[3] or NONE) do Add(n[1], n[2]) end
     Add(t.craft and t.craft[6])
+    -- what a quest giving the item takes (Testing for Impurities' Un'Goro Slime Sample): once held, the way goes on
+    -- to handing that quest in, in another zone
+    for _, h in ipairs(t.rewardedBy or NONE) do
+        local hq = NS.Data.quests[h]
+        for _, o in ipairs(hq and hq[Q.ITEM_OBJECTIVES] or NONE) do Add(o[1], o[2]) end
+    end
     for _, s in ipairs(t.sources or NONE) do
         local obj = s[1] == "o" and NS.Data.objects[s[2]]
         for _, w in ipairs(obj and obj[OBJ.LOCK] or NONE) do

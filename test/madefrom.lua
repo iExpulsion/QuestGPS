@@ -371,6 +371,19 @@ do
     GetItemCount = itemCount
 end
 
+-- What a quest giving the objective item takes is watched too: the first Un'Goro Slime Sample looted for ... and a
+-- Batch of Ooze plans again (its way goes on to Testing for Impurities in Undercity; the route said Route Done)
+do
+    local itemCount, held = GetItemCount, 0
+    local st = { log = { [4294] = S.INCOMPLETE }, objectives = { [4294] = { { text = "Pure Un'Goro Sample: 0/5",
+        type = "item", done = false } } }, rewarded = {}, entries = {} }
+    GetItemCount = function(id) return id == 12235 and held or 0 end
+    O.CheckMakers(st)
+    held = 1
+    check("helper quest's item noticed", O.CheckMakers(st) == true and O.CheckMakers(st) == false)
+    GetItemCount = itemCount
+end
+
 -- An item only a bait-summoned creature drops (the Hand of Dagun, from Dagun the Ravenous, called up with
 -- Enchanted Sea Kelp at the Seaworn Altar): the kelp first, where Mirefin Oracles drop it, then using it at the altar
 do
