@@ -306,7 +306,7 @@ function O.Targets(qid)
                 end
                 targets[#targets + 1] = { kind = K.LOOT, slot = o[3], item = o[1], count = o[2],
                     name = item and item[ITEM.NAME] or "?", sources = sources, made = made, craft = craft,
-                    verb = verb, point = point, gather = gatherNote,
+                    verb = verb, point = point, gather = gatherNote, opens = box ~= nil or nil,
                     rewardedBy = item and item[ITEM.REWARDED_BY] or box and box[ITEM.REWARDED_BY] }
             end
         end
@@ -562,7 +562,9 @@ end
 -- dailies), which stay where they come from.
 local PERIODIC = NS.QF.DAILY + NS.QF.WEEKLY + NS.QF.MONTHLY
 function O.Helper(state, t)
-    local list = t.rewardedBy and O.RewardQuests(state, t) or NONE
+    -- what the quest gave is still to be opened first (a Corrupt Tested Sample, which the next hand-in can't add to)
+    local opened = not (t.made and NS.Player.Held(t.made.item) > 0)
+    local list = opened and t.rewardedBy and O.RewardQuests(state, t) or NONE
     local id = #list == 1 and list[1] or nil
     local flags = id and NS.Data.quests[id][Q.FLAGS] or 0
     local again = bit.band(flags, NS.QF.REPEATABLE) ~= 0

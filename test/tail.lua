@@ -122,6 +122,17 @@ do
     local testing = false
     for _, s in ipairs(stops) do testing = testing or (s.qid == 4661 and not RT.IsDone(s, st)) end
     check("repeatable helper again", testing)
+    -- the last Corrupt Tested Sample still unopened: open it first (the next hand-in can't give another)
+    NS.Player.Held = function(id) return (id == 12230 or id == 15103 or id == 12234) and 1 or 0 end
+    NS.Tracker.InvalidatePoints()
+    stops = RT.Build(st, NS.Spawns.MapArea(ucKey), ucKey, 1482, 449, NS.db.route, 4293, nil)
+    local open, again = nil, false
+    for _, s in ipairs(stops) do
+        open = open or (s.qid == 4293 and s.useHere and s)
+        again = again or s.qid == 4661
+    end
+    check("open the sample first", open and open.label == "Open Corrupt Tested Sample" and open.useItem == 15103
+        and not again, open and open.label)
     NS.Player.Held = held
     st.rewarded = {}
 end
