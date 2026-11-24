@@ -132,16 +132,21 @@ function RT.Next()
     return RT.NextOf(RT)
 end
 
--- Whether the active route still means to pick this quest up; makes no garbage, for hooks called on a timer
-function RT.IsPlannedPickup(qid)
-    local route = RT.active and RT.route or NONE
+local function PicksUp(plan, qid)
+    local route = plan and plan.route or NONE
     for i = 1, #route do
         local s = route[i]
-        if s.kind == "pickup" and s.qid == qid and not RT.skipped[s.key] then
+        if s.kind == "pickup" and s.qid == qid and not plan.skipped[s.key] then
             return true
         end
     end
     return false
+end
+
+-- Whether the active route still means to pick this quest up, in its zone or in the tail after it (a chain to an
+-- Upcoming quest); makes no garbage, for hooks called on a timer
+function RT.IsPlannedPickup(qid)
+    return RT.active and (PicksUp(RT, qid) or PicksUp(NS.RouteView.Tail(), qid)) or false
 end
 
 -- Takes the route to this stop next, then on in its order
