@@ -294,6 +294,24 @@ local function SetRing(f, size, ring)
 end
 P.SetRing = SetRing
 
+-- InstanceGPS's boss rings on the map being drawn (its API's BossMarks: x, y as 0..1, size in pixels, a ring each),
+-- filled by P.Draw; a pin over one moves out to its edge, so both show (a quest's boss with its numbered ring)
+local bossMarks, bossCount = {}, 0
+
+local function OffRings(px, py, size, w, h)
+    for i = 1, bossCount, 3 do
+        local mx, my = bossMarks[i] * w, bossMarks[i + 1] * h
+        local clear = (bossMarks[i + 2] + size) / 2
+        local dx, dy = px - mx, py - my
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d < clear then
+            -- dead on the ring's middle: beside it, to the right
+            px, py = d > 0.5 and mx + dx * clear / d or mx + clear, d > 0.5 and my + dy * clear / d or my
+        end
+    end
+    return px, py
+end
+
 -- One pooled pin: texture, desaturated, color, frame level above the map, tooltip handler, optional ring color
 local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter, ring)
     used = used + 1
@@ -308,7 +326,8 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     f:SetScript("OnEnter", onEnter)
     f:SetSize(size, size)
     f:ClearAllPoints()
-    f:SetPoint("CENTER", WorldMapButton, "TOPLEFT", pin.x * w, -pin.y * h)
+    local px, py = OffRings(pin.x * w, pin.y * h, size, w, h)
+    f:SetPoint("CENTER", WorldMapButton, "TOPLEFT", px, -py)
     f.icon:SetTexture(texture)
     f.icon:SetDesaturated(desaturated)
     f.icon:SetVertexColor(r, g, b)
@@ -529,6 +548,9 @@ function P.Draw()
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
         local size = 16 * (s.scale or 1)
         local state = NS.Player.state
+        -- InstanceGPS's boss rings, looked up now (it may load after QuestGPS, or not at all)
+        local igps = type(_G.InstanceGPS) == "table" and _G.InstanceGPS.API
+        bossCount = igps and (igps.version or 0) >= 1 and igps.BossMarks(bossMarks) or 0
         if s.mapObjectives then
             local marks = Gather(function(a, key)
                 return NS.Objectives.Collect(state, a, key, state.events, s.trackedOnly)

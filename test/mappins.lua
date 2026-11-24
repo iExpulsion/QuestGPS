@@ -44,6 +44,28 @@ willem:GetScript("OnEnter")(willem)
 check("tooltip", lines[1] == "Deputy Willem" and lines[2] and lines[2]:find("A Threat Within", 1, true) ~= nil,
     tostring(lines[2]))
 
+-- A pin under one of InstanceGPS's boss rings (InstanceGPS.API.BossMarks) moves out to the ring's edge, so both show;
+-- a pin clear of every ring stays where it is
+do
+    local function Record(f, _, _, _, x, y) rawset(f, "px", x) rawset(f, "py", y) end
+    for _, f in ipairs(shown) do rawset(f, "SetPoint", Record) end
+    local wx, wy = willem.pin.x * 1000, willem.pin.y * 667
+    InstanceGPS = { API = { version = 1, BossMarks = function(out)
+        out[1], out[2], out[3] = willem.pin.x, willem.pin.y, 26
+        return 3
+    end } }
+    NS.MapPins.Draw()
+    local other
+    for _, f in ipairs(ShownPins()) do
+        local far = math.abs(f.pin.x * 1000 - wx) > 40 or math.abs(f.pin.y * 667 - wy) > 40
+        other = other or (far and f)
+    end
+    InstanceGPS = nil
+    local moved = willem.px and math.sqrt((willem.px - wx) ^ 2 + (-willem.py - wy) ^ 2) or 0
+    check("pin beside a boss ring", moved >= 20 and other and other.px == other.pin.x * 1000, moved)
+    NS.MapPins.Draw()
+end
+
 -- With Kobold Camp Cleanup in the log, kobold objective markers are drawn and list the log line
 st.log = { [7] = NS.STATUS.INCOMPLETE }
 st.objectives = { [7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } } }
