@@ -284,7 +284,7 @@ function O.Targets(qid)
                 -- Flame of Uzel, not Growless Cave).
                 local called = not made and item and AllBaited(sources) and MadeFrom(item[ITEM.MADE_FROM]) or nil
                 if called and #called.get > 0 then
-                    called.use, made = sources, called
+                    called.use, called.bait, made = sources, true, called
                 end
                 -- unless what it's made from comes from nowhere placed while a profession can make or gather it
                 -- (Lesser Nether Essence, from a Greater one only disenchanting gives)
@@ -406,6 +406,16 @@ function O.AreaNeeded(state, targets, slot)
     return false
 end
 
+-- Whether a bait was used up lately (O.CheckMakers saw the last one go) and none is held since: the creature it
+-- calls up is out, so the step stays on it rather than sending the player off for more bait while Dagun is up
+O.SUMMON_SECONDS = 300
+local baitUsedAt = {}
+function O.Summoned(t)
+    local made = t.made
+    local at = made and made.bait and baitUsedAt[made.item]
+    return (at and NS.Player.Held(made.item) < 1 and GetTime() - at < O.SUMMON_SECONDS) and true or false
+end
+
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
 -- until it's in your bags, then where it's used (nothing when that isn't known, so the objective area decides).
 -- An item used anywhere keeps leading to where more of it comes from.
@@ -413,7 +423,8 @@ function O.Sources(t)
     local made = t.made
     local sources = t.sources or NONE
     if made then
-        sources = (not made.anywhere and NS.Player.Held(made.item) > 0) and (made.use or NONE) or made.get
+        local held = not made.anywhere and NS.Player.Held(made.item) > 0
+        sources = O.Summoned(t) and t.sources or (held and (made.use or NONE)) or made.get
     end
     -- a follower not summoned yet: where its item summons it
     if t.summon and NS.Player.Held(t.summon) > 0 then
@@ -891,7 +902,8 @@ function O.Step(state, qid, i)
     local note = need and O.BaitNote(need.sources)
         or using
         or (lockText and lockText:find("^Use ") and lockText)
-        or O.BaitNote(own)
+        or (not O.Summoned(t) and O.BaitNote(own))
+        or nil
     local item
     if not done then
         item = need and O.ItemNamed(qid, note)
@@ -1055,6 +1067,9 @@ function O.CheckMakers(state)
                     haveEnough[w[1]] = byCount
                 end
                 local has = NS.Player.Held(w[1]) >= w[2]
+                if not has and byCount[w[2]] and t.made and t.made.bait and t.made.item == w[1] then
+                    baitUsedAt[w[1]] = GetTime()
+                end
                 if has ~= (byCount[w[2]] or false) then
                     byCount[w[2]] = has
                     changed = true

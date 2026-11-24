@@ -394,8 +394,22 @@ do
     end
     local get = Stop()
     kelp = 1
+    O.CheckMakers(st)
     local use = Stop()
-    NS.Player.Held = held
     check("bait got first", get and get.label == "Get Enchanted Sea Kelp" and use
         and use.label == "Use Enchanted Sea Kelp", get and get.label, use and use.label)
+    -- the kelp used up: Dagun is out, so the stop stays on him rather than going back for more kelp, until a while
+    -- passes with no Hand
+    local getTime, now = GetTime, 1000
+    GetTime = function() return now end
+    kelp = 0
+    O.CheckMakers(st)
+    local fight = Stop()
+    now = now + O.SUMMON_SECONDS + 1
+    local again = Stop()
+    GetTime = getTime
+    NS.Player.Held = held
+    check("summoned creature kept", fight and fight.label == "Hand of Dagun: 0/1" and not fight.note
+        and math.abs(fight.x - use.x) < 50 and math.abs(fight.y - use.y) < 50
+        and again and again.label == "Get Enchanted Sea Kelp", fight and fight.label, again and again.label)
 end

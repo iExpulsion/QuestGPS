@@ -212,7 +212,9 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                 end
                 instance, wing, board = atDoor and instance or nil, atDoor and wing or nil, atDoor and board or nil
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
-                local phase = t.made and (sources == t.made.get and "get" or "use") or nil
+                -- (a bait just used up: neither, its creature is out)
+                local summoned = NS.Objectives.Summoned(t)
+                local phase = t.made and not summoned and (sources == t.made.get and "get" or "use") or nil
                 -- and one led to its credit (a Tamed Kodo, to Smeed) is a step of its own while it follows
                 local key = "o" .. qid .. ":" .. i .. (phase or "") .. (NS.Objectives.Leading(t) and "led" or "")
                 local stay = t.kind == NS.Objectives.KIND.EXPLORE and 0 or Remaining(line, counts[t.slot]) * RT.STAY_PER_COUNT
@@ -240,7 +242,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after)
                     note = lockText or useNote
                         or (NS.Objectives.Leading(t) and t.led.note)
                         or NS.Objectives.RepNote(state, t)
-                        or RT.StepNote(qid, sources) or BaitNote(sources) or t.gather or t.hint
+                        or RT.StepNote(qid, sources) or (not summoned and BaitNote(sources)) or t.gather or t.hint
                         or (t.craft and ("With " .. (NS.Data.skills[t.craft[1]] or "a Profession")))
                         or (patrols and "Walks a Patrol")
                         -- and which quest it's for, when that's not in the log ("For Salve via Hunting")
