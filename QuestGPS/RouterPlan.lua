@@ -463,6 +463,8 @@ function RT.Replan(plan, force, x, y, map, playerKey)
                 travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,
                     mapKey ~= playerKey, mapKey, playerKey, plan)
             end
+            -- no stop placed where the trip goes (the quest's next point is one the route leaves out): no trip
+            travel = route[1] and travel or nil
             if travel then
                 table.insert(route, 1, travel)
             end

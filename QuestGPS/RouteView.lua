@@ -126,13 +126,13 @@ end
 local tailPlan
 
 -- Whether the tail is done with its plan: its quest left the log (a chain's: the chain moved past it), or its stops
--- are all done or skipped; and whether that was by skipping them (an objective just finished leaves only done stops
--- until the plan follows the quest on to its turn-in)
+-- are all done or skipped; and whether to pass that quest over: its stops skipped, or none placed at all (an
+-- objective just finished leaves only done stops until the plan follows the quest on to its turn-in)
 local function TailPassed(state, plan)
     local current = plan.goal and NS.ZoneQuests.FirstStep(state, plan.goal) == plan.quest
         or (not plan.goal and state.log[plan.quest] ~= nil)
     local empty = current and RT.NextOf(plan) == nil
-    return not current or empty, empty and next(plan.skipped) ~= nil
+    return not current or empty, empty and (next(plan.skipped) ~= nil or #plan.route == 0)
 end
 
 function RV.TailPlan(state, x, y, map, playerKey, stale)

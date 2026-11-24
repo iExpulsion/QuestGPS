@@ -161,3 +161,30 @@ do
     check("skipped chain passed over", RT.tailSkipped[goal] == true and select(2, RT.Elsewhere(st, X, Y, 1))[step] ~= goal)
     RT.active = false
 end
+
+-- A quest whose stops the route can't place where it goes (Warp to Alterac Mountains led to nothing, the route's end):
+-- no warp for it, and the tail goes on to the next
+do
+    st.log, st.rewarded = { [WORDS] = S.COMPLETE, [SECRETS] = S.COMPLETE }, {}
+    st.objectives = { [WORDS] = { { text = "Words of the High Chief: 1/1", type = "item", done = true } },
+        [SECRETS] = { { text = "Blue-feathered Necklace: 1/1", type = "item", done = true } } }
+    st.readAt = (st.readAt or 0) + 1
+    NS.ZoneQuests.ForZone = function() return { upcoming = {} } end
+    RT.active = false
+    RV.TailPlan(st, X, Y, 1, wsKey)
+    RT.active, RT.route, RT.skipped, RT.tailSkipped, RT.goal = true, {}, {}, {}, nil
+    RT.mapKey, RT.area = wsKey, NS.Spawns.MapArea(wsKey)
+    local build, position = RT.Build, NS.Position.Player
+    NS.Position.Player = function() return X, Y, 1, wsKey end
+    RT.Build = function(state, area, mapKey, px, py, opts, quest, chain)
+        return quest == WORDS and {} or build(state, area, mapKey, px, py, opts, quest, chain)
+    end
+    local empty = RV.TailPlan(st, X, Y, 1, wsKey)
+    local noTrip = empty and empty.quest == WORDS and #empty.route == 0
+    local nextTail = RV.TailPlan(st, X, Y, 1, wsKey, true)
+    RT.Build, NS.Position.Player = build, position
+    check("unplaced quest passed over", noTrip and RT.tailSkipped[WORDS] == true and nextTail
+        and nextTail.quest == SECRETS, nextTail and nextTail.quest)
+    NS.ZoneQuests.ForZone = realForZone
+    RT.active = false
+end
