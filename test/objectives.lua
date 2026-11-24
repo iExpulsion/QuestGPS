@@ -218,10 +218,13 @@ local kolkBait = NS.Data.npcs[13742][NS.NPC.BAIT]
 check("amulet on the spirit", kolkBait and kolkBait[1] == "Amulet of Spirits on Spirit of Kolk", kolkBait and kolkBait[1])
 check("vial on the vine",scionBait and scionBait[1] == "Filled Cerulean Vial on a Vylestem Vine", scionBait and scionBait[1])
 
--- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: a loot marker in the cave,
--- and no objective area (his 4 is covered, his 11 belongs to no objective)
+-- Frostmaw has no spawn, but placing the Fresh Carcass in Growless Cave summons him there: with a carcass held, a
+-- loot marker in the cave, and no objective area (his 4 is covered, his 11 belongs to no objective); without one,
+-- where the carcass drops first
 local alterac = NS.Spawns.MapArea(16)
 local frost = Char({ [1136] = S.INCOMPLETE }, { [1136] = { { text = "Frostmaw's Mane: 0/1", type = "item", done = false } } })
+local playerHeld = NS.Player.Held
+NS.Player.Held = function(id) return id == 5810 and 1 or 0 end
 local areas, loot = 0, nil
 for _, mark in ipairs(O.Collect(frost, alterac, 16, {})) do
     if mark.qid == 1136 then
@@ -233,6 +236,10 @@ check("frostmaw no area", areas == 0, areas)
 check("frostmaw in growless cave", loot and math.abs(loot.x - 0.375) < 0.03 and math.abs(loot.y - 0.67) < 0.03,
     loot and (loot.x .. "," .. loot.y))
 check("frostmaw not area only", not NS.Tracker.AreaOnly(frost, 1136, 0))
+NS.Player.Held = function() return 0 end
+local carcass = O.Step(frost, 1136, 1)
+check("carcass got first", carcass.now == O.Targets(1136)[1].made.get)
+NS.Player.Held = playerHeld
 
 -- A route's stop on an objective area with nothing known there is named for the objective's log line, not
 -- "Objective Area", and says the exact spot is unknown

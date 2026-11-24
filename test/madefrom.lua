@@ -370,3 +370,32 @@ do
     check("caller loot noticed", O.CheckMakers(st) == true and O.CheckMakers(st) == false)
     GetItemCount = itemCount
 end
+
+-- An item only a bait-summoned creature drops (the Hand of Dagun, from Dagun the Ravenous, called up with
+-- Enchanted Sea Kelp at the Seaworn Altar): the kelp first, where Mirefin Oracles drop it, then using it at the altar
+do
+    local STAR, KELP = 736, 4639
+    local st = { level = 44, log = { [STAR] = S.INCOMPLETE }, rewarded = {}, events = {}, readAt = 900,
+        objectives = { [STAR] = { { text = "Star of Xil'yeh: 1/1", type = "item", done = true },
+            { text = "Hand of Dagun: 0/1", type = "item", done = false },
+            { text = "The Legacy Heart: 1/1", type = "item", done = true } } } }
+    local dwKey
+    for id, area in pairs(NS.Data.maps) do dwKey = area[2] == 15 and id + 1 or dwKey end
+    local area = NS.Spawns.MapArea(dwKey)
+    local held, kelp = NS.Player.Held, 0
+    NS.Player.Held = function(id) return id == KELP and kelp or 0 end
+    local function Stop()
+        NS.Tracker.InvalidatePoints()
+        st.readAt = st.readAt + 1
+        local stops = RT.Build(st, area, dwKey, -2361, -4102, NS.db.route, STAR, nil)
+        local found
+        for _, s in ipairs(stops) do found = found or (s.kind == "objective" and s) end
+        return found
+    end
+    local get = Stop()
+    kelp = 1
+    local use = Stop()
+    NS.Player.Held = held
+    check("bait got first", get and get.label == "Get Enchanted Sea Kelp" and use
+        and use.label == "Use Enchanted Sea Kelp", get and get.label, use and use.label)
+end

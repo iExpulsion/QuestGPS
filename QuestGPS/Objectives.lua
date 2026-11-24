@@ -145,6 +145,16 @@ local function AnySpawned(sources)
     return found
 end
 
+-- Whether every one of these sources is a creature its bait calls up
+local function AllBaited(sources)
+    local all = #sources > 0
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        all = all and rec and rec[NPC.BAIT] ~= nil
+    end
+    return all and true or false
+end
+
 -- The battleground every spawn of these NPCs and objects is in, as its name and map; false when one spawns
 -- anywhere else, nil when none spawns at all
 local NONE_TARGETS = {}
@@ -268,6 +278,14 @@ function O.Targets(qid)
                 -- made from another item when nothing that gives it is placed (a Morrowgrain plant grows only from
                 -- a used Evergreen Pouch)
                 local made = not AnySpawned(sources) and item and MadeFrom(item[ITEM.MADE_FROM]) or nil
+                -- or dropped only by a creature its bait calls up, when the bait comes from somewhere known: the bait
+                -- got first, then used where the creature comes (Enchanted Sea Kelp at the Seaworn Altar for Dagun).
+                -- That's the creature's own spot: MADE_FROM's place for a bait can be wrong (Frostmaw's names the
+                -- Flame of Uzel, not Growless Cave).
+                local called = not made and item and AllBaited(sources) and MadeFrom(item[ITEM.MADE_FROM]) or nil
+                if called and #called.get > 0 then
+                    called.use, made = sources, called
+                end
                 -- unless what it's made from comes from nowhere placed while a profession can make or gather it
                 -- (Lesser Nether Essence, from a Greater one only disenchanting gives)
                 if made and not AnySpawned(made.get) and (item[ITEM.CRAFT] or item[ITEM.GATHER]) then
