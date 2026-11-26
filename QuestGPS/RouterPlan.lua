@@ -343,7 +343,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
         local p = NS.Data.passes[map][pass]
         local label, place, toZone = NS.Passes.Label(map, pass, pzone)
         stop = { key = "pass" .. map .. ":" .. pass, kind = "travel", qid = owner.quest, x = p[3], y = p[4],
-            radius = 30, label = label, place = place, toZone = toZone, landX = p[3], landY = p[4], landMap = map }
+            radius = 30, label = label, place = place, note = place, toZone = toZone, landX = p[3], landY = p[4],
+            landMap = map }
     end
     return stop and not owner.skipped[stop.key] and stop or nil
 end

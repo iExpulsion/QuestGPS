@@ -43,6 +43,9 @@ local felwoodKey, wintersKey = KeyOf(FELWOOD), KeyOf(WINTERSPRING)
 local stop = RT.TravelStop(NS.Player.state, 1, fx, fy, 1, dx, dy, true, wintersKey, felwoodKey)
 check("pass stop", stop and stop.label == "To Winterspring" and stop.place == "Through Timbermaw Hold"
     and stop.x == 6997 and stop.toZone == WINTERSPRING, stop and stop.label)
+-- The arrow says the pass's place as it is, not "At Through Timbermaw Hold"
+local passHint = select(3, NS.RouteView.ArrowText({ title = stop.label, place = stop.place, stop = stop, left = 2 }, 40))
+check("pass hint", passHint:find("^Through Timbermaw Hold") ~= nil, passHint)
 local realPlayer = NS.Position.Player
 NS.Position.Player = function() return fx, fy, 1, felwoodKey end
 check("pass not done in felwood", not RT.IsDone(stop, NS.Player.state))
