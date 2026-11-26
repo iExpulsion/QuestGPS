@@ -31,6 +31,7 @@ local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why", si
 -- The rail's last entries: the zone's quests routes leave out (skipped from the arrow, NS.Router.SkipQuest), planned
 -- again by a click, and its quest lines that rule each other out (NS.Sides), a side picked by a click
 local SKIPPED, SIDES = "skipped", "sides"
+local SKIPPABLE = { progress = true, available = true, upcoming = true }
 local HINT = { [SIDES] = "Click: Pick This Side   Right-Click: Decide Later",
     [SKIPPED] = "Click: Plan Again   Right-Click: Focus" }
 local QUEST_HINT = "Click: Show on Map   Right-Click: Focus"
@@ -221,11 +222,12 @@ end
 local PROGRESS_W = 120
 -- The footer row's height, room for the progress line and what's left under it, and the space between the two
 local FOOTER_H, LINE_GAP = 36, 5
-local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" } }
+local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" },
+    { "skipped", "%d Skipped" } }
 function ZF.ShowProgress(groups)
     local done, left, parts = #groups.completed, 0, {}
     for _, p in ipairs(LEFT_PARTS) do
-        local n = #groups[p[1]]
+        local n = groups[p[1]] and #groups[p[1]] or 0
         left = left + n
         if n > 0 then
             parts[#parts + 1] = p[2]:format(n)
@@ -254,6 +256,21 @@ function ZF.Refresh(keepScroll)
         local state, s = NS.Player.state, Settings()
         local query = (frame.search:GetText() or ""):lower()
         local groups = ZQ.ForZone(state, shownZone)
+        -- a quest in progress, available or upcoming that routes leave out is listed under Skipped only, with the
+        -- group it came from
+        local skippedFrom = {}
+        groups[SKIPPED] = {}
+        for _, g in ipairs(ZQ.GROUPS) do
+            local kept = {}
+            for _, id in ipairs(groups[g.key]) do
+                if SKIPPABLE[g.key] and NS.Router.QuestSkipped(id) then
+                    groups[SKIPPED][#groups[SKIPPED] + 1], skippedFrom[id] = id, g.key
+                else
+                    kept[#kept + 1] = id
+                end
+            end
+            groups[g.key] = kept
+        end
         local lists, counts = {}, { [ALL] = 0 }
         for _, g in ipairs(ZQ.GROUPS) do
             local list = {}
@@ -283,26 +300,24 @@ function ZF.Refresh(keepScroll)
         lists[SIDES], counts[SIDES] = sides, #choices
         -- the quests still to do that routes leave out, by the skipped quest each comes after
         local skipped = {}
-        for _, g in ipairs(ZQ.GROUPS) do
-            for _, id in ipairs(g.key ~= "completed" and groups[g.key] or {}) do
-                local by = NS.Router.SkippedBy(id)
-                if by then
-                    local item = Item(state, id, g.key)
-                    item.skippedBy = by
-                    item.note = by == id and "Skipped" or ("After " .. NS.Data.quests[by][Q.NAME])
-                    if query == "" or item.name:lower():find(query, 1, true) then
-                        skipped[#skipped + 1] = item
-                    end
-                end
+        for _, id in ipairs(groups[SKIPPED]) do
+            local by = NS.Router.SkippedBy(id)
+            local item = Item(state, id, skippedFrom[id])
+            item.skippedBy = by
+            item.note = by == id and "Skipped" or ("After " .. NS.Data.quests[by][Q.NAME])
+            if query == "" or item.name:lower():find(query, 1, true) then
+                skipped[#skipped + 1] = item
             end
         end
         Sort(skipped)
         lists[SKIPPED], counts[SKIPPED] = skipped, #skipped
+        counts[ALL] = counts[ALL] + #skipped
+        local shownGroups = { unpack(ZQ.GROUPS) }
+        shownGroups[#shownGroups + 1] = { key = SKIPPED, title = "Skipped" }
         local rail = { { key = ALL, label = "All" } }
-        for _, g in ipairs(ZQ.GROUPS) do
+        for _, g in ipairs(shownGroups) do
             rail[#rail + 1] = { key = g.key, label = g.title }
         end
-        rail[#rail + 1] = { key = SKIPPED, label = "Skipped" }
         rail[#rail + 1] = { key = SIDES, label = "Sides" }
         for _, entry in ipairs(rail) do
             entry.count = counts[entry.key]
@@ -312,7 +327,7 @@ function ZF.Refresh(keepScroll)
         local items = lists[s.group]
         if s.group == ALL then
             items = {}
-            for _, g in ipairs(ZQ.GROUPS) do
+            for _, g in ipairs(shownGroups) do
                 if #lists[g.key] > 0 then
                     items[#items + 1] = { header = g.title }
                     for _, item in ipairs(lists[g.key]) do

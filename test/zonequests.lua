@@ -194,6 +194,12 @@ RightClick(avail)
 check("right-click unfocuses", NS.Tracker.focus == nil)
 -- A quest skipped from the arrow is listed under Skipped; clicking it plans it again
 NS.Router.SkipQuest(7)
+Pick("available")
+local stillAvailable = false
+for _, item in ipairs(t.items) do stillAvailable = stillAvailable or item.id == 7 end
+-- It leaves Available, and the progress line counts it as skipped
+check("skipped leaves available", not stillAvailable and f.left:GetText():find("Skipped", 1, true) ~= nil,
+    f.left:GetText())
 Pick("skipped")
 local skippedRow, followUp
 for _, item in ipairs(t.items) do
