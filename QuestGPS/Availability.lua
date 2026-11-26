@@ -23,6 +23,7 @@ A.REASON = {
     PREVIOUS = "previous", TIMED = "timed", NEXT_CHAIN = "nextChain", PREV_CHAIN = "prevChain",
     BREADCRUMB = "breadcrumb", PERIOD = "period", EVENT = "event", CONDITIONS = "conditions",
     NOT_OFFERED = "notOffered", START_DURING = "startDuring", START_GONE = "startGone", UNAVAILABLE = "unavailable",
+    MAILED = "mailed",
     -- reasons a server module's verdict can give: the server turned the quest off, or counts it as done
     SERVER = "server", DONE = "done",
 }
@@ -50,6 +51,7 @@ A.REASON_TEXT = {
     startDuring = "needs another quest in your log first",
     startGone = "can't be started any more",
     unavailable = "can't be done on AzerothCore",
+    mailed = "starts from an item that only comes by mail, and you have none",
     server = "is turned off on this server",
     done = "is already done, by the server's count",
 }
@@ -434,6 +436,18 @@ end
 
 -- Can the character take this quest right now, by the server's rules? Returns ok, reason.
 -- The checks run in CanTakeQuest's order, so the reason is the first one the server would refuse on.
+-- Whether the quest starts only from items that come by mail and none is in the bags: AzerothCore mails the Riding
+-- Training Pamphlet once, at level 20 and to one race, so Learn to Ride in Tirisfal Glades can't be started otherwise
+local function MailedOnly(q)
+    local items = q[Q.START_ITEMS]
+    local mailed = items ~= nil and q[Q.START_NPCS] == nil and q[Q.START_OBJECTS] == nil
+    for _, item in ipairs(items or NONE) do
+        local rec = NS.Data.items[item]
+        mailed = mailed and rec ~= nil and rec[NS.ITEM.MAILED] ~= nil and NS.Player.Held(item) == 0
+    end
+    return mailed
+end
+
 function A.CanTake(state, id)
     if not exclusiveGroups then
         BuildIndex()
@@ -481,6 +495,8 @@ function A.CanTake(state, id)
             reason = R.EVENT
         elseif conditions and not Conditions(state, conditions) then
             reason = R.CONDITIONS
+        elseif MailedOnly(q) then
+            reason = R.MAILED
         else
             reason = StartWindow(state, q[Q.START_DURING])
         end

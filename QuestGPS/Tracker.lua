@@ -44,7 +44,7 @@ end
 local Centroid, Continents = NS.Spawns.Centroid, NS.Spawns.Continents
 
 -- Where a quest not taken yet starts: its givers, else what drops or holds the item that starts it, unless that
--- item is in the bags already
+-- item is in the bags already (any dropper the data has, however rare: only zone routes skip rare drops)
 local function StartPoints(out, state, q, map)
     -- a giver a held item calls up is met where the player is (NS.Router.CalledHere): no place to lead to
     local called = NS.Router.CalledHere(q[Q.START_NPCS])
@@ -59,10 +59,8 @@ local function StartPoints(out, state, q, map)
         if rec and NS.Player.Held(item) == 0 then
             for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                 for i = 1, #list, 2 do
-                    if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
-                        AddSpawns(out, gkind, list[i], map, state.events)
-                        NS.Spawns.AddEntrances(out, gkind, list[i], map)
-                    end
+                    AddSpawns(out, gkind, list[i], map, state.events)
+                    NS.Spawns.AddEntrances(out, gkind, list[i], map)
                 end
             end
         end

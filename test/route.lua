@@ -1125,7 +1125,7 @@ end)()
     function GetCurrentMapAreaID() return loch end
     function GetPlayerMapPosition() return zx, zy end
     function GetCurrentMapZone() return 1 end
-    st.level, st.readAt, st.race = 43, (st.readAt or 0) + 1, NS.RACE_BIT.Undead
+    st.level, st.readAt, st.race = 43, (st.readAt or 0) + 1, NS.RACE_BIT.Scourge
     st.log = { [2342] = S.INCOMPLETE }
     st.objectives = { [2342] = { { text = "Garrett Family Treasure: 0/1", type = "item", done = false } } }
     RT.Stop()

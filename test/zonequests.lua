@@ -390,3 +390,48 @@ check("focus another continent", far and far.title == "Take the Portal to Stormw
     and #focusPlan.route > 0, far and far.title)
 NS.Tracker.SetFocus(nil)
 st.level = 1
+
+-- Learn to Ride in Tirisfal Glades starts only from the Riding Training Pamphlet, which AzerothCore mails once: a
+-- level 80 Undead without it can't start the quest (Unavailable, saying why), and with it in the bags can
+;(function()
+    local saved = { st.level, st.race, st.class, st.rewarded, st.log }
+    st.level, st.race, st.class, st.rewarded, st.log = 80, NS.RACE_BIT.Scourge, NS.CLASS_BIT.WARRIOR, {}, {}
+    local without = ZQ.GroupOf(st, 14089)
+    local note = ZQ.Note(st, 14089, "unavailable")
+    ITEM_COUNTS[46881] = 1
+    local with = ZQ.GroupOf(st, 14089)
+    ITEM_COUNTS[46881] = nil
+    check("pamphlet by mail only", without == "unavailable"
+        and note == "Starts from an item that only comes by mail, and you have none", tostring(without) .. " " .. note)
+    check("pamphlet in the bags", with == "available", with)
+    -- Focused, an Unavailable quest stays locked: there's no way to do it
+    NS.Tracker.SetFocus(14089)
+    local focused = ZQ.GroupOf(st, 14089)
+    NS.Tracker.SetFocus(nil)
+    check("focus keeps the mail lock", focused == "unavailable", focused)
+
+    -- A Letter Undelivered starts from A Letter to Yvette, at most 4% from any dropper: a zone route doesn't spend
+    -- time farming it, while the quest focused goes to loot it from the nearest, as do the tracker's points
+    local tirisfal
+    for id, a in pairs(NS.Data.maps) do tirisfal = a[2] == TIRISFAL and id + 1 or tirisfal end
+    local area = NS.Spawns.MapArea(tirisfal)
+    local function Letter(only)
+        local letter
+        NS.MapPins.Invalidate()
+        for _, s in ipairs(NS.Router.Build(st, area, tirisfal, 2000, 0, NS.Router.defaults, only)) do
+            letter = s.qid == 361 and s.kind == "pickup" and s or letter
+        end
+        return letter
+    end
+    local zoneLetter = Letter(nil)
+    NS.Tracker.SetFocus(361)
+    local focusLetter = Letter(361)
+    NS.Tracker.SetFocus(nil)
+    NS.Tracker.InvalidatePoints()
+    check("zone route skips a rare start drop", zoneLetter == nil, zoneLetter and zoneLetter.label)
+    check("focus routes a rare start drop", focusLetter ~= nil
+        and focusLetter.note == "Use it to start A Letter Undelivered", focusLetter and focusLetter.label)
+    check("tracker points at rare start droppers", #NS.Tracker.Points(st, 361, 0) > 0)
+    st.level, st.race, st.class, st.rewarded, st.log = unpack(saved)
+    NS.MapPins.Invalidate()
+end)()

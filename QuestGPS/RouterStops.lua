@@ -535,15 +535,23 @@ function RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
 end
 
 -- Where the item that starts a quest drops: the nearest creature or object in the zone, or, for one found only
--- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone
+-- inside a dungeon or raid (Baron Aquanis in Blackfathom Deeps), its entrance when that's in the zone. A zone route
+-- only farms droppers as often as the item-starter markers ask (NS.Markers.ITEM_DROP_MIN), so no one spends their
+-- time on a rare drop (A Letter to Yvette, 3-4% from Tirisfal's Scarlets and Darkeyes); a focused quest takes every
+-- dropper the data has (it leaves out drops under 1%).
+function RT.StartDropMin(qid)
+    return NS.Tracker.focus == qid and 0 or NS.Markers.ITEM_DROP_MIN
+end
+
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource
+    local dropMin = RT.StartDropMin(qid)
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
         if rec then
             for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                 for i = 1, #list, 2 do
-                    if list[i + 1] >= NS.Markers.ITEM_DROP_MIN then
+                    if list[i + 1] >= dropMin then
                         local pts = GiverPoints(gkind, list[i], area, events, {})
                         local instance, wing, board
                         if #pts == 0 then
