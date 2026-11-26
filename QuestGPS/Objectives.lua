@@ -585,21 +585,56 @@ function O.RewardQuests(state, t)
     return list
 end
 
--- The one quest that gives such an item, to be done for it (The Videre Elixir's elixir: Gregan Brewspewer hands it
--- over for an Evoroot, a repeatable hand-in): not a daily, weekly or monthly, not done already unless it repeats, and
--- in the log or open to take. Nil for items several quests or periodic ones reward (Venomhide Baby Teeth from four
--- dailies), which stay where they come from.
-local PERIODIC = NS.QF.DAILY + NS.QF.WEEKLY + NS.QF.MONTHLY
+-- A helper quest's farming still to do: for each item it takes that isn't held yet, how many more divided by the
+-- best chance a creature out in the world drops it (Invader's Scourgestones: 10 at 35%). An item whose droppers out in
+-- the world have fewer than HELPER_SPAWNS spawn points between them costs HUGE (Corruptor's Scourgestones: five rares,
+-- one spawn each, and dungeon bosses); one no creature drops (an object's, a vendor's) counts what's missing.
+local HELPER_SPAWNS, POINT_CHARS, HUGE = 30, 6, math.huge
+local function HelperCost(id)
+    local cost = 0
+    for _, ht in ipairs(O.Targets(id)) do
+        local missing = ht.item and (ht.count or 1) - NS.Player.Held(ht.item) or 0
+        local best, spawns, drops = 0, 0, 0
+        for _, s in ipairs(missing > 0 and ht.sources or NONE) do
+            local chance = s[1] == "n" and type(s[3]) == "string" and tonumber(s[3]:match("^(%d+)%%$"))
+            local rec = chance and NS.Data.npcs[s[2]]
+            local points = 0
+            for m, packed in pairs(rec and rec[NPC.SPAWNS] or NONE) do
+                points = points + (NS.Spawns.CONTINENTS[m] and #packed / POINT_CHARS or 0)
+            end
+            drops = drops + (chance and 1 or 0)
+            if points > 0 then
+                spawns, best = spawns + points, math.max(best, chance)
+            end
+        end
+        cost = cost + ((missing <= 0 and 0) or (drops == 0 and missing)
+            or (spawns >= HELPER_SPAWNS and missing * 100 / best) or HUGE)
+    end
+    return cost
+end
+
+-- The quest to do next for such an item (The Videre Elixir's elixir: Gregan Brewspewer hands it over for an Evoroot,
+-- a repeatable hand-in), among those giving it that are in the log or open to take (not done already unless they
+-- repeat, nor a daily done today): one in the log first; else the one whose items take the least farming out in the
+-- world (HelperCost; one whose items are held, to hand in now, first). Several quests: the Argent Dawn Valor Token
+-- comes from Minion's, Invader's or Corruptor's Scourgestones, repeatables done once a token; the Venomhide Baby
+-- Tooth from four dailies, each once a day, the next one chosen as the last is handed in.
 function O.Helper(state, t)
     -- what the quest gave is still to be opened first (a Corrupt Tested Sample, which the next hand-in can't add to)
     local opened = not (t.made and NS.Player.Held(t.made.item) > 0)
-    local list = opened and t.rewardedBy and O.RewardQuests(state, t) or NONE
-    local id = #list == 1 and list[1] or nil
-    local flags = id and NS.Data.quests[id][Q.FLAGS] or 0
-    local again = bit.band(flags, NS.QF.REPEATABLE) ~= 0
-    local ok = id and bit.band(flags, PERIODIC) == 0 and (again or not state.rewarded[id])
-        and (state.log[id] ~= nil or NS.Availability.CanTake(state, id))
-    return ok and id or nil
+    local best, bestCost, first
+    for _, id in ipairs(opened and t.rewardedBy and O.RewardQuests(state, t) or NONE) do
+        local again = bit.band(NS.Data.quests[id][Q.FLAGS] or 0, NS.QF.REPEATABLE) ~= 0
+        local open = state.log[id] ~= nil
+            or ((again or not state.rewarded[id]) and NS.Availability.CanTake(state, id) == true)
+        local cost = open and (state.log[id] ~= nil and -1 or HelperCost(id)) or nil
+        first = first or (open and id) or nil
+        if cost and cost < HUGE and (not bestCost or cost < bestCost) then
+            best, bestCost = id, cost
+        end
+    end
+    -- none easy to farm out in the world: the first open one still (a dungeon's drop, as before)
+    return best or first
 end
 
 -- How many times helper quest `helper` is to be done for target t: once for each of t's items still missing when it
@@ -975,8 +1010,13 @@ function O.StepItem(state, qid)
     return found
 end
 
--- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"
+-- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"; with several, the one to
+-- do next when there is one (O.Helper: "From Invader's Scourgestones")
 function O.FromText(state, t)
+    local helper = O.Helper(state, t)
+    if helper then
+        return "From " .. NS.Data.quests[helper][Q.NAME]
+    end
     local list = O.RewardQuests(state, t)
     local daily = true
     for _, id in ipairs(list) do

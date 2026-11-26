@@ -193,6 +193,34 @@ for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", collapsed = {}, distan
 end
 check("tooth row", toothRow and toothRow.from == "From 4 Daily Quests" and toothRow.text == "Venomhide Baby Tooth")
 
+-- Mantles of the Dawn's Argent Dawn Valor Tokens come from three repeatables: the route does the one whose stones take
+-- the least farming out in the world, Invader's (10 at 35%) over Minion's (20 at 50%), never Corruptor's (dungeon
+-- bosses and rares); with 20 Minion's Scourgestones held, those are handed in first
+local mantles = Char({ [5504] = S.INCOMPLETE }, { [5504] = {
+    { text = "Argent Dawn Valor Token: 0/10", type = "item", done = false } } })
+mantles.race, mantles.level = NS.RACE_BIT.Orc, 60
+local token
+for _, t in ipairs(O.Targets(5504)) do token = t.rewardedBy and t or token end
+local tokenHelper = token and O.Helper(mantles, token)
+check("token helper", tokenHelper and NS.Data.quests[tokenHelper][1] == "Invader's Scourgestones",
+    tokenHelper and NS.Data.quests[tokenHelper][1])
+check("token from text", token and O.FromText(mantles, token) == "From Invader's Scourgestones",
+    token and O.FromText(mantles, token))
+local heldBefore = NS.Player.Held
+NS.Player.Held = function(item) return item == 12840 and 20 or heldBefore(item) end
+local handIn = token and O.Helper(mantles, token)
+NS.Player.Held = heldBefore
+check("held stones first", handIn and NS.Data.quests[handIn][1] == "Minion's Scourgestones",
+    handIn and NS.Data.quests[handIn][1])
+-- the hatchling dailies, for a character who can take them, lead to one not done today
+teeth.level, teeth.rewarded = 60, { [13887] = true, [13889] = true, [13903] = true, [13904] = true, [13905] = true }
+local daily = tooth and O.Helper(teeth, tooth)
+local dailyFlags = daily and NS.Data.quests[daily][NS.Q.FLAGS] or 0
+check("tooth daily", daily ~= nil and bit.band(dailyFlags, NS.QF.DAILY) ~= 0, daily and NS.Data.quests[daily][1])
+teeth.dailyDone = { [daily or 0] = true }
+local next = tooth and O.Helper(teeth, tooth)
+check("next daily", next ~= nil and next ~= daily, next and NS.Data.quests[next][1])
+
 -- Objectives the build traces from the server's scripts: a creature a script turns into the target (Felblood
 -- Initiates becoming Emaciated Felbloods), one whose death frees it (Webbed Creatures), and one summoned where an
 -- object is used (Sangrias Stillblade at the Gilded Brazier, with the brazier as its bait)
