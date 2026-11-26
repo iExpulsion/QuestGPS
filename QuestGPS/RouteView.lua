@@ -828,6 +828,33 @@ NS.On("QGPS_DB_READY", function()
     end
 end)
 
+-- The arrow's right-click menu: skip the stop (a focused quest's as a route's), skip its quest and the follow-ups
+-- for good (RT.SkipQuest), or stop pointing
+local arrowMenu
+function RV.MenuOptions(shown)
+    local plan = RV.ShownPlan()
+    local stop = shown and not shown.done and shown.stop or nil
+    local qid = stop and (stop.qid or (plan and plan.quest)) or NS.Tracker.focus
+    local options = {}
+    if stop then
+        options[#options + 1] = { text = "Skip This Stop", action = function()
+            RT.Skip(NS.Tracker.focus and plan or RV.Tail())
+        end }
+    end
+    if qid then
+        options[#options + 1] = { text = "Skip Quest and Follow-Ups",
+            tooltip = "Routes leave this quest and the quests after it out. Zone Quests lists it under Skipped, "
+                .. "to plan it again.",
+            action = function() RT.SkipQuest(qid) end }
+    end
+    if NS.Tracker.focus or not RT.active then
+        options[#options + 1] = { text = "Stop Pointing Here", action = function() NS.Tracker.SetFocus(nil) end }
+    else
+        options[#options + 1] = { text = "Stop Route", action = RT.Stop }
+    end
+    return options
+end
+
 NS.On("PLAYER_LOGIN", function()
     arrow = R.NewArrow({
         name = "QuestGPSArrow",
@@ -845,20 +872,11 @@ NS.On("PLAYER_LOGIN", function()
                 NS.Travel.Queue(stop.wing)
             end
         end,
-        -- a focused quest's stops are skipped as a route's are; once done, or with no stop to skip, focus ends
-        onMenu = function()
-            local skippable = target and target.stop and not target.done
-            if NS.Tracker.focus and skippable then
-                RT.Skip(RV.ShownPlan())
-            elseif NS.Tracker.focus then
-                NS.Tracker.SetFocus(nil)
-            elseif RT.active and target and not target.done then
-                RT.Skip(RV.Tail())
-            elseif RT.active then
-                RT.Stop()
-            else
-                NS.Tracker.SetFocus(nil)
-            end
+        onMenu = function(self)
+            arrowMenu = arrowMenu or NS.Style.ContextMenu()
+            local side = (self:GetCenter() or 0) * self:GetEffectiveScale() > UIParent:GetWidth()
+                * UIParent:GetEffectiveScale() / 2 and "LEFT" or "RIGHT"
+            arrowMenu:Open(self, RV.MenuOptions(target), side)
         end,
         onTooltip = function(tip)
             local hint = NS.Style.colors.heading
@@ -868,8 +886,7 @@ NS.On("PLAYER_LOGIN", function()
             elseif target and target.stop and target.stop.wing then
                 tip:AddLine("Click: Queue for " .. target.stop.wing[2], unpack(hint))
             end
-            local skippable = target and target.stop and not target.done
-            tip:AddLine(skippable and "Right-Click: Skip This Stop" or "Right-Click: Stop Pointing Here", unpack(hint))
+            tip:AddLine("Right-Click: Skip or Stop", unpack(hint))
             if not NS.db.tracker.locked then
                 tip:AddLine("Drag: Move", unpack(hint))
             end

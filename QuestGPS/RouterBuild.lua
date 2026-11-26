@@ -51,6 +51,40 @@ local function FollowersOf(qid)
     return followersOf[qid] or NONE
 end
 
+-- Quests the player skipped from the arrow, with every follow-up after them (charDB.skippedQuests holds the
+-- skipped ones): routes leave them all out, so a broken quest no longer holds a zone route up. A focused quest is
+-- still planned. The set, each quest by the skipped one it comes after, is worked out again when the list changes
+-- (RT.SkippedChanged).
+local skipSet
+function RT.SkippedChanged()
+    skipSet = nil
+end
+
+-- The skipped quest that leaves `qid` out (itself, or one it follows), or nil
+function RT.SkippedBy(qid)
+    if not skipSet then
+        skipSet = {}
+        local queue = {}
+        for id in pairs(NS.charDB and NS.charDB.skippedQuests or NONE) do
+            skipSet[id], queue[#queue + 1] = id, id
+        end
+        local i = 1
+        while queue[i] do
+            for _, id in ipairs(FollowersOf(queue[i])) do
+                if not skipSet[id] then
+                    skipSet[id], queue[#queue + 1] = skipSet[queue[i]], id
+                end
+            end
+            i = i + 1
+        end
+    end
+    return skipSet[qid]
+end
+
+function RT.QuestSkipped(qid)
+    return RT.SkippedBy(qid) ~= nil
+end
+
 -- The follow-up passes' turned-in quests and log, reused by every plan
 local simRewarded, simLog = {}, {}
 local function Refill(t, from)
@@ -120,7 +154,7 @@ local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
     local state = NS.Player.state
     local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
-        and not RT.RivalSide(qid) and not NS.Sides.Excluded(state, qid)
+        and not RT.RivalSide(qid) and not NS.Sides.Excluded(state, qid) and not RT.QuestSkipped(qid)
     for _, fn in ipairs(RT.pickupFilters) do
         wanted = wanted and fn(qid) ~= false
     end
@@ -137,7 +171,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only, chain)
     local stops = {}
     local planned, turnIns = {}, {}
     for qid, status in pairs(state.log) do
-        if NS.Data.quests[qid] and (only == nil or qid == only) then
+        if NS.Data.quests[qid] and ((only == nil and not RT.QuestSkipped(qid)) or qid == only) then
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
                 local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)

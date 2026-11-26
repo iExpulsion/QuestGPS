@@ -192,6 +192,19 @@ GetPlayerMapPosition, GetCurrentMapAreaID, GetCurrentMapZone, GetCurrentMapDunge
 -- Right-clicking it again stops focusing it
 RightClick(avail)
 check("right-click unfocuses", NS.Tracker.focus == nil)
+-- A quest skipped from the arrow is listed under Skipped; clicking it plans it again
+NS.Router.SkipQuest(7)
+Pick("skipped")
+local skippedRow, followUp
+for _, item in ipairs(t.items) do
+    if item.id == 7 then skippedRow = item else followUp = followUp or item end
+end
+check("skipped listed", skippedRow and skippedRow.note == "Skipped" and followUp
+    and followUp.note == "After Kobold Camp Cleanup", skippedRow and skippedRow.note)
+for _, row in ipairs(t.rows) do
+    if row.item == skippedRow then row:GetScript("OnClick")(row, "LeftButton") end
+end
+check("click plans it again", not NS.Router.QuestSkipped(7) and RailEntry("skipped").count == 0)
 -- A completed quest can't be led to, so right-clicking it focuses nothing
 Pick("completed")
 RightClick(t.items[1])

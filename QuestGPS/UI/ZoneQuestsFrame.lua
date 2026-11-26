@@ -1,7 +1,8 @@
 local _, NS = ...
 
 -- The Zone Quests window: every quest of a zone (NS.ZoneQuests). A search box and the continent and zone pickers
--- along the top; a rail of groups (All, In Progress, Available, Repeatable, Upcoming, Unavailable, Completed) with
+-- along the top; a rail of groups (All, In Progress, Available, Repeatable, Upcoming, Unavailable, Completed, then
+-- Skipped and Sides) with
 -- their counts beside a sortable table of the chosen group's quests; a status line and the click hint below.
 
 local S = NS.Style
@@ -23,13 +24,15 @@ local CONTINENTS = {
 local EMPTY = {
     all = "No Quests Here", progress = "No Quests in Progress", available = "Nothing Available Here",
     repeatable = "No Repeatable Quests", upcoming = "No Upcoming Quests", unavailable = "Nothing Unavailable",
-    completed = "None Completed Yet", sides = "No Sides to Pick Here",
+    completed = "None Completed Yet", sides = "No Sides to Pick Here", skipped = "Nothing Skipped Here",
 }
 -- The status column's heading for a group, and no column where there's nothing to say
-local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why", sides = "Status" }
--- The rail's last entry: the zone's quest lines that rule each other out (NS.Sides), a side picked by a click
-local SIDES = "sides"
-local HINT = { [SIDES] = "Click: Pick This Side   Right-Click: Decide Later" }
+local NOTE_LABEL = { all = "Status", upcoming = "Opens", unavailable = "Why", sides = "Status", skipped = "Skipped" }
+-- The rail's last entries: the zone's quests routes leave out (skipped from the arrow, NS.Router.SkipQuest), planned
+-- again by a click, and its quest lines that rule each other out (NS.Sides), a side picked by a click
+local SKIPPED, SIDES = "skipped", "sides"
+local HINT = { [SIDES] = "Click: Pick This Side   Right-Click: Decide Later",
+    [SKIPPED] = "Click: Plan Again   Right-Click: Focus" }
 local QUEST_HINT = "Click: Show on Map   Right-Click: Focus"
 
 ZF.defaults = { group = "available", sortKey = "level", sortDesc = false }
@@ -154,7 +157,12 @@ local function QuestTooltip(tip, item)
     elseif opens then
         tip:AddLine(("It opens at level %d; focusing it leads to its giver meanwhile."):format(opens), unpack(C.muted))
     end
-    tip:AddLine("Click: Show on Map", unpack(C.heading))
+    if item.skippedBy then
+        tip:AddLine(item.skippedBy == item.id and "Skipped: routes leave it and its follow-ups out."
+            or ("Skipped with %s: routes leave it out."):format(NS.Data.quests[item.skippedBy][Q.NAME]),
+            C.muted[1], C.muted[2], C.muted[3], true)
+    end
+    tip:AddLine(item.skippedBy and "Click: Plan Again" or "Click: Show on Map", unpack(C.heading))
     if Focused(item.id) then
         tip:AddLine("Right-Click: Stop Focusing", unpack(C.heading))
     elseif step then
@@ -273,10 +281,28 @@ function ZF.Refresh(keepScroll)
             end
         end
         lists[SIDES], counts[SIDES] = sides, #choices
+        -- the quests still to do that routes leave out, by the skipped quest each comes after
+        local skipped = {}
+        for _, g in ipairs(ZQ.GROUPS) do
+            for _, id in ipairs(g.key ~= "completed" and groups[g.key] or {}) do
+                local by = NS.Router.SkippedBy(id)
+                if by then
+                    local item = Item(state, id, g.key)
+                    item.skippedBy = by
+                    item.note = by == id and "Skipped" or ("After " .. NS.Data.quests[by][Q.NAME])
+                    if query == "" or item.name:lower():find(query, 1, true) then
+                        skipped[#skipped + 1] = item
+                    end
+                end
+            end
+        end
+        Sort(skipped)
+        lists[SKIPPED], counts[SKIPPED] = skipped, #skipped
         local rail = { { key = ALL, label = "All" } }
         for _, g in ipairs(ZQ.GROUPS) do
             rail[#rail + 1] = { key = g.key, label = g.title }
         end
+        rail[#rail + 1] = { key = SKIPPED, label = "Skipped" }
         rail[#rail + 1] = { key = SIDES, label = "Sides" }
         for _, entry in ipairs(rail) do
             entry.count = counts[entry.key]
@@ -400,6 +426,9 @@ local function Create()
                 NS.SidesFrame.Pick(item.side, button ~= "RightButton" and item.index or nil)
             elseif button == "RightButton" then
                 ZF.ToggleFocus(item.id)
+            elseif item.skippedBy then
+                NS.Router.UnskipQuest(item.skippedBy)
+                ZF.Refresh(true)
             else
                 ShowZoneMap(shownZone)
             end

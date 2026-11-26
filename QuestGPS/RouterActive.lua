@@ -97,14 +97,14 @@ function RT.Elsewhere(state, x, y, map)
         end
     end
     for qid in pairs(zone and state.log or NONE) do
-        if Filed(qid, zone) and not RT.tailSkipped[qid] then
+        if Filed(qid, zone) and not RT.tailSkipped[qid] and not RT.QuestSkipped(qid) then
             Add(qid, nil)
         end
     end
     -- a chain quest in the zone itself is the zone route's to plan, by its settings
     for _, goal in ipairs(zone and NS.ZoneQuests.ForZone(state, zone).upcoming or NONE) do
-        local step = not RT.tailSkipped[goal] and NS.ZoneQuests.FirstStep(state, goal)
-        if step and step ~= goal and (state.log[step] ~= nil or NS.Availability.CanTake(state, step)) then
+        local step = not RT.tailSkipped[goal] and not RT.QuestSkipped(goal) and NS.ZoneQuests.FirstStep(state, goal)
+        if step and step ~= goal and not RT.QuestSkipped(step) and (state.log[step] ~= nil or NS.Availability.CanTake(state, step)) then
             Add(step, goal)
         end
     end
@@ -228,19 +228,63 @@ NS.On("QGPS_STATE_CHANGED", function()
     end
 end)
 
--- Skips the next stop of `plan` (a focused quest's), or of the route
+-- Skips the next stop of `plan` (a focused quest's), or of the route, with the other quests' stops for the same
+-- thing (one rare drop three dungeon quests need)
+local function SkipWith(plan, s)
+    local skipped = plan == RT and RT.skipped or plan.skipped
+    skipped[s.key] = true
+    for _, o in ipairs(s.kind == "objective" and s.place and plan.route or {}) do
+        if o.kind == "objective" and o.place == s.place then
+            skipped[o.key] = true
+        end
+    end
+end
+
 function RT.Skip(plan)
     plan = plan or RT
     local s = RT.NextOf(plan)
     if s and plan == RT then
-        RT.skipped[s.key] = true
+        SkipWith(plan, s)
         RT.Update(true)
     elseif s then
-        plan.skipped[s.key] = true
+        SkipWith(plan, s)
         RT.Replan(plan, true)
         NS.Fire("QGPS_ROUTE_CHANGED")
     end
 end
+
+-- Skips quest `qid` and its follow-ups for this character's routes (RT.QuestSkipped). Focus on one of them ends,
+-- and so does a chain route through them.
+function RT.SkipQuest(qid)
+    NS.charDB.skippedQuests = NS.charDB.skippedQuests or {}
+    NS.charDB.skippedQuests[qid] = true
+    RT.SkippedChanged()
+    local focus = NS.Tracker.focus
+    if focus and RT.QuestSkipped(focus) then
+        NS.Tracker.SetFocus(nil)
+    end
+    if RT.active and RT.goal and (RT.QuestSkipped(RT.goal) or (RT.quest and RT.QuestSkipped(RT.quest))) then
+        RT.Stop()
+    elseif RT.active then
+        RT.Update(true)
+    else
+        NS.Fire("QGPS_ROUTE_CHANGED")
+    end
+end
+
+-- Plans a skipped quest and its follow-ups again
+function RT.UnskipQuest(qid)
+    NS.charDB.skippedQuests = NS.charDB.skippedQuests or {}
+    NS.charDB.skippedQuests[qid] = nil
+    RT.SkippedChanged()
+    if RT.active then
+        RT.Update(true)
+    else
+        NS.Fire("QGPS_ROUTE_CHANGED")
+    end
+end
+
+NS.On("PLAYER_LOGIN", function() RT.SkippedChanged() end)
 
 NS.On("QGPS_DB_READY", function()
     NS.db.route = NS.db.route or {}

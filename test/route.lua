@@ -135,6 +135,58 @@ check("route done", NS.RouteView.Target(st, wx, wy, 0).done == true)
 RT.Stop()
 check("stopped", not RT.active and NS.RouteView.Target(st, wx, wy, 0) == nil)
 
+-- Skip Quest and Follow-Ups: A Threat Within skipped leaves it and Kobold Camp Cleanup, which follows it, off a
+-- Completionist route; planned again, both come back
+do
+local savedLog, savedObjectives, savedRewarded = st.log, st.objectives, st.rewarded
+st.log, st.objectives, st.rewarded = {}, {}, {}
+st.readAt = 120
+NS.MapPins.Invalidate()
+local function Keys(list)
+    local set = {}
+    for _, s in ipairs(list) do set[s.key] = true end
+    return set
+end
+local before = Keys(RT.Build(st, elwynn, KEY, wx, wy, { completionist = true }))
+RT.SkipQuest(783)
+local skippedKeys = Keys(RT.Build(st, elwynn, KEY, wx, wy, { completionist = true }))
+check("skip quest and follow-ups", before.p783 and before.p7 and not skippedKeys.p783 and not skippedKeys.p7
+    and RT.SkippedBy(7) == 783 and NS.charDB.skippedQuests[783] == true)
+RT.UnskipQuest(783)
+local again = Keys(RT.Build(st, elwynn, KEY, wx, wy, { completionist = true }))
+check("planned again", again.p783 and again.p7 and RT.SkippedBy(7) == nil)
+-- A skipped quest in the log is left out of the route too
+st.log = { [7] = S.INCOMPLETE }
+st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
+RT.SkipQuest(7)
+check("skipped log quest", next(RT.Build(st, elwynn, KEY, wx, wy, { completionist = false })) == nil)
+RT.UnskipQuest(7)
+st.log, st.objectives, st.rewarded = savedLog, savedObjectives, savedRewarded
+
+-- One skip covers every quest's stop for the same thing (a rare drop three dungeon quests need)
+local savedReplan, savedIsDone = RT.Replan, RT.IsDone
+RT.Replan, RT.IsDone = function() end, function() return false end
+local shared = { quest = 1, skipped = {}, route = {
+    { key = "o1:1", kind = "objective", qid = 1, place = "Fang" },
+    { key = "o2:1", kind = "objective", qid = 2, place = "Fang" },
+    { key = "o3:2", kind = "objective", qid = 3, place = "Claw" },
+} }
+RT.Skip(shared)
+check("shared objective skipped once", shared.skipped["o1:1"] and shared.skipped["o2:1"] and not shared.skipped["o3:2"])
+RT.Replan, RT.IsDone = savedReplan, savedIsDone
+
+-- The arrow's menu on a route: skip the stop, skip the quest and its follow-ups, or stop the route
+st.log[7] = S.INCOMPLETE
+st.objectives[7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } }
+NS.db.route.completionist = false
+RT.Start()
+local labels = {}
+for _, o in ipairs(NS.RouteView.MenuOptions(NS.RouteView.Target(st, wx, wy, 0))) do labels[#labels + 1] = o.text end
+check("arrow menu", table.concat(labels, ",") == "Skip This Stop,Skip Quest and Follow-Ups,Stop Route",
+    table.concat(labels, ","))
+RT.Stop()
+end
+
 -- With no route, the arrow follows the focused quest's own plan: its stop is the kobold
 -- camp, named for the log line, then the turn-in
 st.log[7] = S.INCOMPLETE
