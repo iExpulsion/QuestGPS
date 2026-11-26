@@ -197,9 +197,13 @@ NS.Router.SkipQuest(7)
 Pick("available")
 local stillAvailable = false
 for _, item in ipairs(t.items) do stillAvailable = stillAvailable or item.id == 7 end
--- It leaves Available, and the progress line counts it as skipped
+-- It leaves Available, and the line under the bar says it was skipped
 check("skipped leaves available", not stillAvailable and f.left:GetText():find("Skipped", 1, true) ~= nil,
     f.left:GetText())
+-- Skipped quests don't count toward the zone's progress: with the rest done, it's all done
+ZF.ShowProgress({ completed = { 1, 2 }, progress = {}, available = {}, upcoming = {}, skipped = { 3 } })
+check("skipped not counted", f.status:GetText() == "2 of 2 Done" and f.left:GetText() == "All Done  ·  1 Skipped",
+    f.status:GetText() .. " / " .. f.left:GetText())
 Pick("skipped")
 local skippedRow, followUp
 for _, item in ipairs(t.items) do

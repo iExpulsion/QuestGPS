@@ -218,13 +218,13 @@ local function Item(state, id, group)
 end
 
 -- How far through the zone the character is, beside the Route button: done out of the quests they can finish (not
--- the Unavailable or Repeatable ones), a bar, and what's left by group
+-- the Unavailable, Repeatable or Skipped ones), a bar, and what's left by group, with how many were skipped after it
 local PROGRESS_W = 120
 -- The footer row's height, room for the progress line and what's left under it, and the space between the two
 local FOOTER_H, LINE_GAP = 36, 5
-local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" },
-    { "skipped", "%d Skipped" } }
+local LEFT_PARTS = { { "progress", "%d in Progress" }, { "available", "%d Available" }, { "upcoming", "%d Upcoming" } }
 function ZF.ShowProgress(groups)
+    local skipped = groups[SKIPPED] and #groups[SKIPPED] or 0
     local done, left, parts = #groups.completed, 0, {}
     for _, p in ipairs(LEFT_PARTS) do
         local n = groups[p[1]] and #groups[p[1]] or 0
@@ -238,8 +238,9 @@ function ZF.ShowProgress(groups)
     frame.progress:SetValue(done, finishable)
     if finishable > 0 then frame.progress:Show() else frame.progress:Hide() end
     frame.percent:SetText(finishable > 0 and ("%d%%"):format(math.floor(done / finishable * 100)) or "")
-    frame.left:SetText(left > 0 and (("%d Left: "):format(left) .. table.concat(parts, "  ·  "))
+    frame.left:SetText((left > 0 and (("%d Left: "):format(left) .. table.concat(parts, "  ·  "))
         or (finishable > 0 and "All Done" or ""))
+        .. (finishable > 0 and skipped > 0 and ("  ·  %d Skipped"):format(skipped) or ""))
     -- with no line under it, the status sits level with the button
     frame.status:ClearAllPoints()
     if finishable > 0 then
