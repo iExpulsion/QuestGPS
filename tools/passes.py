@@ -38,8 +38,10 @@ STEEP_DEG = 50.0
 # A zone's main ground: its pieces (joined inside the zone) with at least this share of its biggest piece, or this
 # many polygons; ledges, mesa tops and the rim above a crater's cliffs aren't
 MAIN_SHARE, MAIN_SIZE = 0.2, 5000
-# Crossings this close together are one pass; a pass this long is sampled every PASS_SPACING yards
-PASS_GAP, PASS_SPACING = 150.0, 400.0
+# Crossings this close together are one pass; a pass this long is sampled every PASS_SPACING yards. At 150 the
+# Thondroril River bridge between the Plaguelands joined the bank crossings 148 yards off, and the pass kept was
+# a hillside 300 yards south of it
+PASS_GAP, PASS_SPACING = 100.0, 400.0
 # Crossings a pass needs: a narrow road can cross a border in a link or two (Un'Goro's road into Silithus), and
 # both ends being on their zones' main ground already keeps stray polygons out
 MIN_CROSSINGS = 1

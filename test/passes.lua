@@ -87,6 +87,14 @@ check("search makes none", made < 4, ("%.2f KB"):format(made))
 NS.Data.passes = realPasses
 PS.Reset()
 
+-- The Thondroril River bridge is a pass of its own between the Plaguelands, not folded into the hillside crossing
+-- 300 yards south of it
+local bridge = false
+for _, p in ipairs(NS.Data.passes[0]) do
+    bridge = bridge or (p[1] == 28 and p[2] == 139 and math.abs(p[3] - 1927) < 30 and math.abs(p[4] + 2581) < 30)
+end
+check("plaguelands bridge pass", bridge)
+
 -- Dalaran floats over Crystalsong Forest, whose floor under the city is Dalaran's zone too, so the build's passes
 -- join the two there. From the city none of them can be walked to: no pass leads out, the way says it's blocked, and
 -- the arrow's travel stop rides nowhere (a flight or a warp, when there is one, leaves instead)
