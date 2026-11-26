@@ -128,3 +128,14 @@ local moved = math.min(Round(), Round())
 collectgarbage("restart")
 check("patrol minimap makes no garbage", moved < 1, moved)
 NS.Tracker.SetFocus(nil)
+
+-- Demetria spawns only in the event Nathanos starts as The Scarlet Oracle, Demetria is taken, and waits at the Marris
+-- Stead until it moves her to Tyr's Hand: her spawn is an ordinary one, at the start of the road she walks to
+-- Stratholme
+local demetria = NS.Data.npcs[12339]
+local NPC = NS.NPC
+local spawn = demetria and demetria[NPC.SPAWNS] and demetria[NPC.SPAWNS][0]
+local path = demetria and demetria[NPC.PATROLS] and demetria[NPC.PATROLS][0] and demetria[NPC.PATROLS][0][1]
+local sx, sy = spawn and NS.Spawns.Unpack(spawn)[1], spawn and NS.Spawns.Unpack(spawn)[2]
+check("demetria walks from tyr's hand", sx and math.abs(sx - 1567) < 20 and math.abs(sy + 5610) < 20
+    and path ~= nil and path:sub(1, 6) == spawn, sx and (sx .. ", " .. sy))

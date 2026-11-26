@@ -1498,8 +1498,15 @@ def main():
     # Spawns
     # Spawns that only exist while a game event runs (game_event_creature/gameobject with a positive
     # event; negative ones despawn during the event and are normal spawns otherwise) are kept apart
-    creature_event = {g: e for e, g in Rows("game_event_creature", a.cache) if e > 0}
-    object_event = {g: e for e, g in Rows("game_event_gameobject", a.cache) if e > 0}
+    # An event a quest giver's script starts as the quest is taken (smart_scripts event 19, action 112) runs for
+    # whoever has the quest: Nathanos starts the Scarlet Oracle as The Scarlet Oracle, Demetria is taken. Its
+    # spawns are the quest's usual ones.
+    SAI_QUEST_ACCEPTED, SAI_START_EVENT = 19, 112
+    quest_events = {r[ssc_["action_param1"]] for r in ss_rows
+                    if r[ssc_["event_type"]] == SAI_QUEST_ACCEPTED and r[ssc_["action_type"]] == SAI_START_EVENT}
+    report.append("game events a quest's taking starts: %s" % sorted(quest_events))
+    creature_event = {g: e for e, g in Rows("game_event_creature", a.cache) if e > 0 and e not in quest_events}
+    object_event = {g: e for e, g in Rows("game_event_gameobject", a.cache) if e > 0 and e not in quest_events}
     nested = lambda: collections.defaultdict(lambda: collections.defaultdict(list))
     # Heights of the usual spawns, in step with their points, for telling an instance's floors apart
     cr, crc = T("creature")
@@ -1532,7 +1539,11 @@ def main():
     template_path = {r[0]: r[1] for r in Rows("creature_template_addon", a.cache) if r[1]}
     waypoints = collections.defaultdict(list)
     for r in Rows("waypoint_data", a.cache):
-        waypoints[r[0]].append((r[1], r[2], r[3]))
+        waypoints[r[0]].append((r[1], r[2], r[3], r[4]))
+    # A spawn this far from every point of its own path isn't where the creature walks (Demetria waits at the Marris
+    # Stead and is moved to Tyr's Hand as her event starts): it's put at the path's start
+    PATROL_OFF_PATH = 100
+    moved_to_path = 0
     npc_patrols = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in cr:
         cid, guid = r[crc["id1"]], r[crc["guid"]]
@@ -1541,13 +1552,22 @@ def main():
         if (cid in need_npcs and r[crc["MovementType"]] == WAYPOINT_MOVEMENT and path in waypoints
                 and creature_event.get(guid) is None and few):
             kept = []
-            for _, x, y in sorted(waypoints[path]):
+            for _, x, y, _ in sorted(waypoints[path]):
                 if not kept or math.hypot(x - kept[-1][0], y - kept[-1][1]) >= PATROL_STEP:
                     kept.append((x, y))
             if len(kept) > 1:
-                npc_patrols[cid][r[crc["map"]]].append(
+                m = r[crc["map"]]
+                npc_patrols[cid][m].append(
                     "".join(luawrite.pack_coord(x) + luawrite.pack_coord(y) for x, y in kept))
-    report.append("creatures walking a patrol: %d" % len(npc_patrols))
+                sx, sy = r[crc["position_x"]], r[crc["position_y"]]
+                pts = npc_spawns[cid][m]
+                if (sx, sy) in pts and min(math.hypot(x - sx, y - sy) for x, y in kept) > PATROL_OFF_PATH:
+                    i = pts.index((sx, sy))
+                    pts[i] = kept[0]
+                    npc_heights[cid][m][i] = min(waypoints[path])[3]
+                    moved_to_path += 1
+    report.append("creatures walking a patrol: %d (%d spawns moved onto their path)" % (len(npc_patrols),
+                                                                                      moved_to_path))
     copies = 0
     for cid, base in base_of.items():
         if cid in need_npcs and not npc_spawns.get(cid) and not npc_event_spawns.get(cid) \
