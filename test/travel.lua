@@ -678,3 +678,24 @@ do
     collectgarbage("restart")
     check("crossing plan garbage", kb < 2, ("%.2f KB"):format(kb))
 end
+
+-- A ride shorter than any warp's cast and the time it must save prices no warp (each needs walk searches from its
+-- landing; a focused quest replanned on every kill at its camp priced dozens), while /qgps debug travel still lists
+-- them all
+do
+    TR.AddTeleports(function(map)
+        return map == 0 and { { key = "warpSW", label = "Warp to Stormwind", seconds = 12, map = 0, x = sw[2] + 5,
+            y = sw[3], cast = function() end } } or nil
+    end)
+    local priced, realPrice = 0, TR.PriceTeleport
+    TR.PriceTeleport = function(...) priced = priced + 1 return realPrice(...) end
+    local near = TR.Plan(0, sh[2], sh[3], 0, sh[2] + 30, sh[3], Opts(2, 7, known))
+    local nearPriced = priced
+    local log = {}
+    local opts = Opts(2, 7, known)
+    opts.log = log
+    TR.Plan(0, sh[2], sh[3], 0, sh[2] + 30, sh[3], opts)
+    TR.PriceTeleport = realPrice
+    table.remove(TR.teleportHooks)
+    check("short ride prices no warp", near == nil and nearPriced == 0 and priced == 1, nearPriced .. " " .. priced)
+end

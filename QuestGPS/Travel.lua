@@ -414,9 +414,12 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     local direct = (opts.across and TR.RIDE_ACROSS or TR.RIDE_DETOUR) / opts.speed
     local best = map == tmap and (opts.rideYards and opts.rideYards * ride or R.Distance(px, py, tx, ty) * direct)
         or math.huge
-    local plan = map == tmap and opts.flights
-        and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best, opts.zone, opts.fromZone) or nil
     local log = opts.log
+    -- every flight takes at least its overhead, and every teleport its cast and the time it must save: those that
+    -- can't win aren't priced (each needs walk searches from its landing; with a kill replanning a focused quest
+    -- standing at its camp, pricing 57 warps took ~65 ms a kill). /qgps debug travel (opts.log) prices them all.
+    local plan = map == tmap and opts.flights and (log or best > TR.FLIGHT_OVERHEAD)
+        and Flight(map, px, py, tx, ty, opts.side, opts.speed, opts.known, best, opts.zone, opts.fromZone) or nil
     if log then
         log[#log + 1] = ("Riding: %.0f s%s; best flight: %s"):format(map == tmap and (opts.rideYards and
             opts.rideYards * ride or R.Distance(px, py, tx, ty) * direct) or -1,
@@ -426,28 +429,10 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     best = plan and plan.seconds or best
     local chosen = math.huge
     for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
-        local landZone = t.map == tmap and NS.Spawns.GuessZone(t.map, t.x, t.y) or nil
-        -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
-        local outside = opts.zone and landZone and landZone ~= opts.zone
-        local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
-        local lx, ly = LandedAt(t.map, t.x, t.y)
-        local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
-            or RideYards(tmap, lx, ly, tx, ty, t.map == tmap and opts.zone or nil) * ride
-        local fly = opts.flights and t.map == tmap
-            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone)
-            or nil
-        local total = t.seconds + (fly and fly.seconds or onward)
         local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
-        if t.map == tmap and away and total < best - (t.saving or TR.TELEPORT_SAVING)
-                and total < chosen then
-            chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
-        end
-        if log then
-            log[#log + 1] = ("%s: lands %d, %d (zone %s%s), %.0f s cast, on by %s %.0f s, total %.0f s%s"):format(
-                t.label or t.key, t.x, t.y, tostring(landZone), outside and ", outside" or "", t.seconds,
-                fly and "flight" or (way and "passes" or (outside and "straight line" or "riding")),
-                fly and fly.seconds or onward, total,
-                not away and ", lands here" or "")
+        local saving = t.saving or TR.TELEPORT_SAVING
+        if log or (t.map == tmap and away and t.seconds < best - saving and t.seconds < chosen) then
+            chosen, plan = TR.PriceTeleport(t, map, tmap, tx, ty, opts, ride, best, chosen, plan, away, saving)
         end
     end
     -- a ship or a portal, when it beats riding, flying and the teleports
@@ -460,6 +445,34 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
             or "none quicker")
     end
     return cross or plan
+end
+
+-- Teleport t's total seconds to (tx, ty): its cast, then the quicker of riding and flying on from where it lands.
+-- Returns the quickest so far (`chosen` seconds, `plan`), this one when it beats them and riding by its saving.
+function TR.PriceTeleport(t, map, tmap, tx, ty, opts, ride, best, chosen, plan, away, saving)
+    local log = opts.log
+    local landZone = t.map == tmap and NS.Spawns.GuessZone(t.map, t.x, t.y) or nil
+    -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
+    local outside = opts.zone and landZone and landZone ~= opts.zone
+    local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
+    local lx, ly = LandedAt(t.map, t.x, t.y)
+    local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
+        or RideYards(tmap, lx, ly, tx, ty, t.map == tmap and opts.zone or nil) * ride
+    local fly = opts.flights and t.map == tmap
+        and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone)
+        or nil
+    local total = t.seconds + (fly and fly.seconds or onward)
+    if t.map == tmap and away and total < best - saving and total < chosen then
+        chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
+    end
+    if log then
+        log[#log + 1] = ("%s: lands %d, %d (zone %s%s), %.0f s cast, on by %s %.0f s, total %.0f s%s"):format(
+            t.label or t.key, t.x, t.y, tostring(landZone), outside and ", outside" or "", t.seconds,
+            fly and "flight" or (way and "passes" or (outside and "straight line" or "riding")),
+            fly and fly.seconds or onward, total,
+            not away and ", lands here" or "")
+    end
+    return chosen, plan
 end
 
 NS.On("QGPS_DB_READY", function()

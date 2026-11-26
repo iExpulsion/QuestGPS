@@ -92,6 +92,15 @@ function TF.RankStale()
 end
 
 -- Mode, pins, collapsed headings and the order they're shown in
+-- Yards to a route stop: the arrow's walk for the stop it points at, so the two agree (the walk graph knows stacked
+-- cave ground the regions don't); else on foot, around the cliffs of the player's zone (`here`, its map record)
+function TF.StopDistance(stop, x, y, map, here)
+    local shown = NS.RouteView.ShownTarget()
+    return not stop.useHere and x and ((shown and shown.stop == stop and shown.yards)
+        or (here and NS.Passes.Applies(map) and NS.Regions.Yards(map, x, y, stop.x, stop.y, here[2])
+        or NS.Route.Distance(x, y, stop.x, stop.y))) or nil
+end
+
 local function Options()
     local s = Settings()
     local state = NS.Player.state
@@ -116,17 +125,11 @@ local function Options()
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
         route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, goal = plan.goal, stops = {} }
-        local shown = NS.RouteView.ShownTarget()
         for _, stop in ipairs(plan.route or {}) do
             if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
-                route.stops[#route.stops + 1] = { label = stop.label,
+                route.stops[#route.stops + 1] = { label = stop.label, stop = stop,
                     place = stop.kind ~= "objective" and stop.place or stop.note,
-                    -- the arrow's walk for the stop it points at, so the two agree (the walk graph knows stacked
-                    -- cave ground the regions don't); else on foot, around the cliffs of the player's zone
-                    distance = not stop.useHere and x and ((shown and shown.stop == stop and shown.yards)
-                        or (here and NS.Passes.Applies(map)
-                        and NS.Regions.Yards(map, x, y, stop.x, stop.y, here[2])
-                        or NS.Route.Distance(x, y, stop.x, stop.y))) or nil,
+                    distance = TF.StopDistance(stop, x, y, map, here),
                     qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
             end
         end
@@ -1322,15 +1325,14 @@ end
 
 ------------------------------------------------------------------------ events
 
--- Whether the once-a-second refresh would change anything: the player moved (distances), a quest is timed, or a
--- finished line is still fading out. Events refresh the rest, so standing still makes no garbage.
+-- Whether the once-a-second refresh would change anything: a quest is timed, or a finished line is still fading
+-- out. Events refresh the rest, and the player moving only changes distances (TF.UpdateDistances), so standing still
+-- or walking makes next to no garbage.
 local tickedX, tickedY
 local NONE = {}
 function TF.NeedsTick()
-    local x, y = NS.Position.Player()
-    local needed = x ~= tickedX or y ~= tickedY
-    tickedX, tickedY = x, y
-    for _, entry in pairs(not needed and NS.Player.state.entries or NONE) do
+    local needed = false
+    for _, entry in pairs(NS.Player.state.entries) do
         needed = needed or entry.timeLeft ~= nil
     end
     local now, fade = GetTime(), Settings().fade + 1
@@ -1341,6 +1343,46 @@ function TF.NeedsTick()
     return needed
 end
 
+-- A distance as its text shows it (FormatDistance: whole yards, tenths of a thousand past a thousand), and the
+-- minutes FormatTrip adds, without making the text
+local function ShownAs(d, level)
+    local seconds = d and d * NS.Travel.RIDE_DETOUR / NS.Travel.RideSpeed(level or 1) or 0
+    return d and ((d >= 1000 and math.floor(d / 100 + 0.5) * 100 or math.floor(d))
+        + (seconds >= 60 and math.floor(seconds / 60 + 0.5) * 1e7 or 0)) or -1
+end
+
+-- The player moved: the shown rows' distances are written again where their text changes (a full refresh made ~30
+-- KB a second while walking). Returns false when that isn't enough: with Nearest First, a quest now nearer than the
+-- one above it in its heading needs the rows sorted again.
+function TF.UpdateDistances()
+    local state = NS.Player.state
+    local x, y, map, key = NS.Position.Player()
+    local here = key and NS.Spawns.MapArea(key)
+    local nearest = Settings().sort == "distance"
+    local inOrder, above = true, nil
+    for _, b in ipairs(x and visible or NONE) do
+        local r = b.row
+        if r.kind == "quest" and not r.timeLeft then
+            local d = T.Distance(state, r.qid, map, x, y, here and here[2] or nil)
+            if ShownAs(d) ~= ShownAs(r.distance) then
+                r.distance = d
+                b.right:SetText(T.FormatDistance(d))
+            end
+            inOrder = inOrder and not (nearest and above and (d or math.huge) < above)
+            above = d or math.huge
+        elseif r.kind == "route" and r.stop then
+            local d = TF.StopDistance(r.stop, x, y, map, here)
+            if ShownAs(d, state.level) ~= ShownAs(r.distance, state.level) then
+                r.distance = d
+                b.card.distance:SetText(T.FormatTrip(d, state.level))
+            end
+        elseif r.kind == "header" then
+            above = nil
+        end
+    end
+    return inOrder
+end
+
 local sinceTick = 0
 local ticker = CreateFrame("Frame")
 ticker:SetScript("OnUpdate", NS.Timed(function(_, elapsed)
@@ -1348,7 +1390,10 @@ ticker:SetScript("OnUpdate", NS.Timed(function(_, elapsed)
     sinceTick = sinceTick + elapsed
     if sinceTick >= 1 then
         sinceTick = 0
-        if TF.NeedsTick() then
+        local x, y = NS.Position.Player()
+        local moved = x ~= tickedX or y ~= tickedY
+        tickedX, tickedY = x, y
+        if TF.NeedsTick() or (moved and not TF.UpdateDistances()) then
             TF.Refresh()
         end
     end

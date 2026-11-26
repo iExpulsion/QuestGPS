@@ -123,3 +123,15 @@ NS.db.routeView.arrow = false
 local walkDots = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
 check("walking route dots make none", walkDots < 1, ("%.1f KB/min"):format(walkDots))
 NS.db.routeView.arrow = true
+-- Walking, the tracker's once-a-second tick only writes distances again, with no rebuild of its rows: a minute of it
+-- makes only the distance texts that changed (a full refresh a second made ~30 KB each)
+local rebuilds, realRefresh = 0, TF.Refresh
+TF.Refresh = function(...) rebuilds = rebuilds + 1 return realRefresh(...) end
+local inPlace = true
+local walkTracker = Garbage(function()
+    for _ = 1, 30 do GetPlayerMapPosition() end
+    inPlace = TF.UpdateDistances() and inPlace
+end, 60)
+TF.Refresh = realRefresh
+check("walking tracker stays light", inPlace and rebuilds == 0 and walkTracker < 10,
+    ("%.1f KB/min, %d rebuilds"):format(walkTracker, rebuilds))
