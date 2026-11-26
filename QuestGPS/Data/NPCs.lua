@@ -4672,14 +4672,14 @@ t[10924]={"Ivy Leafrunner","Emerald Circle",63,63,{[1]="F3GEkY"},1,nil,{[1]="E+J
 t[10926]={"Pamela Redpath","",1,1,{[0]="FPQEAU"},1,nil,{[0]="E6r"}}
 t[10927]={"Marlene Redpath","",10,10,{[0]="FJ6Ed/"},1,nil,{[0]="E48"}}
 t[10929]={"Haleh","",62,62,{[1]="GX+D3D"},1,nil,{[1]="FCK"}}
-t[10936]={"Joseph Redpath","",60,60,{[0]="FPDD+p"},0,nil,{[0]="E6r"}}
+t[10936]={"Joseph Redpath","",60,60,{[0]="FPDD+p"},0,nil,{[0]="E6r"},nil,nil,nil,"After Redpath the Corrupted Dies"}
 t[10940]={"Ghost of the Past","",55,55,{[0]="FOjD+/"},0,nil,{[0]="E6r"}}
 t[10941]={"Wizlo Bearingshiner","",31,31,{[1]="DrmEjA"},1,nil,{[1]="E+w"},1,nil,nil,nil,nil,nil,81}
 t[10943]={"Decrepit Guardian","",55,56,nil,0}
 t[10946]={"Horgus the Ravager","",60,60,nil,0}
 t[10947]={"Darrowshire Betrayer","",57,58,nil,0}
-t[10951]={"Marauding Corpse","",56,57,nil,0}
-t[10952]={"Marauding Skeleton","",56,57,nil,0}
+t[10951]={"Marauding Corpse","",56,57,nil,0,nil,nil,nil,nil,nil,"After Horgus the Ravager Dies"}
+t[10952]={"Marauding Skeleton","",56,57,nil,0,nil,nil,nil,nil,nil,"After Horgus the Ravager Dies"}
 t[10976]={"Jeziba","",58,58,{[0]="FPMEkk"},1,nil,{[0]="E48"}}
 t[10977]={"Quixxil","",53,53,{[1]="DXqEnm"},1,nil,{[1]="FAK"}}
 t[10978]={"Legacki","",57,57,{[1]="GhSDvS"},1,nil,{[1]="FCK"},nil,nil,nil,nil,nil,nil,577}
@@ -6171,18 +6171,18 @@ t[16028]={"Patchwerk","",83,83,{[533]="FrYEGC"},0,nil,nil,nil,{[533]="E9G"},nil,
 t[16031]={"Ysida Harmon","",60,60,{[329]="F3sEEZ"},1,nil,nil,nil,{[329]="E6U"},nil,nil,nil,nil,529}
 t[16032]={"Falrin Treeshaper","House of Shen'dralar",60,60,{[429]="E6bE/d"},1,nil,nil,nil,{[429]="E3w"},nil,nil,nil,nil,809}
 t[16033]={"Bodley","",60,60,{[0]="DCxElj"},1,nil,{[0]="E5O"}}
-t[16042]={"Lord Valthalak","",63,63,{[229]="E5SEwJ"},0,nil,nil,nil,{[229]="E6P"}}
+t[16042]={"Lord Valthalak","",63,63,{[229]="E5SEwJ"},0,nil,nil,nil,{[229]="E6P"},{"Brazier of Beckoning"}}
 t[16043]={"Magma Lord Bokk","",60,60,{[0]="C5BEkJ"},0,nil,{[0]="E5O"}}
 t[16059]={"Theldren","",60,60,{[230]="FCkE1w"},0,nil,nil,nil,{[230]="E3q"}}
 t[16061]={"Instructor Razuvious","",83,83,{[533]="FjnEH9"},0,nil,nil,nil,{[533]="E8s"},nil,nil,nil,{[533]={"FjnEH9FjmEIMFj1EISFkAEIDFj1EH3"}}}
 t[16072]={"Tidelord Rrurgaz","",62,62,{[1]="EOFDqi"},0,nil,{[1]="E4v"}}
 t[16073]={"Spirit of Lord Valthalak","",63,63,nil,1,nil,nil,nil,nil,nil,nil,{22048}}
-t[16080]={"Mor Grayhoof","",60,60,{[229]="E4QExZ"},0,nil,nil,nil,{[229]="E4N"}}
+t[16080]={"Mor Grayhoof","",60,60,{[229]="E4QExZ"},0,nil,nil,nil,{[229]="E4N"},{"Brazier of Beckoning"}}
 t[16091]={"Dirk Thunderwood","",60,60,{[1]="DNMFDy"},1,nil,{[1]="FOB"},nil,nil,nil,nil,nil,nil,609}
 t[16095]={"Gnashjaw","Malgen Longspear's Pet",60,60,nil,0}
-t[16097]={"Isalien","",60,60,{[429]="E8nExlE8mExi"},0,nil,nil,nil,{[429]="E2oE2o"}}
-t[16101]={"Jarien","",60,60,{[329]="Ft8EIv"},0,nil,nil,nil,{[329]="E6o"}}
-t[16102]={"Sothos","",60,60,{[329]="FuEEIw"},0,nil,nil,nil,{[329]="E6o"}}
+t[16097]={"Isalien","",60,60,{[429]="E8nExlE8mExi"},0,nil,nil,nil,{[429]="E2oE2o"},{"Brazier of Beckoning"}}
+t[16101]={"Jarien","",60,60,{[329]="Ft8EIv"},0,nil,nil,nil,{[329]="E6o"},{"Brazier of Beckoning"}}
+t[16102]={"Sothos","",60,60,{[329]="FuEEIw"},0,nil,nil,nil,{[329]="E6o"},{"Brazier of Beckoning"}}
 t[16105]={"Aristan Mottar","",5,5,nil,1,{[8]={[0]="Ct7FCr"}},nil,2,nil,nil,nil,nil,nil,72}
 t[16106]={"Evert Sorisam","",5,5,nil,1,{[8]={[0]="CwsFFp"}},nil,2,nil,nil,nil,nil,nil,72}
 t[16107]={"Apothecary Staffron Lerent","Royal Apothecary Society",5,5,nil,1,{[8]={[0]="E56Edk"}}}
@@ -6192,7 +6192,7 @@ t[16112]={"Korfax, Champion of the Light","Brotherhood of the Light",60,60,{[0]=
 t[16115]={"Commander Eligor Dawnbringer","Brotherhood of the Light",60,60,{[0]="FcbDlC"},1,nil,{[0]="E6r"},nil,nil,nil,nil,nil,nil,529}
 t[16116]={"Archmage Angela Dosantos","Brotherhood of the Light",60,60,{[0]="FcYDlD"},1,nil,{[0]="E6r"},nil,nil,nil,nil,nil,nil,529}
 t[16117]={"Plagued Swine","",60,60,{[0]="FmOEK+Fl1ELgFmSENfFnkELhFmAELpFlpELcFmREN2Fm8ELTFmjELYFmkENPFnAENWFn9EMcFmCEK8FmkEOBFnqEMiFmfEM+FnSEMA"},0,nil,{[0]="E6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6r"}}
-t[16118]={"Kormok","",60,60,{[289]="E4HE6t"},0,nil,nil,nil,{[289]="E50"}}
+t[16118]={"Kormok","",60,60,{[289]="E4HE6t"},0,nil,nil,nil,{[289]="E50"},{"Brazier of Beckoning"}}
 t[16128]={"Rhonin","Leader of the Kirin Tor",83,83,{[571]="GTGFE+"},1,nil,{[571]="F9L"},nil,nil,nil,nil,nil,nil,1090}
 t[16131]={"Rohan the Assassin","The Scarlet Crusade",60,60,{[0]="FcSDlH"},1,nil,{[0]="E6r"}}
 t[16132]={"Huntsman Leopold","The Scarlet Crusade",60,60,{[0]="FcRDlE"},1,nil,{[0]="E6r"}}
@@ -7805,7 +7805,7 @@ t[19843]={"Nethervine Trickster","",70,70,{[553]="E3dFBQE3OFBD"},0,nil,nil,nil,{
 t[19844]={"Nitrin the Learned","",66,66,{[530]="EYcGsp"},1,nil,{[530]="Fve"}}
 t[19847]={"Levixus","The Soul Caller",66,66,{[530]="EAyGFv"},0,nil,{[530]="Fvf"}}
 t[19849]={"Scrap Reaver X6000","",68,68,{[530]="Fo3Fto"},0,nil,{[530]="Fvj"}}
-t[19851]={"Negatron","",69,69,{[530]="FptFrC"},0,nil,{[530]="Fvj"}}
+t[19851]={"Negatron","",69,69,{[530]="FptFrC"},0,nil,{[530]="Fvj"},nil,nil,{"Scrap Reaver X6000 Controller on a Scrap Reaver X6000"}}
 t[19852]={"Artifact Seeker","",67,68,{[530]="FkTFszFjdFr6FirFqrFiqFqQFigFpIFjSFpqFjPFpbFkFFpsFjdFrQFjnFq1FkCFpaFkZFq1"},0,nil,{[530]="FvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvj"}}
 t[19853]={"Felblade Doomguard","",67,68,{[530]="Fk9FtCFjvFpQFjWFrzFiUFpEFjWFobFkIFr1FksFoY"},0,nil,{[530]="FvjFvjFvjFvjFvjFvjFvj"}}
 t[19862]={"Urtrak","",61,61,{[530]="EmJFb5"},0,nil,{[530]="Fu7"},nil,nil,{"Unyielding Battle Horn"},nil,{28651}}
@@ -9342,7 +9342,7 @@ t[23858]={"Donna Brascoe","",70,70,{[530]="GiMDBm"},1,nil,{[530]="FuJ"},nil,nil,
 t[23859]={"Greer Orehammer","Gryphon Master",75,75,{[571]="FNgEFI"},1,nil,{[571]="FAP"},2,nil,nil,nil,nil,nil,1050}
 t[23861]={"Restless Apparition","",35,35,{[1]="EHVD9iEI2D7XEGND8cEM5D56EMaD5KEHtD+AEHVD+fEGzD+DEJ1D/GEJWD+QEHvD85EHYD8hEIxD/8EJ8D6wEJbD/iENlD9eELkD9YEI6D6lEIUD+jEGiD82"},0,nil,{[1]="E4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4vE4v"}}
 t[23863]={"Zul'jin","",73,73,{[568]="E6YFDC"},0,nil,nil,nil,{[568]="E5U"}}
-t[23864]={"Zelfrax","",36,36,{[1]="EJ3D8S"},0,nil,{[1]="E4v"}}
+t[23864]={"Zelfrax","",36,36,{[1]="EJ3D8S"},0,nil,{[1]="E4v"},nil,nil,{"Witchbane Torch"}}
 t[23866]={"North Fleet Sailor","",68,69,{[571]="FSCDZmFRODWqFQADXpFQGDXdFRDDWmFQ1DW8FQ4DYpFQ5DYlFQrDXDFSPDYvFSnDX9FRfDWOFSADXJFSFDW7FRKDYeFPxDXjFQ+DWxFRfDXuFPgDVQFRxDXjFR4DXWFP9DXlFOgDVeFOYDVaFQGDVwFSWDYRFPaDVd"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"},2,nil,nil,nil,nil,nil,1050}
 t[23870]={"Ember Clutch Ancient","",75,75,{[571]="FKKD7uFIgD/J"},1,nil,{[571]="FAPFAP"}}
 t[23871]={"Dragonflayer Handler","",69,70,{[571]="FHwD6iFHAD6eFIoD7GFHND76FG8D7BFHHD8aFH0D8WFIRD6XFHyD8TFHyD7eFH4D7tFJCD77FH1D7/FHlD6JFIzD69FItD6PFJrD8E"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}

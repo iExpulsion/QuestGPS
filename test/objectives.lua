@@ -704,6 +704,20 @@ check("horde laundry note", NS.Router.GossipNote(24556, { { "o", 201384 } })
 check("alliance laundry note", (NS.Router.GossipNote(20438, { { "o", 201384 } }) or ""):find("Arcanist Tybalin") ~= nil,
     NS.Router.GossipNote(20438, { { "o", 201384 } }))
 
+-- Scripts followed from creature to creature (data sets, actions done, timers, phases) to what the player does: an
+-- item's spell on another creature (Negatron, whom Doctor Vomisa summons once the Scrap Reaver is hit), an object an
+-- item sets out (Valthalak's lieutenants, from the Brazier of Beckoning), an object used (Zelfrax, after the
+-- Witchbane Torch), a gossip option somewhere else (the Black Knight, whom Squire Cavin summons), a death
+local function NpcField(id, field) return NS.Data.npcs[id] and NS.Data.npcs[id][field] end
+check("negatron bait", (NpcField(19851, NS.NPC.BAIT) or {})[1] == "Scrap Reaver X6000 Controller on a Scrap Reaver X6000")
+check("lieutenant bait", (NpcField(16080, NS.NPC.BAIT) or {})[1] == "Brazier of Beckoning")
+check("zelfrax bait", (NpcField(23864, NS.NPC.BAIT) or {})[1] == "Witchbane Torch")
+check("black knight note", NS.Router.GossipNote(13664, { { "n", 33785 } })
+    == 'Talk to Squire Cavin, Choose "Ask Cavin to summon the Black Knight."', NS.Router.GossipNote(13664, { { "n", 33785 } }))
+check("redpath after a death", NpcField(10936, NS.NPC.NOTE) == "After Redpath the Corrupted Dies")
+-- a creature calling up the next of its kind as it dies, which its summoner's own script also calls for, gets no note
+check("mana surge no note", NpcField(6550, NS.NPC.NOTE) == nil)
+
 -- Elven Legends is done by hearing Lorekeeper Lydros out in Dire Maul, credited by an action list of his: he's its
 -- objective (with none, the route went straight to the turn-in)
 do

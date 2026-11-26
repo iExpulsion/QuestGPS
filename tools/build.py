@@ -544,8 +544,11 @@ def main():
         src, entry, qid = r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_param1"]]
         if src == 0 and entry in near_of:
             scripted_near[(qid, entry)] = near_of[entry]
-        triggers = smartg.triggers(r)
-        for kind, e in script_runners(r) if not (src == 9 and triggers & SMART_WALK_EVENTS) else ():
+        # its own events only: a champion's death setting data on Gurgthock, who credits the Ring of Blood, isn't
+        # Gurgthock's death
+        runners = script_runners(r)
+        triggers = {root[ssc_["event_type"]] for root in smartg.roots(r) if set(script_runners(root)) & set(runners)}
+        for kind, e in runners if not (src == 9 and triggers & SMART_WALK_EVENTS) else ():
             target = [e if kind == "n" else -e, 1 if kind == "n" and SMART_DEATH in triggers else 0]
             if target not in scripted_for[qid]:
                 scripted_for[qid].append(target)
@@ -1692,6 +1695,28 @@ def main():
                 (r[grc["map"]], r[grc["position_x"]], r[grc["position_y"]], r[grc["position_z"]]))
     script_summoned = 0
     go_names = {r[goc["entry"]]: r[goc["name"]] for r in got}
+    # the items whose use sets an object out (the Brazier of Beckoning)
+    object_items = collections.defaultdict(list)
+    for spell, oids in spell_places.items():
+        for oid in oids:
+            object_items[oid] += [i for i in spell_items.get(spell, []) if i not in object_items[oid]]
+
+    def chain_bait(r, owner):
+        """What sets off a summon whose script another creature, object or timer calls for (smart.Graph's roots past
+        the summoner): an item's spell hitting a creature ("Scrap Reaver X6000 Controller on a Scrap Reaver X6000"),
+        else an object used, or the item that sets that object out (the Brazier of Beckoning, whose brazier calls up
+        Valthalak's lieutenants). None when the chain starts elsewhere (a death, a place walked into)."""
+        for root in smartg.roots(r):
+            runners = script_runners(root)
+            first = runners[0] if runners else None
+            hit_by = spell_items.get(root[ssc_["event_param1"]], []) \
+                if root[ssc_["event_type"]] == SAI_SPELLHIT else []
+            if first and first != owner and hit_by and first[0] == "n" and first[1] in creature_tpl:
+                was = creature_tpl[first[1]][cc["name"]]
+                return ["%s on %s %s" % (hit_by[0], "an" if was[:1] in "AEIOU" else "a", was)]
+            if first and first != owner and first[0] == "o":
+                return object_items.get(first[1]) or [go_names.get(first[1], "?")]
+        return None
     # the objects whose use calls each creature up (for the quests whose item it drops, below)
     object_summoners = collections.defaultdict(set)
     for r in summon_rows:
@@ -1725,6 +1750,18 @@ def main():
                     or (creature_tpl[owner[1]][cc["unit_flags"]] or 0) & 0x02000000
                 npc_bait[cid] = [hits[0] if trigger else
                                  "%s on %s %s" % (hits[0], "an" if was[:1] in "AEIOU" else "a", was)]
+            if stands and not npc_bait.get(cid):
+                npc_bait[cid] = chain_bait(r, owner)
+            # one another creature's death calls for (Joseph Redpath, once Redpath the Corrupted dies), unless the
+            # summoner's own script calls for it too (Tabetha's Mana Surges, each also calling the next as it dies)
+            roots = smartg.roots(r)
+            own = any(owner in script_runners(root) and root[ssc_["event_type"]] != SMART_DEATH for root in roots)
+            died = [first[0][1] for first in (script_runners(root)[:1] for root in roots
+                                              if root[ssc_["event_type"]] == SMART_DEATH)
+                    if first and first[0] != owner and first[0] != ("n", cid) and first[0][0] == "n"
+                    and first[0][1] in creature_tpl]
+            if died and not own and not npc_bait.get(cid) and not npc_note.get(cid):
+                npc_note[cid] = "After %s Dies" % creature_tpl[died[0]][cc["name"]]
             if stands and owner[0] == "o":
                 object_summoners[cid].add(owner[1])
     for cid, (oid, _) in overrides.SUMMONED_AT.items():
@@ -1812,10 +1849,11 @@ def main():
     # each creature an item's spell turns into another: the names of the creatures it's used on, {name: article}
     become_from, npc_used_on = {}, {}
 
-    # what a summon sets out only when another creature's script or a timer calls for it (a data set, an action done
-    # or a timed event: Shandy Glossgleam's option sets off Aquanos, who sets out the Clean Laundry). smart.Graph
-    # doesn't follow those back to what the player does, so the report below lists the quests that need one.
-    SAI_FROM_OUTSIDE = {38, 59, 72}
+    # what a summon sets out only when another creature's or object's script calls for it (smart.Graph's roots past
+    # the summoner: Shandy Glossgleam's option sets off Aquanos, who sets out the Clean Laundry), or a data set, an
+    # action done or a timed event nothing in the database causes (the server's C++, a vehicle's spell). The report
+    # below lists the quests that need one with nothing saying what to do; walking into an areatrigger needs nothing.
+    SAI_FROM_OUTSIDE, SOURCE_AREATRIGGER = {38, 59, 72}, 2
     set_out_from_outside = set()
     # who runs each row (smart.Graph): a creature or object, one spawn ("gn"/"go", by guid), or for an action list
     # whatever calls it
@@ -1832,8 +1870,11 @@ def main():
             if action in SAI_CASTS else []
         for thing in made:
             edges[thing] += [(o, None, at) for o in owners]
-        from_outside = smartg.triggers(r)
-        if action in (SAI_SUMMON, SAI_SUMMON_OBJECT) and param and from_outside and from_outside <= SAI_FROM_OUTSIDE:
+        roots = smartg.roots(r) if action in (SAI_SUMMON, SAI_SUMMON_OBJECT) and param else []
+        # every way in a chain: one of the summoner's own (Tabetha's Mana Surges, as Mana Surges is taken) explains it
+        chained = [root for root in roots if root[ssc_["source_type"]] != SOURCE_AREATRIGGER and (
+            root[ssc_["event_type"]] in SAI_FROM_OUTSIDE or not set(smartg.owners(root)) & set(owners))]
+        if roots and len(chained) == len(roots):
             set_out_from_outside.update(made)
         # a creature an item's spell turns another into: using the item on that one is its bait (the Amulet of
         # Spirits on Spirit of Kolk makes Kolk, who drops the Gem of the First Khan)
@@ -2230,9 +2271,11 @@ def main():
         if owner and q in out_quests:
             escort_of.setdefault(q, owner)
             escort_path[q] = r[ssc_["action_param2"]]
+        # the walker's own script only: another creature's quest setting it walking (Mogor into the Ring of Blood,
+        # Tapoke Jahn to the fight) isn't an escort
         for root in smartg.roots(r) if owner else []:
             q = root[ssc_["event_param1"]] if root[ssc_["event_type"]] == SAI_ACCEPTED_QUEST else None
-            if q in out_quests:
+            if q in out_quests and ("n", owner) in script_runners(root):
                 escort_of.setdefault(q, owner)
                 escort_path.setdefault(q, r[ssc_["action_param2"]])
     script_escorts = scripts_scan.escorts() if scripts_scan.scripts_dir() else {}
@@ -2483,7 +2526,7 @@ def main():
         if r[cc["gossip_menu_id"]] and cid in out_npcs:
             menu_creatures[r[cc["gossip_menu_id"]]].append(cid)
     out_gossip = collections.defaultdict(lambda: {"n": {}, "o": {}})
-    quest_options = []
+    option_quests = collections.defaultdict(set)
     for r in conds:
         kind, value, value2 = r[condc["ConditionTypeOrReference"]], r[condc["ConditionValue1"]], r[condc["ConditionValue2"]]
         in_progress = kind == QUEST_TAKEN or (kind == QUEST_STATE and value2 & STATE_INCOMPLETE)
@@ -2492,27 +2535,22 @@ def main():
                 and text and value in out_quests:
             for cid in menu_creatures.get(r[condc["SourceGroup"]], []):
                 out_gossip[value]["n"][cid] = text
-            if text and in_progress and r[condc["SourceTypeOrReferenceId"]] == 15 and value in out_quests:
-                quest_options.append((value, r[condc["SourceGroup"]], text))
-    # An option for a quest on a creature the data doesn't otherwise hold, with an object that only a script sets out
-    # beside it holding the quest's item: choosing it is how the object comes (A Suitable Disguise's Clean Laundry,
-    # whose SmartAI runs from Shandy Glossgleam's option to Aquanos summoning it, 30 yards off). {text, whom to ask}
-    # on the object.
-    GOSSIP_BESIDE = 40
+            option_quests[(r[condc["SourceGroup"]], r[condc["SourceEntry"]])].add(value)
+    # A creature or object a script summons, set off by a quest's gossip option somewhere back along the script, its
+    # own or another's (smart.Graph's roots: "Tipsy" McManus's barrel; A Suitable Disguise's Clean Laundry, which
+    # Aquanos sets out once Shandy Glossgleam's option has run its course): {text, whom to ask} on it, for that quest
     spawned_objects = {r[grc["id"]] for r in gr}
-    menu_spawns = collections.defaultdict(list)
-    for r in cr:
-        menu = (creature_tpl.get(r[crc["id1"]]) or {cc["gossip_menu_id"]: 0})[cc["gossip_menu_id"]]
-        if menu:
-            menu_spawns[menu].append((r[crc["id1"]], r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]]))
-    for qid, menu, text in quest_options:
-        items = {o[0] for o in out_quests[qid].ITEM_OBJECTIVES or []}
-        for oid in {oid for item in items for _, oid in obj_drops.get(item, [])}:
-            near = next((cid for cid, m, x, y in menu_spawns.get(menu, [])
-                         for px, py in obj_spawns.get(oid, {}).get(m, [])
-                         if math.hypot(px - x, py - y) <= GOSSIP_BESIDE), None)
-            if near and oid in out_objects and oid not in spawned_objects:
-                out_gossip[qid]["o"].setdefault(oid, [text, creature_tpl[near][cc["name"]]])
+    for r in ss_rows:
+        action, made = r[ssc_["action_type"]], r[ssc_["action_param1"]]
+        kind = "n" if action == SAI_SUMMON else "o" if action == SAI_SUMMON_OBJECT else None
+        owned = {"n": out_npcs, "o": out_objects}.get(kind, {})
+        for root in smartg.roots(r) if made in owned else []:
+            asked = script_runners(root)
+            option = (root[ssc_["event_param1"]], root[ssc_["event_param2"]])
+            if root[ssc_["event_type"]] == SAI_GOSSIP_SELECT and asked and asked[0][0] == "n":
+                for qid in option_quests.get(option, ()):
+                    out_gossip[qid][kind].setdefault(made, [option_texts[option],
+                                                            creature_tpl[asked[0][1]][cc["name"]]])
     # A creature an option summons takes the option naming it (or the only one); an object an option's script places
     # takes it with whom to ask, as {text, name}
     options_of = collections.defaultdict(list)
