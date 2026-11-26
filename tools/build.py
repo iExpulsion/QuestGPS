@@ -1812,6 +1812,11 @@ def main():
     # each creature an item's spell turns into another: the names of the creatures it's used on, {name: article}
     become_from, npc_used_on = {}, {}
 
+    # what a summon sets out only when another creature's script or a timer calls for it (a data set, an action done
+    # or a timed event: Shandy Glossgleam's option sets off Aquanos, who sets out the Clean Laundry). smart.Graph
+    # doesn't follow those back to what the player does, so the report below lists the quests that need one.
+    SAI_FROM_OUTSIDE = {38, 59, 72}
+    set_out_from_outside = set()
     # who runs each row (smart.Graph): a creature or object, one spawn ("gn"/"go", by guid), or for an action list
     # whatever calls it
     for r in ss_rows:
@@ -1827,6 +1832,9 @@ def main():
             if action in SAI_CASTS else []
         for thing in made:
             edges[thing] += [(o, None, at) for o in owners]
+        from_outside = smartg.triggers(r)
+        if action in (SAI_SUMMON, SAI_SUMMON_OBJECT) and param and from_outside and from_outside <= SAI_FROM_OUTSIDE:
+            set_out_from_outside.update(made)
         # a creature an item's spell turns another into: using the item on that one is its bait (the Amulet of
         # Spirits on Spirit of Kolk makes Kolk, who drops the Gem of the First Khan)
         hit_by = spell_items.get(r[ssc_["event_param1"]], []) if r[ssc_["event_type"]] == SAI_SPELLHIT else []
@@ -2543,6 +2551,33 @@ def main():
         if text and near in out_npcs:
             own.setdefault(near, [text, creature_tpl[whom][cc["name"]]])
     report.append("quests with a gossip option to choose: %d" % len(out_gossip))
+    # Quests a target of which (a creature or object to kill or use, or what drops an objective item) has no spawn
+    # and comes only from a summon another creature's script or a timer sets off, with no gossip note there: what the
+    # player does to make it come is in a script chain the build doesn't follow. One line each in
+    # cache/script_chains.txt; a growing list is the sign to teach smart.Graph data sets, actions done and timers.
+    spawned_npcs = {r[crc["id1"]] for r in cr} | {r[crc["id2"]] for r in cr} | {r[crc["id3"]] for r in cr}
+    # a dropper counts for a quest item, or one it gives at least half the time (not Fras Siabi's Runecloth)
+    QUEST_ITEM_CLASS, SURE_DROP = 12, 50
+    hidden = []
+    for qid, rec in sorted(out_quests.items()):
+        targets = {("n", o[0]) if o[0] > 0 else ("o", -o[0]) for o in rec.NPC_OBJECTIVES or []}
+        for o in rec.ITEM_OBJECTIVES or []:
+            quest_item = o[0] in items_all and items_all[o[0]][ic["class"]] == QUEST_ITEM_CLASS
+            targets |= {("n", cid) for chance, cid in drops.get(o[0], []) if quest_item or chance >= SURE_DROP}
+            targets |= {("o", oid) for chance, oid in obj_drops.get(o[0], []) if quest_item or chance >= SURE_DROP}
+        noted = out_gossip[qid] if qid in out_gossip else {"n": {}, "o": {}}
+        for kind, entry in sorted(targets & set_out_from_outside):
+            spawned = entry in (spawned_npcs if kind == "n" else spawned_objects)
+            # a bait, a note or the items that call it up say what to do already (the Brazier of Beckoning)
+            said = kind == "n" and bool(npc_bait.get(entry) or npc_note.get(entry) or summoned_by.get(entry))
+            if not spawned and not said and entry not in noted[kind]:
+                name = (creature_tpl[entry][cc["name"]] if kind == "n" and entry in creature_tpl
+                        else object_tpl[entry][goc["name"]] if kind == "o" and entry in object_tpl else "?")
+                hidden.append("%d\t%s\t%s\t%d\t%s" % (qid, rec.NAME, kind, entry, name))
+    with open(os.path.join(a.cache, "script_chains.txt"), "w", encoding="utf8") as f:
+        f.write("".join(line + "\n" for line in hidden))
+    report.append("quests needing a target only another script or a timer sets out, with no note there: %d "
+                  "(cache/script_chains.txt)" % len({line.split("\t")[0] for line in hidden}))
     out_emotes = {}
     for qid, by_npc in emote_steps.items():
         kept = {cid: v for cid, v in by_npc.items() if cid in out_npcs}
