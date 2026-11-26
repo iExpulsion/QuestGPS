@@ -1113,6 +1113,35 @@ end)()
         unpack(saved)
 end)()
 
+-- Reclaimed Treasures (2342) from Stonesplinter Valley: the Garrett Family Chest stands 15 yards off the navmesh in
+-- Uldaman's outer cave, Badlands' ground under Loch Modan's hills, so the way leads into Badlands and in through the
+-- cave's mouth (filed under Loch Modan by its own square alone, the arrow pointed 55 yards into the hill above it)
+;(function()
+    local loch
+    for id, a in pairs(NS.Data.maps) do loch = a[2] == 38 and id + 1 or loch end
+    local zx, zy = NS.Spawns.ToZone(NS.Spawns.MapArea(loch), -6198, -2875)
+    local saved = { GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
+        st.objectives, st.race }
+    function GetCurrentMapAreaID() return loch end
+    function GetPlayerMapPosition() return zx, zy end
+    function GetCurrentMapZone() return 1 end
+    st.level, st.readAt, st.race = 43, (st.readAt or 0) + 1, NS.RACE_BIT.Undead
+    st.log = { [2342] = S.INCOMPLETE }
+    st.objectives = { [2342] = { { text = "Garrett Family Treasure: 0/1", type = "item", done = false } } }
+    RT.Stop()
+    NS.Tracker.SetFocus(2342)
+    NS.RouteView.TravelChanged()
+    local x, y, map, key = NS.Position.Player()
+    local t = NS.RouteView.Target(st, x, y, map, key)
+    local plan = NS.RouteView.FocusedPlan()
+    local first = plan and plan.route[1]
+    check("garrett chest through uldaman's mouth", first and first.label == "To Badlands" and t
+        and t.title == "To Badlands", first and first.label)
+    NS.Tracker.SetFocus(nil)
+    GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log, st.objectives,
+        st.race = unpack(saved)
+end)()
+
 -- Kodo Roundup (5561): with no Tamed Kodo following, the step is at the wild kodos with the Kombobulator's note; with
 -- one following (the Kombobulator aura on the player), it moves beside Smeed Scrabblescrew to talk to the kodo there,
 -- and travel goes on foot (the arrow went on leading to the kodos 430 yards off)

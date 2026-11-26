@@ -49,6 +49,9 @@ MAX_PER_PAIR = 8
 DOOR_REACH, DOOR_HEIGHT = 15.0, 12.0
 # Yards up or down within which a spawn stands on a polygon (ground_zones)
 GROUND_NEAR = 8.0
+# COVER squares around a spawn's own that ground_zones looks through when none of its own holds ground at its
+# height: the Garrett Family Chest stands 15 yards off Uldaman's cave floor, under Loch Modan's hills
+GROUND_RINGS = 2
 # Yards around an elevator's shaft, and up or down from its stops, where its landings are looked for
 LIFT_REACH, LIFT_HEIGHT = 25.0, 6.0
 
@@ -341,11 +344,13 @@ def _sample(group):
     return kept
 
 
-def ground_zones(c, points, near=GROUND_NEAR):
+def ground_zones(c, points, near=GROUND_NEAR, rings=GROUND_RINGS):
     """{(x, y, z): zone} for the (x, y, z) `points` standing on the continent's walkable ground (a polygon covering
-    their COVER square within `near` yards up or down): the zone that ground counts for once enclaves are absorbed."""
+    their COVER square within `near` yards up or down, else one in the nearest ring of squares around it that has
+    one, up to `rings` out): the zone that ground counts for once enclaves are absorbed."""
     square = lambda x, y: (math.floor(x / COVER), math.floor(y / COVER))
-    wanted = {square(x, y) for x, y, _ in points}
+    wanted = {(sx + di, sy + dj) for sx, sy in (square(x, y) for x, y, _ in points)
+              for di in range(-rings, rings + 1) for dj in range(-rings, rings + 1)}
     by_square = collections.defaultdict(list)
     for i, cov in enumerate(c.cover):
         for k in range(0, len(cov), 2):
@@ -354,8 +359,15 @@ def ground_zones(c, points, near=GROUND_NEAR):
                 by_square[key].append(i)
     out = {}
     for x, y, z in points:
-        best = min(by_square.get(square(x, y), ()), key=lambda i: abs(c.z[i] - z), default=None)
-        if best is not None and abs(c.z[best] - z) <= near and c.zone[best]:
+        sx, sy = square(x, y)
+        best = None
+        for ring in range(rings + 1):
+            if best is None:
+                polys = [i for di in range(-ring, ring + 1) for dj in range(-ring, ring + 1)
+                         if max(abs(di), abs(dj)) == ring for i in by_square.get((sx + di, sy + dj), ())
+                         if abs(c.z[i] - z) <= near]
+                best = min(polys, key=lambda i: abs(c.z[i] - z), default=None)
+        if best is not None and c.zone[best]:
             out[(x, y, z)] = c.zone[best]
     return out
 

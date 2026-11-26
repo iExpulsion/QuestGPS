@@ -80,23 +80,36 @@ local pts = NS.Tracker.Points(st, SACRED_FLAME, 1)
 check("tracker points at the well", #pts == 2 and NS.Route.Distance(pts[1], pts[2], wx, wy) < 60, #pts)
 ITEM_COUNTS[ETCHED_PHIAL] = nil
 
--- The third Sacred Flame's Ancient Brazier stands on ground the terrain counts as the Barrens, so Thousand
--- Needles' route reaches it by Blizzard's objective area; the stop takes the brazier's name, and says to use the
--- quest's Filled Etched Phial there
+-- The third Sacred Flame's Ancient Brazier, standing just off the navmesh by the Barrens' border, is filed under the
+-- Thousand Needles ground beside it, so the route goes to the brazier itself: without the quest's Filled Etched
+-- Phial the stop says it's needed, and with it, it no longer does
 local NEEDLES
 for id, a in pairs(NS.Data.maps) do
     if a[8] == "Thousand Needles" then NEEDLES = id + 1 end
 end
 local needles = NS.Spawns.MapArea(NEEDLES)
+local FILLED_PHIAL = 5868
+local bx, by = NS.Spawns.Unpack(NS.Data.objects[20807][NS.OBJ.SPAWNS][1])[1],
+    NS.Spawns.Unpack(NS.Data.objects[20807][NS.OBJ.SPAWNS][1])[2]
 st.log = { [1197] = S.INCOMPLETE }
 st.objectives = { [1197] = { { text = "Cloven Hoof: 0/1", type = "item", done = false } } }
-st.readAt = 501
-local brazier
-for _, s in ipairs(RT.Build(st, needles, NEEDLES, -4900, -2300, {})) do
-    if s.qid == 1197 and s.kind == "objective" then brazier = s end
+local function Brazier()
+    st.readAt = st.readAt + 1
+    local brazier
+    for _, s in ipairs(RT.Build(st, needles, NEEDLES, -4900, -2300, {})) do
+        if s.qid == 1197 and s.kind == "objective" then brazier = s end
+    end
+    return brazier
 end
-check("named after the brazier", brazier and brazier.label == "Ancient Brazier"
-    and brazier.place == "Use Filled Etched Phial", brazier and (brazier.label .. " / " .. tostring(brazier.place)))
+st.readAt = 501
+local without = Brazier()
+ITEM_COUNTS[FILLED_PHIAL] = 1
+local with = Brazier()
+ITEM_COUNTS[FILLED_PHIAL] = nil
+check("at the brazier", without and NS.Route.Distance(without.x, without.y, bx, by) < 20, without and without.label)
+check("brazier needs the phial", without and without.note == "Needs Filled Etched Phial", without and without.note)
+check("brazier with the phial", with and with.note ~= "Needs Filled Etched Phial"
+    and NS.Route.Distance(with.x, with.y, bx, by) < 20, with and with.note or "no note")
 
 -- Compendium of the Fallen is found only inside Scarlet Monastery: it leads to the instance's entrance in Tirisfal,
 -- not to its turn-in in Thunder Bluff; Kalimdor has nowhere to go for it
