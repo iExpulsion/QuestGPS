@@ -65,3 +65,21 @@ for _, f in ipairs(CREATED_FRAMES) do
     end
 end
 check("minimap markers off", left == 0, left)
+
+-- A route change rebuilds the markers only when the quests the route plans before they're taken changed: the focused
+-- quest's plan reports a change on most kills
+NS.db.markers.minimap = true
+NS.MapPins.Invalidate()
+MM.Tick(MM.frame, 1)
+local builds, realCollect = 0, NS.Objectives.Collect
+NS.Objectives.Collect = function(...) builds = builds + 1 return realCollect(...) end
+NS.Fire("QGPS_ROUTE_CHANGED")
+MM.Tick(MM.frame, 1)
+local sameBuilds = builds
+local realPlanned = NS.Router.PlannedQuests
+NS.Router.PlannedQuests = function(_, out) out[1197] = true return out end
+NS.Fire("QGPS_ROUTE_CHANGED")
+MM.Tick(MM.frame, 1)
+NS.Router.PlannedQuests = realPlanned
+NS.Objectives.Collect = realCollect
+check("route change, same plan: no rebuild", sameBuilds == 0 and builds == 1, sameBuilds .. " " .. builds)

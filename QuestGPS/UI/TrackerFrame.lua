@@ -1427,16 +1427,15 @@ end
 
 -- entering or leaving a dungeon also changes what a focused quest's card says
 -- a new zone also places the zone groups again for Nearest First
-NS.On("ZONE_CHANGED_NEW_AREA", function()
-    TF.SetSituation(inCombat, InInstance())
+-- Refreshed once, on the next frame: SetSituation's refresh and another here worked every quest's distance out twice
+-- in the frame the minimap and the route also take on the new zone (73 ms in game)
+local function ZoneChanged()
+    inInstance = InInstance()
     TF.RankStale()
-    TF.Refresh()
-end)
-NS.On("PLAYER_ENTERING_WORLD", function()
-    TF.SetSituation(inCombat, InInstance())
-    TF.RankStale()
-    TF.Refresh()
-end)
+    TF.RefreshSoon()
+end
+NS.On("ZONE_CHANGED_NEW_AREA", ZoneChanged)
+NS.On("PLAYER_ENTERING_WORLD", ZoneChanged)
 NS.On("PLAYER_REGEN_DISABLED", function() TF.SetSituation(true, inInstance) end)
 NS.On("PLAYER_REGEN_ENABLED", function()
     TF.SetSituation(false, inInstance)

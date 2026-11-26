@@ -177,9 +177,24 @@ end
 MM.frame = frame
 frame:SetScript("OnUpdate", NS.Timed(MM.Tick))
 
--- a new route can mark a quest it plans before it's taken
+-- a new route can mark a quest it plans before it's taken (NS.Router.PlannedQuests): only a change in those builds
+-- the markers again; the focused quest's plan reports a change on most kills, and each build made ~45 KB. Two tables
+-- swapped, so comparing makes no garbage.
+local planned, plannedBefore = {}, {}
 NS.On("QGPS_ROUTE_CHANGED", function()
-    dirty = true
+    for k in pairs(plannedBefore) do
+        plannedBefore[k] = nil
+    end
+    planned, plannedBefore = plannedBefore, planned
+    NS.Router.PlannedQuests(NS.Player.state, planned)
+    local same = true
+    for qid in pairs(planned) do
+        same = same and plannedBefore[qid] == true
+    end
+    for qid in pairs(plannedBefore) do
+        same = same and planned[qid] == true
+    end
+    dirty = dirty or not same
 end)
 NS.On("QGPS_MARKERS_CHANGED", function()
     dirty = true

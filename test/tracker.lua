@@ -207,6 +207,8 @@ do
     NS.TrackerFrame.Refresh()
     local held = seen and seen.Westfall == 1
     NS.Fire("ZONE_CHANGED_NEW_AREA")
+    -- the zone change refreshes on the next frame
+    NS.TrackerFrame.RefreshPending()
     local moved = seen and seen["Elwynn Forest"] == 1
     check("groups placed, held, placed again", placed and held and moved)
     NS.db.tracker.sort = "log"
