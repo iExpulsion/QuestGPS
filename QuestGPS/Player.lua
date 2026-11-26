@@ -200,8 +200,9 @@ function P.KnowsRecipe(craft)
         or (recipes[craft[1]] == nil and (craft[6] or 0) == 0)
     if spell ~= 0 and not recipes[craft[1]] and not asked[craft[1]] then
         asked[craft[1]] = true
-        NS.Print(("Open your %s window once so routes know which recipes you have."):format(
-            NS.Data.skills[craft[1]] or "profession"))
+        local name = NS.Data.skills[craft[1]] or "profession"
+        NS.Print(("Open %s once so routes know which %s recipes you have."):format(
+            NS.Router.ProfessionSpell(craft[1]) or name, name))
     end
     return known == true
 end

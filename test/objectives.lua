@@ -555,9 +555,13 @@ local said, realPrint = {}, NS.Print
 NS.Print = function(text) said[#said + 1] = text end
 local unseen = select(3, O.LockNeed(tailor, mooncloth))
 O.LockNeed(tailor, mooncloth)
-NS.Print = realPrint
 check("unseen profession unknown, asked once", unseen == true and #said == 1
-    and said[1]:find("Open your Tailoring window") ~= nil, said[1])
+    and said[1] == "Open Tailoring once so routes know which Tailoring recipes you have.", said[1])
+-- Mining's window opens from Smelting, so that's what the ask names
+NS.Player.KnowsRecipe({ 186, 0, 0, 0, 2657 })
+NS.Print = realPrint
+check("mining asks for smelting", said[2] == "Open Smelting once so routes know which Mining recipes you have.",
+    said[2])
 -- The profession window lists what's known, and the route and the focused quest are planned again at once; the
 -- learned message marks a recipe at once
 local replans, realSoon = 0, NS.Router.Soon
