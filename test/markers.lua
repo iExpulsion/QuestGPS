@@ -194,6 +194,15 @@ for _, p in ipairs(itemPins) do
     end
 end
 check("droppers by camp", camps >= 1 and camps < spawns and apart, camps .. " of " .. spawns)
+-- Focused, the quest shows everything: its rare droppers get its marker too, even with Quests from Items off
+NS.Tracker.SetFocus(990500)
+local focusedWorker = FindPin(M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map"), 257)
+NS.db.markers.mapFromItem = false
+local focusedOff = FindPin(M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map"), 257)
+NS.db.markers.mapFromItem = true
+NS.Tracker.SetFocus(nil)
+check("focused rare dropper shown", focusedWorker and focusedWorker.quests[990500] == K.AVAILABLE)
+check("focused shown with items off", focusedOff and focusedOff.quests[990500] == K.AVAILABLE)
 NS.db.markers.mapFromItem = false
 M.ClearCache()
 check("quests from items off", FindPin(M.Collect(M.Classify(Char("Human", 1), OPTS), elwynn, ELWYNN_KEY, {}, "map"), 6)

@@ -276,9 +276,11 @@ function M.Collect(classified, area, mapKey, events, where)
             end
         end
         local fromItems = not where or NS.db.markers[M.FROM_ITEM_FIELD[where]] ~= false
+        -- the focused quest's droppers show however rarely they drop it (A Letter to Yvette, 3-4%)
         local function AddDroppers(list, gkind, qid, kind, item)
+            local dropMin = NS.Tracker.focus == qid and 0 or M.ITEM_DROP_MIN
             for i = 1, #(list or NONE), 2 do
-                if list[i + 1] >= M.ITEM_DROP_MIN then
+                if list[i + 1] >= dropMin then
                     Add(gkind, list[i], qid, kind, item)
                 end
             end
@@ -286,7 +288,9 @@ function M.Collect(classified, area, mapKey, events, where)
         for qid, kind in pairs(classified) do
             local q = NS.Data.quests[qid]
             local turnIn = kind == K.COMPLETE or kind == K.UNFINISHED
-            local wanted = M.Wanted(qid, kind, where)
+            -- the focused quest shows everything, whatever the marker settings leave out
+            local focused = NS.Tracker.focus == qid
+            local wanted = focused or M.Wanted(qid, kind, where)
             local npcs = wanted and q[turnIn and Q.END_NPCS or Q.START_NPCS]
             local objects = wanted and q[turnIn and Q.END_OBJECTS or Q.START_OBJECTS]
             -- a giver that would attack the character gets no marker, though another of the quest's does
@@ -300,7 +304,7 @@ function M.Collect(classified, area, mapKey, events, where)
                     Add("o", gid, qid, kind)
                 end
             end
-            if wanted and not turnIn and fromItems then
+            if wanted and not turnIn and (fromItems or focused) then
                 for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
                     local rec = NS.Data.items[item]
                     if rec then
