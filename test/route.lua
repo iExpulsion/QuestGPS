@@ -1498,3 +1498,33 @@ end)()
     GetCurrentMapAreaID, GetPlayerMapPosition, GetCurrentMapZone, st.level, st.readAt, st.log,
         st.objectives, st.race, st.class = unpack(saved)
 end)()
+
+-- Nathanos' Ruse (6146) ready to turn in: Crusader Lord Valdelmar attacks anyone not under the Rotten Apple's Scarlet
+-- Illusion, so the turn-in says to use the apple first, with it on the arrow's button; under the illusion, it doesn't
+;(function()
+    local epl
+    for id, a in pairs(NS.Data.maps) do epl = a[2] == 139 and id + 1 or epl end
+    local area = NS.Spawns.MapArea(epl)
+    local saved = { st.level, st.readAt, st.log, st.objectives, st.race, GetSpellInfo }
+    function GetSpellInfo(id) return id == 19690 and "Scarlet Illusion" or nil end
+    st.level, st.readAt, st.race = 60, (st.readAt or 0) + 1, NS.RACE_BIT.Scourge
+    st.log = { [6146] = S.COMPLETE }
+    st.objectives = { [6146] = { { text = "The Grand Crusader's Command: 1/1", type = "item", done = true } } }
+    ITEM_COUNTS[15875] = 1
+    local function TurnIn()
+        local found
+        for _, s in ipairs(RT.Build(st, area, epl, 2400, -5000, {})) do
+            found = s.qid == 6146 and s.kind == "turnin" and s or found
+        end
+        return found
+    end
+    local before = TurnIn()
+    PLAYER_AURAS["Scarlet Illusion"] = "HELPFUL"
+    local under = TurnIn()
+    PLAYER_AURAS["Scarlet Illusion"] = nil
+    ITEM_COUNTS[15875] = nil
+    check("disguise first", before and before.note == "Use Rotten Apple First" and before.useItem == 15875
+        and under and under.note ~= "Use Rotten Apple First" and under.useItem == nil,
+        before and tostring(before.note) .. " / " .. tostring(under and under.note))
+    st.level, st.readAt, st.log, st.objectives, st.race, GetSpellInfo = unpack(saved)
+end)()

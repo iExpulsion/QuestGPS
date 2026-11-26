@@ -42,6 +42,8 @@ UNIT_NPC_FLAG_FLIGHTMASTER = 0x2000
 # and the gameobject type a spell focus is
 SPELL_CREATE_ITEM = {24, 157}
 AURA_CHANNEL_DEATH_ITEM = 86
+# A spell aura making a faction treat the character as friendly (Force Reaction: the Rotten Apple's Scarlet Illusion)
+AURA_FORCE_REACTION = 139
 # Spell effect 1 kills the target outright (the Videre Elixir's Quest Suicide); flags_extra 0x400 makes a creature
 # seen only by the dead (Gaeriyan)
 SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
@@ -792,7 +794,7 @@ def main():
     for i in (0, 18, 71, 72, 73, 95, 96, 97, 107, 108, 109):
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
-    suicide_spells, death_item_spells = set(), set()
+    suicide_spells, death_item_spells, befriending_spells = set(), set(), set()
     for r in spell_rows("".join(spell_fmt)):
         focus_of[r[0]] = r[1]
         if SPELL_INSTAKILL in r[2:5]:
@@ -801,6 +803,8 @@ def main():
         dies = {r[8 + k] for k in range(3) if r[5 + k] == AURA_CHANNEL_DEATH_ITEM and r[8 + k]}
         if dies:
             death_item_spells.add(r[0])
+        if AURA_FORCE_REACTION in r[5:8]:
+            befriending_spells.add(r[0])
         if made | dies:
             creates[r[0]], spell_focus[r[0]] = made | dies, r[1]
     # what a spell's own loot gives (spell_loot_template: an Inscription tarot spell's Darkmoon cards) is made by it
@@ -896,6 +900,21 @@ def main():
                         made_from[o[0]] = (maker, focus_of[spell])
                         used_at_place.append((qid, o[0], maker))
     need_items.update(maker for maker, _ in made_from.values())
+    # Disguises: an item the quest gives, or the container it gives holds, whose on-use spell makes a faction treat
+    # the character as friendly (Nathanos' Ruse's Rotten Apple, in Nathanos' Chest: Scarlet Illusion, without which
+    # Crusader Lord Valdelmar attacks rather than taking the command): {item, spell}
+    disguises = {}
+    for qid, rec in sorted(out_quests.items()):
+        given = {rec.SOURCE_ITEM} | item_contents.get(rec.SOURCE_ITEM, set()) if rec.SOURCE_ITEM else set()
+        for item in sorted(given):
+            r = items_all.get(item)
+            for k in range(1, 6):
+                spell = r and r[ic["spellid_%d" % k]]
+                if spell in befriending_spells and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE \
+                        and qid not in disguises:
+                    disguises[qid] = [item, spell]
+    need_items.update(d[0] for d in disguises.values())
+    report.append("quests whose own item disguises the character: %d" % len(disguises))
     # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling), or the spell a
     # recipe teaches (Pilgrim's Bounty's Spice Bread Stuffing proxy, credited for learning the recipe): the objective
     # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
@@ -2215,6 +2234,7 @@ def main():
     # the reputation goal: {faction, standing} (worked out with the quests)
     for qid, rec in out_quests.items():
         rec.REP_GOAL = rep_goal.get(qid)
+        rec.DISGUISE = disguises.get(qid)
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")

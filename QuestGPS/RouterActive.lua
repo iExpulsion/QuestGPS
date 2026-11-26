@@ -362,12 +362,29 @@ local function LeadAuraHeld()
     return held
 end
 
-local leadHeld = false
+-- How many disguises of the quests in the log (Q.DISGUISE) the character wears: putting one on or losing it changes
+-- what their stops say (RT.Disguise)
+local function DisguisesWorn()
+    local worn = 0
+    for qid in pairs(NS.Player.state.log) do
+        local q = NS.Data.quests[qid]
+        local d = q and q[NS.Q.DISGUISE]
+        worn = worn + ((d and NS.Objectives.HasAura(d[2])) and 1 or 0)
+    end
+    return worn
+end
+
+local leadHeld, disguised = false, 0
 NS.On("UNIT_AURA", function(unit)
     local held = unit == "player" and LeadAuraHeld()
     if unit == "player" and held ~= leadHeld then
         leadHeld = held
         CheckEscort()
+    end
+    local worn = unit == "player" and DisguisesWorn() or disguised
+    if worn ~= disguised then
+        disguised = worn
+        NS.Objectives.StepsChanged()
     end
 end)
 

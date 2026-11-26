@@ -244,7 +244,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                     -- how many are still to get, for picking its camp again as the player moves (RT.Recamp); none
                     -- with a door near, whose camp also says whether to enter
                     campNeed = #doorPts == 0 and Remaining(line, counts[t.slot]) or nil,
-                    note = lockText or useNote
+                    note = RT.Disguise(qid) or lockText or useNote
                         or (NS.Objectives.Leading(t) and t.led.note)
                         or NS.Objectives.RepNote(state, t)
                         or RT.StepNote(qid, sources) or (not summoned and BaitNote(sources)) or t.gather or t.hint
@@ -259,7 +259,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                     craftSpell = t.craft and not t.verb and not blocked and RT.ProfessionSpell(t.craft[1]) or nil,
                 }
                 -- the step's own item there, or the one its note names ("Use Felhas Ruby, Then Kill It")
-                stops[#stops].useItem = (not keyTarget and step.item) or NoteItem(qid, stops[#stops].note)
+                stops[#stops].useItem = select(2, RT.Disguise(qid)) or (not keyTarget and step.item)
+                    or NoteItem(qid, stops[#stops].note)
                 -- the objective is inside: the stop is the door, named for the instance
                 if instance then
                     AsDoor(stops[#stops], instance, wing, board, line and line.text or t.name)
@@ -439,9 +440,11 @@ local function TurnInStop(stops, qid, area, events, near, after)
         local x, y = Nearest(pts, near[1], near[2], area)
         key = "t" .. qid
         local patrols = not called and GiverPatrols(q[Q.END_NPCS], area) or nil
+        local disguise, disguiseItem = RT.Disguise(qid)
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0,
             after = after, label = "Turn In " .. q[Q.NAME], place = name, patrols = patrols,
-            note = RT.DeadNote(qid, name) or (patrols and "Walks a Patrol") or nil }
+            note = disguise or RT.DeadNote(qid, name) or (patrols and "Walks a Patrol") or nil,
+            useItem = disguiseItem }
         if instance then
             AsDoor(stops[#stops], instance, wing, board)
         end
@@ -450,6 +453,16 @@ local function TurnInStop(stops, qid, area, events, near, after)
             after)
     end
     return key
+end
+
+-- A quest's disguise (Q.DISGUISE) while the character isn't wearing it: what its stops say ("Use Rotten Apple
+-- First", for Nathanos' Ruse, whose turn-in Crusader Lord Valdelmar attacks anyone not under Scarlet Illusion), and
+-- the item for the arrow's button when it's in the bags; nil once the disguise is on
+function RT.Disguise(qid)
+    local q = NS.Data.quests[qid]
+    local d = q and q[Q.DISGUISE]
+    local rec = d and not NS.Objectives.HasAura(d[2]) and NS.Data.items[d[1]]
+    return rec and ("Use " .. rec[NS.ITEM.NAME] .. " First") or nil, rec and NS.Player.Held(d[1]) > 0 and d[1] or nil
 end
 
 -- What a pickup or turn-in stop says when its giver is seen only by the dead: "At Gaeriyan, Seen Only by the Dead",
