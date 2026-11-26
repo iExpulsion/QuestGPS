@@ -298,6 +298,13 @@ HOLDS = re.compile(r"(!?)\s*\w+->HasItemCount\(\s*(\w+)\s*(?:,\s*(\w+))?")
 STORES = re.compile(r"(?:AddItem|StoreNewItem\([^;]*?,[^;]*?,[^;]*?,)\s*\(?\s*(\w+)")
 
 
+def first_word(args):
+    """The first argument's name in what follows a call's first argument (", SlaughterPos)" gives SlaughterPos: a
+    plain split kept the closing parenthesis, so a position named last was never found)."""
+    m = re.match(r"\s*,?\s*(\w+)", args)
+    return m.group(1) if m else None
+
+
 def acts(folder=None):
     """Every creature and object script's span, as Acts; a dungeon's scripts place things on its map."""
     folder = folder or scripts_dir()
@@ -319,7 +326,7 @@ def acts(folder=None):
             for pattern, out_list in ((SUMMON_ANY, summons), (PLACE_ANY, places)):
                 for s in pattern.finditer(span):
                     coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, s.group(2))
-                    named_at = positions.get(s.group(2).split(",")[0].strip())
+                    named_at = positions.get(first_word(s.group(2)))
                     x, y, z = (float(coords.group(1)), float(coords.group(2)), float(coords.group(3))) if coords \
                         else named_at or (0, 0, 0)
                     where = map_at(path, folder, x, y) if x or y else None
@@ -361,7 +368,7 @@ def instance_summons(folder=None):
                 rest = (s.group(3) or ",").lstrip(",")
                 coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, rest)
                 spot = (float(coords.group(1)), float(coords.group(2)), float(coords.group(3))) if coords \
-                    else positions.get(rest.split(",")[0].strip())
+                    else positions.get(first_word(rest))
                 if entry:
                     out.append(("o" if s.group(1) == "GameObject" else "n", entry, m, spot,
                                 "%s:%d" % (os.path.relpath(path, folder), text.count("\n", 0, s.start()) + 1)))

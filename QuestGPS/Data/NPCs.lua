@@ -4296,7 +4296,7 @@ t[9461]={"Frenzied Black Drake","Cyrus's Minion",54,54,{[0]="DA3EJf"},0,nil,{[0]
 t[9462]={"Chieftain Bloodmaw","",56,56,{[1]="GjVEZx"},0,nil,{[1]="E+J"}}
 t[9464]={"Overlord Ror","",50,51,{[1]="FvfEm0"},0,nil,{[1]="E+J"}}
 t[9465]={"Golhine the Hooded","Druid Trainer",60,60,{[1]="GZREah"},1,nil,{[1]="E+J"},2,nil,nil,nil,nil,nil,69}
-t[9476]={"Watchman Doomgrip","",54,54,{[230]="E/pE5C"},0,nil,nil,nil,{[230]="E3c"}}
+t[9476]={"Watchman Doomgrip","",54,54,{[230]="FFWEzO"},0,nil,nil,nil,{[230]="E3u"}}
 t[9477]={"Cloned Ooze","",50,52,{[1]="DCJEntDAeEfQDDcEmqDBmEjIDI7EdlDHhEfuDBUEgYDRPElbDSFEmKDACEk8"},0,nil,{[1]="FAKFAKFAKFAKFAKFAKFAKFAKFAKFAK"}}
 t[9499]={"Plugger Spazzring","",55,55,{[230]="FGYE1u"},1,nil,nil,nil,{[230]="E31"}}
 t[9500]={"Mistress Nagmara","",54,54,{[230]="FGDE1X"},1,nil,nil,nil,{[230]="E30"},nil,nil,nil,{[230]={"FGEE1VFGfE1gFGPE1fFGDE1U"}}}
@@ -4521,7 +4521,7 @@ t[10435]={"Magistrate Barthilas","",58,58,{[329]="FxvD/9"},0,nil,nil,nil,{[329]=
 t[10436]={"Baroness Anastari","",59,59,{[329]="F0vD+c"},0,nil,nil,nil,{[329]="E60"}}
 t[10437]={"Nerub'enkan","",60,60,{[329]="F0vEBX"},0,nil,nil,nil,{[329]="E6w"}}
 t[10438]={"Maleki the Pallid","",61,61,{[329]="F3kD/g"},0,nil,nil,nil,{[329]="E6o"}}
-t[10439]={"Ramstein the Gorger","",61,61,{[329]="FwpD/h"},0,nil,nil,nil,{[329]="E6q"}}
+t[10439]={"Ramstein the Gorger","",61,61,{[329]="F3gEDu"},0,nil,nil,nil,{[329]="E6Y"}}
 t[10440]={"Baron Rivendare","",62,62,{[329]="F3kEEY"},0,nil,nil,nil,{[329]="E6T"}}
 t[10442]={"Chromatic Whelp","",57,58,{[229]="E7sEx+E7rEx4E7pEx/"},0,nil,nil,nil,{[229]="E6PE6PE6P"}}
 t[10447]={"Chromatic Dragonspawn","",59,60,{[229]="E7rEx7"},0,nil,nil,nil,{[229]="E6P"}}
@@ -4873,7 +4873,7 @@ t[11576]={"Whirlwind Ripper","",32,34,{[1]="Ex7FdKE2CFbTEyzFO7EtTFa6E7XFXeElwFJL
 t[11577]={"Whirlwind Stormwalker","",35,37,{[1]="EiWFcOEmNFczEnqFdyEi1FcvEqOFehEmZFEaEsLFdqEnNFdOE63FG0EppFV9EqzFcIEpFFUzEn2FPXEqsFUUEoKFWc"},0,nil,{[1]="E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1"}}
 t[11578]={"Whirlwind Shredder","",32,34,{[1]="EadFOsEbmFPKEaEFPWEVEFR0EXuFTVEWTFX7Ee+FkEEbiFPnEcsFQpEXMFRvEZ1FkZEZaFlBEZlFmE"},0,nil,{[1]="E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1"}}
 t[11582]={"Scholomance Dark Summoner","",58,59,{[289]="E84E5vE8ZE6DE8ZE6ZE8zE6dE8xE6HE8TE5x"},0,nil,nil,nil,{[289]="E6OE6OE6OE6OE6OE6O"}}
-t[11583]={"Nefarian","",63,63,{[229]="E7DExk",[469]="DB8EkzDAnEnO"},0,nil,nil,nil,{[229]="E6a",[469]="FACE+t"}}
+t[11583]={"Nefarian","",63,63,{[469]="DFrEhJ"},0,nil,nil,nil,{[469]="FBJ"}}
 t[11596]={"Smeed Scrabblescrew","",45,45,{[1]="EimFP5"},1,nil,{[1]="E+1"},nil,nil,nil,nil,nil,nil,470}
 t[11598]={"Risen Guardian","",59,61,{[289]="E7VE4bE7kE6f"},0,nil,nil,nil,{[289]="E5sE6n"}}
 t[11600]={"Irondeep Shaman","",53,54,nil,0}
@@ -9715,9 +9715,9 @@ t[24822]={"Tyrith","",70,70,{[585]="E8RE2/"},1,nil,nil,nil,{[585]="E4a"}}
 t[24824]={"Iron Dwarf Relic","",70,70,{[571]="E6/DegE7JDedE7sDfGE7ODeME9VDdnE7ZDfCE8NDflE7tDfhE7wDfBE8PDefE9cDfEE9TDfhE6mDeXE7wDeCE6gDeSE9LDfLE6FDeJE89DfDE6KDecE7sDeDE8YDdlE77DfEE7oDfzE8kDfQE7tDfrE5zDePE7YDd3E90DcuE6iDeBE8xDd/E9qDe1E9MDeIE7sDd4E7hDd3E7iDcnE80DfKE8oDflE6sDd/E9LDd4E9dDe3"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"},2,nil,nil,nil,nil,nil,1050}
 t[24834]={"Galley Chief Grace","The Lady Mehley",40,40,{[584]="E4yE4Y"},0,nil,nil,2,{[584]="E4m"}}
 t[24843]={"Engineer Combs","The Lady Mehley",29,29,{[584]="E4mE4p"},0,nil,nil,2,{[584]="E4m"}}
-t[24844]={"Kalecgos","",73,73,{[580]="FRFFET",[585]="E4nE4g"},0,nil,nil,nil,{[580]="E6E",[585]="E4d"}}
+t[24844]={"Kalecgos","",73,73,{[580]="FRFFET",[585]="E7EEyT"},0,nil,nil,nil,{[580]="E6E",[585]="E4i"}}
 t[24846]={"Iron Dwarf","",69,69,{[571]="E9SDfWE9XDfZE9WDfZE9UDfYE9TDfYE9QDfVE9PDfVE9JDfBE9FDfCE9FDe/E9EDfBE9HDe+E9IDe+E9KDe9E9LDe+"},0,nil,{[571]="FAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAPFAP"}}
-t[24848]={"Kalecgos","",73,73,{[580]="FRFFET",[585]="E4nE4g"},1,nil,nil,nil,{[580]="E6E",[585]="E4d"}}
+t[24848]={"Kalecgos","",73,73,{[580]="FRFFET",[585]="E7EEyT"},1,nil,nil,nil,{[580]="E6E",[585]="E4i"}}
 t[24849]={"Proto-Drake Rider","",70,70,{[574]="E46E3rE5JE1rE4VE1zE4DE2tE31E2wE7fE3+E5pE1mE6OE1iE8yE5AE8zE5FE8cEzBE8UEy/E8UE1dE7+E0wE8vE4vE+2E1GE8OEy/"},0,nil,nil,nil,{[574]="E8LE7bE7dE8OE8RE9EE7aE7eE8tE8qE7aE7ZE8DE7kE8xE7DE7d"}}
 t[24857]={"Kael'thas Sunstrider (1)","Lord of the Blood Elves",72,72,{[585]="E61E7b"},0,nil,nil,nil,{[585]="E4P"}}
 t[24863]={"Frosthorn Kid","",70,70,{[571]="Fr6DuzFr3DvBFhiDq4"},0,nil,{[571]="E+qE+qFAP"}}
@@ -12750,7 +12750,7 @@ t[36788]={"Deathwhisper Necrolyte","Cult of the Damned",80,80,{[658]="FARE8YFCfE
 t[36830]={"Wrathbone Laborer","",80,80,{[658]="FBoE7dFBJE5pFDOE5MFDnE7ZFEPE4UFCmE2pFELE2kFB2E5XFCfE8XFBkE5MFDVE4EFDvE56FFsE4IFCME4N"},0,nil,nil,nil,{[658]="FAeFAuE/jFAgE/8FAiFAhFAeFAdFAqE/VE/pFAdFAh"}}
 t[36840]={"Ymirjar Wrathbringer","",80,80,{[658]="FG4E55FGwE5fFGPE5JFGWE5i"},0,nil,nil,nil,{[658]="FBPFBEFApFA2"}}
 t[36842]={"Wrathbone Coldwraith","",80,80,nil,0}
-t[36853]={"Sindragosa","Queen of the Frostbrood",83,83,{[631]="E5tFbD"},0,nil,nil,0,{[631]="E4+"}}
+t[36853]={"Sindragosa","Queen of the Frostbrood",83,83,{[631]="GDzFfU"},0,nil,nil,0,{[631]="E8/"}}
 t[36855]={"Lady Deathwhisper","",83,83,{[631]="EulFbD"},0,nil,nil,nil,{[631]="E5U"}}
 t[36875]={"[PH] Icecrown Gauntlet Ghoul","",70,70,nil,0}
 t[36879]={"Plagueborn Horror","",80,80,{[658]="FEpE54FE2E6kFFGE5qFF9E6VFFaE6V"},0,nil,nil,nil,{[658]="FAgFAeFAeFAeFAd"}}
@@ -12855,7 +12855,7 @@ t[37568]={"Soulguard Reaper (1)","Cult of the Damned",80,80,{[632]="GHZFZ/GIvFcT
 t[37569]={"Soulguard Watchman (1)","Cult of the Damned",80,80,{[632]="GF1FbMGMAFezGKlFgBGJ8Fa7GJ4Fa6GMBFe3GKhFgCGFtFbb"},0,nil,nil,nil,{[632]="FCfFDOFDFFCwFCwFDOFDFFCf"}}
 t[37582]={"Archmage Koreln","Kirin Tor",80,80,{[632]="GFbFag",[658]="E/UE70",[668]="GKXFWt"},1,nil,nil,nil,{[632]="FCf",[658]="FAx",[668]="FDk"}}
 t[37591]={"Martin Victus","",80,80,{[658]="E/UE70"},1,nil,nil,nil,{[658]="FAx"}}
-t[37592]={"Gorkun Ironskull","",80,80,{[658]="E/UE70"},1,nil,nil,nil,{[658]="FAx"}}
+t[37592]={"Gorkun Ironskull","",80,80,{[658]="FDYE2p"},1,nil,nil,nil,{[658]="FAi"}}
 t[37596]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[632]="GFEFbA"},1,nil,nil,nil,{[632]="FCf"}}
 t[37597]={"Lady Jaina Proudmoore","",80,80,{[632]="GFbFag"},1,nil,nil,nil,{[632]="FCf"}}
 t[37601]={"Thalorien Dawnseeker Credit","",80,80,nil,0}
@@ -12918,15 +12918,15 @@ t[38106]={"Lady Deathwhisper (1)","",83,83,{[631]="EulFbD"},0,nil,nil,nil,{[631]
 t[38121]={"Soul Feast Kill Credit Bunny","",60,60,{[631]="EyPFbD"},0,nil,nil,nil,{[631]="E4g"}}
 t[38153]={"The Lich King","",83,83,{[631]="F6MFfV"},0,nil,nil,nil,{[631]="E+N"}}
 t[38160]={"Lady Jaina Proudmoore","",80,80,{[632]="GFbFag"},1,nil,nil,nil,{[632]="FCf"}}
-t[38161]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[632]="GFbFag"},1,nil,nil,nil,{[632]="FCf"}}
+t[38161]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[632]="GQ6FfnGQSFe0"},1,nil,nil,nil,{[632]="FDlFDi"}}
 t[38188]={"Lady Jaina Proudmoore","",83,83,{[658]="E/UE70"},1,nil,nil,nil,{[658]="FAx"}}
-t[38189]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[658]="E/UE70"},1,nil,nil,nil,{[658]="FAx"}}
+t[38189]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[658]="FJIE6D"},1,nil,nil,nil,{[658]="FCX"}}
 t[38193]={"Soulguard Bonecaster (1)","Cult of the Damned",80,80,{[632]="GJeFdXGKZFecGJcFZvGG4FaKGI2FcL"},0,nil,nil,nil,{[632]="FC8FDAFCsFCgFC5"}}
 t[38208]={"Investigator Fezzen Brasstacks","",30,30,nil,1,{[8]={[33]="E01FaK"}}}
 t[38211]={"Wrath of the Lich King Credit","",70,70,nil,0}
-t[38265]={"Sindragosa (1)","Queen of the Frostbrood",83,83,{[631]="E5tFbD"},0,nil,nil,0,{[631]="E4+"}}
-t[38266]={"Sindragosa (2)","Queen of the Frostbrood",83,83,{[631]="E5tFbD"},0,nil,nil,0,{[631]="E4+"}}
-t[38267]={"Sindragosa (3)","Queen of the Frostbrood",83,83,{[631]="E5tFbD"},0,nil,nil,0,{[631]="E4+"}}
+t[38265]={"Sindragosa (1)","Queen of the Frostbrood",83,83,{[631]="GDzFfU"},0,nil,nil,0,{[631]="E8/"}}
+t[38266]={"Sindragosa (2)","Queen of the Frostbrood",83,83,{[631]="GDzFfU"},0,nil,nil,0,{[631]="E8/"}}
+t[38267]={"Sindragosa (3)","Queen of the Frostbrood",83,83,{[631]="GDzFfU"},0,nil,nil,0,{[631]="E8/"}}
 t[38293]={"Junior Inspector","",30,30,nil,1,{[8]={[0]="DrbEo9",[1]="HS9Ffe"}},nil,2}
 t[38294]={"Elder Clearwater","Honored Fisher",80,80,nil,1,{[63]={[571]="GRjFCJ"}}}
 t[38295]={"Junior Detective","",30,30,nil,1,{[8]={[0]="FSGE8g",[1]="ElIE5Y",[530]="HOSDIS"}},nil,1}
@@ -12959,10 +12959,10 @@ t[38585]={"Professor Putricide (2)","",83,83,{[631]="F8kFrf"},0,nil,nil,nil,{[63
 t[38586]={"Professor Putricide (3)","",83,83,{[631]="F8kFrf"},0,nil,nil,nil,{[631]="E+l"}}
 t[38589]={"Valithria Dreamwalker","",83,83,{[631]="F6SFfV"},1,nil,nil,nil,{[631]="E+N"}}
 t[38595]={"Argent Valiant Credit (Aspirant Test)","S.T.O.U.T.",50,50,nil,0}
-t[38606]={"Lady Jaina Proudmoore","",80,80,{[631]="E5tFbD"},1,nil,nil,nil,{[631]="E4+"}}
-t[38607]={"Muradin Bronzebeard","",83,83,{[631]="E5tFbD"},1,nil,nil,nil,{[631]="E4+"}}
-t[38608]={"Uther the Lightbringer","Knight of the Silver Hand",80,80,{[631]="E5tFbD"},1,nil,nil,nil,{[631]="E4+"}}
-t[38609]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[631]="E5tFbD"},1,nil,nil,nil,{[631]="E4+"}}
+t[38606]={"Lady Jaina Proudmoore","",80,80,{[631]="E3vFbD"},1,nil,nil,nil,{[631]="E48"}}
+t[38607]={"Muradin Bronzebeard","",83,83,{[631]="E3xFbAE5tFbD"},1,nil,nil,nil,{[631]="E48E4+"}}
+t[38608]={"Uther the Lightbringer","Knight of the Silver Hand",80,80,{[631]="E4FFbE"},1,nil,nil,nil,{[631]="E4+"}}
+t[38609]={"Lady Sylvanas Windrunner","Banshee Queen",83,83,{[631]="E33FbP"},1,nil,nil,nil,{[631]="E48"}}
 t[38784]={"Prince Valanar (2)","",83,83,{[631]="GBoFjx"},0,nil,nil,nil,{[631]="E+M"}}
 t[38785]={"Prince Valanar (3)","",83,83,{[631]="GBoFjx"},0,nil,nil,nil,{[631]="E+M"}}
 t[38858]={"Goodman the \"Closer\"","Emblem of Frost Quartermaster",80,80,{[631]="E3vFbs"},0,nil,nil,nil,{[631]="E4/"},nil,nil,nil,nil,1106}
