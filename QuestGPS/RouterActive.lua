@@ -144,11 +144,13 @@ local function PicksUp(plan, qid, taken)
 end
 
 -- Whether the active route still means to pick this quest up, in its zone or in the tail after it (a chain to an
--- Upcoming quest); a turn-in of a quest not in the log counts, as one handed in on taking it (Testing for
--- Corruption at the Testing Equipment). Makes no garbage, for hooks called on a timer.
+-- Upcoming quest), or it's the focused quest or a step of the focused plan (A Letter to Yvette looted while A Letter
+-- Undelivered is focused is used and taken); a turn-in of a quest not in the log counts, as one handed in on taking
+-- it (Testing for Corruption at the Testing Equipment). Makes no garbage, for hooks called on a timer.
 function RT.IsPlannedPickup(qid)
     local taken = NS.Player.state.log[qid] ~= nil
-    return RT.active and (PicksUp(RT, qid, taken) or PicksUp(NS.RouteView.Tail(), qid, taken)) or false
+    return (NS.Tracker.focus == qid and not taken) or PicksUp(NS.RouteView.FocusedPlan(), qid, taken)
+        or (RT.active and (PicksUp(RT, qid, taken) or PicksUp(NS.RouteView.Tail(), qid, taken))) or false
 end
 
 -- Takes the route to this stop next, then on in its order

@@ -157,3 +157,16 @@ planned[4661] = true
 check("planned repeatable taken", not notPlanned and AU.Wanted(4661) and AU.Wanted(4661, true, true))
 s.repeatable = true
 NS.Router.IsPlannedPickup, BAGS, USED = isPlanned, {}, {}
+
+-- A Letter to Yvette in the bags while A Letter Undelivered is focused, with no zone route running: it's used, and
+-- its quest taken
+st.log, st.rewarded, AU.started, USED = {}, {}, {}, {}
+BAGS[0] = { [5] = 2839 }
+NS.Tracker.SetFocus(361)
+AU.UseStartItems()
+NS.Tracker.SetFocus(nil)
+local focusUsed = table.concat(USED, ",")
+AU.started, USED = {}, {}
+AU.UseStartItems()
+check("focused quest's start item used", focusUsed == "0:5" and #USED == 0, focusUsed)
+BAGS, USED, AU.started = {}, {}, {}
