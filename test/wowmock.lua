@@ -102,6 +102,14 @@ function GetRealZoneText() return "" end
 function GetCurrentMapContinent() return 0 end
 function SetMapZoom() end
 function GetTime() return 0 end
+-- the profiler's clock and stack, and the addons' memory as ADDON_MEMORY = { { name, kb } } says
+function debugprofilestop() return os.clock() * 1000 end
+function debugstack() return "Interface\\AddOns\\QuestGPS\\Mock.lua:1: in main chunk" end
+ADDON_MEMORY = {}
+function UpdateAddOnMemoryUsage() end
+function GetNumAddOns() return #ADDON_MEMORY end
+function GetAddOnInfo(i) return ADDON_MEMORY[i][1] end
+function GetAddOnMemoryUsage(i) return ADDON_MEMORY[i][2] end
 function InCombatLockdown() return MOCK_COMBAT == true end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 PLAYER_GUID = "0x0000000000000001"

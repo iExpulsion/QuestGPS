@@ -86,13 +86,13 @@ end
 local timer = CreateFrame("Frame")
 timer:Hide()
 local wait = 0
-timer:SetScript("OnUpdate", function(self, elapsed)
+timer:SetScript("OnUpdate", NS.Timed(function(self, elapsed)
     wait = wait - elapsed
     if wait <= 0 then
         self:Hide()
         AC.Read()
     end
-end)
+end))
 
 function AC.Soon()
     if not timer:IsShown() then

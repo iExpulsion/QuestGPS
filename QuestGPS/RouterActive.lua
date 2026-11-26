@@ -256,7 +256,7 @@ local wait, forced = 0, false
 local timer = CreateFrame("Frame")
 timer:Hide()
 RT.timer = timer
-timer:SetScript("OnUpdate", function(self, elapsed)
+timer:SetScript("OnUpdate", NS.Timed(function(self, elapsed)
     wait = wait - elapsed
     if wait <= 0 then
         self:Hide()
@@ -264,7 +264,7 @@ timer:SetScript("OnUpdate", function(self, elapsed)
         forced = false
         RT.Update(force)
     end
-end)
+end))
 
 -- Plans again shortly, or after `delay` seconds; `force` plans from scratch even when no stop changed (a
 -- teleport's cast and landing, which moves the player without finishing a stop)

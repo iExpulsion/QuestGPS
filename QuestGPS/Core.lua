@@ -7,6 +7,39 @@ local handlers = {}
 local frame = CreateFrame("Frame")
 NS.frame = frame
 
+-- /qgps debug perf records, while on (NS.perf), the time and memory each handler and timer takes, by where it was
+-- registered (file:line, from the stack at load); off, a handler costs one check and makes no garbage
+NS.perf = nil
+local sites = {}
+local function Site()
+    return ((debugstack and debugstack(3, 1, 0)) or ""):match("([^\\/]+%.lua:%d+)") or "?"
+end
+local function Measured(label, fn, ...)
+    local t, m = debugprofilestop(), collectgarbage("count")
+    fn(...)
+    local ms, kb = debugprofilestop() - t, math.max(collectgarbage("count") - m, 0)
+    local rec = NS.perf and NS.perf[label]
+    if NS.perf and not rec then
+        rec = { ms = 0, kb = 0, n = 0, max = 0 }
+        NS.perf[label] = rec
+    end
+    if rec then
+        rec.ms, rec.kb, rec.n, rec.max = rec.ms + ms, rec.kb + kb, rec.n + 1, math.max(rec.max, ms)
+    end
+end
+
+-- An OnUpdate script `fn` that /qgps debug perf measures as `name` (where it was made, when not given)
+function NS.Timed(fn, name)
+    local label = "OnUpdate " .. (name or Site())
+    return function(...)
+        if NS.perf then
+            Measured(label, fn, ...)
+        else
+            fn(...)
+        end
+    end
+end
+
 -- Game events and QuestGPS's own messages (named QGPS_*) share one registry
 function NS.On(event, fn)
     local list = handlers[event]
@@ -18,13 +51,18 @@ function NS.On(event, fn)
         end
     end
     list[#list + 1] = fn
+    sites[fn] = sites[fn] or Site()
 end
 
 function NS.Fire(event, ...)
     local list = handlers[event]
     if list then
         for _, fn in ipairs(list) do
-            fn(...)
+            if NS.perf then
+                Measured(event .. " " .. sites[fn], fn, ...)
+            else
+                fn(...)
+            end
         end
     end
 end

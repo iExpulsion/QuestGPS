@@ -591,7 +591,7 @@ end
 local pending = 0
 local timer = CreateFrame("Frame")
 timer:Hide()
-timer:SetScript("OnUpdate", function(self, elapsed)
+timer:SetScript("OnUpdate", NS.Timed(function(self, elapsed)
     pending = pending - elapsed
     if pending <= 0 then
         self:Hide()
@@ -599,7 +599,7 @@ timer:SetScript("OnUpdate", function(self, elapsed)
             P.Draw()
         end
     end
-end)
+end))
 
 local function Soon()
     pending = 0.3

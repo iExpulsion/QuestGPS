@@ -276,6 +276,72 @@ local function DebugMouse()
     end
 end
 
+-- /qgps debug perf: started, records QuestGPS's handlers and timers (NS.perf), the slowest frame, and every addon's
+-- memory once a second; run again, prints what cost the most. For frame spikes and memory climbing in play.
+NS.PERF_LINES = 8
+local perfWatch, perfStart, perfWorst, perfMem, perfGrowth, perfSince
+local function AddonMemory(out)
+    UpdateAddOnMemoryUsage()
+    for i = 1, GetNumAddOns() do
+        out[i] = GetAddOnMemoryUsage(i)
+    end
+    return out
+end
+
+local function PerfReport()
+    local seconds = math.max(GetTime() - perfStart, 1)
+    local lines = { ("Recorded %.0f s; slowest frame %.0f ms."):format(seconds, perfWorst * 1000) }
+    local grew = {}
+    for i, kb in pairs(perfGrowth) do
+        grew[#grew + 1] = { name = GetAddOnInfo(i), kb = kb }
+    end
+    table.sort(grew, function(a, b) return a.kb > b.kb end)
+    lines[#lines + 1] = "Memory made per minute, by addon:"
+    for i = 1, math.min(5, #grew) do
+        lines[#lines + 1] = ("  %s: %.0f KB"):format(grew[i].name, grew[i].kb * 60 / seconds)
+    end
+    local costs = {}
+    for label, rec in pairs(NS.perf or {}) do
+        costs[#costs + 1] = { label = label, rec = rec }
+    end
+    table.sort(costs, function(a, b) return a.rec.ms > b.rec.ms end)
+    lines[#lines + 1] = "QuestGPS's costliest handlers (total ms, calls, slowest ms, KB):"
+    for i = 1, math.min(NS.PERF_LINES, #costs) do
+        local r = costs[i].rec
+        lines[#lines + 1] = ("  %s: %.0f ms, %d, %.0f ms, %.0f KB"):format(costs[i].label, r.ms, r.n, r.max, r.kb)
+    end
+    return lines
+end
+
+function NS.DebugPerf()
+    if NS.perf then
+        for _, line in ipairs(PerfReport()) do
+            NS.Print(line)
+        end
+        NS.perf = nil
+        perfWatch:Hide()
+    else
+        NS.perf = {}
+        perfStart, perfWorst, perfSince, perfGrowth = GetTime(), 0, 0, {}
+        perfMem = AddonMemory({})
+        perfWatch = perfWatch or CreateFrame("Frame")
+        perfWatch:SetScript("OnUpdate", function(_, elapsed)
+            perfWorst = math.max(perfWorst, elapsed)
+            perfSince = perfSince + elapsed
+            if perfSince >= 1 then
+                perfSince = 0
+                local now = AddonMemory({})
+                for i, kb in pairs(now) do
+                    perfGrowth[i] = (perfGrowth[i] or 0) + math.max(kb - (perfMem[i] or kb), 0)
+                end
+                perfMem = now
+            end
+        end)
+        perfWatch:Show()
+        NS.Print("Recording: play as usual, then /qgps debug perf again for the report.")
+    end
+end
+
 SLASH_QUESTGPS1, SLASH_QUESTGPS2 = "/qgps", "/questgps"
 SlashCmdList.QUESTGPS = function(msg)
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
@@ -302,6 +368,8 @@ SlashCmdList.QUESTGPS = function(msg)
         NS.CleanupFrame.Toggle()
     elseif cmd == "debug" and arg == "mouse" then
         DebugMouse()
+    elseif cmd == "debug" and arg == "perf" then
+        NS.DebugPerf()
     elseif cmd == "debug" and arg == "arrow" then
         NS.RouteView.debugAim = not NS.RouteView.debugAim
         NS.Print(NS.RouteView.debugAim and "Arrow debug on: a red line on the minimap runs to where the arrow aims."

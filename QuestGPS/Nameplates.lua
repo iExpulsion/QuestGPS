@@ -217,7 +217,7 @@ function NP.Watch(_, elapsed)
 end
 
 local watcher = CreateFrame("Frame")
-watcher:SetScript("OnUpdate", NP.Watch)
+watcher:SetScript("OnUpdate", NS.Timed(NP.Watch))
 
 NS.On("QGPS_STATE_CHANGED", function()
     needs = nil

@@ -1343,7 +1343,7 @@ end
 
 local sinceTick = 0
 local ticker = CreateFrame("Frame")
-ticker:SetScript("OnUpdate", function(_, elapsed)
+ticker:SetScript("OnUpdate", NS.Timed(function(_, elapsed)
     TF.RefreshPending()
     sinceTick = sinceTick + elapsed
     if sinceTick >= 1 then
@@ -1352,7 +1352,7 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
             TF.Refresh()
         end
     end
-end)
+end))
 
 NS.On("QGPS_DB_READY", function()
     NS.db.tracker = NS.db.tracker or {}

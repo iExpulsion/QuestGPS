@@ -135,13 +135,13 @@ end
 local pendingUse = 0
 local useTimer = CreateFrame("Frame")
 useTimer:Hide()
-useTimer:SetScript("OnUpdate", function(self, elapsed)
+useTimer:SetScript("OnUpdate", NS.Timed(function(self, elapsed)
     pendingUse = pendingUse - elapsed
     if pendingUse <= 0 then
         self:Hide()
         AU.UseStartItems()
     end
-end)
+end))
 
 function AU.UseSoon()
     pendingUse = 0.5

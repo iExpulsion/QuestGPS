@@ -903,7 +903,7 @@ NS.On("PLAYER_LOGIN", function()
     MapParts()
     RV.arrow = arrow
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", Tick)
+    driver:SetScript("OnUpdate", NS.Timed(Tick))
     RV.Tick = Tick
 end)
 
