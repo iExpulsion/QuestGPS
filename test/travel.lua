@@ -699,3 +699,27 @@ do
     table.remove(TR.teleportHooks)
     check("short ride prices no warp", near == nil and nearPriced == 0 and priced == 1, nearPriced .. " " .. priced)
 end
+
+-- What a warp costs on from its landing is kept for the target: planning the same trip again from elsewhere (each
+-- kill replans a focused quest) searches no walks, and learning a flight master prices it again
+do
+    TR.AddTeleports(function(map)
+        return map == 0 and { { key = "warpSW", label = "Warp to Stormwind", seconds = 12, map = 0, x = sw[2] + 5,
+            y = sw[3], cast = function() end } } or nil
+    end)
+    local yards, realGuess = 0, NS.Spawns.GuessZone
+    NS.Spawns.GuessZone = function(...) yards = yards + 1 return realGuess(...) end
+    local far = Opts(2, 7, known)
+    local first = TR.Plan(0, sh[2] - 3000, sh[3], 0, sh[2], sh[3], far)
+    local afterFirst = yards
+    TR.Plan(0, sh[2] - 3010, sh[3], 0, sh[2], sh[3], Opts(2, 7, known))
+    local again = yards - afterFirst
+    TR.learned = TR.learned + 1
+    local before = yards
+    TR.Plan(0, sh[2] - 3010, sh[3], 0, sh[2], sh[3], Opts(2, 7, known))
+    local relearned = yards - before
+    NS.Spawns.GuessZone = realGuess
+    table.remove(TR.teleportHooks)
+    check("warp prices kept", afterFirst > 0 and again == 0 and relearned > 0,
+        afterFirst .. " " .. again .. " " .. relearned .. " " .. tostring(first and first.kind))
+end

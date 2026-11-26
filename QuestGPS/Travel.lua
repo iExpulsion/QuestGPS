@@ -56,6 +56,9 @@ local function Edges()
     return edges
 end
 
+-- Flight masters learned this session, so prices kept for a target (TR.PriceTeleport) are worked out again
+TR.learned = 0
+
 -- Records the known nodes on the open flight map (every node of this continent is listed; unknown ones as NONE).
 -- Returns how many are new.
 function TR.Learn()
@@ -72,6 +75,7 @@ function TR.Learn()
             NS.charDB.taxi[id], added = true, added + 1
         end
     end
+    TR.learned = TR.learned + added
     return added
 end
 
@@ -447,21 +451,52 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     return cross or plan
 end
 
+-- What a teleport costs on from its landing to a target doesn't depend on where the player is: kept per teleport for
+-- the last target (and the speed, side, flights setting and flights known it was worked out with). After a kill
+-- finished an objective, each replan toward the next, far stop priced every warp again (57: ~45 ms, 1.4 MB a kill).
+local priced, pricedFor = {}, {}
+local function PricedFor(tmap, tx, ty, opts)
+    local same = pricedFor[1] == tmap and pricedFor[2] == tx and pricedFor[3] == ty and pricedFor[4] == opts.zone
+        and pricedFor[5] == opts.speed and pricedFor[6] == (opts.flights and true or false)
+        and pricedFor[7] == opts.side and pricedFor[8] == TR.learned and pricedFor[9] == opts.known
+    if not same then
+        for k in pairs(priced) do
+            priced[k] = nil
+        end
+        pricedFor[1], pricedFor[2], pricedFor[3], pricedFor[4], pricedFor[5] = tmap, tx, ty, opts.zone, opts.speed
+        pricedFor[6], pricedFor[7], pricedFor[8], pricedFor[9] = opts.flights and true or false, opts.side,
+            TR.learned, opts.known
+    end
+    return priced
+end
+
 -- Teleport t's total seconds to (tx, ty): its cast, then the quicker of riding and flying on from where it lands.
 -- Returns the quickest so far (`chosen` seconds, `plan`), this one when it beats them and riding by its saving.
 function TR.PriceTeleport(t, map, tmap, tx, ty, opts, ride, best, chosen, plan, away, saving)
     local log = opts.log
-    local landZone = t.map == tmap and NS.Spawns.GuessZone(t.map, t.x, t.y) or nil
-    -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
-    local outside = opts.zone and landZone and landZone ~= opts.zone
-    local way = outside and NS.Passes.Applies(t.map) and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
-    local lx, ly = LandedAt(t.map, t.x, t.y)
-    local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
-        or RideYards(tmap, lx, ly, tx, ty, t.map == tmap and opts.zone or nil) * ride
-    local fly = opts.flights and t.map == tmap
-        and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone)
-        or nil
-    local total = t.seconds + (fly and fly.seconds or onward)
+    local kept = PricedFor(tmap, tx, ty, opts)
+    local p = kept[t.key]
+    if not (p and p.x == t.x and p.y == t.y and p.map == t.map) then
+        p = p or {}
+        kept[t.key] = p
+        p.x, p.y, p.map = t.x, t.y, t.map
+        local landZone = t.map == tmap and NS.Spawns.GuessZone(t.map, t.x, t.y) or nil
+        -- a warp landing in another zone than the target's rides on through the passes, wherever the player is
+        local outside = opts.zone and landZone and landZone ~= opts.zone
+        local way = outside and NS.Passes.Applies(t.map)
+            and NS.Passes.Way(t.map, t.x, t.y, landZone, tx, ty, opts.zone)
+        local lx, ly = LandedAt(t.map, t.x, t.y)
+        local onward = way and way * ride or (outside and R.Distance(t.x, t.y, tx, ty) * TR.RIDE_ACROSS / opts.speed)
+            or RideYards(tmap, lx, ly, tx, ty, t.map == tmap and opts.zone or nil) * ride
+        local fly = opts.flights and t.map == tmap
+            and Flight(tmap, t.x, t.y, tx, ty, opts.side, opts.speed, opts.known, onward, opts.zone, landZone)
+            or nil
+        p.landZone, p.outside, p.way, p.onward = landZone, outside, way, onward
+        p.flySeconds = fly and fly.seconds or nil
+    end
+    local landZone, outside, way, onward, flySeconds = p.landZone, p.outside, p.way, p.onward, p.flySeconds
+    local fly = flySeconds and true or nil
+    local total = t.seconds + (flySeconds or onward)
     if t.map == tmap and away and total < best - saving and total < chosen then
         chosen, plan = total, { kind = "teleport", teleport = t, seconds = total }
     end
@@ -469,7 +504,7 @@ function TR.PriceTeleport(t, map, tmap, tx, ty, opts, ride, best, chosen, plan, 
         log[#log + 1] = ("%s: lands %d, %d (zone %s%s), %.0f s cast, on by %s %.0f s, total %.0f s%s"):format(
             t.label or t.key, t.x, t.y, tostring(landZone), outside and ", outside" or "", t.seconds,
             fly and "flight" or (way and "passes" or (outside and "straight line" or "riding")),
-            fly and fly.seconds or onward, total,
+            flySeconds or onward, total,
             not away and ", lands here" or "")
     end
     return chosen, plan

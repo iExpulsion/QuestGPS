@@ -138,8 +138,9 @@ function PS.Floating(map, x, y, zone, g)
     for _, i in ipairs(g.byZone[zone]) do
         local p = g.list[i]
         local below = floating and RG.HeightAt(map, p[3], p[4], zone)
-        floating = floating and RG.Walk(map, x, y, p[3], p[4], zone) == nil and below ~= nil
-            and here - below >= PS.FLOAT
+        -- the heights first: a walk search from (x, y) is the costly part, and almost nowhere floats
+        floating = floating and below ~= nil and here - below >= PS.FLOAT
+            and RG.Walk(map, x, y, p[3], p[4], zone) == nil
     end
     return floating
 end
