@@ -22,7 +22,7 @@ CONSTANT = re.compile(r"^\s*(?:#define\s+(\w+)\s+(\d+)|(\w+)\s*=\s*(\d+)\s*,?)",
 
 def scripts_dir():
     """The scripts folder: AC_SCRIPTS, else next to AC_WORLD_SQL in the same checkout."""
-    found = os.environ.get("AC_SCRIPTS")
+    found = paths.AC_SCRIPTS
     if not found and paths.AC_WORLD_SQL:
         root = os.path.normpath(os.path.join(paths.AC_WORLD_SQL, "..", "..", "..", ".."))
         found = os.path.join(root, "src", "server", "scripts")

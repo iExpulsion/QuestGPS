@@ -7,13 +7,23 @@ def _val(s):
     except ValueError:
         try: return float(s)
         except ValueError: return s
-def columns(table):
-    """Column name -> index, from the table's CREATE TABLE statement."""
+def _names(table):
     paths.need("AC_WORLD_SQL")
-    txt = open(os.path.join(paths.AC_WORLD_SQL, table + '.sql'), encoding='utf8', errors='replace').read()
+    with open(os.path.join(paths.AC_WORLD_SQL, table + '.sql'), encoding='utf8', errors='replace') as f:
+        txt = f.read(200000)
     body = txt[txt.index('CREATE TABLE'):]
     body = body[:body.index('ENGINE')]
-    names = re.findall(r'^\s+`(\w+)`', body, re.M)
+    return re.findall(r'^\s+`(\w+)`', body, re.M)
+# AzerothCore (2026-11) replaced creature's id1, id2, id3 with one `id`, the others moving to creature_multispawn
+# (spawnId, entry; at most two a spawn). Rows are read back in the old layout, so the builds need no change.
+def _multi_id(table):
+    return table == 'creature' and 'id1' not in _names(table)
+def columns(table):
+    """Column name -> index, from the table's CREATE TABLE statement."""
+    names = _names(table)
+    if _multi_id(table):
+        i = names.index('id')
+        names = names[:i] + ['id1', 'id2', 'id3'] + names[i + 1:]
     return {n: i for i, n in enumerate(names)}
 def table(name, cache_dir=None):
     """(rows, column index) for a table."""
@@ -24,6 +34,15 @@ def _stamp(path):
     return (st.st_size, st.st_mtime_ns)
 def rows(table, cache_dir=None):
     """Yield tuples from `INSERT INTO table VALUES (...),(...)` statements of <table>.sql."""
+    out = _rows(table, cache_dir)
+    if _multi_id(table):
+        extra = {}
+        for spawn, entry in _rows('creature_multispawn', cache_dir):
+            extra.setdefault(spawn, []).append(entry)
+        i = _names(table).index('id')
+        out = [r[:i + 1] + tuple((sorted(extra.get(r[0], [])) + [0, 0])[:2]) + r[i + 1:] for r in out]
+    return out
+def _rows(table, cache_dir=None):
     paths.need("AC_WORLD_SQL")
     sql = os.path.join(paths.AC_WORLD_SQL, table + '.sql')
     stamp = _stamp(sql)

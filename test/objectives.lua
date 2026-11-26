@@ -603,6 +603,9 @@ check("jaina in the pit", jaina[NS.NPC.SPAWNS] ~= nil and jaina[NS.NPC.SPAWNS][6
 local ramstein = NS.Data.npcs[10439][NS.NPC.SPAWNS][329]
 local rx, ry = NS.Spawns.Unpack(ramstein)[1], NS.Spawns.Unpack(ramstein)[2]
 check("ramstein in slaughter square", math.abs(rx - 4032) < 5 and math.abs(ry + 3378) < 5, rx .. ", " .. ry)
+-- Stratholme sets the Enchanted Scarlet Thread out at one of four spots (gameobject_summon_groups, the map's own)
+local thread = NS.Data.objects[175966][NS.OBJ.SPAWNS][329]
+check("scarlet thread at its four spots", thread ~= nil and #NS.Spawns.Unpack(thread) == 8)
 -- Icecrown Citadel names its instance script with a #define: Uther, who takes The Lightbringer's Redemption, is placed
 check("uther in icecrown", NS.Data.npcs[38608][NS.NPC.SPAWNS] ~= nil and NS.Data.npcs[38608][NS.NPC.SPAWNS][631] ~= nil)
 
@@ -680,9 +683,11 @@ for _, t in ipairs(O.Targets(8517)) do bandage = bandage or t end
 check("bandage needs first aid", bandage and bandage.craft and O.LockNeed({ skills = {} }, bandage) == "Needs First Aid",
     bandage and (O.LockNeed({ skills = {} }, bandage)))
 
--- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then talks; Innkeeper
--- Firebrew's candy comes from the database's script for a /chicken; Shattered Salute's /salute credits the quest
-check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } }) == '/beckon at "Plucky" Johnson, Then Talk to Them',
+-- Emotes a quest has players make: "Plucky" Johnson answers a /beckon from his script and then gives the phrase
+-- through his gossip option; Innkeeper Firebrew's candy comes from the database's script for a /chicken; Shattered
+-- Salute's /salute credits the quest
+check("plucky beckon", NS.Router.StepNote(1950, { { "n", 6626 } })
+    == '/beckon at "Plucky" Johnson, Then Choose "Please tell me the Phrase.."',
     NS.Router.StepNote(1950, { { "n", 6626 } }))
 check("innkeeper chicken", NS.Router.StepNote(8353, { { "n", 5111 } }) == "/chicken at Innkeeper Firebrew",
     NS.Router.StepNote(8353, { { "n", 5111 } }))

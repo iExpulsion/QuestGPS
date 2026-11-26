@@ -1837,11 +1837,13 @@ def main():
             become_from.setdefault(param, {}).setdefault(was, article)
             become_bait[param] = ["%s on %s" % (hit_by[0], " or ".join(
                 "%s%s" % (art, name) for name, art in sorted(become_from[param].items())))]
-    # fixed summon positions (creature_summon_groups): a creature's, an object's or a map's own (Hyjal's waves)
-    for r in Rows("creature_summon_groups", a.cache):
-        summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
-        owner = ("n", summoner) if kind == 0 else ("o", summoner) if kind == 1 else ("map", summoner)
-        edges[("n", entry)].append((owner, (summoner, x, y, z) if kind == 2 else None, (x, y, z)))
+    # fixed summon positions (creature_summon_groups, gameobject_summon_groups): a creature's, an object's or a map's
+    # own (Hyjal's waves; Stratholme puts the Enchanted Scarlet Thread at one of four spots)
+    for table, made in (("creature_summon_groups", "n"), ("gameobject_summon_groups", "o")):
+        for r in Rows(table, a.cache):
+            summoner, kind, entry, x, y, z = r[0], r[1], r[3], r[4], r[5], r[6]
+            owner = ("n", summoner) if kind == 0 else ("o", summoner) if kind == 1 else ("map", summoner)
+            edges[(made, entry)].append((owner, (summoner, x, y, z) if kind == 2 else None, (x, y, z)))
     # a creature's own spells (creature_template_spell) that summon something put it where the creature is
     for r in Rows("creature_template_spell", a.cache):
         cid, spell = r[0], r[2] or 0
@@ -2473,6 +2475,7 @@ def main():
         if r[cc["gossip_menu_id"]] and cid in out_npcs:
             menu_creatures[r[cc["gossip_menu_id"]]].append(cid)
     out_gossip = collections.defaultdict(lambda: {"n": {}, "o": {}})
+    quest_options = []
     for r in conds:
         kind, value, value2 = r[condc["ConditionTypeOrReference"]], r[condc["ConditionValue1"]], r[condc["ConditionValue2"]]
         in_progress = kind == QUEST_TAKEN or (kind == QUEST_STATE and value2 & STATE_INCOMPLETE)
@@ -2481,6 +2484,27 @@ def main():
                 and text and value in out_quests:
             for cid in menu_creatures.get(r[condc["SourceGroup"]], []):
                 out_gossip[value]["n"][cid] = text
+            if text and in_progress and r[condc["SourceTypeOrReferenceId"]] == 15 and value in out_quests:
+                quest_options.append((value, r[condc["SourceGroup"]], text))
+    # An option for a quest on a creature the data doesn't otherwise hold, with an object that only a script sets out
+    # beside it holding the quest's item: choosing it is how the object comes (A Suitable Disguise's Clean Laundry,
+    # whose SmartAI runs from Shandy Glossgleam's option to Aquanos summoning it, 30 yards off). {text, whom to ask}
+    # on the object.
+    GOSSIP_BESIDE = 40
+    spawned_objects = {r[grc["id"]] for r in gr}
+    menu_spawns = collections.defaultdict(list)
+    for r in cr:
+        menu = (creature_tpl.get(r[crc["id1"]]) or {cc["gossip_menu_id"]: 0})[cc["gossip_menu_id"]]
+        if menu:
+            menu_spawns[menu].append((r[crc["id1"]], r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]]))
+    for qid, menu, text in quest_options:
+        items = {o[0] for o in out_quests[qid].ITEM_OBJECTIVES or []}
+        for oid in {oid for item in items for _, oid in obj_drops.get(item, [])}:
+            near = next((cid for cid, m, x, y in menu_spawns.get(menu, [])
+                         for px, py in obj_spawns.get(oid, {}).get(m, [])
+                         if math.hypot(px - x, py - y) <= GOSSIP_BESIDE), None)
+            if near and oid in out_objects and oid not in spawned_objects:
+                out_gossip[qid]["o"].setdefault(oid, [text, creature_tpl[near][cc["name"]]])
     # A creature an option summons takes the option naming it (or the only one); an object an option's script places
     # takes it with whom to ask, as {text, name}
     options_of = collections.defaultdict(list)
