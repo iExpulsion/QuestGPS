@@ -135,7 +135,7 @@ check("route done", NS.RouteView.Target(st, wx, wy, 0).done == true)
 RT.Stop()
 check("stopped", not RT.active and NS.RouteView.Target(st, wx, wy, 0) == nil)
 
--- Skip Quest and Follow-Ups: A Threat Within skipped leaves it and Kobold Camp Cleanup, which follows it, off a
+-- Skip for Good: A Threat Within skipped leaves it and Kobold Camp Cleanup, which follows it, off a
 -- Completionist route; planned again, both come back
 do
 local savedLog, savedObjectives, savedRewarded = st.log, st.objectives, st.rewarded
@@ -155,6 +155,19 @@ check("skip quest and follow-ups", before.p783 and before.p7 and not skippedKeys
 RT.UnskipQuest(783)
 local again = Keys(RT.Build(st, elwynn, KEY, wx, wy, { completionist = true }))
 check("planned again", again.p783 and again.p7 and RT.SkippedBy(7) == nil)
+-- Skipping a stop for now leaves out what waits on it: with A Threat Within's turn-in skipped, Kobold Camp
+-- Cleanup can't be picked up, so its stops go too
+NS.db.route.completionist = true
+RT.Start()
+local hadFollowUp = false
+for _, s in ipairs(RT.route) do hadFollowUp = hadFollowUp or s.key == "p7" end
+RT.skipped.t783 = true
+RT.Update(true)
+local leftFollowUp = false
+for _, s in ipairs(RT.route) do leftFollowUp = leftFollowUp or s.qid == 7 end
+check("skip for now drops follow-ups", hadFollowUp and not leftFollowUp and #RT.route > 0)
+RT.Stop()
+NS.db.route.completionist = false
 -- A skipped quest in the log is left out of the route too
 st.log = { [7] = S.INCOMPLETE }
 st.objectives = { [7] = { { text = "Kobold Vermin slain: 2/8", type = "monster", done = false } } }
@@ -182,7 +195,7 @@ NS.db.route.completionist = false
 RT.Start()
 local labels = {}
 for _, o in ipairs(NS.RouteView.MenuOptions(NS.RouteView.Target(st, wx, wy, 0))) do labels[#labels + 1] = o.text end
-check("arrow menu", table.concat(labels, ",") == "Skip This Stop,Skip Quest and Follow-Ups,Stop Route",
+check("arrow menu", table.concat(labels, ",") == "Skip for Now,Skip for Good,Stop Route",
     table.concat(labels, ","))
 RT.Stop()
 end

@@ -335,15 +335,17 @@ for _, s in ipairs(RT.route) do
 end
 RT.skipped[order[1]] = true
 RT.Update(true)
-local same = true
-local n = 1
+-- (a skipped pickup takes its quest's other stops with it; the stops left keep their places)
+local kept = {}
 for _, s in ipairs(RT.route) do
-    if s.kind ~= "travel" then
-        n = n + 1
-        same = same and s.key == order[n]
-    end
+    if s.kind ~= "travel" then kept[#kept + 1] = s.key end
 end
-check("done stop leaves the order", same and n == #order, n)
+local same, n = true, 0
+for i = 2, #order do
+    if n < #kept and order[i] == kept[n + 1] then n = n + 1 end
+end
+same = n == #kept and #kept > 0 and #kept < #order
+check("done stop leaves the order", same, n .. " of " .. #kept)
 zx, zy = NS.Spawns.ToZone(dunMorogh, ironforge[2], ironforge[3])
 RT.Stop()
 

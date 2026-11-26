@@ -831,20 +831,21 @@ end)
 -- The arrow's right-click menu: skip the stop (a focused quest's as a route's), skip its quest and the follow-ups
 -- for good (RT.SkipQuest), or stop pointing
 local arrowMenu
+RV.SKIP_NOW_TIP = "Skips this stop, and the quests that wait on it, until the route starts again."
 function RV.MenuOptions(shown)
     local plan = RV.ShownPlan()
     local stop = shown and not shown.done and shown.stop or nil
     local qid = stop and (stop.qid or (plan and plan.quest)) or NS.Tracker.focus
     local options = {}
     if stop then
-        options[#options + 1] = { text = "Skip This Stop", action = function()
+        options[#options + 1] = { text = "Skip for Now", tooltip = RV.SKIP_NOW_TIP, action = function()
             RT.Skip(NS.Tracker.focus and plan or RV.Tail())
         end }
     end
     if qid then
-        options[#options + 1] = { text = "Skip Quest and Follow-Ups",
-            tooltip = "Routes leave this quest and the quests after it out. Zone Quests lists it under Skipped, "
-                .. "to plan it again.",
+        options[#options + 1] = { text = "Skip for Good",
+            tooltip = "Routes leave this quest and the quests after it out, until you plan it again from Zone "
+                .. "Quests' Skipped list.",
             action = function() RT.SkipQuest(qid) end }
     end
     if NS.Tracker.focus or not RT.active then

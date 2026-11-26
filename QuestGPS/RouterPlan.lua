@@ -180,10 +180,52 @@ RT.active = false
 RT.route = {}
 RT.skipped = {}
 
+-- The stops a plan leaves out: those skipped and not done, another quest's stop waiting on one (a follow-up's
+-- pickup after a skipped turn-in can't be taken), and every stop of a quest whose pickup is left out. A quest's own
+-- stops after its skipped objective stay: the objective may still get done on the way. Reused tables, so read the
+-- result before the next call.
+local leftOut, qidOf, notTaken = {}, {}, {}
+local function Clear(t)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+end
+
+local function LeftOut(stops, state, skipped)
+    Clear(leftOut)
+    Clear(qidOf)
+    Clear(notTaken)
+    local grew = false
+    for _, s in ipairs(stops) do
+        qidOf[s.key] = s.qid
+        if skipped[s.key] and not RT.IsDone(s, state) then
+            leftOut[s.key], grew = true, true
+            notTaken[s.qid or 0] = s.kind == "pickup" or nil
+        end
+    end
+    while grew do
+        grew = false
+        for _, s in ipairs(stops) do
+            local out = leftOut[s.key] or (s.qid ~= nil and notTaken[s.qid]) or false
+            for _, a in ipairs(not out and s.after or NONE) do
+                out = out or (leftOut[a] and qidOf[a] ~= s.qid) or false
+            end
+            if out and not leftOut[s.key] then
+                leftOut[s.key], grew = true, true
+                if s.kind == "pickup" and s.qid then
+                    notTaken[s.qid] = true
+                end
+            end
+        end
+    end
+    return leftOut
+end
+
 local function KeySet(stops, state, skipped)
     local keys = {}
+    local out = LeftOut(stops, state, skipped)
     for _, s in ipairs(stops) do
-        if not skipped[s.key] and not RT.IsDone(s, state) then
+        if not out[s.key] and not RT.IsDone(s, state) then
             keys[#keys + 1] = s.key
         end
     end
@@ -450,8 +492,9 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             local here = playerKey and NS.Spawns.MapArea(playerKey)
             plan.tripKey = not (here and here[2] == area[2]) and plan.tripKey or nil
             local todo = {}
+            local out = LeftOut(stops, state, plan.skipped)
             for _, s in ipairs(stops) do
-                if not plan.skipped[s.key] and not RT.IsDone(s, state) then
+                if not out[s.key] and not RT.IsDone(s, state) then
                     todo[#todo + 1] = s
                 end
             end

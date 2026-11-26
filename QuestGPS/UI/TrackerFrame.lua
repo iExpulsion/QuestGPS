@@ -459,7 +459,7 @@ end
 function TF.RouteMenuOptions()
     local RT = NS.Router
     return {
-        { text = "Skip This Stop", action = RT.Skip },
+        { text = "Skip for Now", tooltip = NS.RouteView.SKIP_NOW_TIP, action = RT.Skip },
         { text = "Plan Again", action = RT.PlanAgain },
         { text = "Stop Route", action = RT.Stop },
     }
