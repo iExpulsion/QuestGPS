@@ -908,7 +908,9 @@ RT.timer:Hide()
 Kill("Kobold Vermin slain: 3/8", false)
 check("count change: nothing reworked", classifies == 0 and builds == 0, classifies .. " " .. builds)
 Kill("Kobold Vermin slain: 8/8", true)
-check("objective done: reworked once", classifies == 1 and builds == 1, classifies .. " " .. builds)
+-- ...and an objective done plans the route again once, without classifying every quest again (what's offered
+-- doesn't depend on it)
+check("objective done: reworked once", classifies == 0 and builds == 1, classifies .. " " .. builds)
 NS.Markers.Classify, RT.Build = realClassify, realBuild
 RT.Stop()
 

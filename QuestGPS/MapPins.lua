@@ -633,7 +633,8 @@ local function Count(t)
     for _ in pairs(t or {}) do n = n + 1 end
     return n
 end
-function P.StateKey(state)
+-- `noDone`: without which objectives are done, what the quests' classes (NS.Markers.Classify) depend on
+function P.StateKey(state, noDone)
     for i = #keyParts, 1, -1 do keyParts[i] = nil end
     keyParts[1] = state.level or 0
     keyParts[2] = Count(state.rewarded)
@@ -642,7 +643,7 @@ function P.StateKey(state)
     end
     for _, id in ipairs(SortedKeys(state.log)) do
         local done = ""
-        for _, line in ipairs(state.objectives and state.objectives[id] or {}) do
+        for _, line in ipairs(not noDone and state.objectives and state.objectives[id] or NONE) do
             done = done .. (line.done and "d" or "-")
         end
         keyParts[#keyParts + 1] = id .. ":" .. tostring(state.log[id]) .. done
@@ -667,12 +668,18 @@ end
 
 -- A quest log update (several come with every kill) works the markers out again only when what they depend on
 -- changed: reworking every quest's availability, and the route after it, takes a noticeable moment
-local stateKey
+-- An objective finished changes the markers but not which quests are offered: the quests aren't classified again
+-- (~56 ms over every quest), the markers only redrawn
+local stateKey, classKey
 NS.On("QGPS_STATE_CHANGED", function()
-    local key = P.StateKey(NS.Player.state)
-    if key ~= stateKey then
-        stateKey = key
+    local state = NS.Player.state
+    local key, class = P.StateKey(state), P.StateKey(state, true)
+    if class ~= classKey then
+        stateKey, classKey = key, class
         P.Invalidate()
+    elseif key ~= stateKey then
+        stateKey = key
+        NS.Fire("QGPS_MARKERS_CHANGED")
     end
     Soon()
 end)

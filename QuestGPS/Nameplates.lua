@@ -219,8 +219,13 @@ end
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnUpdate", NS.Timed(NP.Watch))
 
+-- Which creatures need what changes only as an objective finishes or the log changes (QGPS_MARKERS_CHANGED); a kill
+-- changes only the counts, so the needs are built again on every state change only while counts are shown (each
+-- build made ~23 KB, several times a kill)
 NS.On("QGPS_STATE_CHANGED", function()
-    needs = nil
+    if NS.db and NS.db.nameplates and NS.db.nameplates.text then
+        needs = nil
+    end
     NP.Refresh()
 end)
 NS.On("QGPS_MARKERS_CHANGED", function()
