@@ -217,13 +217,21 @@ st.objectives[7][1].text = "Kobold Vermin slain: 3/8"
 NS.Fire("QGPS_STATE_CHANGED")
 local counted = NS.RouteView.Target(st, wx, wy, 0)
 check("focus count follows", counted and counted.title == "Kobold Vermin slain: 3/8", counted and counted.title)
--- Its stops are skipped as a route's are: the camp, then the turn-in, after which it's done
-RT.Skip(NS.RouteView.ShownPlan())
-local afterSkip = NS.RouteView.Target(st, wx, wy, 0)
-check("focus skip", afterSkip and afterSkip.stop and afterSkip.stop.kind == "turnin" and afterSkip.left == 1,
-    afterSkip and afterSkip.title)
+-- Its stops are skipped as a route's are. Skipping the camp also leaves out the turn-in, which can't be done
+-- without it, so the quest has nothing left
 RT.Skip(NS.RouteView.ShownPlan())
 check("focus done", NS.RouteView.Target(st, wx, wy, 0).done == true)
+-- Killing the kobolds anyway brings the turn-in back
+st.log[7] = S.COMPLETE
+st.objectives[7] = { { text = "Kobold Vermin slain: 8/8", type = "monster", done = true } }
+st.readAt = 100
+NS.Fire("QGPS_STATE_CHANGED")
+local back = NS.RouteView.Target(st, wx, wy, 0)
+check("turn-in back once done", back and back.stop and back.stop.kind == "turnin", back and back.title)
+st.log[7] = S.INCOMPLETE
+st.objectives[7] = { { text = "Kobold Vermin slain: 3/8", type = "monster", done = false } }
+st.readAt = 101
+NS.Fire("QGPS_STATE_CHANGED")
 NS.Tracker.SetFocus(nil)
 NS.RouteView.Target(st, wx, wy, 0)
 check("unfocused plan gone", NS.RouteView.ShownPlan() == nil)

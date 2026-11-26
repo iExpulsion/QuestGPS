@@ -180,11 +180,11 @@ RT.active = false
 RT.route = {}
 RT.skipped = {}
 
--- The stops a plan leaves out: those skipped and not done, another quest's stop waiting on one (a follow-up's
--- pickup after a skipped turn-in can't be taken), and every stop of a quest whose pickup is left out. A quest's own
--- stops after its skipped objective stay: the objective may still get done on the way. Reused tables, so read the
--- result before the next call.
-local leftOut, qidOf, notTaken = {}, {}, {}
+-- The stops a plan leaves out: those skipped and not done, every stop waiting on one (a turn-in after its skipped
+-- objective, a follow-up's pickup after a skipped turn-in), and every stop of a quest whose pickup is left out. A
+-- skipped stop done after all (the objective finished on the way) brings back what waited on it. Reused tables, so
+-- read the result before the next call.
+local leftOut, notTaken = {}, {}
 local function Clear(t)
     for k in pairs(t) do
         t[k] = nil
@@ -193,11 +193,9 @@ end
 
 local function LeftOut(stops, state, skipped)
     Clear(leftOut)
-    Clear(qidOf)
     Clear(notTaken)
     local grew = false
     for _, s in ipairs(stops) do
-        qidOf[s.key] = s.qid
         if skipped[s.key] and not RT.IsDone(s, state) then
             leftOut[s.key], grew = true, true
             notTaken[s.qid or 0] = s.kind == "pickup" or nil
@@ -208,7 +206,7 @@ local function LeftOut(stops, state, skipped)
         for _, s in ipairs(stops) do
             local out = leftOut[s.key] or (s.qid ~= nil and notTaken[s.qid]) or false
             for _, a in ipairs(not out and s.after or NONE) do
-                out = out or (leftOut[a] and qidOf[a] ~= s.qid) or false
+                out = out or leftOut[a] or false
             end
             if out and not leftOut[s.key] then
                 leftOut[s.key], grew = true, true
