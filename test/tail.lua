@@ -1,6 +1,7 @@
 -- The route's tail: once a zone route's own stops are done, it goes on to the zone's quests that finish in another
--- zone, nearest first (Words of the High Chief, from Winterspring, turned in to Kelek Skykeeper in Felwood), each
--- in a plan of its own; one whose stops were all skipped is passed over, and the setting turns the tail off
+-- zone, nearest first (Words of the High Chief, from Winterspring, turned in to Kelek Skykeeper in Felwood), those
+-- going on in the same zone in one plan; one whose stops were all skipped is passed over, and the setting turns the
+-- tail off
 
 NS.Fire("ADDON_LOADED", "QuestGPS")
 local RT, RV, S = NS.Router, NS.RouteView, NS.STATUS
@@ -35,13 +36,14 @@ local turnIn
 for _, s in ipairs(tail and tail.route or {}) do
     turnIn = turnIn or (s.kind == "turnin" and s.qid == WORDS and s)
 end
-check("tail goes to the nearest", tail and tail.quest == WORDS and turnIn ~= nil, tail and tail.quest)
+check("tail goes to the nearest", tail and tail.quests[WORDS] and not tail.quests[SECRETS] and turnIn ~= nil,
+    tail and tail.mapKey)
 check("shown plan is the tail", RV.ShownPlan() == tail)
 
 -- turned in: on to the next
 st.log[WORDS], st.rewarded[WORDS] = nil, true
 tail = RV.TailPlan(st, X, Y, 1, wsKey)
-check("then the next", tail and tail.quest == SECRETS, tail and tail.quest)
+check("then the next", tail and tail.quests[SECRETS], tail and tail.mapKey)
 
 -- every stop skipped: passed over, and the route is done
 for _, s in ipairs(tail.route) do tail.skipped[s.key] = true end
@@ -108,7 +110,7 @@ do
     for _, s in ipairs(RV.ShownPlan() and RV.ShownPlan().route or {}) do
         turnIn = turnIn or (s.kind == "turnin" and s.qid == TESTING and s)
     end
-    check("turn-in after the sample", slimeTail and slimeTail.quest == TESTING and not RT.tailSkipped[TESTING]
+    check("turn-in after the sample", slimeTail and slimeTail.quests[TESTING] and not RT.tailSkipped[TESTING]
         and stop ~= nil and turnIn and turnIn.x > 0, stop and stop.label)
     RT.Stop()
     NS.Position.Player = position
@@ -183,13 +185,13 @@ do
     RT.mapKey, RT.area = wsKey, NS.Spawns.MapArea(wsKey)
     local build, position = RT.Build, NS.Position.Player
     NS.Position.Player = function() return X, Y, 1, wsKey end
-    RT.Build = function(state, area, mapKey, px, py, opts, quest, chain)
-        return quest == WORDS and {} or build(state, area, mapKey, px, py, opts, quest, chain)
+    RT.Build = function(state, area, mapKey, px, py, opts, quest, chain, quests)
+        return quests and quests[WORDS] and {} or build(state, area, mapKey, px, py, opts, quest, chain, quests)
     end
     local nextTail = RV.TailPlan(st, X, Y, 1, wsKey)
     RT.Build, NS.Position.Player = build, position
     check("unplaced quest passed over", RT.tailSkipped[WORDS] == true and nextTail
-        and nextTail.quest == SECRETS and #nextTail.route > 0, nextTail and nextTail.quest)
+        and nextTail.quests[SECRETS] and #nextTail.route > 0, nextTail and nextTail.mapKey)
     NS.ZoneQuests.ForZone = realForZone
     RT.active = false
 end
@@ -253,5 +255,51 @@ do
     NS.Player.Held = held
     check("all samples first", one and one.label == "Un'Goro Slime Sample: 1/5" and not RT.IsDone(one, st)
         and kalimdor > 0 and kalimdor5 == 0 and kingdoms5 > 0, one and one.label)
+    st.log, st.objectives, st.rewarded = {}, {}, {}
+end
+
+-- Hillsbrad's quests out in Alterac Mountains (Lord Aliden Perenolde, Prison Break In, Bracers of Binding, WANTED:
+-- Baron Vardus): once Hillsbrad is done, the tail plans them together in one trip with all their stops, not one
+-- quest at a time
+do
+    local hillsKey, alteracKey
+    for id, area in pairs(NS.Data.maps) do
+        hillsKey = area[2] == 267 and id + 1 or hillsKey
+        alteracKey = area[2] == 36 and id + 1 or alteracKey
+    end
+    local function Item(id, n)
+        return { text = ("%s: 0/%d"):format(NS.Data.items[id][NS.ITEM.NAME], n), type = "item", done = false }
+    end
+    local ALIDEN, PRISON, BRACERS, VARDUS = 507, 544, 557, 566
+    st.log = { [ALIDEN] = S.INCOMPLETE, [PRISON] = S.INCOMPLETE, [BRACERS] = S.INCOMPLETE, [VARDUS] = S.INCOMPLETE }
+    st.objectives = {
+        [ALIDEN] = { { text = NS.Data.npcs[2423][NS.NPC.NAME] .. " slain: 0/1", type = "monster", done = false } },
+        [PRISON] = { Item(3691, 1), Item(3689, 1), Item(3690, 1), Item(3688, 1) },
+        [BRACERS] = { Item(3715, 4) },
+        [VARDUS] = { Item(3626, 1) },
+    }
+    st.rewarded = { [506] = true, [556] = true }
+    st.readAt = (st.readAt or 0) + 1
+    NS.Tracker.InvalidatePoints()
+    NS.ZoneQuests.ForZone = function() return { upcoming = {} } end
+    local position = NS.Position.Player
+    -- at Strahnbrad, in Alterac Mountains
+    local AX, AY = 300, -850
+    NS.Position.Player = function() return AX, AY, 0, alteracKey end
+    RT.active, RT.route, RT.skipped, RT.tailSkipped, RT.goal = true, {}, {}, {}, nil
+    RT.mapKey, RT.area = hillsKey, NS.Spawns.MapArea(hillsKey)
+    local hillsTail = RV.TailPlan(st, AX, AY, 0, alteracKey)
+    local has, quests = {}, 0
+    for _, s in ipairs(hillsTail and hillsTail.route or {}) do
+        has[s.qid or 0] = true
+    end
+    for _ in pairs(hillsTail and hillsTail.quests or {}) do
+        quests = quests + 1
+    end
+    check("one trip for alterac", hillsTail and quests == 4 and hillsTail.mapKey == alteracKey
+        and has[ALIDEN] and has[PRISON] and has[BRACERS] and has[VARDUS], hillsTail and hillsTail.mapKey)
+    NS.Position.Player = position
+    NS.ZoneQuests.ForZone = realForZone
+    RT.active = false
     st.log, st.objectives, st.rewarded = {}, {}, {}
 end

@@ -76,8 +76,9 @@ end
 -- Words of the High Chief, from Winterspring, is turned in to Kelek Skykeeper in Felwood. And the zone's Upcoming
 -- quests that open after a chain whose first open quest can be taken now, by that quest, wherever it is: The Star,
 -- the Hand and the Heart opens after quests elsewhere. Nearest first, those on another continent last. Returns the
--- quests to do and, for a chain's quest, the zone quest it's for: { qid }, { [qid] = goal }. The route goes on to
--- them once its zone's own stops are done (RouteView's tail).
+-- quests to do, for a chain's quest the zone quest it's for, and the zone each goes on in: { qid },
+-- { [qid] = goal }, { [qid] = map key }. The route goes on to them once its zone's own stops are done (RouteView's
+-- tail).
 local function Filed(qid, zone)
     local filed = false
     for _, z in ipairs(NS.Data.quests[qid] and NS.Data.quests[qid][Q.ZONES] or NONE) do
@@ -88,12 +89,13 @@ end
 
 function RT.Elsewhere(state, x, y, map)
     local zone = RT.area and RT.area[2]
-    local found, far, goals = {}, {}, {}
+    local found, far, goals, zones = {}, {}, {}, {}
     local function Add(qid, goal)
         local key, _, tx, ty, tmap = RT.QuestZone(state, qid, map, x, y)
         if key and key ~= RT.mapKey and far[qid] == nil then
             found[#found + 1] = qid
             far[qid], goals[qid] = tmap == map and tx and NS.Route.Distance(x, y, tx, ty) or math.huge, goal
+            zones[qid] = key
         end
     end
     for qid in pairs(zone and state.log or NONE) do
@@ -109,7 +111,7 @@ function RT.Elsewhere(state, x, y, map)
         end
     end
     table.sort(found, function(a, b) return far[a] < far[b] or (far[a] == far[b] and a < b) end)
-    return found, goals
+    return found, goals, zones
 end
 
 -- The next stop not done yet (the one picked on the map with RT.GoNext first, while it's still to do, then an

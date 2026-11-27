@@ -167,11 +167,14 @@ end
 -- Every stop for the zone. opts: completionist (pick up the zone's quests on offer, low-level ones included,
 -- and their follow-ups). With `only`, just that quest's stops; with `chain` too (the quests from `only` on to an
 -- Upcoming quest focused, ZQ.Chain), each later one's after the one before it, while their turn-ins are in the zone.
-function RT.Build(state, area, mapKey, px, py, opts, only, chain)
+-- With `quests` (a set of quests in the log), just theirs: a route's tail through another zone.
+function RT.Build(state, area, mapKey, px, py, opts, only, chain, quests)
     local stops = {}
     local planned, turnIns = {}, {}
+    local whole = only == nil and quests == nil
     for qid, status in pairs(state.log) do
-        if NS.Data.quests[qid] and ((only == nil and not RT.QuestSkipped(qid)) or qid == only) then
+        local wanted = (whole and not RT.QuestSkipped(qid)) or qid == only or (quests ~= nil and quests[qid] == true)
+        if NS.Data.quests[qid] and wanted then
             planned[qid] = true
             if status == STATUS.INCOMPLETE then
                 local objectives, allPlaced = ObjectiveStops(stops, qid, state, area, mapKey, px, py, nil)
@@ -211,7 +214,7 @@ function RT.Build(state, area, mapKey, px, py, opts, only, chain)
         end
         before = (qid == only or follows) and qid or nil
     end
-    if opts.completionist and only == nil then
+    if opts.completionist and whole then
         for _, s in ipairs(stops) do
             if s.kind == "turnin" then turnIns[s.qid] = s.key end
         end

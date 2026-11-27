@@ -381,7 +381,8 @@ function RT.DebugTravel()
 end
 
 -- A plan of its own for one quest, zone after zone to its turn-in: the focused quest's (RouteView). The zone route
--- is a plan too, RT itself, with no quest: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }.
+-- is a plan too, RT itself, with no quest: { quest, zoneKey, skipped, route, keys, mapKey, area, picked }. A route's
+-- tail through another zone is one with no quest, its zoneKey and `quests` (a set): those quests' stops there.
 function RT.NewPlan(qid)
     return { quest = qid, skipped = {}, route = {} }
 end
@@ -483,7 +484,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
     end
     local tmap = area and area[1] or map
     if ox and area and area[1] == omap then
-        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest, plan.chain)
+        local stops = RT.Build(state, area, mapKey, ox, oy, NS.db.route, plan.quest, plan.chain, plan.quests)
         local base = KeySet(stops, state, plan.skipped)
         -- a zone route's way to its first stop is checked again from where the player is now, so a flight planned
         -- from where the route started doesn't stay once the player has gone another way

@@ -120,27 +120,54 @@ function RV.FocusedPlan()
 end
 
 -- The route's tail: once the zone's own stops are done, the route goes on to its zone's quests that go on elsewhere
--- (RT.Elsewhere), nearest first, each in a plan of its own like a focused quest's; a chain leading to one of the
--- zone's Upcoming quests is followed quest by quest, as focusing that quest would (plan.goal, plan.chain). One whose
--- stops were all skipped is passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
+-- (RT.Elsewhere), nearest zone first. The log's quests going on in the same zone are planned there together (a plan
+-- with `quests`), so Hillsbrad's four quests in Alterac Mountains are one trip, not four; a chain leading to one of
+-- the zone's Upcoming quests is followed quest by quest, as focusing that quest would (plan.goal, plan.chain). Quests
+-- whose stops were all skipped are passed over (RT.tailSkipped). Off with the route's `elsewhere` setting.
 local tailPlan
 
--- Whether the tail is done with its plan: its quest left the log (a chain's: the chain moved past it), or its stops
--- are all done or skipped; and whether to pass that quest over: its stops skipped, or none placed at all (an
--- objective just finished leaves only done stops until the plan follows the quest on to its turn-in)
+-- Whether the tail is done with its plan: its quests left the log (a chain's: the chain moved past it), or its stops
+-- are all done or skipped; and whether to pass quests over: those with a stop skipped, or all when none was placed
+-- (an objective just finished leaves only done stops until the quest's next zone is planned)
 local function TailPassed(state, plan)
-    local current = plan.goal and NS.ZoneQuests.FirstStep(state, plan.goal) == plan.quest
-        or (not plan.goal and state.log[plan.quest] ~= nil)
+    local current = plan.goal ~= nil and NS.ZoneQuests.FirstStep(state, plan.goal) == plan.quest
+    for qid in pairs(plan.quests or NONE) do
+        current = current or state.log[qid] ~= nil
+    end
     local empty = current and RT.NextOf(plan) == nil
     return not current or empty, empty and (next(plan.skipped) ~= nil or #plan.route == 0)
 end
 
+-- Passes over the plan's chain, or its quests with a stop skipped (every one when it placed none)
+local function SkipTail(plan)
+    local all = #plan.route == 0
+    for _, s in ipairs(plan.route) do
+        if plan.skipped[s.key] and s.qid then
+            RT.tailSkipped[s.qid] = true
+        end
+    end
+    for qid in pairs(all and plan.quests or NONE) do
+        RT.tailSkipped[qid] = true
+    end
+    if plan.goal then
+        RT.tailSkipped[plan.goal] = true
+    end
+end
+
 local function NextTail(state, x, y, map)
-    local list, goals = RT.Elsewhere(state, x, y, map)
+    local list, goals, zones = RT.Elsewhere(state, x, y, map)
     local qid = list[1]
     local plan = qid and RT.NewPlan(qid) or nil
     if plan and goals[qid] then
         plan.goal, plan.chain = goals[qid], NS.ZoneQuests.Chain(state, goals[qid])
+    elseif plan then
+        local quests = {}
+        for _, other in ipairs(list) do
+            if not goals[other] and zones[other] == zones[qid] then
+                quests[other] = true
+            end
+        end
+        plan.quest, plan.zoneKey, plan.quests = nil, zones[qid], quests
     end
     return plan
 end
@@ -155,7 +182,7 @@ function RV.TailPlan(state, x, y, map, playerKey, stale)
             passed, skipped = TailPassed(state, tailPlan)
         end
         if skipped then
-            RT.tailSkipped[tailPlan.goal or tailPlan.quest] = true
+            SkipTail(tailPlan)
         end
         local fresh = not tailPlan or passed
         local changed, unplaced = false, false
@@ -167,7 +194,7 @@ function RV.TailPlan(state, x, y, map, playerKey, stale)
             -- a new plan that places no stop is passed over now, not once the player has moved on
             unplaced = fresh and tailPlan ~= nil and #tailPlan.route == 0
             if unplaced then
-                RT.tailSkipped[tailPlan.goal or tailPlan.quest] = true
+                SkipTail(tailPlan)
             end
         until not unplaced
         if changed then
