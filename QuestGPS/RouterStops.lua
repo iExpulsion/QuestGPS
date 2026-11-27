@@ -419,8 +419,8 @@ end
 
 -- Of these givers or turn-ins, one a held item calls up in zone `zone` (an AreaTable zone; nil: the player's), and
 -- the item, or nil. It's met wherever the character uses the item, whatever spot it has: such a creature has no
--- spawn of its own, and a server module's spot for it is where it was once seen (a server places the Venomhide
--- Hatchling at Marshal's Refuge). An item that works only in some zones (the hatchling's: Un'Goro Crater, Tanaris
+-- spawn of its own, and a server module's spot for it is where it was once seen (the Venomhide Hatchling at
+-- Marshal's Refuge). An item that works only in some zones (the hatchling's: Un'Goro Crater, Tanaris
 -- and Silithus) calls it up only there; elsewhere its spot is the way.
 function RT.CalledHere(npcs, zone)
     local npc, item = SummonedBy(npcs)

@@ -615,7 +615,7 @@ NS.On("TAXIMAP_OPENED", function()
     end
     TR.MarkTaxi()
 end)
--- Picking a flight takes it: an instant one (a server's instant flights) may never show the player on a taxi
+-- Picking a flight takes it: an instant one (a server's) may never show the player on a taxi
 hooksecurefunc("TakeTaxiNode", function()
     NS.Router.TookFlight()
 end)

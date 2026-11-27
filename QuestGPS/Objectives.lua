@@ -539,8 +539,8 @@ end
 -- the most one kill gives, nil once reached
 local STANDINGS = { { 42000, "Exalted" }, { 21000, "Revered" }, { 9000, "Honored" }, { 3000, "Friendly" },
     { 0, "Neutral" }, { -3000, "Unfriendly" }, { -6000, "Hostile" }, { -42000, "Hated" } }
--- Per kill, the gain last seen for the faction (servers can give more than the database says: a server's +110 for
--- a Magram kill against AzerothCore's +20), else the data's
+-- Per kill, the gain last seen for the faction (a server can give more than the database says: +110 for a Magram
+-- kill against AzerothCore's +20), else the data's
 function O.RepNote(state, t)
     local goal = t.rep
     local left = goal and goal.value - ((state.rep or NONE)[goal.faction] or 0) or 0

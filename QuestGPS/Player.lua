@@ -15,7 +15,7 @@ local state = {
 P.state = state
 
 -- Items: Held is what the character has, bags and any store a server keeps for it outside them (a module's
--- AddHeldCount: a server's item bank), for every "do I have it"; InBags is what can be used now, for buttons.
+-- AddHeldCount, such as a server's item bank), for every "do I have it"; InBags is what can be used now, for buttons.
 local heldCounts = {}
 function P.AddHeldCount(fn)
     heldCounts[#heldCounts + 1] = fn

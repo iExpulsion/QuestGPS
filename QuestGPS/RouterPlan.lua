@@ -9,7 +9,7 @@ local NONE = {}
 local RT = NS.Router
 
 -- Flights taken: each flight stop's key and when it was taken, from the flight map's click (TakeTaxiNode, hooked
--- in Travel.lua) or seeing the player on a taxi. instant flights (a server) flights land at once, so the player
+-- in Travel.lua) or seeing the player on a taxi. Instant flights (a server's) land at once, so the player
 -- may never be seen on one; and with the world map open on another map the position stays where the flight left
 -- from. A flight taken counts as done, and isn't offered again, for RT.FLOWN_FOR seconds, or until the player is
 -- seen RT.FLOWN_LEFT yards from where it left (RT.ForgetLeftFlights): back there after that (Orgrimmar to Valormok
