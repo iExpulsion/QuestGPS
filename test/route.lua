@@ -666,7 +666,7 @@ check("turn in by the whistle", orphanStop and orphanStop.note == "Use Human Orp
 ITEM_COUNTS[18598] = nil
 
 -- The Venomhide Hatchling, whom no one spawns, takes the Un'Goro dailies wherever its owner calls it up; a server
--- module's spot for it (a server's at Marshal's Refuge) doesn't send a player in Tanaris back to Un'Goro Crater
+-- module's spot for it (at Marshal's Refuge) doesn't send a player in Tanaris back to Un'Goro Crater
 do
     local position, mapId = GetPlayerMapPosition, GetCurrentMapAreaID
     local function StandIn(key, zx, zy)

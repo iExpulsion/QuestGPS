@@ -590,7 +590,7 @@ if built and #built > 0 then
     check("ride on from a flight master through the passes", bvNode[6] == FELWOOD and through and through > 3000
         and toWinterspring and math.abs(toWinterspring.seconds - TR.FLIGHT_OVERHEAD - rideOn) < 1,
         toWinterspring and toWinterspring.seconds)
-    -- From Stonard to Andron Gant in Undercity, a server's Undercity warp lands beside the bat handler, a floor under
+    -- From Stonard to Andron Gant in Undercity, a module's Undercity warp lands beside the bat handler, a floor under
     -- the ruins its landing's cell reads: ridden on from the bat handler, it beats warping to Stonard's own spot and
     -- flying (it rode 1,633 yards from the ruins and lost)
     TR.AddTeleports(function()

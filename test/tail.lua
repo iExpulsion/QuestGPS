@@ -161,7 +161,7 @@ do
     local chainTail = RV.TailPlan(st, X, Y, 1, wsKey)
     check("tail follows the chain", chainTail and chainTail.quest == step and chainTail.goal == goal
         and chainTail.chain[#chainTail.chain] == goal and RV.Tail() == chainTail, chainTail and chainTail.quest)
-    -- the chain's pickups count as planned, so a server's auto-accept perk takes them
+    -- the chain's pickups count as planned, so a module's auto-accept takes them
     check("tail pickups planned", RT.IsPlannedPickup(step) == true and RT.IsPlannedPickup(goal) == false)
     -- every stop skipped: that zone quest is passed over, not its chain's quest
     for _, s in ipairs(chainTail.route) do chainTail.skipped[s.key] = true end

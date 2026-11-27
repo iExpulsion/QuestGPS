@@ -409,7 +409,7 @@ function UnitOnTaxi() return nil end
 NS.Fire("PLAYER_CONTROL_GAINED")
 ft = RV.Target(st, ifx, ify, 0)
 check("landed: no flight back", ft and not (ft.stop and ft.stop.kind == "travel"), ft and ft.title)
--- An instant flight (a server's instant flights) never shows the player on a taxi: picking it on the flight map
+-- An instant flight (a server's) never shows the player on a taxi: picking it on the flight map
 -- takes it, so it's done and not offered again, from where it left or where it landed
 RT.ForgetFlights()
 NS.Fire("QGPS_FOCUS_CHANGED")

@@ -200,7 +200,7 @@ local FIXTURES = {
         lines = { { text = "Filled Etched Phial: 0/1", type = "item", done = false } } },
 }
 
--- a module's store of items outside the bags, as a server's item bank (QuestGPS.Router.AddHeldCount)
+-- a module's store of items outside the bags, such as a server's item bank (QuestGPS.Router.AddHeldCount)
 local banked = {}
 RT.AddHeldCount(function(item) return banked[item] end)
 
