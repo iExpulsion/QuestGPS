@@ -207,7 +207,7 @@ O.PAGES = {
             Indent(Check("On Continent and World Maps", "Every zone's markers when the map is zoomed out.", Markers,
                 "zoomedOut", MarkersChanged, MarkersOn)),
             Indent(Check("Only Tracked Quests",
-                "Turn-ins and objectives only for the quests you track (the Quest Log's Track button, or Track in the tracker's menu) and the quest you focus.",
+                "Turn-ins and objectives only for the quests you track and the one you focus.",
                 Markers, "trackedOnly", MarkersChanged, MarkersOn)),
             Section("Quest Givers", { "Map", "Minimap" }),
             Grid("Available Quests", "Quest givers with a quest for you.", Markers, "mapAvailable", "miniAvailable",
@@ -288,16 +288,16 @@ O.PAGES = {
                 { value = "zone", text = "This Zone's Quests" },
                 { value = "tracked", text = "Tracked Quests" },
             }, "all", TrackerChanged, TrackerOn),
-            Dropdown("Order", "How the zones and the quests under each are ordered. With Nearest First, the zones are placed as you enter one, so they don't swap while you walk; the zone you're in always comes first.", Tracker, "sort", {
+            Dropdown("Order", "How zones and their quests are ordered. Nearest First sorts zones as you enter them; your zone always comes first.", Tracker, "sort", {
                 { value = "log", text = "Quest Log Order" },
                 { value = "distance", text = "Nearest First" },
             }, "log", TrackerChanged, TrackerOn),
             Check("Tracked Achievements",
-                "Achievements you track (Shift-click one in the Achievements window) above your quests, with what's left to do.",
+                "Achievements you track (Shift-click in the Achievements window), with what's left, above your quests.",
                 Tracker, "achievements", TrackerChanged, TrackerOn),
             Section("Finished"),
             Slider("Finished Lines Stay",
-                "Seconds a finished objective stays, grayed out. 0 drops it at once; Always keeps it until the quest is turned in.",
+                "Seconds a finished objective stays, grayed out: 0 drops it at once, Always keeps it until turn-in.",
                 Tracker, "fade", 0, NS.Tracker.KEEP_DONE, 1,
                 function(v) return v >= NS.Tracker.KEEP_DONE and "Always" or (v .. "s") end, TrackerChanged, TrackerOn),
             Dropdown("Quests Ready to Turn In", "What a quest you can turn in shows.", Tracker, "finished", {
@@ -382,14 +382,13 @@ O.PAGES = {
             Indent(Check("World Event Quests", "Holiday and world event quests are picked up too.", Route,
                 "pickEvent", RouteChanged, Completionist)),
             Check("Finish Quests Elsewhere",
-                "Once the zone is done, the route goes on to the zone's quests that finish in another zone, such "
-                    .. "as a turn-in in a city, nearest first.", Route, "elsewhere", function()
+                "After the zone, the route goes on to its quests that finish elsewhere, nearest first.", Route, "elsewhere", function()
                     RouteChanged()
                     NS.RouteView.TravelChanged()
                 end),
             Check("Use Flight Paths",
-                "Routes and focused quests fly when that's quicker than riding, between flight paths your character "
-                    .. "knows. Open any flight master's map once per continent so QuestGPS learns them.", Route,
+                "Routes and focused quests fly when it's quicker, on flight paths you know. Open a flight master's "
+                    .. "map once per continent so QuestGPS learns them.", Route,
                 "flights", RouteChanged),
             Section("Arrow"),
             Check("Show Arrow", "The arrow pointing at the next stop, or at the quest you've focused.", RouteView,
@@ -419,7 +418,7 @@ O.PAGES = {
                 }, "shift", function() end),
             Section("Items"),
             Check("Start Route Quests from Items",
-                "An item you loot that starts a quest your route picks up (Ursangous's Paw) is used at once, and its quest taken, out of combat.",
+                "Uses a looted item that starts a quest your route picks up, and takes the quest, out of combat.",
                 Automation, "useStartItems", function() NS.Automation.UseSoon() end),
         },
     },
@@ -440,14 +439,14 @@ O.PAGES = {
             Section("Look"),
             {
                 kind = "dropdown", label = "Theme",
-                tip = "How QuestGPS's windows and menus are drawn. A new theme applies after a reload.",
+                tip = "How QuestGPS's windows and menus look. Applies after a reload.",
                 choices = S.Settings.SkinOptions,
                 get = function() return NS.db.skin end,
                 set = function(v) NS.SetSkin(v) end,
             },
             {
                 kind = "dropdown", label = "Window Size",
-                tip = "How big QuestGPS's windows, menus and tracker are, for large screens or bigger text.",
+                tip = "How big QuestGPS's windows, menus and tracker are.",
                 choices = function()
                     local list = {}
                     for _, scale in ipairs(NS.WINDOW_SCALES) do
@@ -460,7 +459,7 @@ O.PAGES = {
                 reset = function() NS.SetWindowScale(1) end,
             },
             Check("Snap to Screen Pixels",
-                "Scales QuestGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
+                "Keeps QuestGPS's edges and thin lines sharp at any UI scale.",
                 General, "pixelScale", function() NS.SetPixelScale(NS.db.pixelScale) end),
             Button("Window Positions", "Reset", "Puts the Options and Zone Quests windows back at their default place.",
                 function() O.ResetPosition() end),

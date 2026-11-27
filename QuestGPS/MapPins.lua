@@ -488,7 +488,7 @@ function P.RouteButton(area, mapId)
                 NS.Router.Start(routeButton.key)
             end
             P.RouteButton(NS.Spawns.MapArea(GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()), GetCurrentMapAreaID())
-        end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
+        end, "Plans a route through the zone shown, traveling there first.")
         routeButton:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", -44, -8)
     end
     if routeButton then

@@ -111,7 +111,7 @@ local function SideTooltip(tip, item)
         tip:AddLine("Starts with " .. q[Q.NAME], unpack(C.text))
     end
     tip:AddLine(item.picked and "Your side: the others' quests are left off your routes and map."
-        or "Picking it leaves the others' quests off your routes and map, and offers to abandon those in your log.",
+        or "Picking it drops the others' quests from routes and map, and offers to abandon theirs in your log.",
         C.muted[1], C.muted[2], C.muted[3], true)
     tip:AddLine("Click: Pick This Side", unpack(C.heading))
     tip:AddLine("Right-Click: Decide Later", unpack(C.heading))
@@ -156,7 +156,7 @@ local function QuestTooltip(tip, item)
     if step and step ~= item.id then
         tip:AddLine("Focusing it leads through " .. NS.Data.quests[step][Q.NAME] .. " first.", unpack(C.muted))
     elseif opens then
-        tip:AddLine(("It opens at level %d; focusing it leads to its giver meanwhile."):format(opens), unpack(C.muted))
+        tip:AddLine(("Opens at level %d; focusing it leads to its giver until then."):format(opens), unpack(C.muted))
     end
     if item.skippedBy then
         tip:AddLine(item.skippedBy == item.id and "Skipped: routes leave it and its follow-ups out."
@@ -470,7 +470,7 @@ local function Create()
             NS.Router.Start(key)
         end
         ZF.Refresh(true)
-    end, "Plan a route through the zone shown, from wherever you are: it travels there first.")
+    end, "Plans a route through the zone shown, traveling there first.")
     f.route:SetPoint("LEFT", main, "BOTTOMLEFT", S.PAD, S.PAD + FOOTER_H / 2)
     -- the progress line above the button's middle, what's left below it
     f.status = S.Text(main, "small")

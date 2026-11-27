@@ -60,7 +60,7 @@ local function Create()
     })
     f.later = S.Button(f.main, "Decide Later", "ghost", W - 2 * S.PAD, function()
         f:Hide()
-    end, "Ask again next session. Zone Quests' Sides list can pick one any time.")
+    end, "Asks again next session. Pick any time in Zone Quests' Sides list.")
     return f
 end
 
