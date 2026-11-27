@@ -261,6 +261,8 @@ function RT.SkipQuest(qid)
     NS.charDB.skippedQuests = NS.charDB.skippedQuests or {}
     NS.charDB.skippedQuests[qid] = true
     RT.SkippedChanged()
+    -- its markers go too (NS.Markers.Wanted)
+    NS.MapPins.Invalidate()
     local focus = NS.Tracker.focus
     if focus and RT.QuestSkipped(focus) then
         NS.Tracker.SetFocus(nil)
@@ -279,6 +281,7 @@ function RT.UnskipQuest(qid)
     NS.charDB.skippedQuests = NS.charDB.skippedQuests or {}
     NS.charDB.skippedQuests[qid] = nil
     RT.SkippedChanged()
+    NS.MapPins.Invalidate()
     if RT.active then
         RT.Update(true)
     else

@@ -112,6 +112,17 @@ NS.Tracker.focus = 7
 check("focused shown", M.Wanted(7, K.COMPLETE, "map"))
 NS.Tracker.focus = nil
 NS.db.markers.trackedOnly, NS.Player.state.log, NS.Player.state.entries = false, {}, {}
+-- A quest skipped from the arrow (Melding of Influences at Chemist Fuely) gets no Available marker, nor do its
+-- follow-ups; taken anyway, it's marked like any quest in the log; unskipped, the marker comes back
+NS.charDB = NS.charDB or {}
+WorldMapFrame = WorldMapFrame or CreateFrame()
+NS.Router.SkipQuest(783)
+local skippedHidden = not M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.AVAILABLE, "mini")
+NS.Player.state.log = { [783] = S.INCOMPLETE }
+local takenShown = M.Wanted(783, K.UNFINISHED, "map")
+NS.Player.state.log = {}
+NS.Router.UnskipQuest(783)
+check("skipped quest unmarked", skippedHidden and takenShown and M.Wanted(783, K.AVAILABLE, "map"))
 
 -- An orc gets no marker on Deputy Willem
 local orcPins = M.Collect(M.Classify(Char("Orc", 1), OPTS), elwynn, ELWYNN_KEY)
