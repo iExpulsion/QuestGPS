@@ -377,6 +377,15 @@ function O.Targets(qid)
             targets[#targets + 1] = { kind = K.EXPLORE, slot = SCRIPTED_SLOT, name = who, scripted = true,
                 point = { escort[2], escort[3], escort[4], 20 }, escort = escort[1], hint = "Stay With " .. who }
         end
+        -- an event the server's own code completes, with nothing above to say where (Gauging the Resonant
+        -- Frequency: the scanners it hands over, dropped at the Singing Ridge): its log line keeps the quest open,
+        -- and Blizzard's objective area for it is the place, with the item it hands over on the button
+        local event = bit.band(q[Q.FLAGS] or 0, NS.QF.EVENT_LINE) ~= 0 and not (q[Q.TRIGGERS] or NONE)[1]
+            and not (q[Q.SCRIPTED] or NONE)[1] and not escort
+        if event then
+            targets[#targets + 1] = { kind = K.EXPLORE, slot = SCRIPTED_SLOT, name = q[Q.NAME], scripted = true,
+                uses = q[Q.SOURCE_ITEM] }
+        end
         targetCache[qid] = targets
     end
     return targets
@@ -1029,6 +1038,7 @@ function O.Step(state, qid, i)
         item = need and O.ItemNamed(qid, note)
             or (t.summon and NS.Player.Held(t.summon) > 0 and t.summon)
             or (t.calledBy and NS.Player.Held(t.calledBy) > 0 and t.calledBy)
+            or (t.uses and NS.Player.Held(t.uses) > 0 and t.uses)
             or (made and NS.Player.Held(made.item) > 0 and (own ~= made.get or made.anywhere) and made.item)
             or (made and made.box and NS.Player.Held(made.item) < 1 and NS.Player.Held(made.box) > 0 and made.box)
             or O.ItemNamed(qid, note)

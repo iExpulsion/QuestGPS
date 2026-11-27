@@ -341,6 +341,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                 -- a creature an item calls up there (Shy-Rotam): "Use Sacred Frostsaber Meat", after getting it
                 local callText, keyStop, callItem
                 for i, t in ipairs(targets) do
+                    callItem = callItem or (t.slot == slot and t.uses and NS.Player.Held(t.uses) > 0 and t.uses) or nil
                     if t.slot == slot and t.calledBy and not callText then
                         local keyTarget
                         callText, keyTarget = NS.Objectives.LockNeed(state, t)

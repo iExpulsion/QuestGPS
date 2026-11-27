@@ -29,7 +29,7 @@ SEASONAL_SORTS = {22, 284, 366, 369, 370, 376, 374}
 # QuestGPS's own flag bits (Fields.lua F_*)
 F = dict(DAILY=1, WEEKLY=2, REPEATABLE=4, SEASONAL=8, MONTHLY=16, TIMED=32, AUTOCOMPLETE=64, TRACKING=128,
          UNAVAILABLE=256, DUNGEON_FINDER=512, EXPLORE=1024, PVP=2048, CAST=4096, AUTO_ACCEPT=8192,
-         NO_GIVER_MARKER=16384)
+         NO_GIVER_MARKER=16384, EVENT_LINE=32768)
 
 # Item sources below this drop chance (percent) are left out, and at most this many sources are kept per item:
 # common trade goods otherwise list thousands of creatures.
@@ -645,7 +645,8 @@ def main():
                           (qflags & QF_UNAVAILABLE or qid in dead_quests, "UNAVAILABLE"), (sflags & QSF_DF, "DUNGEON_FINDER"),
                           (sflags & QSF_EXPLORE, "EXPLORE"), (qflags & QF_PVP, "PVP"), (sflags & QSF_CAST, "CAST"),
                           (sflags & QSF_AUTO_ACCEPT, "AUTO_ACCEPT"),
-                          (qid in overrides.NO_GIVER_MARKER or qid in offered_by_emote, "NO_GIVER_MARKER")):
+                          (qid in overrides.NO_GIVER_MARKER or qid in offered_by_emote, "NO_GIVER_MARKER"),
+                          (sflags & QSF_EXPLORE and (g("AreaDescription") or "").strip(), "EVENT_LINE")):
             if cond:
                 flags |= F[bit]
         npc_obj = []

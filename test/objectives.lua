@@ -318,6 +318,32 @@ end
 check("area stop named", areaStop and areaStop.label == "Mystery Target slain: 0/1"
     and areaStop.note == NS.Router.AREA_ONLY, areaStop and areaStop.label)
 
+-- Gauging the Resonant Frequency: the scanners it hands over (its item objective, held) are dropped at the Singing
+-- Ridge, and the server's code completes it. Its event line keeps the turn-in back, with a stop at the quest's
+-- objective area that has the scanners on the button
+local bem = NS.Spawns.MapArea(476)
+local gauge = Char({ [10594] = S.INCOMPLETE }, { [10594] = {
+    { text = "Oscillating Frequency Scanners: 1/1", type = "item", done = true },
+    { text = "Singing crystal resonant frequency gauged", type = "event", done = false } } })
+local heldBefore = NS.Player.Held
+NS.Player.Held = function(id) return id == 30701 and 1 or 0 end
+local gaugeArea, gaugeTurnIn
+for _, s in ipairs(NS.Router.Build(gauge, bem, 476, 1914.84, 5578.61, {})) do
+    gaugeArea = s.qid == 10594 and s.kind == "objective" and s or gaugeArea
+    gaugeTurnIn = s.qid == 10594 and s.kind == "turnin" and s or gaugeTurnIn
+end
+check("gauging goes to the ridge", gaugeArea and gaugeArea.label == "Singing crystal resonant frequency gauged"
+    and gaugeArea.useItem == 30701, gaugeArea and gaugeArea.label)
+check("gauging turn-in waits", gaugeTurnIn == nil or (gaugeTurnIn.after or {})[1] ~= nil, gaugeTurnIn and gaugeTurnIn.key)
+-- Done, the event line no longer holds anything back
+gauge.objectives[10594][2].done = true
+local gaugeDone
+for _, s in ipairs(NS.Router.Build(gauge, bem, 476, 1914.84, 5578.61, {})) do
+    gaugeDone = gaugeDone or (s.qid == 10594 and s.kind == "objective")
+end
+check("gauged needs no stop", not gaugeDone)
+NS.Player.Held = heldBefore
+
 -- Zapper Fuel: the giver hands over the Unloaded Zapper, which the log lists no line for, so it's no target; the
 -- zapper in the bags never marks the Atal'ai Haze line done, and Un'Goro's route has no early turn-in at Larion
 local zapper = Char({ [4146] = S.INCOMPLETE }, { [4146] = { { text = "Atal'ai Haze: 0/5", type = "item", done = false } } })
