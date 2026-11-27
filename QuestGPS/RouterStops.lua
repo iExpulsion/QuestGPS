@@ -381,13 +381,25 @@ local function SummonedBy(npcs)
     return nil, nil
 end
 
--- A giver or turn-in an item summons is wherever the character uses the item: with the item held, a stop at `x, y`
--- that says to use it; without it, getting the item first (a key stop) when this zone has it. The stop's key
--- (prefix p or t), or nil when the item comes from nowhere here.
+-- Whether an item works in zone `zone` (an AreaTable zone): anywhere, or one of its use zones
+local function WorksIn(item, zone)
+    local rec = NS.Data.items[item]
+    local zones = rec and rec[NS.ITEM.USE_ZONES]
+    local usable = zones == nil
+    for _, z in ipairs(not usable and zones or NONE) do
+        usable = usable or z == zone
+    end
+    return usable
+end
+
+-- A giver or turn-in an item summons is wherever the character uses the item, in a zone it works in (not Hillsbrad
+-- for the Venomhide Hatchling): with the item held, a stop at `x, y` that says to use it; without it, getting the
+-- item first (a key stop) when this zone has it. The stop's key (prefix p or t), or nil when the item comes from
+-- nowhere here or doesn't work here.
 local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y, after)
     local npc, item = SummonedBy(npcs)
     local key
-    if item then
+    if item and WorksIn(item, area[2]) then
         local fetch = NS.Player.Held(item) < 1
             and RT.KeyStop(stops, qid, prefix, NS.Objectives.ItemTarget(item, 1) or { sources = NONE },
                 { events = events }, area, x, y, after)
@@ -412,14 +424,7 @@ end
 -- and Silithus) calls it up only there; elsewhere its spot is the way.
 function RT.CalledHere(npcs, zone)
     local npc, item = SummonedBy(npcs)
-    local rec = item and NS.Data.items[item]
-    local zones = rec and rec[NS.ITEM.USE_ZONES]
-    local usable = zones == nil
-    zone = zone or (zones and NS.Position.LastZone())
-    for _, z in ipairs(not usable and zones or NONE) do
-        usable = usable or z == zone
-    end
-    local here = item ~= nil and usable and NS.Player.Held(item) > 0
+    local here = item ~= nil and WorksIn(item, zone or NS.Position.LastZone()) and NS.Player.Held(item) > 0
     return here and npc or nil, here and item or nil
 end
 

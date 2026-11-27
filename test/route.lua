@@ -708,6 +708,13 @@ do
     local nx, ny = StandIn(KeyOfZone(400), 0.5, 0.5)
     check("hatchling spot outside its zones", RT.QuestZone(hatchSt, 13905, 1, nx, ny) == KeyOfZone(490),
         RT.QuestZone(hatchSt, 13905, 1, nx, ny))
+    -- and Thousand Needles' own route has no stop for it where the player stands (it showed "0 yd" in Hillsbrad)
+    local needlesKey = KeyOfZone(400)
+    local strayStop
+    for _, s in ipairs(RT.Build(hatchSt, NS.Spawns.MapArea(needlesKey), needlesKey, nx, ny, {})) do
+        strayStop = strayStop or (s.qid == 13905 and s.x == nx and s.y == ny and s)
+    end
+    check("no hatchling stop where its egg doesn't work", not strayStop, strayStop and strayStop.label)
     -- without the hatchling in the bags, its spot is all there is to go by
     tx, ty = StandIn(tanarisKey, 0.404, 0.646)
     ITEM_COUNTS[46362] = nil
