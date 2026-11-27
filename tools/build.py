@@ -2305,9 +2305,15 @@ def main():
     report.append("escort quests: %d (%d from C++ scripts), %d with where the walk ends"
                   % (escorts_out, cpp_escorts, sum(1 for rec in out_quests.values() if rec.ESCORT and len(rec.ESCORT) > 1)))
     # the reputation goal: {faction, standing} (worked out with the quests)
+    # quest pools: {pool, how many of its quests a period offers} (pool_quest, pool_template), the server offering
+    # only that many a day of a pool's dailies (Toxic Tolerance's hatchling dailies: one of four)
+    pool_limit = {r[0]: r[1] for r in Rows("pool_template", a.cache)}
+    quest_pool = {r[0]: [r[1], pool_limit[r[1]]] for r in Rows("pool_quest", a.cache) if pool_limit.get(r[1])}
     for qid, rec in out_quests.items():
         rec.REP_GOAL = rep_goal.get(qid)
         rec.DISGUISE = disguises.get(qid)
+        rec.POOL = quest_pool.get(qid)
+    report.append("quests in a pool a period offers only some of: %d" % sum(1 for q in quest_pool if q in out_quests))
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API
     at = dbc.load(os.path.join(a.dbc, "AreaTrigger.dbc"), "iiffffffff")

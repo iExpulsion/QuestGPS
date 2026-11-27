@@ -243,9 +243,12 @@ teeth.level, teeth.rewarded = 60, { [13887] = true, [13889] = true, [13903] = tr
 local daily = tooth and O.Helper(teeth, tooth)
 local dailyFlags = daily and NS.Data.quests[daily][NS.Q.FLAGS] or 0
 check("tooth daily", daily ~= nil and bit.band(dailyFlags, NS.QF.DAILY) ~= 0, daily and NS.Data.quests[daily][1])
+-- they're one pool the server offers one of a day (pool_quest): with one done today, none of the others is offered
 teeth.dailyDone = { [daily or 0] = true }
 local next = tooth and O.Helper(teeth, tooth)
-check("next daily", next ~= nil and next ~= daily, next and NS.Data.quests[next][1])
+local _, why = NS.Availability.CanTake(teeth, 13903)
+check("pool done today", next == nil and why ~= nil and O.FromText(teeth, tooth) == "From 4 Daily Quests",
+    (next and NS.Data.quests[next][1] or "none") .. " / " .. tostring(why))
 
 -- Objectives the build traces from the server's scripts: a creature a script turns into the target (Felblood
 -- Initiates becoming Emaciated Felbloods), one whose death frees it (Webbed Creatures), and one summoned where an

@@ -126,11 +126,38 @@ local function Has(q, flag)
     return band(q[Q.FLAGS] or 0, flag) ~= 0
 end
 
-local function DoneThisPeriod(state, id, q)
+local function OwnDone(state, id, q)
     local done = (Has(q, QF.DAILY) and state.dailyDone and state.dailyDone[id])
         or (Has(q, QF.WEEKLY) and state.weeklyDone and state.weeklyDone[id])
         or (Has(q, QF.MONTHLY) and state.monthlyDone and state.monthlyDone[id])
     return done and true or false
+end
+
+-- A quest pool's quests ({pool, limit}, Q.POOL), indexed once: the server offers only `limit` of them a period, so
+-- once that many are done the others are too (the hatchling dailies: Hungry, Hungry Hatchling done today, Gorishi
+-- Grub isn't offered)
+local poolMembers
+local function PoolDone(state, q)
+    local pool = q[Q.POOL]
+    if pool and not poolMembers then
+        poolMembers = {}
+        for qid, rec in pairs(NS.Data.quests) do
+            local p = rec[Q.POOL]
+            if p then
+                poolMembers[p[1]] = poolMembers[p[1]] or {}
+                table.insert(poolMembers[p[1]], qid)
+            end
+        end
+    end
+    local done = 0
+    for _, other in ipairs(pool and poolMembers[pool[1]] or NONE) do
+        done = done + (OwnDone(state, other, NS.Data.quests[other]) and 1 or 0)
+    end
+    return pool ~= nil and done >= pool[2]
+end
+
+local function DoneThisPeriod(state, id, q)
+    return OwnDone(state, id, q) or PoolDone(state, q)
 end
 
 -- Player::GetQuestRewardStatus
