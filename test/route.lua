@@ -692,6 +692,8 @@ do
     end
     check("hatchling turn-in where the player stands", turnIn and turnIn.x == tx and turnIn.y == ty
         and turnIn.note == "Use Venomhide Hatchling", turnIn and turnIn.note)
+    -- in a zone the egg works in, the arrow says to use it where you stand rather than leading anywhere
+    check("hatchling used here", turnIn and turnIn.useHere == true)
     -- the button beside the arrow uses the hatchling's egg, then opens a profession again for a craft stop
     check("hatchling item on the stop", turnIn and turnIn.useItem == 46362, turnIn and turnIn.useItem)
     NS.RouteView.ShowCraft(nil, 46362)

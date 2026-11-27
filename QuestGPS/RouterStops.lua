@@ -393,10 +393,12 @@ local function SummonedStop(stops, qid, npcs, prefix, label, area, events, x, y,
         if fetch or NS.Player.Held(item) > 0 then
             key = prefix .. qid
             local rec = NS.Data.items[item]
+            -- held, in a zone it works in: called up where the character stands, so the arrow says Here
+            local here = not fetch and RT.CalledHere(npcs, area[2]) ~= nil
             stops[#stops + 1] = { key = key, kind = prefix == "t" and "turnin" or "pickup", qid = qid, x = x, y = y,
                 radius = 40, stay = 0, after = fetch and { fetch } or after, label = label,
                 place = NS.Data.npcs[npc][NPC.NAME], note = "Use " .. (rec and rec[NS.ITEM.NAME] or "the Item"),
-                useItem = not fetch and item or nil }
+                useItem = not fetch and item or nil, useHere = here or nil }
         end
     end
     return key
