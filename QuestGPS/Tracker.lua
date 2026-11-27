@@ -96,6 +96,31 @@ local function HelperPoints(out, state, helper, map, times)
     end
 end
 
+-- Where a pool's item leads (NS.Objectives.Pool): the givers of the quests the items held make hand-ins for, once
+-- they make enough; else the creatures dropping the items worth farming (Minion's and Invader's Scourgestones)
+local function PoolPoints(out, state, t, pool, map)
+    local made, missing = NS.Objectives.PoolMade(state, t, pool)
+    if made >= missing then
+        for _, id in ipairs(pool) do
+            for _, copy in ipairs(NS.Objectives.HandIns(id) > 0 and NS.Objectives.Copies(state, t, id) or {}) do
+                for _, npc in ipairs(NS.Data.quests[copy][Q.START_NPCS] or {}) do
+                    AddSpawns(out, "n", npc, map, state.events)
+                end
+            end
+        end
+    else
+        for _, id in ipairs(NS.Objectives.PoolFarm(pool)) do
+            for _, ht in ipairs(NS.Objectives.Targets(id)) do
+                for _, s in ipairs(ht.item and ht.sources or {}) do
+                    if s[1] == "n" then
+                        AddSpawns(out, "n", s[2], map, state.events)
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- An unfinished quest's objective points on `map`, or Blizzard's objective areas there for objectives with
 -- nothing to place (escorts, scripted events). Cached with the rest.
 local function ObjectivePoints(state, qid, q, map)
@@ -117,8 +142,12 @@ local function ObjectivePoints(state, qid, q, map)
             end
             -- an item one quest of its own gives (NS.Objectives.Helper) leads to that quest: its points while it's
             -- in the log, its givers before
-            local helper = not step.done and NS.Objectives.Helper(state, t)
-            if helper then
+            local pool = not step.done and NS.Objectives.Pool(state, t)
+            local helper = not step.done and not pool and NS.Objectives.Helper(state, t)
+            if pool then
+                other = other + 1
+                PoolPoints(out, state, t, pool, map)
+            elseif helper then
                 other = other + 1
                 HelperPoints(out, state, helper, map, NS.Objectives.HelperTimes(t, helper))
             elseif not step.done then

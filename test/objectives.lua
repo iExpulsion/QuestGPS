@@ -193,25 +193,51 @@ for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", collapsed = {}, distan
 end
 check("tooth row", toothRow and toothRow.from == "From 4 Daily Quests" and toothRow.text == "Venomhide Baby Tooth")
 
--- Mantles of the Dawn's Argent Dawn Valor Tokens come from three repeatables: the route does the one whose stones take
--- the least farming out in the world, Invader's (10 at 35%) over Minion's (20 at 50%), never Corruptor's (dungeon
--- bosses and rares); with 20 Minion's Scourgestones held, those are handed in first
+-- Mantles of the Dawn's Argent Dawn Valor Tokens come from three repeatable hand-ins, worked as one pool: every
+-- Scourgestone counts, whichever quest takes it. Until the stones held make the tokens still needed, one stop among
+-- the droppers of Minion's and Invader's (not Corruptor's: dungeon bosses and rares), counting tokens; once they do,
+-- each quest's hand-in at its nearest giver, as many times as the stones make
 local mantles = Char({ [5504] = S.INCOMPLETE }, { [5504] = {
     { text = "Argent Dawn Valor Token: 0/10", type = "item", done = false } } })
 mantles.race, mantles.level = NS.RACE_BIT.Orc, 60
 local token
 for _, t in ipairs(O.Targets(5504)) do token = t.rewardedBy and t or token end
-local tokenHelper = token and O.Helper(mantles, token)
-check("token helper", tokenHelper and NS.Data.quests[tokenHelper][1] == "Invader's Scourgestones",
-    tokenHelper and NS.Data.quests[tokenHelper][1])
-check("token from text", token and O.FromText(mantles, token) == "From Invader's Scourgestones",
-    token and O.FromText(mantles, token))
+local pool = token and O.Pool(mantles, token)
+local farmNames = {}
+for _, id in ipairs(pool and O.PoolFarm(pool) or {}) do farmNames[#farmNames + 1] = NS.Data.quests[id][1] end
+table.sort(farmNames)
+check("token pool", pool and #pool == 3 and table.concat(farmNames, ", ") == "Invader's Scourgestones, Minion's Scourgestones",
+    table.concat(farmNames, ", "))
+check("token from text", token and O.FromText(mantles, token) == "From 3 Quests", token and O.FromText(mantles, token))
+local eplArea = NS.Data.maps[23]
+local function TokenStops(x, y)
+    local out = {}
+    for _, s in ipairs(NS.Router.Build(mantles, eplArea, 24, x, y, { completionist = false })) do
+        local forToken = s.qid == 5504 and (s.label or ""):find("^Argent Dawn Valor Token") ~= nil
+        if forToken or (s.kind == "turnin" and s.again) then out[#out + 1] = s end
+    end
+    return out
+end
+local lightsHope = { 2280, -5310 }
+local farming = TokenStops(lightsHope[1], lightsHope[2])
+check("farm stop", #farming == 1 and farming[1].label == "Argent Dawn Valor Token: 0/10" and #farming[1].points > 0
+    and farming[1].note == "Loot Minion's Scourgestone or Invader's Scourgestone", farming[1] and farming[1].label)
+-- 60 Minion's and 40 Invader's make 3 and 4 tokens: counted together
 local heldBefore = NS.Player.Held
-NS.Player.Held = function(item) return item == 12840 and 20 or heldBefore(item) end
-local handIn = token and O.Helper(mantles, token)
+NS.Player.Held = function(item) return (item == 12840 and 60) or (item == 12841 and 40) or heldBefore(item) end
+check("stones count together", O.FromText(mantles, token) == "From 3 Quests  ·  7 Ready", O.FromText(mantles, token))
+local partway = TokenStops(lightsHope[1], lightsHope[2])
+check("still farming", #partway == 1 and partway[1].label == "Argent Dawn Valor Token: 7/10", partway[1] and partway[1].label)
+-- 140 Minion's and 30 Invader's make 7 and 3: enough, so each is handed in at Light's Hope
+NS.Player.Held = function(item) return (item == 12840 and 140) or (item == 12841 and 30) or heldBefore(item) end
+local handIns = TokenStops(lightsHope[1], lightsHope[2])
+local notes = {}
+for _, s in ipairs(handIns) do notes[#notes + 1] = s.kind .. " " .. NS.Data.quests[s.qid][1] .. " " .. (s.note or "") end
+table.sort(notes)
 NS.Player.Held = heldBefore
-check("held stones first", handIn and NS.Data.quests[handIn][1] == "Minion's Scourgestones",
-    handIn and NS.Data.quests[handIn][1])
+check("hand in once covered", table.concat(notes, "; ")
+    == "turnin Invader's Scourgestones Hand In 3 Times; turnin Minion's Scourgestones Hand In 7 Times",
+    table.concat(notes, "; "))
 -- the hatchling dailies, for a character who can take them, lead to one not done today
 teeth.level, teeth.rewarded = 60, { [13887] = true, [13889] = true, [13903] = true, [13904] = true, [13905] = true }
 local daily = tooth and O.Helper(teeth, tooth)

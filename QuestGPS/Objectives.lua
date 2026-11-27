@@ -399,7 +399,7 @@ end
 -- Undercity quest, so a zone route there ended with it unfinished. Route stops skip such areas too (helperSlots).
 function O.AreaNeeded(state, targets, slot)
     for _, t in ipairs(targets) do
-        if (t.slot == slot or (t.slot == nil and not t.point)) and not O.Helper(state, t) then
+        if (t.slot == slot or (t.slot == nil and not t.point)) and not O.Helper(state, t) and not O.Pool(state, t) then
             return true
         end
     end
@@ -635,6 +635,71 @@ function O.Helper(state, t)
     end
     -- none easy to farm out in the world: the first open one still (a dungeon's drop, as before)
     return best or first
+end
+
+-- Repeatable hand-ins that all give t's item, worked as one pool (the Argent Dawn Valor Token from Minion's, Invader's
+-- and Corruptor's Scourgestones): every item counts toward it whichever quest takes it. The pool's quests, one per
+-- title, open to hand in, when two or more are; else nil.
+local POOL_FLAGS = NS.QF.REPEATABLE + NS.QF.AUTOCOMPLETE
+local PERIODIC = NS.QF.DAILY + NS.QF.WEEKLY + NS.QF.MONTHLY
+function O.Pool(state, t)
+    local pool
+    for _, id in ipairs(t.rewardedBy and O.RewardQuests(state, t) or NONE) do
+        local flags = NS.Data.quests[id][Q.FLAGS] or 0
+        if bit.band(flags, POOL_FLAGS) == POOL_FLAGS and bit.band(flags, PERIODIC) == 0
+            and NS.Availability.CanTake(state, id) == true then
+            pool = pool or {}
+            pool[#pool + 1] = id
+        end
+    end
+    return pool and #pool >= 2 and pool or nil
+end
+
+-- How many hand-ins of quest `id` the items held make (100 Minion's Scourgestones: 5)
+function O.HandIns(id)
+    local n
+    for _, ht in ipairs(O.Targets(id)) do
+        if ht.item then
+            local can = math.floor(NS.Player.Held(ht.item) / (ht.count or 1))
+            n = n and math.min(n, can) or can
+        end
+    end
+    return n or 0
+end
+
+-- What the pool's items held make, added up, and how many t still needs: covered once the first reaches the second
+function O.PoolMade(_, t, pool)
+    local made = 0
+    for _, id in ipairs(pool) do
+        made = made + O.HandIns(id)
+    end
+    return made, math.max((t.count or 1) - NS.Player.Held(t.item), 0)
+end
+
+-- The pool's quests worth farming for: those whose items creatures out in the world drop (HelperCost), not
+-- Corruptor's Scourgestones' rares and dungeon bosses
+function O.PoolFarm(pool)
+    local farm = {}
+    for _, id in ipairs(pool) do
+        if HelperCost(id) < HUGE then
+            farm[#farm + 1] = id
+        end
+    end
+    return farm
+end
+
+-- Every copy of quest `id` the character can hand in (Minion's Scourgestones at Light's Hope, and their own side's
+-- officer), so the nearest giver takes the hand-in
+function O.Copies(state, t, id)
+    local name, copies = NS.Data.quests[id][Q.NAME], {}
+    for _, other in ipairs(t.rewardedBy or NONE) do
+        local q = NS.Data.quests[other]
+        local races = q and q[Q.RACES] or 0
+        if q and q[Q.NAME] == name and (races == 0 or bit.band(races, state.race or 0) ~= 0) then
+            copies[#copies + 1] = other
+        end
+    end
+    return copies
 end
 
 -- How many times helper quest `helper` is to be done for target t: once for each of t's items still missing when it
@@ -905,6 +970,8 @@ local function Watched(t)
         local hq = NS.Data.quests[h]
         for _, o in ipairs(hq and hq[Q.ITEM_OBJECTIVES] or NONE) do
             for n = 1, math.min(o[2] * (t.count or 1), 40) do Add(o[1], n) end
+            -- and each hand-in's worth beyond that, for a pool (200 Minion's Scourgestones, 20 a token)
+            for n = 2 * o[2], o[2] * (t.count or 1), o[2] do Add(o[1], n) end
         end
     end
     for _, s in ipairs(t.sources or NONE) do
@@ -1011,10 +1078,15 @@ function O.StepItem(state, qid)
 end
 
 -- Where such an item comes from, said short: "From Gorishi Grub", "From 4 Daily Quests"; with several, the one to
--- do next when there is one (O.Helper: "From Invader's Scourgestones")
+-- do next when there is one (O.Helper: "From Gorishi Grub"), or a pool's quests and what the items held make
+-- ("From 3 Quests · 4 Ready")
 function O.FromText(state, t)
-    local helper = O.Helper(state, t)
-    if helper then
+    local pool = O.Pool(state, t)
+    local made = pool and O.PoolMade(state, t, pool) or 0
+    local helper = not pool and O.Helper(state, t)
+    if pool then
+        return ("From %d Quests"):format(#pool) .. (made > 0 and ("  ·  %d Ready"):format(made) or "")
+    elseif helper then
         return "From " .. NS.Data.quests[helper][Q.NAME]
     end
     local list = O.RewardQuests(state, t)

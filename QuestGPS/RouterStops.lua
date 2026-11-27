@@ -23,6 +23,8 @@ end
 -- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
 -- that quest's turn-in waits on and whether any are in this zone
 local HelperStops
+-- The stops of an item a pool of repeatable hand-ins gives (NS.Objectives.Pool), defined below
+local PoolStops
 
 -- Every stop's way into an instance: for places found only inside a dungeon or raid, or aboard a ship
 -- (NS.Spawns.AddEntrances), their doors in this zone are added to `pts` (and to `doorPts` when given). `inside`: a
@@ -155,7 +157,8 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
         local line = state.log[qid] and step.line
         local need = (t.count or 1) * times
         local open = not (line and line.done) and not RT.Held(state, qid, t, need)
-        local helper = open and NS.Objectives.Helper(state, t)
+        local pool = open and NS.Objectives.Pool(state, t)
+        local helper = open and not pool and NS.Objectives.Helper(state, t)
         -- what an objective's item is made from comes in a container you're holding (the Book of Aquor in the
         -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
         local made = open and t.made
@@ -168,6 +171,16 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
             keys[#keys + 1] = key
             if t.slot then
                 covered[t.slot] = true
+            end
+        elseif pool then
+            local poolKeys = PoolStops(stops, qid, i, t, pool, state, area, px, py, after)
+            for _, k in ipairs(poolKeys) do
+                keys[#keys + 1] = k
+            end
+            if t.slot then
+                covered[t.slot] = #poolKeys > 0 or nil
+                unplaced[t.slot] = #poolKeys == 0 or nil
+                helperSlots[t.slot] = true
             end
         elseif helper then
             local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after,
@@ -679,6 +692,59 @@ HelperStops = function(stops, rq, state, area, mapKey, px, py, after, times)
         stops[k].again = stops[k].qid == rq or nil
     end
     return keys, placed or turnIn ~= nil
+end
+
+-- A pool's item (the Argent Dawn Valor Token): until the items held make enough hand-ins, one stop among the
+-- droppers of every item worth farming (Minion's and Invader's Scourgestones together), counting the tokens they
+-- make ("Argent Dawn Valor Token: 4/10"); once they do, the hand-in of each quest held items for, at its nearest
+-- giver. Returns the keys made.
+PoolStops = function(stops, qid, i, t, pool, state, area, px, py, after)
+    local made, missing = NS.Objectives.PoolMade(state, t, pool)
+    local keys = {}
+    if made >= missing then
+        for _, id in ipairs(pool) do
+            local best, bestYards
+            for _, copy in ipairs(NS.Objectives.HandIns(id) > 0 and NS.Objectives.Copies(state, t, id) or NONE) do
+                local own = {}
+                local key = TurnInStop(own, copy, area, state.events, { px, py }, after)
+                local s = key and own[#own]
+                local yards = s and NS.Route.Distance(px, py, s.x, s.y)
+                if s and (not bestYards or yards < bestYards) then
+                    best, bestYards = s, yards
+                end
+            end
+            local times = NS.Objectives.HandIns(id)
+            if best then
+                best.again = true
+                best.note = best.note or (times > 1 and ("Hand In %d Times"):format(times)) or nil
+                stops[#stops + 1] = best
+                keys[#keys + 1] = best.key
+            end
+        end
+    else
+        local pts, names = {}, {}
+        for _, id in ipairs(NS.Objectives.PoolFarm(pool)) do
+            for _, ht in ipairs(NS.Objectives.Targets(id)) do
+                for _, s in ipairs(ht.item and ht.sources or NONE) do
+                    if s[1] == "n" then
+                        GiverPoints("n", s[2], area, state.events, pts)
+                    end
+                end
+                names[#names + 1] = ht.item and ht.name or nil
+            end
+        end
+        pts = Reachable(pts, area)
+        if #pts > 0 then
+            local x, y = RT.Camp(pts, px, py, area[1], area[2])
+            local key = "o" .. qid .. ":" .. i
+            stops[#stops + 1] = { key = key, kind = "objective", qid = qid, target = i, x = x, y = y, radius = 40,
+                stay = (missing - made) * RT.STAY_PER_COUNT, after = after, points = pts,
+                label = ("%s: %d/%d"):format(t.name, (t.count or 1) - missing + made, t.count or 1),
+                place = t.name, note = "Loot " .. table.concat(names, " or ") }
+            keys[1] = key
+        end
+    end
+    return keys
 end
 
 I.ObjectiveStops, I.TurnInStop, I.Center, I.AddNewQuest, I.HelperStops = ObjectiveStops, TurnInStop, Center,
