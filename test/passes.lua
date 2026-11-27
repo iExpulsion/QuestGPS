@@ -118,3 +118,14 @@ NS.Regions.SetPlayer(cityX, cityY, false)
 local dalaranKey, boreanKey = KeyOf(DALARAN), KeyOf(BOREAN)
 local out = RT.TravelStop(NS.Player.state, 571, cityX, cityY, 571, coldarraX, coldarraY, true, boreanKey, dalaranKey)
 check("no walking stop out of dalaran", out == nil or out.toZone == nil, out and out.label)
+
+-- The Flame of Uzel (Helcular's Revenge) is on the Hillsbrad map but on Alterac Mountains' ground: from Alterac,
+-- Hillsbrad's route walks there inside Alterac rather than back through a pass into Hillsbrad
+local ALTERAC, HILLSBRAD = 36, 267
+local hillsKey, alteracKey = KeyOf(HILLSBRAD), KeyOf(ALTERAC)
+NS.Regions.SetPlayer(-85, -275, false)
+local toFlame = RT.TravelStop(NS.Player.state, 0, -85, -275, 0, 263, -268, true, hillsKey, alteracKey, { skipped = {} })
+check("flame of uzel walked to in alterac", toFlame == nil or toFlame.toZone == nil, toFlame and toFlame.label)
+-- A point on Hillsbrad's own ground, 100 yards south, is still reached through a pass
+local toHills = RT.TravelStop(NS.Player.state, 0, -85, -275, 0, -380, -275, true, hillsKey, alteracKey, { skipped = {} })
+check("hillsbrad ground through a pass", toHills and toHills.toZone == HILLSBRAD, toHills and toHills.label)

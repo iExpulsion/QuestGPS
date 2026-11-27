@@ -287,8 +287,13 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     local zone = area and area[2] or nil
     local here = playerKey and NS.Spawns.MapArea(playerKey)
     local pzone = here and here[2] or nil
-    -- already standing in the target's zone, whatever map key the zone came by
-    across = across and not (zone and pzone == zone)
+    -- already standing in the target's zone, whatever map key the zone came by, or the target stands on the
+    -- ground of the player's zone and not the target zone's, though the target zone's map shows it (Helcular's
+    -- Revenge's Flame of Uzel, on the Hillsbrad map, up in Alterac Mountains): walked to inside it, not back through
+    -- a pass. Ground of the target zone under the player's (Overmaster Pyron, under Searing Gorge) is still across.
+    local onOwn = across and zone and pzone and map == tmap and NS.Regions.GridAt(map, tx, ty, zone) == nil
+        and NS.Regions.GridAt(map, tx, ty, pzone) ~= nil
+    across = across and not (zone and pzone == zone) and not onOwn
     local flying = UnitOnTaxi("player") == 1
     if flying then
         MarkFlown(owner)
