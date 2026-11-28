@@ -15,7 +15,8 @@ if not bit.band then
     end
 end
 
--- Frames take any method call; the ones tests look at keep what they're given
+-- Frames take any method call (capitalized, as the client's methods are; a missing lowercase field stays nil, as
+-- in the client); the ones tests look at keep what they're given
 local FrameMethods = {
     SetScript = function(self, k, fn) self.scripts[k] = fn end,
     Show = function(self) self.shown = true end,
@@ -23,7 +24,11 @@ local FrameMethods = {
     IsShown = function(self) return self.shown and 1 or nil end,
 }
 local function noop() end
-local FrameMeta = { __index = function(_, k) return FrameMethods[k] or noop end }
+local FrameMeta = { __index = function(_, k)
+    local method = FrameMethods[k]
+    if not method and type(k) == "string" and k:find("^%u") then method = noop end
+    return method
+end }
 CREATED_FRAMES = {}
 FrameMethods.CreateTexture = function() return setmetatable({ scripts = {} }, FrameMeta) end
 FrameMethods.CreateFontString = FrameMethods.CreateTexture
