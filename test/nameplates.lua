@@ -67,6 +67,28 @@ rawset(kobold, "UnitFrame", { Health = elvBar })
 NP.Refresh()
 check("elvui bar", placed[2] == elvBar and placed[4] == 4)
 rawset(kobold, "UnitFrame", nil)
+-- DragonUI hides the level text by making it see-through and 0.001 wide (it stays shown): the icon goes past the bar
+kobold.bar.GetMinMaxValues = function() return 0, 3000 end
+kobold.level.GetAlpha = function() return 0 end
+kobold.level.GetWidth = function() return 0.001 end
+NP.Refresh()
+check("right of bar past hidden level", placed[2] == kobold.bar and placed[4] == 7)
+-- ...and draws its own health bar a frame down, mirroring the plate bar's range: the icon goes beside that one,
+-- not beside its cast bar or a hidden bar
+local function Bar(max, shown)
+    local b = Typed("StatusBar")
+    b.GetMinMaxValues = function() return 0, max end
+    if shown then b:Show() end
+    return b
+end
+local cast, hiddenHp, dragonHp = Bar(1.5, true), Bar(3000, false), Bar(3000, true)
+local root = Typed("Frame")
+root.GetChildren = function() return cast, hiddenHp, dragonHp end
+kobold.GetChildren = function() return kobold.bar, root end
+NP.Refresh()
+check("mirroring bar", placed[2] == dragonHp and placed[4] == 4)
+kobold.GetChildren = function() return kobold.bar end
+kobold.bar.GetMinMaxValues, kobold.level.GetAlpha, kobold.level.GetWidth = nil, nil, nil
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)
 -- The count shows when turned on; with Only on Your Target, only once there's a target
 NS.db.nameplates.text = true

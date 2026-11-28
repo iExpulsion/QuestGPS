@@ -104,15 +104,43 @@ end
 -- Blizzard's border art reaches this far past its health bar's edges; ElvUI's bar has none outside it
 local BLIZZARD_BORDER = 3
 
--- What the icon is placed against, and the room its border takes: ElvUI's own bar (plate.UnitFrame.Health) when
--- it draws one, smaller than the plate frame, else the plate's bar, or on its right side the level badge past the
--- bar's end. Looked up each time, since ElvUI may set up its frame after QuestGPS takes the plate on.
+-- DragonUI hides Blizzard's level text by making it see-through and 0.001 wide, which leaves it shown
+local function Drawn(region)
+    return region:IsShown() and (region:GetAlpha() or 1) > 0 and (region:GetWidth() or 0) >= 1
+end
+
+-- Another addon's health bar drawn in place of the plate's own (DragonUI's): a drawn StatusBar on the plate or one
+-- frame down whose range mirrors the plate bar's, which a cast bar's doesn't
+local function MirrorBar(stock, top, nested, ...)
+    for i = 1, select("#", ...) do
+        local child = select(i, ...)
+        local bar
+        if child:GetObjectType() == "StatusBar" then
+            local _, max = child:GetMinMaxValues()
+            bar = child ~= stock and max == top and Drawn(child) and child
+        elseif not nested then
+            bar = MirrorBar(stock, top, true, child:GetChildren())
+        end
+        if bar then
+            return bar
+        end
+    end
+    return nil
+end
+
+-- What the icon is placed against, and the room its border takes: ElvUI's own bar (plate.UnitFrame.Health) or
+-- another addon's bar mirroring the plate's when one is drawn, else the plate's bar, or on its right side the level
+-- badge past the bar's end. Looked up each time, since those addons may set up their bars after QuestGPS takes the
+-- plate on, and hide or move Blizzard's parts.
 local function VisibleBar(plate, anchor)
     local elv = rawget(plate, "UnitFrame")
-    local health = type(elv) == "table" and rawget(elv, "Health")
+    local stock = plate.qgpsBar
+    local _, top = stock:GetMinMaxValues()
+    local over = (type(elv) == "table" and rawget(elv, "Health"))
+        or (top and MirrorBar(stock, top, false, plate:GetChildren()))
     local level = anchor == "right" and plate.qgpsLevel
-    local blizzard = (level and level:IsShown() and level) or plate.qgpsBar
-    return health or blizzard, health and 0 or BLIZZARD_BORDER
+    local blizzard = (level and Drawn(level) and level) or stock
+    return over or blizzard, over and 0 or BLIZZARD_BORDER
 end
 
 local plates = {}
