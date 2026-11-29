@@ -13,7 +13,7 @@ local ZQ = NS.ZoneQuests
 local ZF = {}
 NS.ZoneQuestsFrame = ZF
 
-local W, H, RAIL_W = 760, 460, 170
+local W, H, RAIL_W = 850, 460, 170
 local SEARCH_DELAY = 0.15
 local ALL = "all"
 local CONTINENTS = {
@@ -185,6 +185,8 @@ local function Cell(item, key)
         text, color = item.levelText, C.muted
     elseif key == "name" then
         text, color = item.name, item.color
+    elseif key == "type" then
+        text, color = item.type, C.muted
     else
         text, color = item.note, C.muted
     end
@@ -214,7 +216,7 @@ local function Item(state, id, group)
     local level = scales and 0 or (q[Q.LEVEL] or 0)
     local d = GetQuestDifficultyColor(level)
     return { id = id, group = group, level = level, levelText = scales and "Any" or level, name = q[Q.NAME],
-        note = ZQ.Note(state, id, group), color = scales and C.text or { d.r, d.g, d.b } }
+        type = ZQ.TypeText(id), note = ZQ.Note(state, id, group), color = scales and C.text or { d.r, d.g, d.b } }
 end
 
 -- How far through the zone the character is, beside the Route button: done out of the quests they can finish (not
@@ -293,7 +295,7 @@ function ZF.Refresh(keepScroll)
             for i, o in ipairs(c.options) do
                 if NS.Sides.Open(state, o) then
                     sides[#sides + 1] = { side = c, index = i, picked = picked == i, name = o.label, level = 0,
-                        levelText = "", note = picked == i and "Your Side" or (picked and "Not Picked" or "Undecided"),
+                        levelText = "", type = "", note = picked == i and "Your Side" or (picked and "Not Picked" or "Undecided"),
                         color = picked == i and C.heading or (picked and C.disabled or C.text) }
                 end
             end
@@ -432,6 +434,7 @@ local function Create()
         columns = {
             { key = "level", label = "Level", width = 50 },
             { key = "name", label = "Quest", width = 220, stretch = true },
+            { key = "type", label = "Type", width = 90 },
             { key = "note", label = "", width = 210 },
         },
         cell = Cell,

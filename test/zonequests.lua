@@ -139,6 +139,12 @@ end
 check("no status column", not NoteShown())
 Pick("unavailable")
 check("why column", NoteShown() and t.items[1].note ~= "")
+-- A quest's type shows as the quest log tags it, with how often it repeats after it: The Battle of Alterac is a PvP
+-- quest, Hungry, Hungry Hatchling a plain daily, Wanted: Shattered Hand Centurions a dungeon daily
+check("pvp type", ZQ.TypeText(7141) == "PvP", ZQ.TypeText(7141))
+check("plain daily", ZQ.TypeText(13889) == "Daily", ZQ.TypeText(13889))
+check("dungeon daily", ZQ.TypeText(11364) == "Dungeon, Daily", ZQ.TypeText(11364))
+check("type column", t.items[1].type ~= nil)
 -- All lists every group under its heading
 Pick("all")
 local headers, rows = 0, 0
