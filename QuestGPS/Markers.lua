@@ -83,13 +83,14 @@ end
 local KIND_TYPE = { [K.COMPLETE] = "TurnIn", [K.UNFINISHED] = "Unfinished" }
 
 -- Which of M.TYPES a classified quest shows as: turn-ins by their kind, then world event, PvP (battlegrounds and
--- world PvP, by its flag or quest type), dungeon and raid, profession (by its sort or a profession skill it
+-- world PvP, by its flag, quest type or a battleground sort), dungeon and raid, profession (by its sort or a profession skill it
 -- requires), repeatable, and the rest available
 function M.Type(qid, kind)
     local q = NS.Data.quests[qid]
     local qtype = q[Q.TYPE] or 0
     local event = (q[Q.EVENT] or 0) ~= 0 or qtype == NS.QUEST_TYPE.WORLD_EVENT or NS.EVENT_SORTS[q[Q.SORT]]
     local pvp = bit.band(q[Q.FLAGS] or 0, NS.QF.PVP) ~= 0 or qtype == NS.QUEST_TYPE.PVP
+        or NS.BATTLEGROUND_SORTS[q[Q.SORT]]
     local profession = NS.PROFESSION_SORTS[q[Q.SORT]] or NS.PROFESSION_SKILLS[q[Q.SKILL] or 0]
     return KIND_TYPE[kind] or event and "Event" or pvp and "PvP" or NS.QUEST_TYPE.DUNGEON[qtype] and "Dungeon"
         or profession and "Profession" or kind == K.REPEATABLE and "Repeatable" or "Available"

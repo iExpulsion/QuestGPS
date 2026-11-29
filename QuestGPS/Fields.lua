@@ -14,6 +14,10 @@ NS.Q = {
 -- Quest types (QuestInfoID) that make a quest a dungeon or raid quest, and the world event and PvP types
 NS.QUEST_TYPE = { DUNGEON = { [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }, WORLD_EVENT = 82,
     PVP = 41 }
+-- Quest sorts (field 5, positive: AreaTable IDs) of the battlegrounds: Alterac Valley, Warsong Gulch, Arathi Basin,
+-- Eye of the Storm, Strand of the Ancients, Isle of Conquest. Some of their quests carry no PvP type or flag
+-- (Proving Grounds), so being filed under one makes a quest PvP.
+NS.BATTLEGROUND_SORTS = { [2597] = true, [3277] = true, [3358] = true, [3820] = true, [4384] = true, [4710] = true }
 -- Quest sorts (field 5, negative: QuestSort.dbc) of holidays and world events
 NS.EVENT_SORTS = { [-22] = true, [-41] = true, [-364] = true, [-366] = true, [-369] = true, [-370] = true,
     [-374] = true, [-375] = true, [-376] = true }

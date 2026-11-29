@@ -10,7 +10,7 @@ local band = bit.band
 local AU = {}
 NS.Automation = AU
 
-AU.defaults = { accept = false, turnIn = false, skipKey = "shift", repeatable = true, low = false,
+AU.defaults = { accept = false, turnIn = false, skipKey = "alt", repeatable = true, low = false,
     useStartItems = true }
 
 local function Settings()

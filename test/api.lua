@@ -58,14 +58,14 @@ check("entry shape", entry ~= nil and entry.id == "7067:1" and entry.qid == 7067
 local Module = QuestGPS.Module
 check("module api", Module.version == 2 and Module.Data == NS.Data and Module.Q == NS.Q and Module.REASON ~= nil
     and Module.Options == NS.Options)
--- Skipping follows the Hold to Skip key (Shift by default)
+-- Skipping follows the Hold to Skip key (Alt by default)
 do
-    local saved = IsShiftKeyDown
-    IsShiftKeyDown = function() return 1 end
+    local saved = IsAltKeyDown
+    IsAltKeyDown = function() return 1 end
     local held = Module.Skipping()
-    IsShiftKeyDown = function() return nil end
+    IsAltKeyDown = function() return nil end
     check("module skipping", held and not Module.Skipping())
-    IsShiftKeyDown = saved
+    IsAltKeyDown = saved
 end
 -- every documented hook kind is taken, and one that isn't is refused
 local kinds = { "verdict", "pickupFilter", "badge", "repLock", "heldCount", "flightTime", "teleports", "shortcuts",

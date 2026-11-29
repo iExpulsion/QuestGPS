@@ -415,7 +415,7 @@ O.PAGES = {
                     { value = "ctrl", text = "Ctrl" },
                     { value = "alt", text = "Alt" },
                     { value = "none", text = "None" },
-                }, "shift", function() end),
+                }, "alt", function() end),
             Section("Items"),
             Check("Start Route Quests from Items",
                 "Uses a looted item that starts a quest your route picks up, and takes the quest, out of combat.",

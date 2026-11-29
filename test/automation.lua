@@ -6,8 +6,8 @@ NS.Fire("ADDON_LOADED", "QuestGPS")
 local AU, S = NS.Automation, NS.STATUS
 function GetQuestGreenRange() return 5 end
 local did = {}
-local shift = nil
-function IsShiftKeyDown() return shift end
+local alt = nil
+function IsAltKeyDown() return alt end
 function UnitGUID() return "0xF130000337000001" end -- Deputy Willem, 823
 local playerShares = false
 function UnitIsPlayer() return playerShares end
@@ -37,10 +37,11 @@ s.accept = true
 AU.OnDetail()
 check("accepts", did[1] == "accept")
 Reset()
-shift = 1
+-- Holding the skip key, Alt by default (the key ScootsSpeedrun skips on too), takes nothing
+alt = 1
 AU.OnDetail()
 check("skip key", #did == 0)
-shift = nil
+alt = nil
 -- A quest a player shares is never taken
 playerShares = true
 AU.OnDetail()

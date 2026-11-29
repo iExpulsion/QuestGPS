@@ -87,6 +87,8 @@ for id, q in pairs(NS.Data.quests) do
     end
 end
 check("pvp quests", pvpCount > 0 and allPvP, pvpCount)
+-- Proving Grounds has neither, but is filed under Alterac Valley: PvP too
+check("battleground quest is pvp", M.Type(7161, K.AVAILABLE) == "PvP", M.Type(7161, K.AVAILABLE))
 NS.Player.state.log = {}
 NS.db.markers.miniAvailable = false
 check("type per map", M.Wanted(783, K.AVAILABLE, "map") and not M.Wanted(783, K.AVAILABLE, "mini"))
