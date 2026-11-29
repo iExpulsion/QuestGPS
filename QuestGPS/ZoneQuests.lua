@@ -226,12 +226,18 @@ end
 local TYPE_TEXT = { [1] = "Group", [41] = "PvP", [62] = "Raid", [81] = "Dungeon", [82] = "World Event",
     [83] = "Legendary", [84] = "Escort", [85] = "Heroic", [88] = "Raid (10)", [89] = "Raid (25)" }
 
+-- Quest sorts (AreaTable IDs) of the battlegrounds: Alterac Valley, Warsong Gulch, Arathi Basin, Eye of the Storm,
+-- Strand of the Ancients, Isle of Conquest
+local BATTLEGROUND_SORTS = { [2597] = true, [3277] = true, [3358] = true, [3820] = true, [4384] = true, [4710] = true }
+
 -- The quest's type for its row ("Dungeon", "PvP", "Raid (10)"), with Daily or Weekly after one that repeats so;
--- "" for a plain quest. World PvP quests carry only the PvP flag.
+-- "" for a plain quest. World PvP quests carry only the PvP flag, and some battleground quests nothing at all
+-- (Proving Grounds): one filed under a battleground counts as PvP.
 function ZQ.TypeText(id)
     local q = NS.Data.quests[id]
     local flags = q[Q.FLAGS] or 0
-    local kind = TYPE_TEXT[q[Q.TYPE] or 0] or (band(flags, QF.PVP) ~= 0 and "PvP") or nil
+    local pvp = band(flags, QF.PVP) ~= 0 or BATTLEGROUND_SORTS[q[Q.SORT] or 0]
+    local kind = TYPE_TEXT[q[Q.TYPE] or 0] or (pvp and "PvP") or nil
     local every = (band(flags, QF.DAILY) ~= 0 and "Daily") or (band(flags, QF.WEEKLY) ~= 0 and "Weekly") or nil
     return (kind and every and (kind .. ", " .. every)) or kind or every or ""
 end

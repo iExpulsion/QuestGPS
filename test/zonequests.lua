@@ -144,6 +144,8 @@ check("why column", NoteShown() and t.items[1].note ~= "")
 check("pvp type", ZQ.TypeText(7141) == "PvP", ZQ.TypeText(7141))
 check("plain daily", ZQ.TypeText(13889) == "Daily", ZQ.TypeText(13889))
 check("dungeon daily", ZQ.TypeText(11364) == "Dungeon, Daily", ZQ.TypeText(11364))
+-- Proving Grounds has no type or PvP flag in the data, but is filed under Alterac Valley: PvP all the same
+check("battleground quest", ZQ.TypeText(7161) == "PvP", ZQ.TypeText(7161))
 check("type column", t.items[1].type ~= nil)
 -- All lists every group under its heading
 Pick("all")

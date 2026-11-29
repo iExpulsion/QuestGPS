@@ -13,7 +13,7 @@ local ZQ = NS.ZoneQuests
 local ZF = {}
 NS.ZoneQuestsFrame = ZF
 
-local W, H, RAIL_W = 850, 460, 170
+local W, H, RAIL_W = 870, 460, 170
 local SEARCH_DELAY = 0.15
 local ALL = "all"
 local CONTINENTS = {
@@ -434,7 +434,7 @@ local function Create()
         columns = {
             { key = "level", label = "Level", width = 50 },
             { key = "name", label = "Quest", width = 220, stretch = true },
-            { key = "type", label = "Type", width = 90 },
+            { key = "type", label = "Type", width = 110 },
             { key = "note", label = "", width = 210 },
         },
         cell = Cell,
