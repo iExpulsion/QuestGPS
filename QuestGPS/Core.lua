@@ -198,7 +198,7 @@ end
 -- (docs/DATA.md), and to change only through Patch; its hooks through Provide; Changed to say what changed; and the
 -- queries and actions below. `version` goes up when something is added. Looked up when used, so load order doesn't
 -- matter.
-local Module = { version = 1 }
+local Module = { version = 2 }
 NS.Module = Module
 
 -- The data and its layouts, to read (Patch changes them). Set at load: NS.Data's tables are filled after Core.
@@ -327,6 +327,7 @@ function Module.PlayerPosition() return NS.Position.Player() end
 function Module.Distance(x1, y1, x2, y2) return NS.Route.Distance(x1, y1, x2, y2) end
 function Module.WingAt(map, x, y) return NS.Spawns.WingAt(map, x, y) end
 function Module.IsPlannedPickup(qid) return NS.Router.IsPlannedPickup(qid) end
+function Module.Skipping() return NS.Automation.Skipping() end
 function Module.Chain(qid) return NS.ZoneQuests.Chain(NS.Player.state, qid) end
 function Module.FirstStep(qid) return NS.ZoneQuests.FirstStep(NS.Player.state, qid) end
 -- the focused quest and the Upcoming quest it's a step to, or nil
