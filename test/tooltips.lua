@@ -63,6 +63,10 @@ check("kill target", Has(T.ForNpc(6), 7, "3/8"))
 check("loot source", Has(T.ForNpc(38), 18, "%"))
 -- The bandana itself shows its progress
 check("quest item", Has(T.ForItem(752), 18, "1/12"))
+-- A kill counted, with no marker changing, shows the new count once the log is read again
+st.objectives[7][1].text = "Kobold Vermin slain: 4/8"
+NS.Fire("QGPS_STATE_CHANGED")
+check("count updated", Has(T.ForNpc(6), 7, "4/8"))
 
 -- Finishing the quest turns McBride's line into a turn-in, and the kobolds drop out
 st.log[7] = S.COMPLETE

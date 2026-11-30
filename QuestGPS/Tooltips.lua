@@ -232,9 +232,12 @@ NS.On("PLAYER_LOGIN", function()
     GameTooltip:HookScript("OnShow", OnShow)
 end)
 
-NS.On("QGPS_MARKERS_CHANGED", function()
+-- the lines carry the log's counts ("Stranglethorn Tiger slain: 4/10"), which change with no marker changing
+local function Invalidate()
     byNpc = nil
-end)
+end
+NS.On("QGPS_MARKERS_CHANGED", Invalidate)
+NS.On("QGPS_STATE_CHANGED", Invalidate)
 
 NS.On("QGPS_DB_READY", function()
     if NS.db.tooltips == nil then
