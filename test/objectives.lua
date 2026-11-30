@@ -194,6 +194,18 @@ for _, r in ipairs(NS.Tracker.Rows(teeth, { mode = "all", collapsed = {}, distan
 end
 check("tooth row", toothRow and toothRow.from == "From 4 Daily Quests" and toothRow.text == "Venomhide Baby Tooth")
 
+-- The Green Hills of Stranglethorn's chapters are each Chapter quest's reward: Barnil's "misplaced Chapter I" option,
+-- offered only once Chapter I is turned in, replaces a lost one and is no source
+do
+    local chapter, byBarnil = nil, false
+    for _, t in ipairs(O.Targets(338)) do
+        chapter = t.item == 2756 and t or chapter
+    end
+    for _, s in ipairs(chapter and chapter.sources or {}) do byBarnil = byBarnil or (s[1] == "n" and s[2] == 716) end
+    check("chapter from its quest", chapter and chapter.rewardedBy ~= nil and not byBarnil
+        and NS.Router.GossipNote(338, { { "n", 716 } }) == nil)
+end
+
 -- Mantles of the Dawn's Argent Dawn Valor Tokens come from three repeatable hand-ins, worked as one pool: every
 -- Scourgestone counts, whichever quest takes it. Until the stones held make the tokens still needed, one stop among
 -- the droppers of Minion's and Invader's (not Corruptor's: dungeon bosses and rares), counting tokens; once they do,
@@ -489,9 +501,11 @@ check("vekjik note", (NS.Router.GossipNote(12573, { { "n", 28315 } }) or ""):fin
 
 -- A quest a spell completes at a spell focus, with no log line, is done at the focus: A Bijou for Zanza at the Altar
 -- of Zanza, named without "Spell Focus", with what to use there
-local altar = SourcedAt(O.Targets(8240), "o", 180375)
-check("bijou at the altar", altar and altar.scripted and altar.name == "Altar of Zanza", altar and altar.name)
-check("bijou note", altar and altar.hint == "Use Any Hakkari Bijou at the Altar of Zanza", altar and altar.hint)
+do
+    local altar = SourcedAt(O.Targets(8240), "o", 180375)
+    check("bijou at the altar", altar and altar.scripted and altar.name == "Altar of Zanza", altar and altar.name)
+    check("bijou note", altar and altar.hint == "Use Any Hakkari Bijou at the Altar of Zanza", altar and altar.hint)
+end
 
 -- Adversarial Blood's descendants come from the Skull Piles' options: each stands at the piles, says which option
 -- calls it, and needs the 10 Time-Lost Scrolls the summon takes

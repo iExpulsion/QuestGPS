@@ -1366,21 +1366,40 @@ def main():
             obj_givers_early[item].add(oid)
     npc_givers, obj_givers = collections.defaultdict(set), obj_givers_early
     gossip_gives = []
+    # A gossip option offered only once a quest is turned in that rewards the item it gives replaces a lost one
+    # (Barnil's "I seem to have misplaced Chapter I.", once Chapter I is done): no way to get it the first time
+    GOSSIP_OPTION_COND = 15
+    rewards_of = collections.defaultdict(set)
+    for qid, r in quests.items():
+        for k in ["RewardItem%d" % n for n in range(1, 5)] + ["RewardChoiceItemID%d" % n for n in range(1, 7)]:
+            if r[qc[k]]:
+                rewards_of[qid].add(r[qc[k]])
+    replaces = collections.defaultdict(set)
+    for r in conds:
+        if r[condc["SourceTypeOrReferenceId"]] == GOSSIP_OPTION_COND and not r[condc["NegativeCondition"]] \
+                and r[condc["ConditionTypeOrReference"]] == COND_QUEST_REWARDED:
+            replaces[(r[condc["SourceGroup"]], r[condc["SourceEntry"]])] |= rewards_of.get(r[condc["ConditionValue1"]],
+                                                                                            set())
+    replacements = 0
     for r in ss_rows:
         src, entry, action, param = (r[ssc_["source_type"]], r[ssc_["entryorguid"]], r[ssc_["action_type"]],
                                      r[ssc_["action_param1"]])
         given = ({param} & need_items) if action == SAI_ADD_ITEM else made_by.get(param, set()) \
             if action in SAI_CASTS else set()
+        option = (r[ssc_["event_param1"]], r[ssc_["event_param2"]]) \
+            if r[ssc_["event_type"]] == SAI_GOSSIP_SELECT and src == 0 else None
+        replacements += len(given & replaces.get(option, set()))
+        given = given - replaces.get(option, set())
         # every creature and object that runs the row (smart.Graph), the first for the gossip text
         runners = script_runners(r) if given else []
         owner = runners[0] if runners else None
         for item in given if owner else set():
             for kind, e in runners:
                 (npc_givers if kind == "n" else obj_givers)[item].add(e)
-            text = option_texts.get((r[ssc_["event_param1"]], r[ssc_["event_param2"]])) \
-                if r[ssc_["event_type"]] == SAI_GOSSIP_SELECT and src == 0 else None
+            text = option_texts.get(option) if option else None
             if text:
                 gossip_gives.append((item, owner[1], text))
+    report.append("items a gossip option only replaces once their reward quest is done: %d" % replacements)
     for act in script_acts:
         given = set(act.stores) & need_items
         given |= {i for s in act.spells for i in made_by.get(s, ())}
