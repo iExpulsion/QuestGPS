@@ -1607,7 +1607,8 @@ def main():
 
     # Creatures with no spawn that a server event summons (event_scripts command 10) where a spell sends that event
     # (effect 61) at its spell focus, such as Lar'korwi, summoned when his bait is placed on Un'Goro Flat Rock: the
-    # summon's spot, or the focus itself when the summon has none, on the focus's map, counts as a spawn
+    # focus counts as a spawn, where the player uses the bait and the creature comes to them, not the summon's own
+    # spot (Shadra's is in the pool 30 yards from the Shadra'Alor Altar, and the stop sent players off the altar)
     SEND_EVENT, SUMMON_CREATURE = 61, 10
     sfmt = ["x"] * 234
     for i in (0, 18, 71, 72, 73, 110, 111, 112):
@@ -1659,20 +1660,16 @@ def main():
         if r[erc["command"]] == SUMMON_CREATURE and cid in need_npcs and not npc_spawns.get(cid):
             for focus in sorted(event_focus.get(eid, ())):
                 for m, fx, fy, fz in focus_spots.get(focus, [])[:1]:
-                    at = r[erc["x"]] or r[erc["y"]]
-                    x, y, z = (r[erc["x"]], r[erc["y"]], r[erc["z"]]) if at else (fx, fy, fz)
-                    npc_spawns[cid][m].append((x, y))
-                    npc_heights[cid][m].append(z)
+                    npc_spawns[cid][m].append((fx, fy))
+                    npc_heights[cid][m].append(fz)
                     summoned += 1
                     bait = [n for e in sorted(spawns_focus.get(focus, ())) for n in event_items.get(e, [])]
                     bait += event_items.get(eid, [])
                     npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + bait)) or None
     report.append("summoned creatures placed at their event's spell focus: %d" % summoned)
     # ...and where an object sends the event when used (a goober's Data2), as the Ever-burning Pyre on Wyrmscar Island
-    # calls Razormaw once the Bundle of Dragon Bones opens its lock: at the object, or the summon's spot when that's
-    # within GOOBER_SUMMON_NEAR yards of it (Razormaw comes from 175 yards off and flies to the pyre); the lock's key
-    # items are the bait
-    GOOBER_SUMMON_NEAR = 40
+    # calls Razormaw once the Bundle of Dragon Bones opens its lock: at the object, where the player uses it, as at a
+    # spell focus (Razormaw comes from 175 yards off and flies to the pyre); the lock's key items are the bait
     goober_spots = collections.defaultdict(list)
     for r in gr:
         t = object_tpl.get(r[grc["id"]])
@@ -1684,11 +1681,8 @@ def main():
         cid, eid = r[erc["datalong"]], r[erc["id"]]
         if r[erc["command"]] == SUMMON_CREATURE and cid in need_npcs and not npc_spawns.get(cid):
             for oid, m, ox, oy, oz in goober_spots.get(eid, []):
-                sx, sy, sz = r[erc["x"]], r[erc["y"]], r[erc["z"]]
-                near = (sx or sy) and math.dist((sx, sy), (ox, oy)) <= GOOBER_SUMMON_NEAR
-                x, y, z = (sx, sy, sz) if near else (ox, oy, oz)
-                npc_spawns[cid][m].append((x, y))
-                npc_heights[cid][m].append(z)
+                npc_spawns[cid][m].append((ox, oy))
+                npc_heights[cid][m].append(oz)
                 goober_summoned += 1
                 keys = [items_all[w[1]][ic["name"]] for w in object_lock(oid) or []
                         if w[0] == 0 and w[1] in items_all]

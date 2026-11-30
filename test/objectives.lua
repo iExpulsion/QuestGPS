@@ -145,14 +145,15 @@ for _, s in ipairs(NS.Router.Build(pylon, ungoro, 202, -7100, -1100, {})) do
     pylonStop = pylonStop or (s.qid == 4285 and s.kind == "objective")
 end
 check("pylon route stop", pylonStop)
--- The Bait for Lar'korwi: he has no spawn, but the event his bait sends summons him at a set spot by Un'Goro Flat
--- Rock, the bait's spell focus, so the stop is there and not his objective area
+-- The Bait for Lar'korwi: he has no spawn, but the event his bait sends at Un'Goro Flat Rock, the bait's spell focus,
+-- summons him, so the stop is at the rock, where the bait is used (not his summon spot 20 yards off, nor his
+-- objective area)
 local bait = Char({ [4292] = S.INCOMPLETE }, { [4292] = { { text = "Lar'korwi's Head: 0/1", type = "item", done = false } } })
 local baitStop
 for _, s in ipairs(NS.Router.Build(bait, ungoro, 202, -7100, -1100, {})) do
     baitStop = s.qid == 4292 and s.kind == "objective" and s or baitStop
 end
-check("summoned target placed", baitStop and NS.Route.Distance(baitStop.x, baitStop.y, -7196, -2405) < 5,
+check("summoned target placed", baitStop and NS.Route.Distance(baitStop.x, baitStop.y, -7198, -2425) < 5,
     baitStop and (baitStop.x .. "," .. baitStop.y))
 -- ...and the stop says which bait to use there, the meat first since it leaves the carcass the mixture needs
 check("bait note", baitStop and baitStop.note == "Use Preserved Threshadon Meat, Then Preserved Pheromone Mixture",
