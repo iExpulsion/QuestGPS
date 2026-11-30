@@ -106,6 +106,14 @@ def run(test):
         "nodes": stack_nodes, "links": [sorted((at[a], at[b])) for a, b in pairs],
         "node_z": [-20.0 if region == 2 else 0.0 for _, _, _, _, region in stack_nodes]}, rooms=Rooms())
     L.globals().REGION_ROOMS = L.table(*(rooms_rec[:15] + [L.table(*rooms_rec[15])] + rooms_rec[16:]))
+    # A city strip of four cells along y (the Exodar's zone, one region): a node in the middle of each, the first link
+    # bent round a wall by a corner at (5, 30), and under the last cell's node a lower one at (5, 95), 20 yards down,
+    # where a spawn stands
+    strip = [[0, j, 15.0, 15.0, 1] for j in range(4)] + [[0, 3, 5.0, 5.0, 1]]
+    L.globals().REGION_CORNERS = L.table(*regions.record({
+        "zone": 3557, "grid": [0, 0, 4, 1], "cells": [1] * 4, "conns": [], "walks": [], "heights": [0],
+        "nodes": strip, "links": [[0, 1], [1, 2], [2, 3], [2, 4]], "node_z": [0.0, 0.0, 0.0, 0.0, -20.0],
+        "vias": [[0, 1, [5.0, 30.0]]]}, regions.spawn_cells([(5, 95, -20.0)])))
     # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,

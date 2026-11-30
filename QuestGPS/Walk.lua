@@ -13,7 +13,10 @@ local floor, sqrt, byte = math.floor, math.sqrt, string.byte
 -- of its cell; bit SAME_REGION of its links says its region is the node before's
 local CELL, NODE_STEPS, SAME_REGION = 30, 8, 16
 local NODE_STEP = CELL / NODE_STEPS
-local LAYERS, NODES, ROOM_NAMES, ROOM_TAGS = 14, 15, 16, 17
+local LAYERS, NODES, ROOM_NAMES, ROOM_TAGS, CORNERS, SPAWN_NODES = 14, 15, 16, 17, 18, 19
+-- Nodes of one cell a link can reach, as tools/regions.py packs them (MAX_LAYERS); a spawn's key in the spawns'
+-- nodes, as NS.Regions keys its low spawns: its yards from the grid's corner, x times this plus y
+local MAX_LAYERS, SPAWN_KEY = 18, 262144
 local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
 local VALUE = {}
 do
@@ -48,6 +51,11 @@ W.MAX_EXPAND = 40000
 local grid, nodes, rooms = nil, 0, nil
 local nodeCell, nodeX, nodeY, nodeRegion, nodeRoom = {}, {}, {}, {}, {}
 local edgeFirst, edgeTo, fill = {}, {}, {}
+-- A city's link corners by link (the earlier node times 65536 plus the later): where they start in cornerX and
+-- cornerY, how many, and the yards they add over the straight line; and its spawns' nodes (Unpack)
+local cornerFirst, cornerCount, cornerExtra, cornerX, cornerY = {}, {}, {}, {}, {}
+local spawnNode = {}
+local cornered = false
 
 -- The first node of grid cell `index`, or nil: nodes are in cell order
 local function FirstOf(index)
@@ -129,13 +137,17 @@ local function Unpack(g)
                     while first and first + count <= nodes and nodeCell[first + count] == cell do
                         count = count + 1
                     end
+                    -- which of the cell's nodes: a character for each six (a city's crowded cells take more)
                     local which = 1
                     if count > 1 then
-                        which = VALUE[byte(packed, pos)]
-                        pos = pos + 1
+                        local width = floor((math.min(count, MAX_LAYERS) + 5) / 6)
+                        which = 0
+                        for _ = 1, width do
+                            which, pos = which * 64 + VALUE[byte(packed, pos)], pos + 1
+                        end
                     end
                     for m = 0, (first and count or 0) - 1 do
-                        if m < 6 and floor(which / 2 ^ m) % 2 == 1 then
+                        if m < MAX_LAYERS and floor(which / 2 ^ m) % 2 == 1 then
                             local b = first + m
                             if pass == 1 then
                                 fill[k], fill[b] = fill[k] + 1, fill[b] + 1
@@ -160,7 +172,7 @@ local function Unpack(g)
         end
     end
     local tags = rec[ROOM_TAGS]
-    rooms = tags and rec[ROOM_NAMES] or nil
+    rooms = tags and #tags > 0 and rec[ROOM_NAMES] or nil
     pos = 1
     for k = 1, nodes do
         local tag = 0
@@ -168,6 +180,48 @@ local function Unpack(g)
             tag, pos = Num(tags, pos)
         end
         nodeRoom[k] = tag
+    end
+    -- a city's links whose straight line would cross a wall: the corners on the way, from the earlier node to the
+    -- later, and the yards they add
+    for key in pairs(cornerFirst) do
+        cornerFirst[key], cornerCount[key], cornerExtra[key] = nil, nil, nil
+    end
+    local corners, ox, oy = rec[CORNERS] or "", g.x0 * CELL, g.y0 * CELL
+    cornered = #corners > 0
+    local a, at = 0, 0
+    pos = 1
+    while pos <= #corners do
+        local da, db, count
+        da, pos = Num(corners, pos)
+        db, pos = Num(corners, pos)
+        count, pos = Num(corners, pos)
+        a = a + da
+        local b = a + 1 + db
+        local key = (a + 1) * 65536 + b + 1
+        cornerFirst[key], cornerCount[key] = at + 1, count
+        local px, py, walked = nodeX[a + 1], nodeY[a + 1], 0
+        for _ = 1, count do
+            at = at + 1
+            cornerX[at] = ox + VALUE[byte(corners, pos)] * 64 + VALUE[byte(corners, pos + 1)]
+            cornerY[at] = oy + VALUE[byte(corners, pos + 2)] * 64 + VALUE[byte(corners, pos + 3)]
+            pos = pos + 4
+            walked = walked + sqrt((cornerX[at] - px) ^ 2 + (cornerY[at] - py) ^ 2)
+            px, py = cornerX[at], cornerY[at]
+        end
+        walked = walked + sqrt((nodeX[b + 1] - px) ^ 2 + (nodeY[b + 1] - py) ^ 2)
+        cornerExtra[key] = walked - sqrt((nodeX[b + 1] - nodeX[a + 1]) ^ 2 + (nodeY[b + 1] - nodeY[a + 1]) ^ 2)
+    end
+    -- which node of its cell a city's spawn stands on, where that's not the top one, by its yards from the corner
+    for key in pairs(spawnNode) do
+        spawnNode[key] = nil
+    end
+    local spawns = rec[SPAWN_NODES] or ""
+    pos = 1
+    while pos <= #spawns do
+        local rx = VALUE[byte(spawns, pos)] * 4096 + VALUE[byte(spawns, pos + 1)] * 64 + VALUE[byte(spawns, pos + 2)]
+        local ry = VALUE[byte(spawns, pos + 3)] * 4096 + VALUE[byte(spawns, pos + 4)] * 64
+            + VALUE[byte(spawns, pos + 5)]
+        spawnNode[rx * SPAWN_KEY + ry], pos = Num(spawns, pos + 6)
     end
     grid = g
 end
@@ -221,6 +275,17 @@ local function NodeAt(g, i, j, x, y, r)
         end
     end
     return found
+end
+
+-- The node a target at (x, y) in grid g stands on, region r there: in a city, a spawn's own node where the build
+-- found it under its cell's top one (Faranell on the Apothecarium's lower floor); else NodeAt's
+local function TargetNodeAt(g, x, y, r)
+    local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
+    local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
+    local m = rx % 1 == 0 and ry % 1 == 0 and spawnNode[rx * SPAWN_KEY + ry]
+    local first = m and FirstOf(i * g.w + j)
+    local own = first and first + m <= nodes and nodeCell[first + m] == i * g.w + j and first + m
+    return own or NodeAt(g, i, j, x, y, r)
 end
 
 -- The node the player stands on in grid cell (i, j), in a city with rooms: the cell's node that fits their room best
@@ -405,20 +470,28 @@ local function Dist(a, b)
     return sqrt(dx * dx + dy * dy)
 end
 
--- The path found last, from its start: its nodes and the yards along it to each; and its bends, for drawing: the
--- places along it kept where a straight line from the last bend would stray W.BEND yards from it
-local path, along, pathCount = {}, {}, 0
+-- The yards walked over the link between nodes a and b: the straight line, plus what a city's corners add
+local function LinkYards(a, b)
+    local extra = cornered and cornerExtra[a < b and a * 65536 + b or b * 65536 + a] or 0
+    return Dist(a, b) + extra
+end
+
+-- The path found last, from its start: its points (the nodes and a city's link corners between them), the node each
+-- is or follows, and the yards along it to each; and its bends, for drawing: the points kept where a straight line
+-- from the last bend would stray W.BEND yards from it. walked holds the nodes found, from the start, while it's made.
+local pathX, pathY, pathNode, along, pathCount = {}, {}, {}, {}, 0
+local walked = {}
 local bend, bends = {}, 0
 W.BEND = 6
 
--- Whether the path's nodes between places a and c all lie within W.BEND yards of the line between those two
+-- Whether the path's points between places a and c all lie within W.BEND yards of the line between those two
 local function Straight(a, c)
-    local ax, ay = nodeX[path[a]], nodeY[path[a]]
-    local dx, dy = nodeX[path[c]] - ax, nodeY[path[c]] - ay
+    local ax, ay = pathX[a], pathY[a]
+    local dx, dy = pathX[c] - ax, pathY[c] - ay
     local len = sqrt(dx * dx + dy * dy)
     local fits = true
     for k = a + 1, c - 1 do
-        local px, py = nodeX[path[k]] - ax, nodeY[path[k]] - ay
+        local px, py = pathX[k] - ax, pathY[k] - ay
         local off = len > 0 and math.abs(px * dy - py * dx) / len or sqrt(px * px + py * py)
         fits = fits and off <= W.BEND
     end
@@ -469,7 +542,8 @@ local function Search(from, to, x, y)
     heapSize = 0
     local r = nodeRegion[from]
     local cell = (floor(x / CELL) - grid.x0) * grid.w + floor(y / CELL) - grid.y0
-    for e = edgeFirst[from], edgeFirst[from + 1] - 1 do
+    -- (not in a city with corners: the straight line there can cross a wall)
+    for e = edgeFirst[from], cornered and edgeFirst[from] - 1 or edgeFirst[from + 1] - 1 do
         local m = edgeTo[e]
         for f = edgeFirst[m], edgeFirst[m + 1] - 1 do
             SeedNear(edgeTo[f], r, cell, x, y, to)
@@ -487,7 +561,7 @@ local function Search(from, to, x, y)
             found = n == to
             for e = edgeFirst[n], edgeFirst[n + 1] - 1 do
                 local m = edgeTo[e]
-                local c = cost[n] + Dist(n, m)
+                local c = cost[n] + LinkYards(n, m)
                 if closed[m] ~= stamp and (reached[m] ~= stamp or c < cost[m]) then
                     cost[m], before[m], reached[m] = c, n, stamp
                     Push(m, c + Dist(m, to))
@@ -504,13 +578,27 @@ local function Search(from, to, x, y)
         end
         n = to
         for k = count, 1, -1 do
-            path[k] = n
+            walked[k] = n
             n = before[n]
         end
-        pathCount = count
+        -- the points: each node, after the corners of the link from the one before
+        for k = 1, count do
+            local b = walked[k]
+            local a = k > 1 and walked[k - 1] or nil
+            local key = a and (a < b and a * 65536 + b or b * 65536 + a)
+            local first, many = key and cornerFirst[key], key and cornerCount[key] or 0
+            for s = 1, many do
+                local at = a < b and first + s - 1 or first + many - s
+                pathCount = pathCount + 1
+                pathX[pathCount], pathY[pathCount], pathNode[pathCount] = cornerX[at], cornerY[at], a
+            end
+            pathCount = pathCount + 1
+            pathX[pathCount], pathY[pathCount], pathNode[pathCount] = nodeX[b], nodeY[b], b
+        end
         along[1] = 0
-        for k = 2, count do
-            along[k] = along[k - 1] + Dist(path[k - 1], path[k])
+        for k = 2, pathCount do
+            local dx, dy = pathX[k] - pathX[k - 1], pathY[k] - pathY[k - 1]
+            along[k] = along[k - 1] + sqrt(dx * dx + dy * dy)
         end
         Simplify()
     end
@@ -536,7 +624,7 @@ local function Spread(from)
             local d = spreadYards[n]
             for e = edgeFirst[n], d < W.REACH and edgeFirst[n + 1] - 1 or 0 do
                 local m = edgeTo[e]
-                local c = d + Dist(n, m)
+                local c = d + LinkYards(n, m)
                 if spreadClosed[m] ~= spreadStamp and (spreadReached[m] ~= spreadStamp or c < spreadYards[m]) then
                     spreadYards[m], spreadReached[m] = c, spreadStamp
                     Push(m, c)
@@ -558,7 +646,7 @@ function W.FromPlayer(g, x, y, r)
             Spread(tracked)
             spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = tracked, g, now, trackX, trackY
         end
-        local to = NodeAt(g, floor(x / CELL) - g.x0, floor(y / CELL) - g.y0, x, y, r)
+        local to = TargetNodeAt(g, x, y, r)
         local sx, sy = x - trackX, y - trackY
         -- on the player's node or two links from it, the straight line: the way through the nodes and from where the
         -- search started (up to W.SPREAD_MOVE behind) would swamp a spawn 10 yards off
@@ -579,16 +667,14 @@ local goalX, goalY, goalGrid, progress, placeAlong, searchedAt = nil, nil, nil, 
 -- where the player was at that search: a path is searched again once they've walked W.RESEARCH_YARDS from there
 local searchX, searchY = 0, 0
 
--- The point of the path's legs either side of node `progress` nearest (x, y): its yards along the path and from
+-- The point of the path's legs either side of point `progress` nearest (x, y): its yards along the path and from
 -- (x, y). A node behind the player (the walk's nodes sit up to 20 yards from them) then isn't walked back to.
 local function OnPath(x, y)
-    local p = path[progress]
-    local nx, ny = nodeX[p] - x, nodeY[p] - y
+    local nx, ny = pathX[progress] - x, pathY[progress] - y
     local bestS, bestD = along[progress], nx * nx + ny * ny
     for k = progress > 1 and progress - 1 or 1, progress < pathCount and progress or 0 do
-        local a, b = path[k], path[k + 1]
-        local ax, ay = nodeX[a], nodeY[a]
-        local dx, dy = nodeX[b] - ax, nodeY[b] - ay
+        local ax, ay = pathX[k], pathY[k]
+        local dx, dy = pathX[k + 1] - ax, pathY[k + 1] - ay
         local len2 = dx * dx + dy * dy
         local t = len2 > 0 and ((x - ax) * dx + (y - ay) * dy) / len2 or 0
         t = t < 0 and 0 or (t > 1 and 1 or t)
@@ -648,7 +734,7 @@ function W.Ahead(map, x, y, tx, ty, zone)
         -- where along the path the player is: the nearest of its nodes from the last place on
         local near, nearD = progress, math.huge
         for k = same and progress or 1, same and pathCount or 0 do
-            local dx, dy = nodeX[path[k]] - x, nodeY[path[k]] - y
+            local dx, dy = pathX[k] - x, pathY[k] - y
             local d = dx * dx + dy * dy
             if d < nearD then
                 near, nearD = k, d
@@ -663,7 +749,7 @@ function W.Ahead(map, x, y, tx, ty, zone)
             searchX, searchY = x, y
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
             local from = trackedGrid == g and tracked or NodeAt(g, i, j, x, y, r)
-            local to = NodeAt(g, floor(tx / CELL) - g.x0, floor(ty / CELL) - g.y0, tx, ty, rb)
+            local to = TargetNodeAt(g, tx, ty, rb)
             searchedAt, goalGrid, goalX, goalY = now, g, tx, ty
             near = 1
             if not (from and to and Search(from, to, x, y)) then
@@ -672,11 +758,11 @@ function W.Ahead(map, x, y, tx, ty, zone)
         end
         progress = near
         if pathCount > 0 then
-            local p = path[progress]
+            local p = pathNode[progress]
             local fromPath
             placeAlong, fromPath = OnPath(x, y)
-            local last = path[pathCount]
-            local ex, ey = tx - nodeX[last], ty - nodeY[last]
+            local last = pathNode[pathCount]
+            local ex, ey = tx - pathX[pathCount], ty - pathY[pathCount]
             yards = fromPath + along[pathCount] - placeAlong + sqrt(ex * ex + ey * ey)
             if Near(p, last) and nodeRegion[p] == nodeRegion[last] then
                 local sx, sy = tx - x, ty - y
@@ -738,7 +824,7 @@ function W.WayPoints(pts, n, ax, ay, bx, by, project)
     for b = 1, used and bends or 0 do
         local k = bend[b]
         if along[k] > placeAlong then
-            local x, y = nodeX[path[k]], nodeY[path[k]]
+            local x, y = pathX[k], pathY[k]
             if cx then
                 n, changed = Round(pts, n, changed, px, py, cx, cy, x, y, project)
                 px, py = cx, cy

@@ -97,7 +97,7 @@ class Zone:
     """One zone's nodes, regions and connection points, from the continent `c` (passes.Continent), its polygons
     `polys` and the links between them `links` ((a, b) pairs, both in the zone)."""
 
-    def __init__(self, c, zone, polys, links, pieces=None, piece_size=None):
+    def __init__(self, c, zone, polys, links, pieces=None, piece_size=None, walls=None):
         self.piece_size = piece_size or {}
         self.zone = zone
         pos = {p: k for k, p in enumerate(polys)}
@@ -119,14 +119,19 @@ class Zone:
         for a, b in pairs:
             if cells[a] == cells[b]:
                 union(a, b)
-        # polygons of one cell at about the same height are one stretch of ground, joined or not inside the cell
+        # polygons of one cell at about the same height are one stretch of ground, joined or not inside the cell; with
+        # `walls` (a city's), only where no wall stands between them: Undercity's corridors either side of a wall,
+        # made one node, linked the walk through it
         by_cell = collections.defaultdict(list)
         for k, p in enumerate(polys):
             by_cell[cells[k]].append((c.z[p], k))
-        for members in by_cell.values():
+        for (ci, cj), members in by_cell.items():
             members.sort()
+            near = walls.around(ci, cj) if walls else None
             for (za, a), (zb, b) in zip(members, members[1:]):
-                if zb - za < LAYER_GAP:
+                pa, pb = polys[a], polys[b]
+                if zb - za < LAYER_GAP and (walls is None or find(a) == find(b) or not walls.crosses(
+                        near, c.x[pa], c.y[pa], c.x[pb], c.y[pb], (za + zb) / 2)):
                     union(a, b)
         node_of = {}
         sx, sy, sz, cnt, cell = [], [], [], [], []
@@ -210,6 +215,61 @@ class Zone:
                 mine = numpy.nonzero(owner == node)[0]
                 best = mine[numpy.argmax(score[mine])]
                 self.px[node], self.py[node] = float(arr[best, 0]), float(arr[best, 1])
+
+    def bends(self, c, walls):
+        """For links whose straight line between their nodes' places (place()) crosses a wall (a city's corridors are
+        narrower than a cell), the corners to walk by (self.via, {(a, b): [(x, y), ...]} from node a to b, a < b):
+        the way over the two nodes' polygons through the middles of the edges they share, from the polygon nearest
+        a's place to the one nearest b's, kept only where a straight line on would cross a wall."""
+        self.via = {}
+        polys_of = collections.defaultdict(list)
+        for k, node in enumerate(self.node):
+            polys_of[node].append(k)
+        steps = collections.defaultdict(list)
+        for pa, pb, x, y in self.portals:
+            steps[pa].append((pb, x, y))
+            steps[pb].append((pa, x, y))
+        for a, b in self.edges:
+            ci, cj = self.cell[a]
+            near = walls.around(ci, cj)
+            z = (self.z[a] + self.z[b]) / 2
+            ax, ay, bx, by = self.px[a], self.py[a], self.px[b], self.py[b]
+            if walls.crosses(near, ax, ay, bx, by, z):
+                mine = set(polys_of[a]) | set(polys_of[b])
+                start = min(polys_of[a], key=lambda k: (c.x[self.polys[k]] - ax) ** 2 + (c.y[self.polys[k]] - ay) ** 2)
+                goal = min(polys_of[b], key=lambda k: (c.x[self.polys[k]] - bx) ** 2 + (c.y[self.polys[k]] - by) ** 2)
+                # the cheapest way over the polygons, through the shared edges' middles
+                best = {start: (0.0, None, ax, ay)}
+                heap = [(0.0, start)]
+                while heap:
+                    d, k = heapq.heappop(heap)
+                    if k == goal:
+                        heap = []
+                    elif d <= best[k][0]:
+                        px, py = best[k][2], best[k][3]
+                        for m, x, y in steps[k]:
+                            nd = d + math.hypot(x - px, y - py)
+                            if m in mine and nd < best.get(m, (math.inf,))[0]:
+                                best[m] = (nd, k, x, y)
+                                heapq.heappush(heap, (nd, m))
+                pts = []
+                k = goal if goal in best else None
+                while k is not None and best[k][1] is not None:
+                    pts.append((best[k][2], best[k][3]))
+                    k = best[k][1]
+                pts.reverse()
+                line = [(ax, ay)] + pts + [(bx, by)]
+                # from each kept point, on to the farthest the straight line reaches without crossing a wall
+                kept, i = [], 0
+                while i < len(line) - 1:
+                    j = len(line) - 1
+                    while j > i + 1 and walls.crosses(near, line[i][0], line[i][1], line[j][0], line[j][1], z):
+                        j -= 1
+                    if j < len(line) - 1:
+                        kept.append(line[j])
+                    i = j
+                if kept:
+                    self.via[(a, b)] = kept
 
     def _flat(self, a, b):
         return math.hypot(self.x[a] - self.x[b], self.y[a] - self.y[b])
@@ -364,10 +424,12 @@ def _prepare(c, wanted=None):
 
 def _zone(c, z, shared):
     polys, links, pieces, piece_size, walls = shared
-    zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
+    zone = Zone(c, z, polys[z], links[z], pieces, piece_size, walls if z in ROOM_ZONES else None)
     zone.grow()
     zone.connect()
     zone.place(c, walls)
+    if z in ROOM_ZONES:
+        zone.bends(c, walls)
     return zone
 
 
@@ -532,11 +594,19 @@ def raw(zone):
               round(py[k] - zone.cell[k][1] * CELL, 1), zone.region[k]] for k in order]
     links = sorted((min(place[a], place[b]), max(place[a], place[b])) for a, b in zone.edges
                    if a in place and b in place)
+    # links' corners (bends()), from the earlier node in that order to the later, as flat x, y lists
+    vias = []
+    for (a, b), pts in getattr(zone, "via", {}).items():
+        if a in place and b in place:
+            pts = pts if place[a] < place[b] else pts[::-1]
+            vias.append([min(place[a], place[b]), max(place[a], place[b]),
+                         [round(v, 1) for p in pts for v in p]])
+    vias.sort()
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
             "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
             "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
             "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links],
-            "node_z": [round(zone.z[k], 1) for k in order]}
+            "node_z": [round(zone.z[k], 1) for k in order], "vias": vias}
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -619,7 +689,7 @@ def renumber(r):
             "cutoff": sorted(new[region] for region in r.get("cutoff", ())),
             "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())],
             "nodes": [[i, j, x, y, new[region]] for i, j, x, y, region in r.get("nodes", ())],
-            "links": r.get("links", []), "node_z": r.get("node_z")}
+            "links": r.get("links", []), "node_z": r.get("node_z"), "vias": r.get("vias", [])}
 
 
 def below(r, spawns=()):
@@ -770,10 +840,47 @@ def record(r, spawns=(), served_points=(), rooms=None):
     layers_packed, nodes_packed = walk_graph(r)
     out = [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
            lows, "".join(cutoff), "".join(fine_packed), layers_packed, nodes_packed]
-    found = node_rooms(r, rooms) if rooms and r["zone"] in ROOM_ZONES else None
-    if found:
-        out += [found[0], found[1]]
+    city = r["zone"] in ROOM_ZONES
+    found = node_rooms(r, rooms) if rooms and city else None
+    vias, spawn_nodes = (pack_vias(r), pack_spawn_nodes(r, spawns)) if city else ("", "")
+    if found or vias or spawn_nodes:
+        out += [found[0] if found else [], found[1] if found else "", vias, spawn_nodes]
     return out
+
+
+def pack_vias(r):
+    """A city's links' corners (raw()'s vias) packed: each link as its first node's place counted on from the last
+    link's, its second's counted on from one past its first (packed numbers), how many corners (a packed number),
+    then each corner's x and y in yards from the grid's corner, two characters each."""
+    ox, oy = r["grid"][0] * CELL, r["grid"][1] * CELL
+    out, last = [], 0
+    for a, b, flat in r.get("vias", ()):
+        pts = [(round(flat[k] - ox), round(flat[k + 1] - oy)) for k in range(0, len(flat), 2)]
+        if all(0 <= x < 4096 and 0 <= y < 4096 for x, y in pts):
+            out.append(_num(a - last) + _num(b - a - 1) + _num(len(pts)) + "".join(_fixed(x, 2) + _fixed(y, 2)
+                                                                                  for x, y in pts))
+            last = a
+    return "".join(out)
+
+
+def pack_spawn_nodes(r, spawns):
+    """Which walk node of its cell a city's spawn stands on, where that's not the cell's top one: the node nearest the
+    spawn's height (within LOW_NEAR yards), as the spawn's yards from the grid's corner (x, then y, three characters
+    each) and the node's place in its cell from the top (a packed number). Faranell stands on the Apothecarium's
+    lower floor, 28 yards under its upper one, both one region."""
+    x0, y0, w, h = r["grid"]
+    heights = r.get("node_z")
+    by_cell = collections.defaultdict(list)
+    for (i, j, *_), z in zip(r.get("nodes", ()), heights or ()):
+        by_cell[(i, j)].append(z)
+    ox, oy = int(x0 * CELL), int(y0 * CELL)
+    found = {}
+    for (i, j), zs in by_cell.items() if spawns else ():
+        for x, y, z in spawns.get((x0 + i, y0 + j), ()) if len(zs) > 1 else ():
+            m = min(range(len(zs)), key=lambda k: abs(zs[k] - z))
+            if m > 0 and abs(zs[m] - z) < LOW_NEAR and 0 <= x - ox < 64 ** 3 and 0 <= y - oy < 64 ** 3:
+                found[(x - ox, y - oy)] = m
+    return "".join(_fixed(x, 3) + _fixed(y, 3) + _num(m) for (x, y), m in sorted(found.items()))
 
 
 # A node's place in its cell: one of NODE_STEPS x NODE_STEPS squares (one character)
@@ -782,6 +889,8 @@ NODE_STEPS = 8
 # y + 1; bit SAME_REGION says its region is the node before's
 FORWARD = ((0, 1), (1, -1), (1, 0), (1, 1))
 SAME_REGION = 16
+# Nodes of one cell a link can reach (three characters of six); a cell's nodes past these get no links from before
+MAX_LAYERS = 18
 
 
 def walk_graph(r):
@@ -812,12 +921,13 @@ def walk_graph(r):
         for d, (di, dj) in enumerate(FORWARD):
             cell = (i + di, j + dj)
             k = count.get(cell, 0)
-            # one character holds six layers (Felwood's deepest cell has six)
-            layers = sum(1 << m for m in range(min(k, 6)) if first[cell] + m in linked[n]) if k else 0
+            # one character holds six layers (Felwood's deepest cell has six); a cell of more (a city's, its ground
+            # split at walls: Undercity's hold up to 13) takes one more character for each six more, up to MAX_LAYERS
+            layers = sum(1 << m for m in range(min(k, MAX_LAYERS)) if first[cell] + m in linked[n]) if k else 0
             if layers:
                 mask |= 1 << d
                 if k > 1:
-                    extra.append(luawrite.ALPHABET[layers])
+                    extra.append(_fixed(layers, (min(k, MAX_LAYERS) + 5) // 6))
         sx = min(NODE_STEPS - 1, max(0, int(x / step)))
         sy = min(NODE_STEPS - 1, max(0, int(y / step)))
         same = region == prev
@@ -961,7 +1071,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else {}
     same = kept.get("ground") == json.loads(json.dumps(ground)) and kept.get("settings") == _settings()
     zones = {int(z): rec for z, rec in kept.get("zones", {}).items()
-             if not (int(z) in ROOM_ZONES and rec and "node_z" not in rec)} if same else {}
+             if not (int(z) in ROOM_ZONES and rec and "vias" not in rec)} if same else {}
     every = set(kept.get("every", ())) if same else set()
     todo = (every - set(zones)) | (set(redo) & every) if every else None
     t = time.time()
@@ -1002,9 +1112,11 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
                           sum(len(r[13]) + len(r[14]) for r in out) // 1024, len(todo), time.time() - t))
         for r in out:
             if len(r) > 16:
-                report.append("ROOMS zone %d (%s): %d named rooms, %d of %d walk nodes in one (%d indoors): %s" % (
-                    r[0], ROOM_ZONES[r[0]], len(r[15]), sum(1 for c in r[16] if c != "A"), len(r[16]),
-                    sum(1 for c in r[16] if luawrite.ALPHABET.index(c) % 2), ", ".join(r[15])))
+                report.append("ROOMS zone %d (%s): %d named rooms, %d of %d walk nodes in one (%d indoors), %d B of "
+                              "link corners, %d B of spawns' nodes: %s" % (
+                                  r[0], ROOM_ZONES[r[0]], len(r[15]), sum(1 for c in r[16] if c != "A"), len(r[16]),
+                                  sum(1 for c in r[16] if luawrite.ALPHABET.index(c) % 2), len(r[17]), len(r[18]),
+                                  ", ".join(r[15])))
         if rooms is None:
             report.append("ROOMS on map %d: none, AC_VMAPS isn't set (tools/paths.py)" % mid)
     return out

@@ -254,6 +254,7 @@ W.Reset()
 -- The same ground as a city with rooms: with nothing to follow (a warp's landing), the player in the hall reads the
 -- hall's floor, not the ground above it, and outdoors the ground; tracked on the ground while the game says they're
 -- in the hall, they're put in it once that has held for W.ROOM_SETTLE seconds
+do
 local EXODAR = 3557
 NS.Data.regions = { [1] = { REGION_ROOMS } }
 RG.Reset()
@@ -282,9 +283,30 @@ clock = 2
 local settled = Stand(47, 45)
 check("tracked into the room", early == 1 and settled == 2, ("%s %s"):format(tostring(early), tostring(settled)))
 -- (a zone without rooms keeps its top node: the cave test above)
+
+-- A city's link bent round a wall is walked by its corner, and a spawn under its cell's top node of the same region
+-- (Faranell on the Apothecarium's lower floor) is walked to on its own node, not the one above
+NS.Data.regions = { [1] = { REGION_CORNERS } }
+RG.Reset()
+W.Reset()
+IsIndoors = function() return nil end
+-- (nodes sit in the middle of their 3.75-yard square: 16.875 for 15, 5.625 for 5)
+local A, D = 16.875, 5.625
+RG.SetPlayer(A, A, false)
+W.Track(1, A, A, EXODAR)
+local cornered = select(3, W.Ahead(1, A, A, A, 90 + A, EXODAR))
+local leg = Dist(A, A, 5, 30) + Dist(5, 30, A, 30 + A)
+W.Reset()
+RG.SetPlayer(A, A, false)
+W.Track(1, A, A, EXODAR)
+local below = select(3, W.Ahead(1, A, A, 5, 95, EXODAR))
+check("walked by the corner", near(cornered, leg + 60), ("%.1f for %.1f"):format(cornered or -1, leg + 60))
+local want = leg + 30 + Dist(A, 60 + A, D, 90 + D) + Dist(D, 90 + D, 5, 95)
+check("spawn on its own node", near(below, want), ("%.1f for %.1f"):format(below or -1, want))
 GetSubZoneText, GetMinimapZoneText, IsIndoors, GetTime = realSub, realMini, realIndoors, realTime
 RG.SetPlayer(nil, nil, false)
 W.Reset()
+end
 
 NS.Data.regions = { [1] = { REGION_SAMPLE } }
 RG.Reset()
@@ -639,11 +661,12 @@ if built and #built > 0 then
     check("undercity warp rides on from the bat handler", toAndron and toAndron.kind == "teleport"
         and toAndron.seconds < 60, toAndron and (toAndron.kind .. " " .. toAndron.seconds))
     -- Undercity lies under the ruins: a point in it, such as the player standing where the warp lands, is on the
-    -- city's floor, walking straight to Andron Gant (it read the ruins and walked 1,633 yards, so it warped away)
+    -- city's floor, walking about straight to Andron Gant (it read the ruins and walked 1,633 yards, so it warped
+    -- away; with the city's ground split at its walls the walk goes by a connection, a little longer)
     RG.SetPlayer(1584, 240, false)
     local inCity = RG.Yards(0, 1584, 240, 1389, 347, 1497)
     RG.SetPlayer(nil, nil, false)
-    check("undercity is under the ruins", math.abs(inCity - Dist(1584, 240, 1389, 347)) < 1, inCity)
+    check("undercity is under the ruins", inCity < Dist(1584, 240, 1389, 347) * 1.3, inCity)
     -- Just warped in beside the bat handler and bound for Hillsbrad, the player flies from there: the warp to Swamp of
     -- Sorrows and a flight back isn't quicker. In game the bat handler 31 yards off walked about 1,280 yards from the
     -- player (2026-11-23), which the walk here doesn't reproduce, so the walk is made that long
@@ -682,7 +705,8 @@ if built and #built > 0 then
         end
         RG.SetPlayer(nil, nil, false)
         RG.Coarse(false)
-        check("royal quarter on the floor", highest < 0 and farthest < 400,
+        -- (under 500: the walks around the city's walls are a little longer than the straight line)
+        check("royal quarter on the floor", highest < 0 and farthest < 500,
             ("highest %.0f, farthest %.0f yd"):format(highest, farthest))
     end
 
