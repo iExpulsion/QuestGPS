@@ -299,21 +299,26 @@ def main():
     # Emaciated Felbloods) is one too
     SAI_UPDATE_TEMPLATE = 36
     sp_fmt = ["x"] * 234
-    # ID, Effect 1-3, EffectMiscValue 1-3 and EffectTriggerSpell 1-3 (fields 116-118; 113-115 are EffectMiscValueB)
-    for i in (0, 71, 72, 73, 110, 111, 112, 116, 117, 118):
+    # ID, Effect 1-3, EffectMiscValue 1-3, EffectTriggerSpell 1-3 (fields 116-118; 113-115 are EffectMiscValueB) and
+    # RequiresSpellFocus
+    for i in (0, 71, 72, 73, 110, 111, 112, 116, 117, 118, 18):
         sp_fmt[i] = "i"
     credit_spell_for = collections.defaultdict(set)
     triggered_by = collections.defaultdict(set)
     SPELL_QUEST_COMPLETE, SPELL_QUEST_START = 16, 150
     spell_quests = set()
+    # the spell focus a quest-complete spell is cast at (a Hakkari Bijou's, destroyed at the Altar of Zanza)
+    complete_focus = collections.defaultdict(set)
     for r in spell_rows("".join(sp_fmt)):
         for k in range(3):
-            if r[1 + k] in SPELL_KILL_CREDIT and r[4 + k]:
-                credit_spell_for[r[0]].add(r[4 + k])
-            if r[7 + k]:
-                triggered_by[r[7 + k]].add(r[0])
-            if r[1 + k] in (SPELL_QUEST_COMPLETE, SPELL_QUEST_START) and r[4 + k]:
-                spell_quests.add(r[4 + k])
+            if r[2 + k] in SPELL_KILL_CREDIT and r[5 + k]:
+                credit_spell_for[r[0]].add(r[5 + k])
+            if r[8 + k]:
+                triggered_by[r[8 + k]].add(r[0])
+            if r[2 + k] in (SPELL_QUEST_COMPLETE, SPELL_QUEST_START) and r[5 + k]:
+                spell_quests.add(r[5 + k])
+            if r[2 + k] == SPELL_QUEST_COMPLETE and r[5 + k] and r[1]:
+                complete_focus[r[5 + k]].add(r[1])
     # and the server's own links (spell_linked_spell: casting one spell casts another, as a Lunar Fireworks rocket
     # casts its kill credit), counted as triggering it
     for r in Rows("spell_linked_spell", a.cache):
@@ -588,6 +593,23 @@ def main():
                 scripted_for[qid].append(target)
                 clicked += 1
     report.append("quests a script completes when its creature or object is clicked: %d" % clicked)
+    # and a quest a spell completes at a spell focus, with no objective, area trigger or log line to say where: done
+    # at the focus objects (A Bijou for Zanza: a Hakkari Bijou destroyed at the Altar of Zanza). One with a log line
+    # (Winterhoof Cleansing) keeps Blizzard's objective area and its item on the button.
+    focus_spawns = collections.defaultdict(list)
+    for r in got:
+        if r[goc["type"]] == GO_SPELL_FOCUS and r[goc["Data0"]]:
+            focus_spawns[r[goc["Data0"]]].append(r[goc["entry"]])
+    at_focus = 0
+    for qid, focuses in complete_focus.items():
+        r = quests.get(qid)
+        bare = r is not None and not any(r[qc["RequiredNpcOrGo%d" % i]] for i in range(1, 5)) \
+            and not any(r[qc["RequiredItemId%d" % i]] for i in range(1, 7)) \
+            and not triggers_for.get(qid) and not scripted_for.get(qid) and not (r[qc["AreaDescription"]] or "").strip()
+        objs = sorted(o for f in focuses for o in focus_spawns.get(f, [])) if bare else []
+        scripted_for[qid] += [[-oid, 0] for oid in objs]
+        at_focus += 1 if objs else 0
+    report.append("quests a spell completes at a spell focus, done at its objects: %d" % at_focus)
     # Emotes a quest has players make at a creature, {[quest] = {[creature] = {command, talk}}}: smart_scripts'
     # receive-emote event whose row, the rows linked from it or an action list it calls gives kill credit or
     # completes the quest (the Hallow's End innkeepers' /chicken), and creature scripts' ReceiveEmote handlers
@@ -2201,8 +2223,12 @@ def main():
         if r is not None:
             lock = object_lock(oid)
             keyed += bool(lock)
+            # an unseen focus object goes by what it stands for ("Altar of Zanza Spell Focus")
+            name = r[goc["name"]]
+            name = name[:-len(" Spell Focus")] if r[goc["type"]] == GO_SPELL_FOCUS and name.endswith(" Spell Focus") \
+                else name
             out_objects[oid] = records.Object([
-                r[goc["name"]], r[goc["type"]], spawns(obj_spawns.get(oid, {})),
+                name, r[goc["type"]], spawns(obj_spawns.get(oid, {})),
                 event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
                 spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock])
     report.append("objects needing a key or a profession to open: %d" % keyed)

@@ -487,6 +487,12 @@ check("peace offered at vekjik", vekjik and vekjik.scripted)
 check("vekjik note", (NS.Router.GossipNote(12573, { { "n", 28315 } }) or ""):find('^Choose "Shaman Vekjik') ~= nil,
     NS.Router.GossipNote(12573, { { "n", 28315 } }))
 
+-- A quest a spell completes at a spell focus, with no log line, is done at the focus: A Bijou for Zanza at the Altar
+-- of Zanza, named without "Spell Focus", with what to use there
+local altar = SourcedAt(O.Targets(8240), "o", 180375)
+check("bijou at the altar", altar and altar.scripted and altar.name == "Altar of Zanza", altar and altar.name)
+check("bijou note", altar and altar.hint == "Use Any Hakkari Bijou at the Altar of Zanza", altar and altar.hint)
+
 -- Adversarial Blood's descendants come from the Skull Piles' options: each stands at the piles, says which option
 -- calls it, and needs the 10 Time-Lost Scrolls the summon takes
 local gezzarak = NS.Data.npcs[23163]

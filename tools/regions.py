@@ -72,6 +72,11 @@ ROOM_ZONES = {
     1497: "Undercity", 3557: "The Exodar", 3487: "Silvermoon City", 1537: "Ironforge", 1519: "Stormwind City",
     1637: "Orgrimmar", 1638: "Thunder Bluff", 1657: "Darnassus", 3703: "Shattrath City", 4395: "Dalaran",
 }
+# Raise when ROOM_ZONES' nodes are worked out differently, so only their cached records are made again
+CITY_VERSION = 2
+# In ROOM_ZONES, polygons of one cell at about the same height are one node only when a walk over the cells around
+# joins them within NEAR_FACTOR times the straight line plus NEAR_SLACK yards
+NEAR_FACTOR, NEAR_SLACK = 1.5, 10.0
 
 
 def _dijkstra(adj, src, limit=math.inf, targets=None):
@@ -120,18 +125,22 @@ class Zone:
             if cells[a] == cells[b]:
                 union(a, b)
         # polygons of one cell at about the same height are one stretch of ground, joined or not inside the cell; with
-        # `walls` (a city's), only where no wall stands between them: Undercity's corridors either side of a wall,
-        # made one node, linked the walk through it
+        # `walls` (a city's), only where a short walk joins them (near_walk): Undercity's corridors either side of a
+        # wall, made one node, linked the walk through it, and a sunken bit of canal floor no one reaches put the
+        # node's place in the canal
         by_cell = collections.defaultdict(list)
         for k, p in enumerate(polys):
             by_cell[cells[k]].append((c.z[p], k))
+        step = collections.defaultdict(list)
+        for a, b, x, y in self.portals if walls else ():
+            w = math.hypot(c.x[polys[a]] - x, c.y[polys[a]] - y) + math.hypot(x - c.x[polys[b]], y - c.y[polys[b]])
+            step[a].append((b, w))
+            step[b].append((a, w))
         for (ci, cj), members in by_cell.items():
             members.sort()
-            near = walls.around(ci, cj) if walls else None
             for (za, a), (zb, b) in zip(members, members[1:]):
-                pa, pb = polys[a], polys[b]
-                if zb - za < LAYER_GAP and (walls is None or find(a) == find(b) or not walls.crosses(
-                        near, c.x[pa], c.y[pa], c.x[pb], c.y[pb], (za + zb) / 2)):
+                if zb - za < LAYER_GAP and (walls is None or find(a) == find(b) or self._near_walk(
+                        c, polys, cells, step, a, b)):
                     union(a, b)
         node_of = {}
         sx, sy, sz, cnt, cell = [], [], [], [], []
@@ -179,6 +188,26 @@ class Zone:
         size = collections.Counter(top(i) for i in range(len(cnt)))
         self.keep = [size[top(i)] >= MIN_PIECE for i in range(len(cnt))]
 
+    @staticmethod
+    def _near_walk(c, polys, cells, step, a, b):
+        """Whether polygons a and b are joined by a walk over the polygons of their cell and the cells around it no
+        longer than NEAR_FACTOR times the straight line plus NEAR_SLACK yards."""
+        limit = NEAR_FACTOR * math.hypot(c.x[polys[a]] - c.x[polys[b]], c.y[polys[a]] - c.y[polys[b]]) + NEAR_SLACK
+        ci, cj = cells[a]
+        dist, heap = {a: 0.0}, [(0.0, a)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if u == b:
+                return True
+            if d <= dist[u]:
+                for v, w in step[u]:
+                    nd = d + w
+                    if nd <= limit and nd < dist.get(v, math.inf) and abs(cells[v][0] - ci) <= 1 \
+                            and abs(cells[v][1] - cj) <= 1:
+                        dist[v] = nd
+                        heapq.heappush(heap, (nd, v))
+        return False
+
     def place(self, c, walls):
         """Where each node is drawn and followed in the addon (self.px, self.py): the spot of its ground with the most
         room from walls (up to CLEAR_CAP yards), so paths run down the middle of a ramp or a pass rather than along
@@ -220,11 +249,14 @@ class Zone:
         """For links whose straight line between their nodes' places (place()) crosses a wall (a city's corridors are
         narrower than a cell), the corners to walk by (self.via, {(a, b): [(x, y), ...]} from node a to b, a < b):
         the way over the two nodes' polygons through the middles of the edges they share, from the polygon nearest
-        a's place to the one nearest b's, kept only where a straight line on would cross a wall."""
+        a's place to the one nearest b's, kept only where a straight line on would cross a wall. The way may cross
+        the ground of the cells around the two nodes, since a node's ground can be joined through a neighbor's
+        (Zone._near_walk)."""
         self.via = {}
         polys_of = collections.defaultdict(list)
         for k, node in enumerate(self.node):
             polys_of[node].append(k)
+        poly_cell = [self.cell[node] for node in self.node]
         steps = collections.defaultdict(list)
         for pa, pb, x, y in self.portals:
             steps[pa].append((pb, x, y))
@@ -235,7 +267,7 @@ class Zone:
             z = (self.z[a] + self.z[b]) / 2
             ax, ay, bx, by = self.px[a], self.py[a], self.px[b], self.py[b]
             if walls.crosses(near, ax, ay, bx, by, z):
-                mine = set(polys_of[a]) | set(polys_of[b])
+                ends = (self.cell[a], self.cell[b])
                 start = min(polys_of[a], key=lambda k: (c.x[self.polys[k]] - ax) ** 2 + (c.y[self.polys[k]] - ay) ** 2)
                 goal = min(polys_of[b], key=lambda k: (c.x[self.polys[k]] - bx) ** 2 + (c.y[self.polys[k]] - by) ** 2)
                 # the cheapest way over the polygons, through the shared edges' middles
@@ -249,7 +281,9 @@ class Zone:
                         px, py = best[k][2], best[k][3]
                         for m, x, y in steps[k]:
                             nd = d + math.hypot(x - px, y - py)
-                            if m in mine and nd < best.get(m, (math.inf,))[0]:
+                            if nd < best.get(m, (math.inf,))[0] and any(
+                                    abs(poly_cell[m][0] - e[0]) <= 1 and abs(poly_cell[m][1] - e[1]) <= 1
+                                    for e in ends):
                                 best[m] = (nd, k, x, y)
                                 heapq.heappush(heap, (nd, m))
                 pts = []
@@ -259,6 +293,7 @@ class Zone:
                     k = best[k][1]
                 pts.reverse()
                 line = [(ax, ay)] + pts + [(bx, by)]
+                near = numpy.union1d(near, walls.around(*self.cell[b]))
                 # from each kept point, on to the farthest the straight line reaches without crossing a wall
                 kept, i = [], 0
                 while i < len(line) - 1:
@@ -602,11 +637,14 @@ def raw(zone):
             vias.append([min(place[a], place[b]), max(place[a], place[b]),
                          [round(v, 1) for p in pts for v in p]])
     vias.sort()
-    return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
-            "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
-            "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
-            "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links],
-            "node_z": [round(zone.z[k], 1) for k in order], "vias": vias}
+    out = {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
+           "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
+           "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
+           "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links],
+           "node_z": [round(zone.z[k], 1) for k in order], "vias": vias}
+    if zone.zone in ROOM_ZONES:
+        out["city"] = _city_settings()
+    return out
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -1053,6 +1091,10 @@ def _settings():
             CONN_SPACING, MAX_PER_PAIR, FILL_CELLS, BELOW_GAP, CUT_OFF_SIZE, CLEAR_CAP, CLEAR_HEIGHT, CLEAR_TIE]
 
 
+def _city_settings():
+    return [CITY_VERSION, NEAR_FACTOR, NEAR_SLACK]
+
+
 def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None, served=(),
             pass_list=None, keep=None, rooms=None):
     """[record] for every zone of continent `mid`, sorted by zone, and with `pass_list` (the continent's passes)
@@ -1062,7 +1104,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
     above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors, walk links)
     change. With `rooms` (a vmaps.Rooms for the continent), ROOM_ZONES' walk nodes get their rooms (record()); their
-    cached records from before nodes kept their heights are worked out again."""
+    cached records made with other city settings (_city_settings) are worked out again."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
     ground = [passes.NAVMESH_VERSION, len(files), max((os.path.getmtime(f) for f in files), default=0),
               os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, [list(d) for d in doors],
@@ -1071,7 +1113,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else {}
     same = kept.get("ground") == json.loads(json.dumps(ground)) and kept.get("settings") == _settings()
     zones = {int(z): rec for z, rec in kept.get("zones", {}).items()
-             if not (int(z) in ROOM_ZONES and rec and "vias" not in rec)} if same else {}
+             if not (int(z) in ROOM_ZONES and rec and rec.get("city") != _city_settings())} if same else {}
     every = set(kept.get("every", ())) if same else set()
     todo = (every - set(zones)) | (set(redo) & every) if every else None
     t = time.time()

@@ -284,6 +284,8 @@ CREDIT_AT = {
 }
 
 TARGET_NOTES = {
+    ('o', 180375): ('Use Any Hakkari Bijou at the Altar of Zanza',
+        'Spell.dbc 24377 (the Hakkari Bijous 19707-19715 cast it; RequiresSpellFocus 1344, quest-complete effect 8240); gameobject_template 180375 (focus 1344)'),
     ('i', 6265): ('Drain Soul an Enemy to Make a Soul Shard',
         'Spell.dbc 1120/8288/8289/11675/27217/47855 (Drain Soul creates 6265); data/sql/base/db_world/quest_template.sql:2508'),
     ('i', 7134): ('Use Dragonmaw Shinbones Until One Turns Out Sturdy',
