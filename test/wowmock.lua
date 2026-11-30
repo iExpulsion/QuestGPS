@@ -103,6 +103,8 @@ INDOORS = nil
 function IsIndoors() return INDOORS end
 function IsInInstance() return nil, "none" end
 function GetRealZoneText() return "" end
+function GetSubZoneText() return "" end
+function GetMinimapZoneText() return "" end
 -- the world map's continent (0: none known) and zoom, and the clock; tests that need them set their own
 function GetCurrentMapContinent() return 0 end
 function SetMapZoom() end

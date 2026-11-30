@@ -64,6 +64,14 @@ CUT_OFF_SIZE = 3000
 MAPS = (0, 1, 530, 571)
 # Cells out from the ground an empty cell takes a neighbor's region (polygons wider than a cell leave gaps)
 FILL_CELLS = 3
+# Cities built as one big model whose walk nodes carry the room they're in (vmaps.Rooms: the subzone the game names
+# there, and whether it's indoors), so the addon tells their stacked floors apart by GetSubZoneText and IsIndoors:
+# Undercity under the ruins and the Exodar's halls under Azuremyst's ground read the ground above them otherwise.
+# Their cached records keep each node's height ("node_z") for it.
+ROOM_ZONES = {
+    1497: "Undercity", 3557: "The Exodar", 3487: "Silvermoon City", 1537: "Ironforge", 1519: "Stormwind City",
+    1637: "Orgrimmar", 1638: "Thunder Bluff", 1657: "Darnassus", 3703: "Shattrath City", 4395: "Dalaran",
+}
 
 
 def _dijkstra(adj, src, limit=math.inf, targets=None):
@@ -527,7 +535,8 @@ def raw(zone):
     return {"zone": zone.zone, "grid": [x0, y0, w, h], "cells": cells,
             "conns": [[round(x, 1), round(y, 1), ra, rb] for x, y, ra, rb, _ in zone.conns], "walks": walks,
             "heights": [round(high[r] / total[r], 1) for r in range(1, zone.regions + 1)], "layers": layers,
-            "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links]}
+            "cutoff": cutoff, "fine": fine, "nodes": nodes, "links": [list(link) for link in links],
+            "node_z": [round(zone.z[k], 1) for k in order]}
 
 
 # Packing (docs/DATA.md): small numbers take one character of the spawn alphabet, below SMALL; "+" and one more
@@ -610,7 +619,7 @@ def renumber(r):
             "cutoff": sorted(new[region] for region in r.get("cutoff", ())),
             "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())],
             "nodes": [[i, j, x, y, new[region]] for i, j, x, y, region in r.get("nodes", ())],
-            "links": r.get("links", [])}
+            "links": r.get("links", []), "node_z": r.get("node_z")}
 
 
 def below(r, spawns=()):
@@ -645,10 +654,33 @@ def spawn_cells(points):
     return out
 
 
-def record(r, spawns=(), served_points=()):
+def node_rooms(r, rooms):
+    """The rooms of a zone's walk nodes (from renumber()), for the addon: (names, tags), `names` the rooms' names in
+    order of first use and `tags` a packed number per node, its room's place in `names` (from 1, 0 for none) times
+    two, plus one indoors. None when no node is in a named room or the nodes' heights aren't known. `rooms` is a
+    vmaps.Rooms."""
+    x0, y0 = r["grid"][0], r["grid"][1]
+    heights = r.get("node_z")
+    found = None
+    if heights and len(heights) == len(r["nodes"]):
+        names, tags = [], []
+        for (i, j, x, y, _), z in zip(r["nodes"], heights):
+            room = rooms.at((x0 + i) * CELL + x, (y0 + j) * CELL + y, z)
+            place = 0
+            if room:
+                if room[0] not in names:
+                    names.append(room[0])
+                place = names.index(room[0]) + 1
+            tags.append(_num(place * 2 + (1 if room and room[1] else 0)))
+        found = (names, "".join(tags)) if names else None
+    return found
+
+
+def record(r, spawns=(), served_points=(), rooms=None):
     """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
-    walks, heights, cave cells, lower spawns, cut-off regions], from raw(); `spawns` as below() takes them,
-    `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
+    walks, heights, cave cells, lower spawns, cut-off regions, split cells, walk layers, walk nodes], and for
+    ROOM_ZONES with `rooms` (a vmaps.Rooms) room names and walk node rooms, from raw(); `spawns` as below() takes
+    them, `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
     r = renumber(r)
     x0, y0, w, h = r["grid"]
     cells = r["cells"]
@@ -736,8 +768,12 @@ def record(r, spawns=(), served_points=()):
             fine_packed.append(_num(index - last) + _num(0) + "".join(_num(s) for s in subs))
             last = index
     layers_packed, nodes_packed = walk_graph(r)
-    return [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
-            lows, "".join(cutoff), "".join(fine_packed), layers_packed, nodes_packed]
+    out = [r["zone"], x0, y0, w, h, "".join(runs), "".join(conns), "".join(walks), heights, "".join(caves_packed),
+           lows, "".join(cutoff), "".join(fine_packed), layers_packed, nodes_packed]
+    found = node_rooms(r, rooms) if rooms and r["zone"] in ROOM_ZONES else None
+    if found:
+        out += [found[0], found[1]]
+    return out
 
 
 # A node's place in its cell: one of NODE_STEPS x NODE_STEPS squares (one character)
@@ -908,14 +944,15 @@ def _settings():
 
 
 def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None, served=(),
-            pass_list=None, keep=None):
+            pass_list=None, keep=None, rooms=None):
     """[record] for every zone of continent `mid`, sorted by zone, and with `pass_list` (the continent's passes)
     each pass's legs added (pass_legs); with `keep` (a dict), keep[mid] is {zone: raw()} for point_legs. With
     `cache` (a folder), each zone's record is
     kept in regions_<map>.json, like InstanceGPS's instances: only zones missing there, or in `redo` (the build's
     QGPS_REGION_ZONES), are worked out again and merged into the rest. Everything is made again when the settings
     above (REGIONS_VERSION included) or the navmesh (passes.load's stamp: tiles, terrain zones, doors, walk links)
-    change."""
+    change. With `rooms` (a vmaps.Rooms for the continent), ROOM_ZONES' walk nodes get their rooms (record()); their
+    cached records from before nodes kept their heights are worked out again."""
     files = sorted(glob.glob(os.path.join(mmaps, "%03d*.mmtile" % mid)))
     ground = [passes.NAVMESH_VERSION, len(files), max((os.path.getmtime(f) for f in files), default=0),
               os.path.getmtime(areas.CACHE) if os.path.exists(areas.CACHE) else 0, [list(d) for d in doors],
@@ -923,7 +960,8 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     path = cache and os.path.join(cache, "regions_%03d.json" % mid)
     kept = json.load(open(path, encoding="utf8")) if path and os.path.exists(path) else {}
     same = kept.get("ground") == json.loads(json.dumps(ground)) and kept.get("settings") == _settings()
-    zones = {int(z): rec for z, rec in kept.get("zones", {}).items()} if same else {}
+    zones = {int(z): rec for z, rec in kept.get("zones", {}).items()
+             if not (int(z) in ROOM_ZONES and rec and "node_z" not in rec)} if same else {}
     every = set(kept.get("every", ())) if same else set()
     todo = (every - set(zones)) | (set(redo) & every) if every else None
     t = time.time()
@@ -951,7 +989,7 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
             os.makedirs(cache, exist_ok=True)
             json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
                        "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
-    out = [record(zones[z], spawns, served) for z in sorted(zones) if zones[z]]
+    out = [record(zones[z], spawns, served, rooms) for z in sorted(zones) if zones[z]]
     if pass_list is not None:
         pass_legs({z: r for z, r in zones.items() if r}, pass_list)
     if keep is not None:
@@ -959,9 +997,16 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
     if report is not None:
         report.append("zone regions on map %d: %d zones, %d KB (%d KB of cave cells and spawns below ground, %d KB of "
                       "split cells, %d KB of walk graph), %d worked out again (%.0f s)" % (
-                          mid, len(out), sum(sum(len(v) for v in r[5:]) for r in out) // 1024,
+                          mid, len(out), sum(sum(len(v) for v in r[5:15]) for r in out) // 1024,
                           sum(len(r[9]) + len(r[10]) for r in out) // 1024, sum(len(r[12]) for r in out) // 1024,
                           sum(len(r[13]) + len(r[14]) for r in out) // 1024, len(todo), time.time() - t))
+        for r in out:
+            if len(r) > 16:
+                report.append("ROOMS zone %d (%s): %d named rooms, %d of %d walk nodes in one (%d indoors): %s" % (
+                    r[0], ROOM_ZONES[r[0]], len(r[15]), sum(1 for c in r[16] if c != "A"), len(r[16]),
+                    sum(1 for c in r[16] if luawrite.ALPHABET.index(c) % 2), ", ".join(r[15])))
+        if rooms is None:
+            report.append("ROOMS on map %d: none, AC_VMAPS isn't set (tools/paths.py)" % mid)
     return out
 
 

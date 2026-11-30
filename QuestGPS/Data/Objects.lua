@@ -1618,6 +1618,7 @@ t[142707]={"Venom Bottle",2,{[0]="E35ER8"},nil,{[0]="E5P"}}
 t[142712]={"Venom Bottle",2,{[0]="E4QEM6"},nil,{[0]="E5P"}}
 t[142713]={"Venom Bottle",2,{[0]="E4RESE"},nil,{[0]="E5P"}}
 t[142714]={"Venom Bottle",2,{[0]="E4RESE"},nil,{[0]="E5P"}}
+t[142715]={"Tablet of Theka",2,{[209]="FUpFF6"},nil,nil,{[209]="E4p"}}
 t[142716]={"Shadra'Alor Altar",8,{[0]="EyOELV"},nil,{[0]="E5P"}}
 t[142837]={"Campfire",8,{[0]="DK0Edt"},nil,{[0]="E5T"}}
 t[142871]={"Dwarven Brazier",8,{[0]="DwEEoT"},nil,{[0]="FQh"}}
@@ -2011,9 +2012,9 @@ t[169966]={"Anvil",8,{[0]="BXyE+W"},nil,{[0]="E5B"}}
 t[169968]={"Anvil",8,{[1]="EqDD+1"},nil,{[1]="E4x"}}
 t[169969]={"Forge",8,{[1]="EqFD+5"},nil,{[1]="E4x"}}
 t[171535]={"Dwarven Brazier",8,{[0]="DqjEnM"},nil,{[0]="FQh"}}
-t[171536]={"Dwarven Brazier",8,{[0]="DqCEnD"},nil,{[0]="FQh"}}
 end f() end
 do local function f()
+t[171536]={"Dwarven Brazier",8,{[0]="DqCEnD"},nil,{[0]="FQh"}}
 t[171537]={"Dwarven Brazier",8,{[0]="DqNEoC"},nil,{[0]="FQh"}}
 t[171538]={"Dwarven Brazier",8,{[0]="DqiEoA"},nil,{[0]="FQh"}}
 t[171539]={"Dwarven Brazier",8,{[0]="DqiEno"},nil,{[0]="FQh"}}
@@ -2413,9 +2414,9 @@ t[175588]={"Spire Spider Egg",3,{[229]="E2UEwS"},nil,nil,{[229]="E4m"}}
 t[175591]={"Blazing Fire",8,{[1]="DqcEVk"},nil,{[1]="E+w"}}
 t[175592]={"Cooking Fire",8,{[1]="DrDEWR"},nil,{[1]="E+w"}}
 t[175593]={"Campfire",8,{[1]="DpqEWo"},nil,{[1]="E+w"}}
-t[175594]={"Bonfire",8,{[1]="DpJEVc"},nil,{[1]="E+w"}}
 end f() end
 do local function f()
+t[175594]={"Bonfire",8,{[1]="DpJEVc"},nil,{[1]="E+w"}}
 t[175595]={"Campfire",8,{[1]="Dp7EVN"},nil,{[1]="E+w"}}
 t[175596]={"Small Fire",8,{[1]="DosEU7"},nil,{[1]="E+w"}}
 t[175597]={"Campfire",8,{[1]="Dn4EUv"},nil,{[1]="E+w"}}
@@ -2815,9 +2816,9 @@ t[177667]={"Torn Scroll",2,{[0]="FRgEF3"},nil,{[0]="E6r"}}
 t[177675]={"Mound of Dirt",2,{[0]="FRIEFZ"},nil,{[0]="E6r"}}
 t[177744]={"Cliffspring Falls Cave Mouth",8}
 t[177745]={"Dreadmist Peak Pool",8}
-t[177747]={"Quel'Thalas Registry",3,{[0]="FsgD20"},nil,{[0]="E6r"}}
 end f() end
 do local function f()
+t[177747]={"Quel'Thalas Registry",3,{[0]="FsgD20"},nil,{[0]="E6r"}}
 t[177748]={"Ghost Magnet Spell Focus (DND)",8,{[1]="EUpFOC"},nil,{[1]="E+1"}}
 t[177750]={"Lunar Fungal Bloom",3,{[1]="GbVE6FGbfE5+GbfE6PGbjE3CGbkE2nGbYE2sGYfE3dGYYE3tGWYE4DGWWE3yGWhE34GYQE5dGW/E65GW3E7GGYVE54GYOE5nGYcE5oGZZE6AGZKE6LGZNE58"},nil,{[1]="E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60E60"}}
 t[177784]={"Giant Softshell Clam",3,{[1]="ExMFisEvTFh4EvCFjnEviFlMEytFiqExPFkOEyLFjgEz2FhzEzvFjsE0LFk/E0vFiiEv+Fi2"},nil,{[1]="E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1E+1"}}
@@ -3217,9 +3218,9 @@ t[181829]={"Campfire",8,{[530]="ESnB6X"},nil,{[530]="Fvl"}}
 t[181851]={"Campfire",8,{[530]="EO3B61"},nil,{[530]="Fvl"}}
 t[181854]={"Sand Pear",3,{[530]="ET/B3xETmB2eESYB3NESfB3RESmB3/ETGB4kESjB4yETPB5IERTB2QEQoB2WEQ0B4GEP/B3xEQIB44EOvB4bEOkB5YEPQB5KEPiB5kEQ5B8FERpB7ZERWB6vERgB6fEQ3B6ZEQLB6uEPBB8PEPiB8pEPMB85EPYB9vEOdB+DEOAB9REOBB+JENeB9dEQhB5gEPrB7VENxB8F"},nil,{[530]="FvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvlFvl"}}
 t[181863]={"Campfire",8,{[530]="GpbDXj"},nil,{[530]="FuJ"}}
-t[181864]={"Campfire",8,{[530]="GpWDYr"},nil,{[530]="FuJ"}}
 end f() end
 do local function f()
+t[181864]={"Campfire",8,{[530]="GpWDYr"},nil,{[530]="FuJ"}}
 t[181865]={"Campfire",8,{[530]="GoIDX0"},nil,{[530]="FuJ"}}
 t[181866]={"Campfire",8,{[530]="GoXDXE"},nil,{[530]="FuJ"}}
 t[181867]={"Campfire",8,{[530]="GpHDW7"},nil,{[530]="FuJ"}}
@@ -3619,9 +3620,9 @@ t[183758]={"Forge",8,{[530]="HSQDFi"},nil,{[530]="Fu/"}}
 t[183759]={"Forge",8,{[530]="HSeDFe"},nil,{[530]="Fu/"}}
 t[183760]={"Forge",8,{[530]="HSkDFh"},nil,{[530]="Fu/"}}
 t[183761]={"Anvil",8,{[530]="HSaDFR"},nil,{[530]="Fu/"}}
-t[183767]={"Etherlithium Matrix Crystal",3,{[530]="FwVFxLFvWFwcFwAFwSFuqFvgFutFwbFvCFwYFvMFxIFt3FvUFuFFuyFuoFu2FuZFvfFt2FuoFtkFvOFtLFxqFtEFyKFufFwVFuMFxvFttFyDFucFxsFt8FyoFutFxRFviFwhFv7FxIFuQFyXFtwFw/"},nil,{[530]="FvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvj"}}
 end f() end
 do local function f()
+t[183767]={"Etherlithium Matrix Crystal",3,{[530]="FwVFxLFvWFwcFwAFwSFuqFvgFutFwbFvCFwYFvMFxIFt3FvUFuFFuyFuoFu2FuZFvfFt2FuoFtkFvOFtLFxqFtEFyKFufFwVFuMFxvFttFyDFucFxsFt8FyoFutFxRFviFwhFv7FxIFuQFyXFtwFw/"},nil,{[530]="FvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvjFvj"}}
 t[183770]={"B'naar Control Console",2,{[530]="FmIF59"},nil,{[530]="Fvj"}}
 t[183782]={"Forge",8,{[530]="EVXGZx"},nil,{[530]="Fve"}}
 t[183783]={"Anvil",8,{[530]="EVaGZr"},nil,{[530]="Fve"}}
@@ -4021,9 +4022,9 @@ t[184996]={"Bonfire",8,{[530]="D3OFpL"},nil,{[530]="Fvf"}}
 t[184997]={"Foreman Razelcraz",8,{[530]="E/OFln"},nil,{[530]="Fu7"}}
 t[185015]={"Overcharged Manacell",3,{[554]="E6xE3zE60E39E7EE4FE67E4C"},nil,nil,{[554]="E4hE4hE4hE4h"}}
 t[185023]={"Campfire",8,{[530]="Fi+GNa"},nil,{[530]="Fvi"}}
-t[185024]={"Campfire",8,{[530]="FjJGNM"},nil,{[530]="Fvi"}}
 end f() end
 do local function f()
+t[185024]={"Campfire",8,{[530]="FjJGNM"},nil,{[530]="Fvi"}}
 t[185025]={"Campfire",8,{[530]="Fn/GRw"},nil,{[530]="Fvi"}}
 t[185026]={"Campfire",8,{[530]="Fo8GQy"},nil,{[530]="Fvi"}}
 t[185027]={"Campfire",8,{[530]="FpBGQf"},nil,{[530]="Fvi"}}
@@ -4423,9 +4424,9 @@ t[186463]={"Wyrmtail",3,{[1]="DzBD6UDzHD9qDsfD/2DvrD/yDrvD8EDs+D6VDyPD7kDzHD7WDz
 t[186466]={"Whisper Gulch Gem",3}
 t[186467]={"Whisper Gulch Gem",3}
 t[186468]={"Whisper Gulch Ore Fragment",3}
-t[186484]={"Theramore Cluster Launcher",8}
 end f() end
 do local function f()
+t[186484]={"Theramore Cluster Launcher",8}
 t[186485]={"Anvil",8,{[571]="FA/DqW"},nil,{[571]="FAP"}}
 t[186486]={"Forge",8,{[571]="FBADqa"},nil,{[571]="FAP"}}
 t[186555]={"Fire",8,{[571]="FesDnf"},nil,{[571]="FAP"}}
@@ -4825,9 +4826,9 @@ t[189325]={"Bonfire",8,{[571]="FW+Dfs"},nil,{[571]="FAP"}}
 t[189326]={"Cookpot",8,{[571]="FRJDhf"},nil,{[571]="FAP"}}
 t[189327]={"Bonfire",8,{[571]="E2eEBM"},nil,{[571]="FAP"}}
 t[189958]={"Bonfire",8,{[571]="FXgD3q"},nil,{[571]="FAP"}}
-t[189959]={"Bonfire",8,{[571]="FW0D4M"},nil,{[571]="FAP"}}
 end f() end
 do local function f()
+t[189959]={"Bonfire",8,{[571]="FW0D4M"},nil,{[571]="FAP"}}
 t[189960]={"Bonfire",8,{[571]="FWJD4t"},nil,{[571]="FAP"}}
 t[189961]={"Campfire",8,{[571]="FjPD7E"},nil,{[571]="FAP"}}
 t[189962]={"Campfire",8,{[571]="Fi3D7T"},nil,{[571]="FAP"}}
@@ -5227,9 +5228,9 @@ t[191389]={"Bonfire",8,{[571]="GuLFWo"},nil,{[571]="E7y"}}
 t[191390]={"Bonfire",8,{[571]="GuvFYt"},nil,{[571]="E7y"}}
 t[191391]={"Bonfire",8,{[571]="GuNFay"},nil,{[571]="E7y"}}
 t[191392]={"Bonfire",8,{[571]="GvuFZ5"},nil,{[571]="E7y"}}
-t[191393]={"Bonfire",8,{[571]="Gw7FYs"},nil,{[571]="E7y"}}
 end f() end
 do local function f()
+t[191393]={"Bonfire",8,{[571]="Gw7FYs"},nil,{[571]="E7y"}}
 t[191394]={"Bonfire",8,{[571]="GykFYq"},nil,{[571]="E7y"}}
 t[191395]={"Bonfire",8,{[571]="GzyFZ4"},nil,{[571]="E7y"}}
 t[191396]={"Bonfire",8,{[571]="G0uFYp"},nil,{[571]="E7y"}}
@@ -5629,9 +5630,9 @@ t[194063]={"Candy Bucket",2,nil,{[12]={[571]="Gg0E1X"}}}
 t[194064]={"Candy Bucket",2,nil,{[12]={[571]="GR1FDd"}}}
 t[194065]={"Candy Bucket",2,nil,{[12]={[571]="FDhEKo"}}}
 t[194066]={"Candy Bucket",2,nil,{[12]={[571]="FwYE8e"}}}
-t[194067]={"Candy Bucket",2,nil,{[12]={[571]="Fj/FHB"}}}
 end f() end
 do local function f()
+t[194067]={"Candy Bucket",2,nil,{[12]={[571]="Fj/FHB"}}}
 t[194068]={"Candy Bucket",2,nil,{[12]={[571]="FngF3w"}}}
 t[194069]={"Candy Bucket",2,nil,{[12]={[571]="GYPEnp"}}}
 t[194070]={"Candy Bucket",2,nil,{[12]={[571]="G8UEy6"}}}

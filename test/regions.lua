@@ -251,6 +251,41 @@ check("followed into a cave", outside == 1 and mouth == 2 and inside == 2 and fr
 RG.SetPlayer(nil, nil, false)
 W.Reset()
 
+-- The same ground as a city with rooms: with nothing to follow (a warp's landing), the player in the hall reads the
+-- hall's floor, not the ground above it, and outdoors the ground; tracked on the ground while the game says they're
+-- in the hall, they're put in it once that has held for W.ROOM_SETTLE seconds
+local EXODAR = 3557
+NS.Data.regions = { [1] = { REGION_ROOMS } }
+RG.Reset()
+W.Reset()
+local sub, indoorsNow, clock = "", nil, 0
+local realSub, realMini, realIndoors, realTime = GetSubZoneText, GetMinimapZoneText, IsIndoors, GetTime
+GetSubZoneText = function() return sub end
+GetMinimapZoneText = function() return sub ~= "" and sub or "The Exodar" end
+IsIndoors = function() return indoorsNow end
+GetTime = function() return clock end
+local function Stand(x, y)
+    RG.SetPlayer(x, y, indoorsNow ~= nil)
+    W.Track(1, x, y, EXODAR)
+    return select(2, RG.At(1, x, y, EXODAR))
+end
+sub, indoorsNow = "The Crystal Hall", 1
+local hall = Stand(45, 45)
+W.Reset()
+sub, indoorsNow = "", nil
+local ground = Stand(45, 45)
+check("room picks the floor", REGION_ROOMS[16][1] == "The Crystal Hall" and hall == 2 and ground == 1,
+    ("%s %s"):format(tostring(hall), tostring(ground)))
+sub, indoorsNow = "The Crystal Hall", 1
+local early = Stand(46, 45)
+clock = 2
+local settled = Stand(47, 45)
+check("tracked into the room", early == 1 and settled == 2, ("%s %s"):format(tostring(early), tostring(settled)))
+-- (a zone without rooms keeps its top node: the cave test above)
+GetSubZoneText, GetMinimapZoneText, IsIndoors, GetTime = realSub, realMini, realIndoors, realTime
+RG.SetPlayer(nil, nil, false)
+W.Reset()
+
 NS.Data.regions = { [1] = { REGION_SAMPLE } }
 RG.Reset()
 

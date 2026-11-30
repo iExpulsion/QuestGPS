@@ -96,6 +96,16 @@ def run(test):
     L.globals().REGION_STACK = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 3, 3], "cells": [1] * 9, "conns": [], "walks": [], "heights": [0, -20],
         "nodes": stack_nodes, "links": [sorted((at[a], at[b])) for a, b in pairs]}))
+    # The same ground as a city with rooms (the Exodar's zone): its lower nodes, 20 yards down, are in an indoor
+    # hall, the top outdoors in no room
+    class Rooms:
+        def at(self, x, y, z):
+            return ("The Crystal Hall", True) if z < -10 else None
+    rooms_rec = regions.record({
+        "zone": 3557, "grid": [0, 0, 3, 3], "cells": [1] * 9, "conns": [], "walks": [], "heights": [0, -20],
+        "nodes": stack_nodes, "links": [sorted((at[a], at[b])) for a, b in pairs],
+        "node_z": [-20.0 if region == 2 else 0.0 for _, _, _, _, region in stack_nodes]}, rooms=Rooms())
+    L.globals().REGION_ROOMS = L.table(*(rooms_rec[:15] + [L.table(*rooms_rec[15])] + rooms_rec[16:]))
     # The same zone with regions 1 and 3 swapped, which the encoder numbers back by their runs of cells
     L.globals().REGION_SWAPPED = L.table(*regions.record({
         "zone": 361, "grid": [0, 0, 6, 4], "cells": [3, 3, 3, 1, 1, 1] + [3, 3, 3, 2, 2, 2] * 3,

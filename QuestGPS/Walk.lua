@@ -13,7 +13,7 @@ local floor, sqrt, byte = math.floor, math.sqrt, string.byte
 -- of its cell; bit SAME_REGION of its links says its region is the node before's
 local CELL, NODE_STEPS, SAME_REGION = 30, 8, 16
 local NODE_STEP = CELL / NODE_STEPS
-local LAYERS, NODES = 14, 15
+local LAYERS, NODES, ROOM_NAMES, ROOM_TAGS = 14, 15, 16, 17
 local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
 local VALUE = {}
 do
@@ -42,10 +42,11 @@ W.OFF_PATH, W.RESEARCH, W.RESEARCH_YARDS = 45, 1, 15
 -- Nodes a search looks at before giving up (a zone has some thousands)
 W.MAX_EXPAND = 40000
 
--- The unpacked zone: each node's cell (its index in the grid), x, y and region, and its links (edgeFirst[n] up to
+-- The unpacked zone: each node's cell (its index in the grid), x, y, region and room (a city's: its name's place in
+-- the zone's room names times two, plus one indoors; 0 elsewhere), and its links (edgeFirst[n] up to
 -- edgeFirst[n + 1] - 1 in edgeTo)
-local grid, nodes = nil, 0
-local nodeCell, nodeX, nodeY, nodeRegion = {}, {}, {}, {}
+local grid, nodes, rooms = nil, 0, nil
+local nodeCell, nodeX, nodeY, nodeRegion, nodeRoom = {}, {}, {}, {}, {}
 local edgeFirst, edgeTo, fill = {}, {}, {}
 
 -- The first node of grid cell `index`, or nil: nodes are in cell order
@@ -158,7 +159,35 @@ local function Unpack(g)
             edgeFirst[nodes + 1] = at
         end
     end
+    local tags = rec[ROOM_TAGS]
+    rooms = tags and rec[ROOM_NAMES] or nil
+    pos = 1
+    for k = 1, nodes do
+        local tag = 0
+        if rooms and pos <= #tags then
+            tag, pos = Num(tags, pos)
+        end
+        nodeRoom[k] = tag
+    end
     grid = g
+end
+
+-- Where the player stands in a city whose walk nodes carry rooms: the place of their subzone among the zone's room
+-- names (0 for none of them: the ground outside the rooms) and whether they're indoors
+local function PlayerRoom()
+    local sub, minimap, place = GetSubZoneText(), GetMinimapZoneText(), 0
+    for k = 1, #rooms do
+        if place == 0 and (rooms[k] == sub or rooms[k] == minimap) then
+            place = k
+        end
+    end
+    return place, IsIndoors() ~= nil
+end
+
+-- How well node n fits the player's room: 2 for indoors or out as they are, 1 more for its name
+local function RoomFit(n, place, indoors)
+    local tag = nodeRoom[n]
+    return ((tag % 2 == 1) == indoors and 2 or 0) + (floor(tag / 2) == place and 1 or 0)
 end
 
 -- The node a point in grid cell (i, j) stands on: one of the cell's with region `r`, else the cell's top one, else
@@ -194,10 +223,48 @@ local function NodeAt(g, i, j, x, y, r)
     return found
 end
 
+-- The node the player stands on in grid cell (i, j), in a city with rooms: the cell's node that fits their room best
+-- (RoomFit), its region `r` breaking ties, then the top one; with none in the cell, the nearest fitting best in the
+-- cells around. Elsewhere NodeAt's.
+local function PlayerNodeAt(g, i, j, x, y, r)
+    local found
+    if rooms then
+        local place, indoors = PlayerRoom()
+        local w = g.w
+        local best, bestD = -1, math.huge
+        for di = -1, 1 do
+            for dj = -1, 1 do
+                local ci, cj = i + di, j + dj
+                local own = di == 0 and dj == 0
+                local m = (ci >= 0 and ci < g.h and cj >= 0 and cj < w) and FirstOf(ci * w + cj) or nil
+                -- the cell's own nodes before any around it
+                local bonus = own and 8 or 0
+                while m and m <= nodes and nodeCell[m] == ci * w + cj do
+                    local score = bonus + RoomFit(m, place, indoors) * 2 + (nodeRegion[m] == r and 1 or 0)
+                    local dx, dy = nodeX[m] - x, nodeY[m] - y
+                    local d = own and 0 or dx * dx + dy * dy
+                    if score > best or (score == best and d < bestD) then
+                        found, best, bestD = m, score, d
+                    end
+                    m = m + 1
+                end
+            end
+        end
+    else
+        found = NodeAt(g, i, j, x, y, r)
+    end
+    return found
+end
+
 -- The player's node, followed along the links: where they stand (trackX, trackY) and the grid. Ground stacked in a
 -- cell (a cave under a hill, a road under a bridge) is told apart by which of it they walked onto; only with nothing
--- to follow (a warp, a flight, a new zone) is it worked out from their region (NS.Regions, `locating` meanwhile).
+-- to follow (a warp, a flight, a new zone) is it worked out from their region (NS.Regions, `locating` meanwhile),
+-- and in a city with rooms from the room they're in. There, a followed node indoors while they're out (or the other
+-- way) for W.ROOM_SETTLE seconds, with one in the cell fitting their room wholly, is given up for that one: the
+-- tracking began on the ground above the city (a warp's landing) or took the wrong layer on a ramp.
 local tracked, trackedGrid, trackX, trackY, locating = nil, nil, nil, nil, false
+W.ROOM_SETTLE = 1.5
+local misfitSince = nil
 
 -- Whether node b is node a or linked to it, directly or through one node between
 local function Near(a, b)
@@ -224,12 +291,20 @@ local function Follow(map, x, y, zone)
         local index = i * w + j
         local first = FirstOf(index)
         local last = trackedGrid == g and tracked or nil
+        local place, indoors = 0, false
+        if rooms then
+            place, indoors = PlayerRoom()
+        end
         if last and nodeCell[last] == index then
             pick = last
         elseif last and first then
-            local k = first
+            -- of the cell's nodes linked to the last, the one fitting their room best (the top one elsewhere)
+            local k, fit = first, -1
             while k <= nodes and nodeCell[k] == index do
-                pick = pick or (Near(last, k) and k or nil)
+                local f = Near(last, k) and (rooms and RoomFit(k, place, indoors) or 0) or -1
+                if f > fit then
+                    pick, fit = k, f
+                end
                 k = k + 1
             end
         elseif last then
@@ -237,11 +312,25 @@ local function Follow(map, x, y, zone)
             local dx, dy = nodeX[last] - x, nodeY[last] - y
             pick = dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH and last or nil
         end
+        local misfit = false
+        if pick and rooms and (nodeRoom[pick] % 2 == 1) ~= indoors then
+            local k = first
+            while k and k <= nodes and nodeCell[k] == index do
+                misfit = misfit or RoomFit(k, place, indoors) == 3
+                k = k + 1
+            end
+        end
+        if misfit then
+            local now = GetTime()
+            misfitSince = misfitSince or now
+            pick = now - misfitSince < W.ROOM_SETTLE and pick or nil
+        end
+        misfitSince = misfit and pick and misfitSince or nil
         if not pick then
             locating = true
             local _, r = NS.Regions.At(map, x, y, g.zone)
             locating = false
-            pick = NodeAt(g, i, j, x, y, r)
+            pick = PlayerNodeAt(g, i, j, x, y, r)
         end
     end
     tracked, trackedGrid, trackX, trackY = pick, pick and g or nil, x, y
@@ -667,4 +756,5 @@ end
 function W.Reset()
     grid, nodes, pathCount, goalGrid, progress, placeAlong, searchedAt = nil, 0, 0, nil, 1, 0, -math.huge
     tracked, trackedGrid, trackX, trackY, spreadGrid, spreadFrom = nil, nil, nil, nil, nil, nil
+    misfitSince = nil
 end

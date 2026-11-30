@@ -578,6 +578,16 @@ def main():
             target = [eid if step.kind == "n" else -eid, 0]
             if target not in scripted_for[step.quest]:
                 scripted_for[step.quest].append(target)
+    # and a script completing the quest when its owner is clicked or talked to while the quest is in progress (the
+    # Tablet of Theka for The Spider God)
+    clicked = 0
+    for qid, kind, script, _ in scripts_scan.click_credits() if scripts_scan.scripts_dir() else []:
+        for eid in script_entries[kind].get(script, []):
+            target = [eid if kind == "n" else -eid, 0]
+            if target not in scripted_for[qid]:
+                scripted_for[qid].append(target)
+                clicked += 1
+    report.append("quests a script completes when its creature or object is clicked: %d" % clicked)
     # Emotes a quest has players make at a creature, {[quest] = {[creature] = {command, talk}}}: smart_scripts'
     # receive-emote event whose row, the rows linked from it or an action list it calls gives kill credit or
     # completes the quest (the Hallow's End innkeepers' /chicken), and creature scripts' ReceiveEmote handlers
@@ -1658,6 +1668,32 @@ def main():
                     bait += event_items.get(eid, [])
                     npc_bait[cid] = list(dict.fromkeys(npc_bait.get(cid, []) + bait)) or None
     report.append("summoned creatures placed at their event's spell focus: %d" % summoned)
+    # ...and where an object sends the event when used (a goober's Data2), as the Ever-burning Pyre on Wyrmscar Island
+    # calls Razormaw once the Bundle of Dragon Bones opens its lock: at the object, or the summon's spot when that's
+    # within GOOBER_SUMMON_NEAR yards of it (Razormaw comes from 175 yards off and flies to the pyre); the lock's key
+    # items are the bait
+    GOOBER_SUMMON_NEAR = 40
+    goober_spots = collections.defaultdict(list)
+    for r in gr:
+        t = object_tpl.get(r[grc["id"]])
+        if t and t[goc["type"]] == 10 and t[goc["Data2"]]:
+            goober_spots[t[goc["Data2"]]].append((r[grc["id"]], r[grc["map"]], r[grc["position_x"]],
+                                                  r[grc["position_y"]], r[grc["position_z"]]))
+    goober_summoned = 0
+    for r in er:
+        cid, eid = r[erc["datalong"]], r[erc["id"]]
+        if r[erc["command"]] == SUMMON_CREATURE and cid in need_npcs and not npc_spawns.get(cid):
+            for oid, m, ox, oy, oz in goober_spots.get(eid, []):
+                sx, sy, sz = r[erc["x"]], r[erc["y"]], r[erc["z"]]
+                near = (sx or sy) and math.dist((sx, sy), (ox, oy)) <= GOOBER_SUMMON_NEAR
+                x, y, z = (sx, sy, sz) if near else (ox, oy, oz)
+                npc_spawns[cid][m].append((x, y))
+                npc_heights[cid][m].append(z)
+                goober_summoned += 1
+                keys = [items_all[w[1]][ic["name"]] for w in object_lock(oid) or []
+                        if w[0] == 0 and w[1] in items_all]
+                npc_bait[cid] = list(dict.fromkeys((npc_bait.get(cid) or []) + keys)) or None
+    report.append("summoned creatures placed at the object whose use calls them: %d" % goober_summoned)
 
     # Other summons of a creature with no spawn: a spell with a summon effect used at its spell focus (the Exorcism
     # Censer's Terrordale Spirits), at the focus, its items the bait; or a creature's or object's script (smart_scripts
@@ -2394,9 +2430,14 @@ def main():
             served = [(r[crc["position_x"]], r[crc["position_y"]], r[crc["position_z"]]) for r in cr
                       if r[crc["map"]] == mid and (creature_tpl.get(r[crc["id1"]]) or [0] * (cc["npcflag"] + 1))
                       [cc["npcflag"]]]
+            # the cities' rooms, from the server's collision (optional: tools/vmaps.py, numpy)
+            rooms = None
+            if paths.AC_VMAPS:
+                import vmaps
+                rooms = vmaps.Rooms(paths.AC_VMAPS, mid, a.dbc)
             found = zone_regions.regions(paths.AC_MMAPS, mid, report, a.cache, sorted(doors[mid]), redo,
                                          zone_regions.spawn_cells(points), served,
-                                         out_passes.get(mid), region_zones)
+                                         out_passes.get(mid), region_zones, rooms if rooms and rooms.ok else None)
             if found:
                 out_regions[mid] = found
     else:

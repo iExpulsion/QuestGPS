@@ -233,6 +233,43 @@ def gossips(option_text, folder=None):
     return out
 
 
+CLICK_HANDLERS = ("OnGossipHello", "OnUse", "OnGossipSelect")
+FUNCTION = re.compile(r"\b(?:bool|void)\s+(\w+)\s*\(")
+
+
+def click_credits(folder=None):
+    """Quests a creature or object script completes when the player clicks or talks to it, while the quest is in
+    progress: a GetQuestStatus(quest) == QUEST_STATUS_INCOMPLETE test in its OnGossipHello, OnUse or OnGossipSelect
+    whose body credits that quest (the Tablet of Theka's go_table_theka for The Spider God). [(quest, kind ("n" or
+    "o"), ScriptName, "file:line")]."""
+    folder = folder or scripts_dir()
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*.cpp"), recursive=True)):
+        text = open(path, encoding="utf8", errors="replace").read()
+        if GOSSIP_GATE.search(text) and QUEST_CREDIT.search(text):
+            consts = dict(folder_constants(path)[0])
+            consts.update(constants(text))
+            owners = script_owners(text)
+            lines = text.split("\n")
+            starts = [0]
+            for line in lines:
+                starts.append(starts[-1] + len(line) + 1)
+            value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+            for i, line in enumerate(lines):
+                gate = GOSSIP_GATE.search(line)
+                at = [o for o in owners if o[0] < starts[i]][-1:] if gate else []
+                # the test sits in a click handler: the last function opened before it is one
+                opened = FUNCTION.findall(text, at[0][0], starts[i]) if at else []
+                if opened and opened[-1] in CLICK_HANDLERS:
+                    quest = value(gate.group(1))
+                    _, body = gate_block(lines, i)
+                    credits = {value(c) for _, b in body for c in QUEST_CREDIT.findall(b)}
+                    if quest and quest in credits:
+                        out.append((quest, "n" if at[0][1] == "Creature" else "o", at[0][2],
+                                    "%s:%d" % (os.path.relpath(path, folder).replace("\\", "/"), i + 1)))
+    return out
+
+
 def text_emotes(folder=None):
     """{emote id: chat command} from SharedDefines.h's TEXT_EMOTE_ names (22: "chicken"), the ids smart_scripts'
     receive-emote events and the C++ compare against."""
