@@ -9,7 +9,7 @@ local STATUS = NS.STATUS
 local RV = {}
 NS.RouteView = RV
 
-RV.defaults = { arrow = true }
+RV.defaults = { arrow = true, zoneMap = true }
 local MINIMAP_STOPS = 4
 -- Yards within which the arrow turns to an objective's nearest target even outside its camp
 RV.NEAR_TARGET = 120
@@ -757,6 +757,21 @@ function RV.Projection(map, key, floor)
     return project
 end
 
+-- The plan's next stop as a map shows it: a teleport is cast where the player stands, so it's no place on the map,
+-- and the stop after it leads
+function RV.MapNextStop(plan, state)
+    local nextStop = RT.NextOf(plan)
+    if nextStop and nextStop.cast then
+        nextStop = nil
+        for _, s in ipairs(plan.route) do
+            if not nextStop and not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
+                nextStop = s
+            end
+        end
+    end
+    return nextStop
+end
+
 function RV.DrawMap()
     MapParts()
     local key = GetCurrentMapAreaID()
@@ -770,16 +785,7 @@ function RV.DrawMap()
     if project then
         local state = NS.Player.state
         local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
-        -- a teleport is cast where the player stands, so it's no place on the map: the stop after it leads
-        local nextStop = RT.NextOf(plan)
-        if nextStop and nextStop.cast then
-            nextStop = nil
-            for _, s in ipairs(plan.route) do
-                if not nextStop and not s.cast and not plan.skipped[s.key] and not RT.IsDone(s, state) then
-                    nextStop = s
-                end
-            end
-        end
+        local nextStop = RV.MapNextStop(plan, state)
         -- the line runs from the player to the next stop, then on through the others in route order
         local pts, n = {}, 0
         local x, y
@@ -843,6 +849,136 @@ function RV.DrawMap()
     end
     mapStops:Finish()
 end
+
+------------------------------------------------------------------------ zone map
+
+-- The Zone Map (Blizzard_BattlefieldMinimap, loaded on demand, Shift+M) shows the map the world map is set to,
+-- stretched over its frame: the next stop's gold ring and the way there from the player, as the world map draws them.
+-- Its layer is a child of the window, so it hides with it and its OnUpdate stops while the window is closed. The way
+-- is worked out again every RV.ZONE_MAP_RATE seconds and drawn only when a point or the window's size changed. The
+-- layer keeps full opacity when the window's map is faded, like the window's own player arrow.
+RV.ZONE_MAP_RATE = 0.1
+-- Pixels: the dots' size and spacing, and the ring's size
+RV.ZONE_MAP_DOT, RV.ZONE_MAP_GAP, RV.ZONE_MAP_RING = 4, 6, 14
+local zoneMap, zoneDots, zoneRing
+local zonePts, zonePixels, zoneCount = {}, {}, 0
+local zoneProject, zoneProjMap, zoneProjKey, zoneProjFloor
+local zoneSince = math.huge
+local drawnStop, drawnW, drawnH
+local DOT_COLOR, RING_LOOK = { 1, 0.82, 0.1 }, R.STOP_LOOK.next
+
+local function ZoneDot(x, y)
+    local t = zoneDots:Get()
+    t:SetSize(RV.ZONE_MAP_DOT, RV.ZONE_MAP_DOT)
+    t:SetVertexColor(DOT_COLOR[1], DOT_COLOR[2], DOT_COLOR[3])
+    t:SetPoint("CENTER", zoneMap, "TOPLEFT", x, -y)
+end
+
+-- Places the dots and the ring from zonePts (0..1 map points: the player, the walk's bends, the stop last) on a
+-- w x h window
+function RV.DrawZoneMap(w, h)
+    zoneDots:Begin()
+    if zoneCount >= 2 then
+        for i = 1, zoneCount, 2 do
+            zonePixels[i], zonePixels[i + 1] = zonePts[i] * w, zonePts[i + 1] * h
+        end
+        R.Sample(zonePixels, zoneCount, RV.ZONE_MAP_GAP, math.huge, ZoneDot)
+        zoneRing:ClearAllPoints()
+        zoneRing:SetPoint("CENTER", zoneMap, "TOPLEFT", zonePixels[zoneCount - 1], -zonePixels[zoneCount])
+        zoneRing.stop = drawnStop
+        zoneRing:Show()
+    else
+        zoneRing.stop = nil
+        zoneRing:Hide()
+    end
+    zoneDots:Finish()
+end
+
+-- The shown plan's next stop and the way to it on the map the window shows; nothing when the plan's continent isn't
+-- on it, or the stop is off it (another zone's map). Makes no garbage while the player walks.
+function RV.ZoneMapUpdate()
+    local plan = NS.db.routeView.zoneMap and RV.ShownPlan() or nil
+    local map = plan and plan.area and plan.area[1] or nil
+    local key, floor = GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()
+    if map ~= zoneProjMap or key ~= zoneProjKey or floor ~= zoneProjFloor then
+        zoneProjMap, zoneProjKey, zoneProjFloor = map, key, floor
+        zoneProject = map and RV.Projection(map, key, floor) or nil
+    end
+    local stop = zoneProject and RV.MapNextStop(plan, NS.Player.state) or nil
+    local sx, sy
+    if stop then
+        sx, sy = zoneProject(stop.x, stop.y)
+    end
+    local n, changed = 0, false
+    if sx then
+        local x, y
+        if px and pmap == map then
+            x, y = zoneProject(px, py)
+        end
+        if x then
+            changed = zonePts[1] ~= x or zonePts[2] ~= y
+            zonePts[1], zonePts[2] = x, y
+            local bent
+            n, bent = AddWay(zonePts, 2, map, plan.area[2], px, py, stop.x, stop.y, zoneProject)
+            changed = changed or bent
+        end
+        changed = changed or zonePts[n + 1] ~= sx or zonePts[n + 2] ~= sy
+        zonePts[n + 1], zonePts[n + 2], n = sx, sy, n + 2
+    end
+    local w, h = zoneMap:GetWidth(), zoneMap:GetHeight()
+    if changed or n ~= zoneCount or stop ~= drawnStop or w ~= drawnW or h ~= drawnH then
+        zoneCount, drawnStop, drawnW, drawnH = n, stop, w, h
+        RV.DrawZoneMap(w, h)
+    end
+end
+
+function RV.ZoneMapTick(_, elapsed)
+    zoneSince = zoneSince + elapsed
+    if zoneSince >= RV.ZONE_MAP_RATE then
+        zoneSince = 0
+        RV.ZoneMapUpdate()
+    end
+end
+
+local function ZoneRingOnEnter(self)
+    local s = self.stop
+    if s then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(s.label, 1, 1, 1)
+        if s.place then
+            GameTooltip:AddLine(s.place, 0.8, 0.8, 0.8)
+        end
+        GameTooltip:Show()
+    end
+end
+
+-- Lays QuestGPS's layer over the Zone Map once its addon has loaded
+function RV.HookZoneMap()
+    if BattlefieldMinimap and not zoneMap then
+        zoneMap = CreateFrame("Frame", nil, BattlefieldMinimap)
+        zoneMap:SetAllPoints(BattlefieldMinimap)
+        zoneDots = R.Pool(zoneMap, R.MEDIA .. "Dot", "ARTWORK")
+        zoneRing = CreateFrame("Button", nil, zoneMap)
+        zoneRing:SetSize(RV.ZONE_MAP_RING, RV.ZONE_MAP_RING)
+        zoneRing.ring = zoneRing:CreateTexture(nil, "OVERLAY")
+        zoneRing.ring:SetAllPoints()
+        zoneRing.ring:SetTexture(R.MEDIA .. "Ring")
+        zoneRing.ring:SetVertexColor(RING_LOOK[2], RING_LOOK[3], RING_LOOK[4])
+        zoneRing:SetScript("OnEnter", ZoneRingOnEnter)
+        zoneRing:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        zoneRing:Hide()
+        -- opening the window draws at once
+        zoneMap:SetScript("OnShow", function() zoneSince = math.huge end)
+        zoneMap:SetScript("OnUpdate", NS.Timed(RV.ZoneMapTick))
+        RV.zoneMap, RV.zoneDots, RV.zoneRing = zoneMap, zoneDots, zoneRing
+    end
+end
+
+NS.On("ADDON_LOADED", function(name)
+    if name == "Blizzard_BattlefieldMinimap" then
+        RV.HookZoneMap()
+    end
+end)
 
 ------------------------------------------------------------------------ setup
 
@@ -949,6 +1085,8 @@ NS.On("PLAYER_LOGIN", function()
     patrolMinimap = R.NewMinimapPath(RV.PATROL_COLOR)
     RV.patrolMinimap = patrolMinimap
     MapParts()
+    -- the Zone Map's addon loads on demand, and may have loaded already
+    RV.HookZoneMap()
     RV.arrow = arrow
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", NS.Timed(Tick))

@@ -395,6 +395,9 @@ O.PAGES = {
                 "arrow", function() end),
             Button("Arrow Position", "Reset", "Puts the arrow back at the bottom center of the screen.",
                 function() NS.RouteView.ResetArrow() end),
+            Check("Next Stop on the Zone Map",
+                "The next stop and the way there on the small Zone Map window (Shift+M).", RouteView, "zoneMap",
+                function() end),
         },
     },
     {

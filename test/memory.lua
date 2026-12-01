@@ -38,7 +38,12 @@ WorldMapFrame:Hide()
 WorldMapButton = CreateFrame()
 WatchFrame = CreateFrame()
 GameTooltip, ItemRefTooltip, WorldMapTooltip = CreateFrame(), CreateFrame(), CreateFrame()
+-- the Zone Map's addon loaded before login: the layer is laid over it at login
+BattlefieldMinimap = CreateFrame()
 NS.Fire("PLAYER_LOGIN")
+check("zone map hooked at login", NS.RouteView.zoneMap ~= nil)
+NS.RouteView.zoneMap.GetWidth = function() return 225 end
+NS.RouteView.zoneMap.GetHeight = function() return 150 end
 local st = NS.Player.state
 st.level, st.race, st.class = 1, NS.RACE_BIT.Human, NS.CLASS_BIT.WARRIOR
 st.log = { [7] = S.INCOMPLETE }
@@ -90,6 +95,10 @@ check("chain route makes none", chainRoute < 1, ("%.1f KB/min"):format(chainRout
 RT.Start()
 local route = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
 check("route makes none", route < 1, ("%.1f KB/min"):format(route))
+-- The Zone Map open with the route on it, standing still
+NS.RouteView.ZoneMapTick(nil, 1)
+local zoneMapIdle = Garbage(function() NS.RouteView.ZoneMapTick(nil, FRAME) end, 3600)
+check("zone map makes none", NS.RouteView.zoneRing.shown and zoneMapIdle < 1, ("%.1f KB/min"):format(zoneMapIdle))
 -- Asking whether the route picks a quest up, as a server's auto-accept does twice a second, makes none
 local pickups = Garbage(function() RT.IsPlannedPickup(7) RT.IsPlannedPickup(783) end, 7200)
 check("planned pickup makes none", pickups < 1, ("%.1f KB"):format(pickups))
@@ -122,6 +131,13 @@ check("walking minimap makes none", walkMinimap < 1, ("%.1f KB/min"):format(walk
 NS.db.routeView.arrow = false
 local walkDots = Garbage(function() NS.RouteView.Tick(nil, FRAME) end, 3600)
 check("walking route dots make none", walkDots < 1, ("%.1f KB/min"):format(walkDots))
+-- Walking with the Zone Map open: every update works the way out again and redraws its dots
+local zoneMapWalk = Garbage(function()
+    NS.RouteView.Tick(nil, FRAME)
+    NS.RouteView.ZoneMapTick(nil, NS.RouteView.ZONE_MAP_RATE)
+end, 3600)
+check("walking zone map makes none", NS.RouteView.zoneRing.shown and zoneMapWalk < 1,
+    ("%.1f KB/min"):format(zoneMapWalk))
 NS.db.routeView.arrow = true
 -- Walking, the tracker's once-a-second tick only writes distances again, with no rebuild of its rows: a minute of it
 -- makes only the distance texts that changed (a full refresh a second made ~30 KB each)
