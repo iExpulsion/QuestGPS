@@ -864,8 +864,12 @@ function RV.MenuOptions(shown)
     local stop = shown and not shown.done and shown.stop or nil
     local qid = stop and (stop.qid or (plan and plan.quest)) or NS.Tracker.focus
     local options = {}
+    -- skipping a loot-start stop at a spawn that's up moves it to the next spawn (RT.TakeSpawn)
+    local another = stop and stop.lootObjects and not stop.backAt and not stop.inside
+    local tip = another and ("Counts this %s as taken until it's back and leads to the next one."):format(
+        stop.place or "spot") or RV.SKIP_NOW_TIP
     if stop then
-        options[#options + 1] = { text = "Skip for Now", tooltip = RV.SKIP_NOW_TIP, action = function()
+        options[#options + 1] = { text = "Skip for Now", tooltip = tip, action = function()
             RT.Skip(NS.Tracker.focus and plan or RV.Tail())
         end }
     end

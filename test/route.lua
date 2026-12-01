@@ -1673,6 +1673,14 @@ end)()
     local grown = collectgarbage("count") - kb
     collectgarbage("restart")
     check("countdown makes no garbage", grown < 4, grown)
+    -- Skip for Now at a bottle someone else took counts it taken and moves on; with every bottle taken it skips
+    NS.Spawns.looted = {}
+    local up = Stop()
+    local took = RT.TakeSpawn(up, 0, now)
+    local moved = Stop()
+    check("skip takes the bottle", took and NS.Spawns.BackAt(2560, 0, up.x, up.y, now) == now + 900
+        and moved and (moved.x ~= up.x or moved.y ~= up.y))
+    check("skip of a waiting stop skips", not RT.TakeSpawn(waiting, 0, now))
     NS.Spawns.looted = {}
     GetTime, NS.Position.Player, RT.active, RT.route = unpack(saved)
 end)()

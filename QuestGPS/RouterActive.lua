@@ -245,11 +245,13 @@ end
 function RT.Skip(plan)
     plan = plan or RT
     local s = RT.NextOf(plan)
-    if s and plan == RT then
+    -- a loot-start stop's spawn someone else took moves the stop on (RT.TakeSpawn) rather than skipping it
+    if s and not RT.TakeSpawn(s, plan.area and plan.area[1], GetTime()) then
         SkipWith(plan, s)
+    end
+    if s and plan == RT then
         RT.Update(true)
     elseif s then
-        SkipWith(plan, s)
         RT.Replan(plan, true)
         NS.Fire("QGPS_ROUTE_CHANGED")
     end
@@ -495,6 +497,13 @@ local function MarkLooted(route, map, x, y, now)
     return marked
 end
 
+local function Looted(now)
+    nextBack = NS.Spawns.ForgetLooted(now)
+    sinceTick = 0
+    lootTimer:Show()
+    NS.Objectives.StepsChanged(true)
+end
+
 function RT.LootOpened(now)
     local x, y, map = NS.Position.Player()
     local marked = false
@@ -504,14 +513,25 @@ function RT.LootOpened(now)
         marked = MarkLooted(shown, map, x, y, now) or marked
     end
     if marked then
-        nextBack = NS.Spawns.ForgetLooted(now)
-        sinceTick = 0
-        lootTimer:Show()
-        NS.Objectives.StepsChanged(true)
+        Looted(now)
     end
     return marked
 end
 NS.On("LOOT_OPENED", function() RT.LootOpened(GetTime()) end)
+
+-- Skipping a loot-start stop at a spawn that's up (someone else took the Half-Buried Bottle) counts that spawn as
+-- looted, so the stop moves on to the next nearest rather than going; returns whether it did. With every spawn
+-- taken (the stop waiting) it's skipped as any other.
+function RT.TakeSpawn(stop, map, now)
+    local taken = false
+    if stop.lootObjects and not stop.backAt and not stop.inside and map then
+        taken = MarkLooted({ stop }, map, stop.x, stop.y, now)
+    end
+    if taken then
+        Looted(now)
+    end
+    return taken
+end
 
 function RT.LootTick(now)
     if nextBack and now >= nextBack then
