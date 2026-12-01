@@ -453,6 +453,83 @@ function RT.ItemsChanged()
     end
 end
 NS.On("QGPS_ITEMS_CHANGED", function() RT.ItemsChanged() end)
+
+-- Loot-start stops' spawns (RT.LootStartStop's lootObjects): a loot window opened beside one, not from fishing and
+-- with no unit under the mouse (a corpse), marks that spawn looted, and where to go is worked out again so the stop
+-- moves on. While a stop waits for its spawn to come back its note counts the minutes down, and once one is back
+-- the stops are worked out again.
+local LOOT_TICK = 5
+local nextBack, sinceTick = nil, 0
+local lootTimer = CreateFrame("Frame")
+lootTimer:Hide()
+
+local function LootPlans()
+    local shown = NS.RouteView and NS.RouteView.ShownPlan()
+    return RT.active and RT.route or NONE, shown and shown ~= RT and shown.route or NONE
+end
+
+-- Counts a waiting stop's minutes down, writing its note only when the minute changes
+local function RefreshBackNotes(route, now)
+    for _, stop in ipairs(route) do
+        local minutes = stop.backAt and math.max(1, math.ceil((stop.backAt - now) / 60))
+        if minutes and minutes ~= stop.backMinutes and not stop.inside then
+            stop.backMinutes = minutes
+            stop.note = RT.BackText(stop.backAt - now) .. "  ·  " .. stop.noteAfterBack
+        end
+    end
+end
+
+function RT.RefreshBackNotes(now)
+    local route, shown = LootPlans()
+    RefreshBackNotes(route, now)
+    RefreshBackNotes(shown, now)
+end
+
+local function MarkLooted(route, map, x, y, now)
+    local marked = false
+    for _, stop in ipairs(route) do
+        for _, id in ipairs(stop.lootObjects or NONE) do
+            marked = NS.Spawns.MarkLooted(id, map, x, y, now) or marked
+        end
+    end
+    return marked
+end
+
+function RT.LootOpened(now)
+    local x, y, map = NS.Position.Player()
+    local marked = false
+    if x and not IsFishingLoot() and not UnitExists("mouseover") then
+        local route, shown = LootPlans()
+        marked = MarkLooted(route, map, x, y, now)
+        marked = MarkLooted(shown, map, x, y, now) or marked
+    end
+    if marked then
+        nextBack = NS.Spawns.ForgetLooted(now)
+        sinceTick = 0
+        lootTimer:Show()
+        NS.Objectives.StepsChanged(true)
+    end
+    return marked
+end
+NS.On("LOOT_OPENED", function() RT.LootOpened(GetTime()) end)
+
+function RT.LootTick(now)
+    if nextBack and now >= nextBack then
+        nextBack = NS.Spawns.ForgetLooted(now)
+        NS.Objectives.StepsChanged(true)
+    end
+    RT.RefreshBackNotes(now)
+    if not nextBack then
+        lootTimer:Hide()
+    end
+end
+lootTimer:SetScript("OnUpdate", NS.Timed(function(_, elapsed)
+    sinceTick = sinceTick + elapsed
+    if sinceTick >= LOOT_TICK then
+        sinceTick = 0
+        RT.LootTick(GetTime())
+    end
+end))
 NS.On("ZONE_CHANGED_NEW_AREA", RT.Soon)
 -- Taking off drops the flight from the route, landing plans the rest from where the flight ended
 NS.On("PLAYER_CONTROL_LOST", RT.Soon)

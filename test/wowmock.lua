@@ -109,6 +109,9 @@ function GetMinimapZoneText() return "" end
 function GetCurrentMapContinent() return 0 end
 function SetMapZoom() end
 function GetTime() return 0 end
+-- a loot window is from fishing while FISHING_LOOT is set; a unit is under the mouse while MOUSEOVER is
+function IsFishingLoot() return FISHING_LOOT end
+function UnitExists(unit) return (unit == "player" or (unit == "mouseover" and MOUSEOVER)) and 1 or nil end
 -- the profiler's clock and stack, and the addons' memory as ADDON_MEMORY = { { name, kb } } says
 function debugprofilestop() return os.clock() * 1000 end
 function debugstack() return "Interface\\AddOns\\QuestGPS\\Mock.lua:1: in main chunk" end

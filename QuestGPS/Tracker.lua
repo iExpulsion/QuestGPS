@@ -41,6 +41,22 @@ local function AddSpawns(out, gkind, id, map, events)
     NS.Spawns.Points(gkind, id, map, events, out)
 end
 
+-- An item's dropper or holder, leaving out an object's spawns looted until they're back (NS.Spawns.looted)
+local function AddUnlooted(out, gkind, id, map, events)
+    if gkind == "o" and NS.Spawns.looted[id] then
+        local pts = NS.Spawns.Unlooted(id, map, NS.Spawns.Points("o", id, map, events, {}), GetTime())
+        for i = 1, #pts, 2 do
+            if pts.zones and pts.zones[i] then
+                out.zones = out.zones or {}
+                out.zones[#out + 1] = pts.zones[i]
+            end
+            out[#out + 1], out[#out + 2] = pts[i], pts[i + 1]
+        end
+    else
+        AddSpawns(out, gkind, id, map, events)
+    end
+end
+
 local Centroid, Continents = NS.Spawns.Centroid, NS.Spawns.Continents
 
 -- Where a quest not taken yet starts: its givers, else what drops or holds the item that starts it, unless that
@@ -59,7 +75,7 @@ local function StartPoints(out, state, q, map)
         if rec and NS.Player.Held(item) == 0 then
             for gkind, list in pairs({ n = rec[NS.ITEM.DROPS], o = rec[NS.ITEM.OBJECTS] }) do
                 for i = 1, #list, 2 do
-                    AddSpawns(out, gkind, list[i], map, state.events)
+                    AddUnlooted(out, gkind, list[i], map, state.events)
                     NS.Spawns.AddEntrances(out, gkind, list[i], map)
                 end
             end

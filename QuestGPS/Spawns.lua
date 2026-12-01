@@ -75,6 +75,88 @@ function S.Points(gkind, id, map, events, out)
     return out
 end
 
+-- Object spawns found looted (a Half-Buried Bottle opened), gone until they come back: by object, a list of
+-- { map, x, y, back }, `back` the GetTime they're up again (OBJ.RESPAWN, else S.RESPAWN). A loot window opened
+-- within S.LOOT_REACH yards of a spawn counts as looting it (the client doesn't say what was looted).
+S.looted = {}
+S.LOOT_REACH, S.RESPAWN = 10, 300
+
+-- When spawn (x, y) of object `id` on `map` is back, or nil when it's up
+function S.BackAt(id, map, x, y, now)
+    local back
+    for _, e in ipairs(S.looted[id] or NONE) do
+        if e[1] == map and e[2] == x and e[3] == y and e[4] > now then
+            back = e[4]
+        end
+    end
+    return back
+end
+
+-- Marks the spawn of object `id` nearest (x, y) on `map` looted, when one stands within S.LOOT_REACH and isn't
+-- already; returns whether it marked one
+function S.MarkLooted(id, map, x, y, now)
+    local pts = S.Points("o", id, map, NS.Player.state.events, {})
+    local best, bestD = nil, S.LOOT_REACH * S.LOOT_REACH
+    for i = 1, #pts, 2 do
+        local d = (pts[i] - x) ^ 2 + (pts[i + 1] - y) ^ 2
+        if d <= bestD then
+            best, bestD = i, d
+        end
+    end
+    local mark = best ~= nil and not S.BackAt(id, map, pts[best], pts[best + 1], now)
+    if mark then
+        local rec = NS.Data.objects[id]
+        S.looted[id] = S.looted[id] or {}
+        table.insert(S.looted[id], { map, pts[best], pts[best + 1], now + (rec and rec[NS.OBJ.RESPAWN] or S.RESPAWN) })
+    end
+    return mark
+end
+
+-- Forgets the spawns back by `now`; returns when the next one still looted is back, or nil when none is
+function S.ForgetLooted(now)
+    local soonest
+    for id, list in pairs(S.looted) do
+        for i = #list, 1, -1 do
+            if list[i][4] <= now then
+                table.remove(list, i)
+            else
+                soonest = math.min(soonest or list[i][4], list[i][4])
+            end
+        end
+        if #list == 0 then
+            S.looted[id] = nil
+        end
+    end
+    return soonest
+end
+
+-- The points of object `id` in `pts` (world x, y pairs on `map`, with their pts.zones) not looted, as a new list;
+-- with every one looted, the ones back soonest and when that is
+function S.Unlooted(id, map, pts, now)
+    local back = {}
+    local soonest
+    for i = 1, #pts, 2 do
+        back[i] = S.BackAt(id, map, pts[i], pts[i + 1], now)
+        soonest = back[i] and math.min(soonest or back[i], back[i]) or soonest
+    end
+    local waiting = soonest
+    for i = 1, #pts, 2 do
+        waiting = waiting and back[i] ~= nil
+    end
+    local out = {}
+    for i = 1, #pts, 2 do
+        if back[i] == (waiting and soonest or nil) then
+            local n = #out
+            out[n + 1], out[n + 2] = pts[i], pts[i + 1]
+            if pts.zones and pts.zones[i] then
+                out.zones = out.zones or {}
+                out.zones[n + 1] = pts.zones[i]
+            end
+        end
+    end
+    return out, waiting and soonest or nil
+end
+
 -- The middle of a packed point list (a quest POI's outline)
 function S.Centroid(packed)
     local pts = S.Unpack(packed)

@@ -59,6 +59,7 @@ LOCK_SKILL_LINE = {1: 633, 2: 182, 3: 186, 19: 356, 20: 773}
 LOCK_FIELD = {0: "Data1", 1: "Data1", 2: "Data0", 3: "Data0", 10: "Data0", 25: "Data4"}
 ITEM_SPELL_ON_USE, ITEM_SPELL_ON_EQUIP, ITEM_SPELL_LEARN = 0, 1, 6
 GO_SPELL_FOCUS = 8
+GO_CHEST = 3
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
 LFG_HOLIDAY = 4
 # Continents with flight paths, how far a node's flight master may stand from it (yards), and taxi speed
@@ -1637,6 +1638,7 @@ def main():
     report.append("heroic and bracket copies placed at their normal creature's spawns: %d" % copies)
     gr, grc = T("gameobject")
     obj_spawns, obj_event_spawns, obj_heights = nested(), collections.defaultdict(nested), nested()
+    obj_respawns = collections.defaultdict(list)
     for r in gr:
         oid = r[grc["id"]]
         if oid in need_objects:
@@ -1645,6 +1647,7 @@ def main():
             target[r[grc["map"]]].append((r[grc["position_x"]], r[grc["position_y"]]))
             if not ev:
                 obj_heights[oid][r[grc["map"]]].append(r[grc["position_z"]])
+                obj_respawns[oid].append(r[grc["spawntimesecs"]] or 0)
 
     # Creatures with no spawn that a server event summons (event_scripts command 10) where a spell sends that event
     # (effect 61) at its spell focus, such as Lar'korwi, summoned when his bait is placed on Un'Goro Flat Rock: the
@@ -2236,6 +2239,12 @@ def main():
                 list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None, npc_used_on.get(cid)])
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v.SIDE == 1), sum(1 for v in out_npcs.values() if v.SIDE == 2)))
+    # A chest with several spawns comes back this many seconds after it's looted (its spawns' most common
+    # spawntimesecs), so a route can send players to another spawn meanwhile (the Half-Buried Bottles' 15 minutes)
+    def respawn(oid, kind):
+        times = [t for t in obj_respawns.get(oid, ()) if t > 0]
+        return collections.Counter(times).most_common(1)[0][0] if kind == GO_CHEST and len(times) > 1 else None
+
     out_objects, keyed = {}, 0
     for oid in sorted(need_objects):
         r = object_tpl.get(oid)
@@ -2249,7 +2258,8 @@ def main():
             out_objects[oid] = records.Object([
                 name, r[goc["type"]], spawns(obj_spawns.get(oid, {})),
                 event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
-                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock])
+                spawn_heights(obj_spawns.get(oid, {}), obj_heights.get(oid, {})), lock,
+                respawn(oid, r[goc["type"]])])
     report.append("objects needing a key or a profession to open: %d" % keyed)
     report.append("event-only spawns: %d NPCs, %d objects" % (len(npc_event_spawns), len(obj_event_spawns)))
     report.append("npcs: %d (%d without spawns), objects: %d (%d without spawns)" % (

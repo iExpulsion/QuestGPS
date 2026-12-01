@@ -1610,3 +1610,69 @@ end)()
         before and tostring(before.note) .. " / " .. tostring(under and under.note))
     st.level, st.readAt, st.log, st.objectives, st.race, GetSpellInfo = unpack(saved)
 end)()
+
+-- Message in a Bottle (594) starts from the Carefully Folded Note, in 25% of Stranglethorn's 12 Half-Buried Bottles
+-- (respawn 900 s). The stop says the chance; a bottle looted moves it on to the next nearest, and with every bottle
+-- looted it waits at the one back first, counting down. Fishing or a corpse under the mouse marks nothing.
+;(function()
+    local stv
+    for id, a in pairs(NS.Data.maps) do stv = a[2] == 33 and id + 1 or stv end
+    local area = NS.Spawns.MapArea(stv)
+    local saved = { GetTime, NS.Position.Player, RT.active, RT.route }
+    local now = 100
+    function GetTime() return now end
+    local px, py = -13735, -255
+    NS.Position.Player = function() return px, py, 0, stv end
+    local function Stop()
+        local out = {}
+        RT.LootStartStop(out, 594, NS.Data.quests[594], area, {}, px, py, nil)
+        return out[1]
+    end
+    local first = Stop()
+    check("bottle stop says its chance", first and first.label == "Loot Carefully Folded Note"
+        and first.place == "Half-Buried Bottle" and first.x == px and first.y == py
+        and first.note == "25% chance  ·  Use it to start Message in a Bottle" and first.lootObjects[1] == 2560,
+        first and first.note)
+    RT.active, RT.route = true, { first }
+    -- a corpse under the mouse, or a fishing catch, is no bottle
+    MOUSEOVER = true
+    local corpse = RT.LootOpened(now)
+    MOUSEOVER, FISHING_LOOT = nil, true
+    local fish = RT.LootOpened(now)
+    FISHING_LOOT = nil
+    check("corpse or fish marks nothing", not corpse and not fish and NS.Spawns.looted[2560] == nil)
+    -- looted, the bottle is gone for 15 minutes and the stop moves on
+    check("bottle looted", RT.LootOpened(now) and NS.Spawns.BackAt(2560, 0, px, py, now) == now + 900)
+    local second = Stop()
+    check("next bottle", second and (second.x ~= px or second.y ~= py) and second.backAt == nil,
+        second and (second.x .. ", " .. second.y))
+    -- every bottle looted, one a second: the stop waits at the first, 15 minutes off
+    local pts = NS.Spawns.Points("o", 2560, 0, {}, {})
+    for i = 1, #pts, 2 do
+        now = now + 1
+        px, py = pts[i], pts[i + 1]
+        RT.LootOpened(now)
+    end
+    px, py = -13735, -255
+    local waiting = Stop()
+    check("waits for the first bottle back", waiting and waiting.x == -13735 and waiting.y == -255
+        and waiting.backAt == 1000 and waiting.note == "Back in 15 min  ·  25% chance  ·  Use it to start "
+        .. "Message in a Bottle", waiting and waiting.note)
+    -- the countdown rewrites the note as the minutes pass; once that bottle is back it's up again
+    RT.route = { waiting }
+    RT.LootTick(1000 - 150)
+    local counted = waiting.note
+    RT.LootTick(1001)
+    check("counts down, then back", counted:find("^Back in 3 min") ~= nil
+        and NS.Spawns.BackAt(2560, 0, -13735, -255, 1001) == nil and Stop().backAt == nil, counted)
+    -- the countdown's ticks between minutes make no garbage
+    RT.LootTick(1001.5)
+    collectgarbage("stop")
+    local kb = collectgarbage("count")
+    for _ = 1, 2000 do RT.LootTick(1001.5) end
+    local grown = collectgarbage("count") - kb
+    collectgarbage("restart")
+    check("countdown makes no garbage", grown < 4, grown)
+    NS.Spawns.looted = {}
+    GetTime, NS.Position.Player, RT.active, RT.route = unpack(saved)
+end)()

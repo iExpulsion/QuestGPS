@@ -460,8 +460,9 @@ st.level = 1
     NS.Tracker.SetFocus(nil)
     NS.Tracker.InvalidatePoints()
     check("zone route skips a rare start drop", zoneLetter == nil, zoneLetter and zoneLetter.label)
+    -- (the note says the drop's chance, from droppers with several spawns)
     check("focus routes a rare start drop", focusLetter ~= nil
-        and focusLetter.note == "Use it to start A Letter Undelivered", focusLetter and focusLetter.label)
+        and focusLetter.note == "3% chance  ·  Use it to start A Letter Undelivered", focusLetter and focusLetter.note)
     check("tracker points at rare start droppers", #NS.Tracker.Points(st, 361, 0) > 0)
     st.level, st.race, st.class, st.rewarded, st.log = unpack(saved)
     NS.MapPins.Invalidate()

@@ -577,9 +577,20 @@ function RT.StartDropMin(qid)
     return NS.Tracker.focus == qid and 0 or NS.Markers.ITEM_DROP_MIN
 end
 
+-- A spawn looted (NS.Spawns.looted) is left out until it's back, so the stop moves on to the next nearest; with
+-- every spawn looted it waits at the one back first, and its note counts down (RT.BackText). An item that drops
+-- under RT.FARM_CHANCE from a source with several spawns says its chance ("25% chance": a Half-Buried Bottle holds
+-- the Carefully Folded Note one time in four). The stop's `lootObjects` are the objects looting beside marks.
+RT.FARM_CHANCE = 50
+
+function RT.BackText(seconds)
+    return ("Back in %d min"):format(math.max(1, math.ceil(seconds / 60)))
+end
+
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
-    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource
+    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource, bchance, bspawns, bback
     local dropMin = RT.StartDropMin(qid)
+    local now, objects = GetTime(), nil
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
         local rec = NS.Data.items[item]
         if rec then
@@ -587,15 +598,24 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                 for i = 1, #list, 2 do
                     if list[i + 1] >= dropMin then
                         local pts = GiverPoints(gkind, list[i], area, events, {})
+                        local spawns, back = #pts / 2, nil
+                        if gkind == "o" then
+                            objects = objects or {}
+                            objects[#objects + 1] = list[i]
+                            pts, back = NS.Spawns.Unlooted(list[i], area[1], pts, now)
+                        end
                         local instance, wing, board
                         if #pts == 0 then
                             instance, wing, board = AddDoors(pts, area, { { gkind, list[i] } })
                         end
                         local x, y, d = Nearest(pts, px, py, area)
-                        if d and (not best or d < best) then
+                        -- a source up now beats one waiting, whatever the walk
+                        local wait, bwait = back or 0, bback or 0
+                        if d and (not best or wait < bwait or (wait == bwait and d < best)) then
                             local giver = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[list[i]]
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
                             binstance, bwing, bboard, bsource = instance, wing, board, giver
+                            bchance, bspawns, bback = list[i + 1], spawns, back
                         end
                     end
                 end
@@ -606,8 +626,16 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     if best then
         key = "p" .. qid
         local label = RT.LootText(bitem, bsource)
+        local note = "Use it to start " .. q[Q.NAME]
+        if bchance > 0 and bchance < RT.FARM_CHANCE and bspawns > 1 then
+            note = ("%d%% chance  ·  %s"):format(math.floor(bchance + 0.5), note)
+        end
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = bx, y = by, radius = 30, stay = 0,
-            after = after, label = label, place = bname, note = "Use it to start " .. q[Q.NAME] }
+            after = after, label = label, place = bname, note = note, lootObjects = objects, backAt = bback,
+            noteAfterBack = note }
+        if bback then
+            stops[#stops].note = RT.BackText(bback - now) .. "  ·  " .. note
+        end
         if binstance then
             AsDoor(stops[#stops], binstance, bwing, bboard)
         end
