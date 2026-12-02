@@ -69,6 +69,11 @@ function QI.Index()
             if (q[Q.SOURCE_ITEM] or 0) > 0 then
                 ServeWithParts(q[Q.SOURCE_ITEM], qid)
             end
+            -- the item used at its place (Nimboya's Laden Pike), when it's another
+            local focus = q[Q.FOCUS]
+            if focus and focus[2] > 0 and focus[2] ~= q[Q.SOURCE_ITEM] then
+                Serve(focus[2], qid)
+            end
             for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
                 Serve(item, qid)
             end

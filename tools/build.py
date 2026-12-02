@@ -311,7 +311,7 @@ def main():
     SPELL_QUEST_COMPLETE, SPELL_QUEST_START = 16, 150
     spell_quests = set()
     # the spell focus a quest-complete spell is cast at (a Hakkari Bijou's, destroyed at the Altar of Zanza)
-    complete_focus = collections.defaultdict(set)
+    complete_focus, complete_spells = collections.defaultdict(set), collections.defaultdict(set)
     for r in spell_rows("".join(sp_fmt)):
         for k in range(3):
             if r[2 + k] in SPELL_KILL_CREDIT and r[5 + k]:
@@ -322,6 +322,7 @@ def main():
                 spell_quests.add(r[5 + k])
             if r[2 + k] == SPELL_QUEST_COMPLETE and r[5 + k] and r[1]:
                 complete_focus[r[5 + k]].add(r[1])
+                complete_spells[r[5 + k]].add(r[0])
     # and the server's own links (spell_linked_spell: casting one spell casts another, as a Lunar Fireworks rocket
     # casts its kill credit), counted as triggering it
     for r in Rows("spell_linked_spell", a.cache):
@@ -598,11 +599,12 @@ def main():
     report.append("quests a script completes when its creature or object is clicked: %d" % clicked)
     # and a quest a spell completes at a spell focus, with no objective, area trigger or log line to say where: done
     # at the focus objects (A Bijou for Zanza: a Hakkari Bijou destroyed at the Altar of Zanza). One with a log line
-    # (Winterhoof Cleansing) keeps Blizzard's objective area and its item on the button.
-    focus_spawns = collections.defaultdict(list)
+    # (Winterhoof Cleansing) gets field 39 below.
+    focus_spawns, focus_reach = collections.defaultdict(list), {}
     for r in got:
         if r[goc["type"]] == GO_SPELL_FOCUS and r[goc["Data0"]]:
             focus_spawns[r[goc["Data0"]]].append(r[goc["entry"]])
+            focus_reach[r[goc["entry"]]] = r[goc["Data1"]]
     at_focus = 0
     for qid, focuses in complete_focus.items():
         r = quests.get(qid)
@@ -939,6 +941,30 @@ def main():
                         made_from[o[0]] = (maker, focus_of[spell])
                         used_at_place.append((qid, o[0], maker))
     need_items.update(maker for maker, _ in made_from.values())
+    # A quest with a log line that a spell completes at a spell focus (Grim Message: Nimboya's Laden Pike, driven in
+    # within 100 yards of a "Witherbark Village" object): {yards, item, maker, objects...}. The item casts the spell;
+    # the maker is the item the giver hands over when using that makes it (Nimboya's Pike, with 20 skulls).
+    casts = collections.defaultdict(set)
+    for iid, r in items_all.items():
+        for k in range(1, 6):
+            if r[ic["spellid_%d" % k]] and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE:
+                casts[r[ic["spellid_%d" % k]]].add(iid)
+    quest_focus = {}
+    for qid, focuses in complete_focus.items():
+        rec = out_quests.get(qid)
+        lined = rec is not None and rec.FLAGS & F["EVENT_LINE"] and not rec.TRIGGERS and not scripted_for.get(qid)
+        objs = sorted(o for f in focuses for o in focus_spawns.get(f, []) if object_spawn_count[o]) if lined else []
+        if objs:
+            users = set().union(*(casts[s] for s in complete_spells[qid]))
+            given = rec.SOURCE_ITEM
+            item = given if given in users else (min(users) if len(users) == 1 else 0)
+            maker = given if item and item != given and any(
+                item in creates.get(items_all[given][ic["spellid_%d" % k]], ()) for k in range(1, 6)
+                if given in items_all) else 0
+            quest_focus[qid] = [min(focus_reach[o] for o in objs), item, maker] + objs
+            need_objects.update(objs)
+            need_items.update(i for i in (item, maker) if i)
+    report.append("quests with a log line a spell completes at a spell focus: %d" % len(quest_focus))
     # Disguises: an item the quest gives, or the container it gives holds, whose on-use spell makes a faction treat
     # the character as friendly (Nathanos' Ruse's Rotten Apple, in Nathanos' Chest: Scarlet Illusion, without which
     # Crusader Lord Valdelmar attacks rather than taking the command): {item, spell}
@@ -2255,8 +2281,7 @@ def main():
             keyed += bool(lock)
             # an unseen focus object goes by what it stands for ("Altar of Zanza Spell Focus")
             name = r[goc["name"]]
-            name = name[:-len(" Spell Focus")] if r[goc["type"]] == GO_SPELL_FOCUS and name.endswith(" Spell Focus") \
-                else name
+            name = re.sub(r" Spell Focus( \(DND\))?$", "", name) if r[goc["type"]] == GO_SPELL_FOCUS else name
             out_objects[oid] = records.Object([
                 name, r[goc["type"]], spawns(obj_spawns.get(oid, {})),
                 event_spawns(obj_event_spawns.get(oid, {})), spawn_zones(obj_spawns.get(oid, {})),
@@ -2401,6 +2426,8 @@ def main():
         rec.REP_GOAL = rep_goal.get(qid)
         rec.DISGUISE = disguises.get(qid)
         rec.POOL = quest_pool.get(qid)
+        if qid in quest_focus:
+            rec.FOCUS = quest_focus[qid]
     report.append("quests in a pool a period offers only some of: %d" % sum(1 for q in quest_pool if q in out_quests))
 
     # Client DBCs: area triggers, and names the addon matches against the game's localized API

@@ -357,6 +357,51 @@ end
 check("gauged needs no stop", not gaugeDone)
 NS.Player.Held = heldBefore
 
+-- Grim Message is done by using Nimboya's Laden Pike within 100 yards of either Witherbark Village (the spell's
+-- focus objects), not at Blizzard's objective area. The pike handed over makes it, with 20 skulls: those come first,
+-- then the pike is used, then the laden one is, which takes the button from the pike still held
+do
+    local hinter, held = NS.Spawns.MapArea(27), { [15002] = 1 }
+    local grim = Char({ [2932] = S.INCOMPLETE },
+        { [2932] = { { text = "Place the grim message.", type = "event", done = false } } })
+    grim.entries = { [2932] = { index = 1, title = "Grim Message" } }
+    NS.Player.Held = function(id) return held[id] or 0 end
+    local realBags, realSpecial = NS.Player.InBags, GetQuestLogSpecialItemInfo
+    NS.Player.InBags = NS.Player.Held
+    GetQuestLogSpecialItemInfo = function() return "|Hitem:15002:0|h[Nimboya's Pike]|h", "icon" end
+    local function Stops()
+        local found = {}
+        for _, s in ipairs(NS.Router.Build(grim, hinter, 27, -60, -2780, {})) do
+            if s.qid == 2932 or s.kind == "key" then found[s.kind] = s end
+        end
+        return found
+    end
+    local skulls = Stops()
+    check("skulls first", skulls.key and skulls.objective and skulls.objective.after[1] == skulls.key.key
+        and skulls.objective.note == "Needs 20 Witherbark Skull", skulls.objective and skulls.objective.note)
+    held[9320] = 20
+    local make = Stops()
+    check("then the pike is used", make.key == nil and make.objective.note == "Use Nimboya's Pike"
+        and make.objective.useItem == 15002 and O.QuestItem(grim, 2932) == 15002, make.objective.note)
+    held[9320], held[9319] = nil, 1
+    local place = Stops().objective
+    check("grim message at the village", place and math.abs(place.x + 21.77) < 5 and math.abs(place.y + 2802.7) < 5
+        and place.reach == 100 and place.radius == 100 and place.place == "Witherbark Village"
+        and place.label == "Place the grim message.", place and (place.x .. "," .. place.y))
+    check("anywhere near", place and place.note == "Anywhere Within 100 yd" and place.useItem == 9319, place and place.note)
+    check("laden pike on the button", O.QuestItem(grim, 2932) == 9319, O.QuestItem(grim, 2932))
+    check("not area only", not NS.Tracker.AreaOnly(grim, 2932, 0) and #NS.Tracker.Points(grim, 2932, 0) == 4)
+    NS.Player.InBags, GetQuestLogSpecialItemInfo, NS.Player.Held = realBags, realSpecial, heldBefore
+end
+
+-- A place an item works only right beside has no such note: Winterhoof Cleansing's well, within 15 yards
+do
+    local well
+    for _, t in ipairs(O.Targets(754)) do well = t.reach and t or well end
+    check("well's own spot", well and well.reach == 15 and well.hint == nil and well.uses == 5411
+        and well.spot == "Winterhoof Water Well", well and well.spot)
+end
+
 -- Zapper Fuel: the giver hands over the Unloaded Zapper, which the log lists no line for, so it's no target; the
 -- zapper in the bags never marks the Atal'ai Haze line done, and Un'Goro's route has no early turn-in at Larion
 local zapper = Char({ [4146] = S.INCOMPLETE }, { [4146] = { { text = "Atal'ai Haze: 0/5", type = "item", done = false } } })

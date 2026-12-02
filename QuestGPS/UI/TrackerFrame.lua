@@ -626,11 +626,12 @@ end
 local function QuestItem(qid)
     local entry = NS.Player.state.entries[qid]
     local link, icon, itemId
-    if entry then
+    local made = entry and NS.Objectives.MadeItem(NS.Player.state, qid)
+    if entry and not made then
         link, icon = GetQuestLogSpecialItemInfo(entry.index)
     end
     if entry and not link then
-        itemId = T.SourceItem(NS.Player.state, qid)
+        itemId = made or T.SourceItem(NS.Player.state, qid)
         link, icon = itemId and ("item:" .. itemId), itemId and GetItemIcon(itemId)
     end
     return link, icon, itemId

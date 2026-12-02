@@ -8,7 +8,7 @@ NS.Q = {
     SKILL = 19, SKILL_POINTS = 20, MIN_REP_FACTION = 21, MIN_REP_VALUE = 22, MAX_REP = 23,
     NPC_OBJECTIVES = 24, ITEM_OBJECTIVES = 25, TRIGGERS = 26, EVENT = 27, CONDITIONS = 28,
     SOURCE_ITEM = 29, POI = 30, TYPE = 31, ZONES = 32, SCRIPTED = 33, START_DURING = 34, ESCORT = 35, REP_GOAL = 36,
-    DISGUISE = 37, POOL = 38,
+    DISGUISE = 37, POOL = 38, FOCUS = 39,
 }
 
 -- Quest types (QuestInfoID) that make a quest a dungeon or raid quest, and the world event and PvP types

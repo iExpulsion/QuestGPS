@@ -251,8 +251,10 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                 stops[#stops + 1] = {
                     key = key, kind = "objective", qid = qid, target = i, x = x, y = y,
                     need = times > 1 and need or nil,
-                    radius = t.point and (t.point[4] + 5) or 40,
-                    stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.name, points = pts,
+                    -- an item that works only so near its place: there once within that
+                    radius = t.point and (t.point[4] + 5) or t.reach or 40, reach = t.reach,
+                    stay = stay, after = keyStop and { keyStop } or after, label = label, place = t.spot or t.name,
+                    points = pts,
                     phase = phase, useNote = useNote,
                     -- how many are still to get, for picking its camp again as the player moves (RT.Recamp); none
                     -- with a door near, whose camp also says whether to enter

@@ -348,7 +348,7 @@ local function StopTarget(s, left, x, y, map, zone)
     local objective = s.kind == "objective"
     -- an item to use from the bags is used where the player stands
     local here = s.useHere
-        or (objective and not patrolling and (toCamp < s.radius or (best ~= nil and best < RV.IN_AREA)))
+        or (objective and not patrolling and (toCamp < s.radius or (best ~= nil and best < (s.reach or RV.IN_AREA))))
     local t = Found(tx, ty, objective and 10 or s.radius, s.label, s.place, left, s, nil, here)
     t.patrol = patrolling
     return t

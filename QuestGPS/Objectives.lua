@@ -21,6 +21,9 @@ local function LineType(t)
     return (t.rep and "reputation") or (t.scripted and "event") or LINE_TYPE[t.kind]
 end
 
+-- An item that works farther than this (yards) from its place says so: there's no exact spot to look for
+O.WIDE_REACH = 40
+
 -- Objectives within this share of the map's width or height make one marker
 O.CELL = 0.025
 
@@ -383,8 +386,18 @@ function O.Targets(qid)
         local event = bit.band(q[Q.FLAGS] or 0, NS.QF.EVENT_LINE) ~= 0 and not (q[Q.TRIGGERS] or NONE)[1]
             and not (q[Q.SCRIPTED] or NONE)[1] and not escort
         if event then
+            -- one done by using an item near a place the server has for it (Grim Message: Nimboya's Laden Pike, within
+            -- 100 yards of either Witherbark Village) is done there
+            local focus = q[Q.FOCUS]
+            local sources = focus and {} or nil
+            for i = 4, focus and #focus or 0 do
+                sources[#sources + 1] = { "o", focus[i] }
+            end
             targets[#targets + 1] = { kind = K.EXPLORE, slot = SCRIPTED_SLOT, name = q[Q.NAME], scripted = true,
-                uses = q[Q.SOURCE_ITEM] }
+                uses = focus and focus[2] > 0 and focus[2] or q[Q.SOURCE_ITEM], sources = sources,
+                reach = focus and focus[1], spot = focus and Name("o", focus[4]),
+                usesMaker = focus and focus[3] > 0 and focus[3] or nil,
+                hint = focus and focus[1] > O.WIDE_REACH and ("Anywhere Within %d yd"):format(focus[1]) or nil }
         end
         targetCache[qid] = targets
     end
@@ -904,6 +917,20 @@ function O.LockNeed(state, t)
     if t.craft then
         return CraftNeed(state, t.craft)
     end
+    -- an item to use at a place, not held yet: made by using the one the giver hands over (Nimboya's Pike, with 20
+    -- Witherbark Skulls), or got where it comes from (the Shrine Bauble)
+    if t.reach and NS.Player.Held(t.uses) < 1 then
+        local maker = t.usesMaker and NS.Player.Held(t.usesMaker) > 0 and NS.Data.items[t.usesMaker]
+        local text, fetch
+        if maker then
+            text, fetch = O.UseNeed(t.usesMaker)
+            text = text or ("Use " .. maker[ITEM.NAME])
+        else
+            fetch = KeyTarget(t.uses, 1)
+            text = fetch and ("Needs " .. fetch.name) or nil
+        end
+        return text, fetch
+    end
     -- an item made by using another, with that one held: what using it takes (O.UseNeed)
     local made = t.made
     if made and NS.Player.Held(made.item) > 0 then
@@ -961,6 +988,10 @@ local function Watched(t)
     Add(made and made.box)
     Add(t.summon)
     Add(t.calledBy)
+    Add(t.reach and t.uses)
+    Add(t.usesMaker)
+    local usesMaker = t.usesMaker and NS.Data.items[t.usesMaker]
+    for _, n in ipairs(usesMaker and usesMaker[ITEM.USE_NEEDS] or NONE) do Add(n[1], n[2]) end
     local maker = made and NS.Data.items[made.item]
     for _, n in ipairs(maker and maker[ITEM.USE_NEEDS] or NONE) do Add(n[1], n[2]) end
     local rec = t.item and NS.Data.items[t.item]
@@ -1062,14 +1093,21 @@ function O.Marked(step)
     return out
 end
 
--- The item a quest's button uses, as an ID, while it's in the bags: the quest log's own item for the quest (Orwin's
--- Shovel), else the item of its first open step, else for a turn-in only the dead see, the item that lets the
+-- The item made from the one the quest log shows, once it's in the bags: what to use now (Nimboya's Laden Pike, not
+-- Nimboya's Pike), or nil
+function O.MadeItem(state, qid)
+    local focus = state.log[qid] == STATUS.INCOMPLETE and NS.Data.quests[qid] and NS.Data.quests[qid][Q.FOCUS]
+    return focus and focus[3] > 0 and NS.Player.InBags(focus[2]) > 0 and focus[2] or nil
+end
+
+-- The item a quest's button uses, as an ID, while it's in the bags: one made from the quest log's (O.MadeItem), else
+-- the quest log's own item for the quest (Orwin's Shovel), else the item of its first open step, else for a turn-in only the dead see, the item that lets the
 -- character see it (the Videre Elixir). A turn-in (`turnIn`) gets only that last.
 function O.QuestItem(state, qid, turnIn)
     local entry = state.entries and state.entries[qid]
     local link = entry and not turnIn and GetQuestLogSpecialItemInfo(entry.index)
     local found = link and tonumber(link:match("item:(%d+)")) or nil
-    return found or (entry and O.StepItem(state, qid)) or nil
+    return (entry and O.MadeItem(state, qid)) or found or (entry and O.StepItem(state, qid)) or nil
 end
 
 -- ...that item without the quest log's own: from the quest's first open step, or the dead-only turn-in's
