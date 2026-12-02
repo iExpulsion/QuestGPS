@@ -292,11 +292,18 @@ ZF.ToggleFocus(gated)
 do
     st.rewarded[783] = nil
     local RT, TF = NS.Router, NS.TrackerFrame
+    local moduleSection = { title = "Module", entries = { { name = "Card", lines = {} } } }
+    local hooks = #TF.sectionHooks
+    TF.AddSection(function() return moduleSection end)
     RT.Start()
     local section
-    for _, s in ipairs(TF.Sections()) do
+    local sections = TF.Sections()
+    for _, s in ipairs(sections) do
         if s.title == "Later in This Zone" then section = s end
     end
+    -- Later in This Zone sits last, with the quest headings: a module's section goes above it
+    check("later below modules", sections[#sections] == section and sections[#sections - 1] == moduleSection)
+    TF.sectionHooks[hooks + 1] = nil
     local listed, leveledShown = {}, false
     for _, e in ipairs(section and section.entries or {}) do
         listed[e.qid] = true

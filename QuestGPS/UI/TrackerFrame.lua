@@ -144,7 +144,7 @@ local function Options()
 end
 
 -- Lists above the quests, each under a heading of its own: the tracked achievements, then modules' (a server's
--- tasks). fn() returns { title, entries } while it has entries to show, else nil. An entry is a card: { name, icon,
+-- tasks), then Later in This Zone, which sits with the quest headings below it. fn() returns { title, entries } while it has entries to show, else nil. An entry is a card: { name, icon,
 -- progress (text on its right), completed, completedText, lines = { { text, have, need, count } }, click(entry,
 -- shift), menu(entry) returning the right-click menu's items, tooltip(entry, GameTooltip) }; lines past the first
 -- few are summed up as "+N More". Call TF.Refresh when what a section shows changes.
@@ -210,15 +210,15 @@ function TF.Sections()
     if Settings().achievements and #achievements.entries > 0 then
         sectionList[1] = achievements
     end
-    local zoneLater = LaterSection()
-    if zoneLater and #zoneLater.entries > 0 then
-        sectionList[#sectionList + 1] = zoneLater
-    end
     for _, fn in ipairs(TF.sectionHooks) do
         local section = fn()
         if section and #section.entries > 0 then
             sectionList[#sectionList + 1] = section
         end
+    end
+    local zoneLater = LaterSection()
+    if zoneLater and #zoneLater.entries > 0 then
+        sectionList[#sectionList + 1] = zoneLater
     end
     return sectionList
 end
