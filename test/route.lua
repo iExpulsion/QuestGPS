@@ -879,17 +879,17 @@ check("start inside for InstanceGPS", startEntry and startEntry.kind == "pickup"
     and startEntry.text == GLOBE and #startEntry.points >= 2
     and #startEntry.heights == #startEntry.points / 2, startEntry and startEntry.text)
 -- (with no plan for the focus, as after a /reload in there: QuestGPS has no position inside)
-local realInInstance, realZoneText, realFocusedPlan = IsInInstance, GetRealZoneText, NS.RouteView.FocusedPlan
+local realInInstance, realInfo, realFocusedPlan = IsInInstance, GetInstanceInfo, NS.RouteView.FocusedPlan
 function IsInInstance() return 1, "party" end
-function GetRealZoneText() return "Blackfathom Deeps" end
+function GetInstanceInfo() return "Blackfathom Deeps", "party" end
 NS.RouteView.FocusedPlan = function() return nil end
 check("focus card inside", NS.TrackerFrame.Cards()[1].where == "Inside: " .. GLOBE .. "  ·  Baron Aquanis",
     NS.TrackerFrame.Cards()[1].where)
 -- In another dungeon it says nothing of Blackfathom Deeps
-function GetRealZoneText() return "The Deadmines" end
+function GetInstanceInfo() return "Deadmines", "party" end
 check("focus card elsewhere", NS.TrackerFrame.Cards()[1].where == "No Way There Found Yet",
     NS.TrackerFrame.Cards()[1].where)
-IsInInstance, GetRealZoneText, NS.RouteView.FocusedPlan = realInInstance, realZoneText, realFocusedPlan
+IsInInstance, GetInstanceInfo, NS.RouteView.FocusedPlan = realInInstance, realInfo, realFocusedPlan
 -- Not focused, it isn't on InstanceGPS's list
 NS.Tracker.focus = nil
 local unfocused = true

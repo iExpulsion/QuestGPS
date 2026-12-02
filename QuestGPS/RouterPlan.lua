@@ -62,6 +62,9 @@ function RT.IsDone(stop, state)
         done = NS.Player.Held(stop.item) >= (stop.count or 1) or state.rewarded[stop.qid] == true
     elseif stop.kind == "use" then
         done = UnitIsDeadOrGhost("player") == 1 or state.log[stop.qid] == nil
+    elseif stop.kind == "travel" and IsInInstance() then
+        -- no plan is made inside an instance, so the way there (a dungeon's queue) would stay the next stop
+        done = true
     elseif stop.kind == "travel" and stop.toZone then
         local _, _, _, key = NS.Position.Player()
         local area = key and NS.Spawns.MapArea(key)

@@ -57,11 +57,26 @@ end
 -- its note ("Inside: Get Gem of the Fourth Khan"), and the instance and wing for the instance guide and queuing.
 -- Nothing to use at the door.
 local function AsDoor(stop, instance, wing, board, inner)
-    stop.note = (board and "Aboard: " or "Inside: ") .. (inner or stop.label)
+    stop.inner = inner or stop.label
+    stop.note = (board and "Aboard: " or "Inside: ") .. stop.inner
     stop.label = (board and "Board " or "Enter ") .. instance
     stop.inside, stop.wing, stop.useItem = instance, wing, nil
     stop.radius = 40
     return stop
+end
+
+-- What to do at a door stop once inside its instance ("Miner's Union Card: 0/1"), counted as the log has it now, or
+-- nil when the player isn't in there
+function RT.InsideLabel(stop, state)
+    local here = stop.inside and NS.Spawns.InstanceHere()
+    local name = here and NS.Spawns.WingInstance(stop.wing) or stop.inside
+    local label
+    if here and name:find(here, 1, true) == 1 then
+        local line = stop.target
+            and NS.Objectives.Line(state, stop.qid, NS.Objectives.Targets(stop.qid), stop.target)
+        label = line and line.text or stop.inner
+    end
+    return label
 end
 
 -- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):

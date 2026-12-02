@@ -350,6 +350,26 @@ function S.InstanceWing(gkind, id)
     return wing
 end
 
+-- The name of the instance the player is in, as NS.Data.instances has it ("Deadmines", where the zone's own name is
+-- "The Deadmines"), or nil outside
+function S.InstanceHere()
+    local name = IsInInstance() and GetInstanceInfo()
+    return name and name ~= "" and name or nil
+end
+
+-- The name of the instance a Dungeon Finder entry is a wing of (Blackrock Spire, for Upper Blackrock Spire), or nil
+function S.WingInstance(wing)
+    local name
+    for m, wings in pairs(wing and NS.Data.wings or NONE) do
+        for _, w in ipairs(wings) do
+            if w[1] == wing[1] then
+                name = NS.Data.instances[m] and NS.Data.instances[m][4]
+            end
+        end
+    end
+    return name
+end
+
 -- The Dungeon Finder entry whose door is at world point (x, y) on continent `map`, or nil
 function S.WingAt(map, x, y)
     for _, wings in pairs(NS.Data.wings or {}) do

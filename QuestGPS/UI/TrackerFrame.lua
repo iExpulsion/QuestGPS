@@ -128,13 +128,23 @@ local function Options()
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
         route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, goal = plan.goal, stops = {} }
+        -- inside an instance, what's to do in there comes first, and the rest after it
+        local inside, others = {}, {}
         for _, stop in ipairs(plan.route or {}) do
-            if #route.stops < ROUTE_ROWS and not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
-                route.stops[#route.stops + 1] = { label = stop.label, stop = stop,
-                    place = stop.kind ~= "objective" and stop.place or stop.note,
-                    distance = TF.StopDistance(stop, x, y, map, here),
-                    qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
+            if not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
+                local label = RT.InsideLabel(stop, state)
+                local list = label and inside or others
+                if #list < ROUTE_ROWS then
+                    list[#list + 1] = { label = label or stop.label, stop = stop,
+                        place = not label and (stop.kind ~= "objective" and stop.place or stop.note) or nil,
+                        qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
+                end
             end
+        end
+        for i = 1, math.min(#inside + #others, ROUTE_ROWS) do
+            local r = inside[i] or others[i - #inside]
+            r.distance = TF.StopDistance(r.stop, x, y, map, here)
+            route.stops[i] = r
         end
     end
     return {
@@ -286,7 +296,7 @@ local function FocusCard()
     if q then
         local plan = NS.RouteView.FocusedPlan()
         local stop = plan and NS.Router.NextOf(plan)
-        local here = IsInInstance() and GetRealZoneText()
+        local here = NS.Spawns.InstanceHere()
         local item = q[NS.Q.START_ITEMS] and NS.Data.items[q[NS.Q.START_ITEMS][1]]
         local npc = q[NS.Q.START_NPCS] and NS.Data.npcs[q[NS.Q.START_NPCS][1]]
         focusCard.title = q[NS.Q.NAME]

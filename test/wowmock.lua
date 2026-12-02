@@ -103,6 +103,7 @@ function UnitOnTaxi() return nil end
 INDOORS = nil
 function IsIndoors() return INDOORS end
 function IsInInstance() return nil, "none" end
+function GetInstanceInfo() return "", "none" end
 function GetRealZoneText() return "" end
 function GetSubZoneText() return "" end
 function GetMinimapZoneText() return "" end

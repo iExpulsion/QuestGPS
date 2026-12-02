@@ -406,6 +406,41 @@ end
 check("no item on a turn-in stop", phials == 1, phials)
 RT.active, RT.route, RT.Next, RT.IsDone = false, {}, savedNext, savedDone
 NS.TrackerFrame.Refresh()
+-- Inside a dungeon the route card drops the queue that got there (no plan is made in there) and leads with what's to
+-- do inside, with the count as the log has it, before the stops outside; in another dungeon the door is a door
+do
+    local realInInstance, realInfo, realRows, realRoute = IsInInstance, GetInstanceInfo, T.Rows, RT.route
+    local savedObj = st.objectives[1195]
+    st.objectives[1195] = { { text = "Filled Etched Phial: 1/2", type = "item", done = false } }
+    local deadmines = NS.Data.wings[36][1]
+    local seen
+    T.Rows = function(state, o) seen = o.route return realRows(state, o) end
+    local function Labels()
+        NS.TrackerFrame.Refresh()
+        local out = {}
+        for i, s in ipairs(seen.stops) do out[i] = s.label end
+        return table.concat(out, " | "), seen.left
+    end
+    RT.active, RT.skipped = true, {}
+    RT.route = {
+        { key = "queue6", kind = "travel", label = "Queue for Deadmines", x = 0, y = 0, cast = function() end },
+        { key = "t9", kind = "turnin", qid = 9, label = "Turn In Outside", x = 0, y = 0 },
+        { key = "o1", kind = "objective", qid = 1195, target = 1, label = "Enter Deadmines", inside = "Deadmines",
+            wing = deadmines, inner = "Filled Etched Phial: 0/2", x = 0, y = 0 },
+    }
+    check("queue shown outside", Labels() == "Queue for Deadmines | Turn In Outside | Enter Deadmines", (Labels()))
+    function IsInInstance() return 1, "party" end
+    function GetInstanceInfo() return "Deadmines", "party" end
+    local inside, left = Labels()
+    check("no queue once inside", inside == "Filled Etched Phial: 1/2 | Turn In Outside" and left == 2, inside)
+    function GetInstanceInfo() return "Ragefire Chasm", "party" end
+    check("another dungeon's door", Labels() == "Turn In Outside | Enter Deadmines", (Labels()))
+    IsInInstance, GetInstanceInfo, T.Rows, RT.route, RT.active = realInInstance, realInfo, realRows, realRoute, false
+    st.objectives[1195] = savedObj
+    NS.TrackerFrame.Refresh()
+end
+-- A wing's instance is its map's: Upper Blackrock Spire is in Blackrock Spire
+check("wing's instance", NS.Spawns.WingInstance(NS.Data.wings[229][1]) == "Blackrock Spire")
 -- In combat it stays as it is, and so do the cards: a refresh that would move them waits; once combat ends the
 -- tracker catches up and the button goes with its quest
 combat = true
