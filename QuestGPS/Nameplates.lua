@@ -10,7 +10,8 @@ local NONE = {}
 local NP = {}
 NS.Nameplates = NP
 
-NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "right", x = 0, y = 0, scale = 1 }
+NP.defaults = { enabled = true, text = false, textTargetOnly = false, anchor = "right", x = 0, y = 0, scale = 1,
+    style = "game" }
 -- Where the icon sits on the plate: its point, the plate's point, and a nudge so it clears the bar's edge
 NP.ANCHORS = {
     right = { "LEFT", "RIGHT", 4, 0 },
@@ -23,13 +24,52 @@ NP.ICON = {
 }
 local ICON_SIZE = 18
 
+-- Other looks for those two icons: the art of a UI the player has loaded, drawn from that addon's own files (none ship
+-- here). Each icon is { texture, left, right, top, bottom, width for its height (1 when not given) }; `size` makes up
+-- for cut-out art looking smaller than the game's square icons. ElvUI's are its retail look, a skull for a kill and a
+-- yellow "!" for the rest; its 3.3.5 version has both files but no quest icons on nameplates.
+local DRAGON = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\Quests\\"
+local ELVUI = "Interface\\AddOns\\ElvUI\\Media\\Textures\\"
+NP.STYLES = {
+    { value = "dragonui", text = "DragonUI", addon = "DragonUI", size = 1.2, icons = {
+        [OK.KILL] = { DRAGON .. "Kill\\kill_sword", 1, 0, 0, 1 },
+        [OK.LOOT] = { DRAGON .. "Loot\\loot_bag", 0.086, 1, 0.055, 0.969 },
+    } },
+    { value = "elvui", text = "ElvUI", addon = "ElvUI", size = 1.1, icons = {
+        [OK.KILL] = { ELVUI .. "SkullIcon", 0.03, 0.98, 0.03, 0.98 },
+        [OK.LOOT] = { ELVUI .. "bagQuestIcon", 0, 0.453, 0.047, 1, 0.475 },
+    } },
+}
+
+-- The style set, while its addon is loaded, or nil for the game's icons
+function NP.Style()
+    local chosen
+    for _, style in ipairs(NP.STYLES) do
+        if style.value == NS.db.nameplates.style and IsAddOnLoaded(style.addon) then
+            chosen = style
+        end
+    end
+    return chosen
+end
+
+-- The styles to choose from: the game's, and those of the UIs loaded
+function NP.StyleChoices()
+    local list = { { value = "game", text = "Game Icons" } }
+    for _, style in ipairs(NP.STYLES) do
+        if IsAddOnLoaded(style.addon) then
+            list[#list + 1] = { value = style.value, text = style.text }
+        end
+    end
+    return list
+end
+
 local function Settings()
     return NS.db.nameplates
 end
 
 -- Creature name -> the first unfinished kill or loot objective that needs it: { kind, count, icon }. A creature the
 -- objective needs an item used on first (Zorbin's Ultra-Shrinker on a Shore Strider, for the residue the zapped
--- giant drops) shows that item's icon, so the plate says what to use on it.
+-- giant drops) shows that item's icon, so the plate says what to use on it; icon is nil for the kind's own.
 local needs
 local function Put(sources, kind, count, icon)
     for _, s in ipairs(sources) do
@@ -49,8 +89,8 @@ function NP.Build(state)
             local wanted = step and not step.done
             if wanted then
                 local count = step.line and step.line.text:match("(%d+%s*/%s*%d+)%s*$") or ""
-                Put(step.own, t.kind, count, NP.ICON[t.kind])
-                local used = step.item and GetItemIcon(step.item) or NP.ICON[t.kind]
+                Put(step.own, t.kind, count)
+                local used = step.item and GetItemIcon(step.item) or nil
                 Put(step.need and step.need.sources or NONE, t.kind, count, used)
                 -- the creatures a source is made from by using the item on them
                 for _, s in ipairs(step.own) do
@@ -152,8 +192,7 @@ local function Mark(plate)
     if not m then
         m = CreateFrame("Frame", nil, plate)
         m.icon = m:CreateTexture(nil, "OVERLAY")
-        m.icon:SetAllPoints()
-        m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        m.icon:SetPoint("CENTER")
         m.text = NS.Style.Text(m, "small", NS.Style.colors.text)
         m.text:SetPoint("LEFT", m, "RIGHT", 3, 0)
         plate.qgpsMark = m
@@ -168,8 +207,12 @@ function NP.Update(plate)
     local m = plate.qgpsMark
     if need then
         m = Mark(plate)
-        local size = ICON_SIZE * s.scale
+        -- an item to use keeps its own icon in every style
+        local style = not need.icon and NP.Style() or nil
+        local art = style and style.icons[need.kind]
+        local size = ICON_SIZE * s.scale * (art and style.size or 1)
         m:SetSize(size, size)
+        m.icon:SetSize(size * (art and art[6] or 1), size)
         local anchor = NP.ANCHORS[s.anchor] and s.anchor or "right"
         local a = NP.ANCHORS[anchor]
         m:ClearAllPoints()
@@ -192,7 +235,13 @@ function NP.Update(plate)
         else
             m.text:SetPoint("LEFT", m, "RIGHT", 3, 0)
         end
-        m.icon:SetTexture(need.icon)
+        if art then
+            m.icon:SetTexture(art[1])
+            m.icon:SetTexCoord(art[2], art[3], art[4], art[5])
+        else
+            m.icon:SetTexture(need.icon or NP.ICON[need.kind])
+            m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
         local targeted = UnitExists("target") and plate:GetAlpha() >= 0.99
         m.text:SetText((s.text and (targeted or not s.textTargetOnly)) and need.count or "")
         m:Show()

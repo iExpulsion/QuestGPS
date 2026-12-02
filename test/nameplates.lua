@@ -178,6 +178,28 @@ do
     check("use item on its target", strider.qgpsMark and Icon(strider) == "shrinker icon",
         strider.qgpsMark and Icon(strider))
     check("loot from the zapped one", zapped.qgpsMark and Icon(zapped) == NP.ICON[NS.Objectives.KIND.LOOT])
+    -- Icon Style draws the kill and loot icons with a loaded UI's art, an item to use keeping its own; without that UI
+    -- the game's are back, and its style isn't offered
+    local LOOT = NS.Objectives.KIND.LOOT
+    local page
+    for _, p in ipairs(NS.Options.PAGES) do page = p.key == "nameplates" and p or page end
+    local row
+    for _, r in ipairs(page.settings) do row = r.label == "Icon Style" and r or row end
+    check("no other style without its UI", #NP.StyleChoices() == 1 and not row.enabledIf())
+    LOADED_ADDONS.DragonUI = true
+    check("style offered", #row.choices() == 2 and row.choices()[2].value == "dragonui" and row.enabledIf())
+    row.set("dragonui")
+    check("loot in that style", Icon(zapped) == NP.STYLES[1].icons[LOOT][1] and row.get() == "dragonui", Icon(zapped))
+    check("item keeps its icon", Icon(strider) == "shrinker icon")
+    LOADED_ADDONS.DragonUI = nil
+    check("back to the game's without it", Icon(zapped) == NP.ICON[LOOT] and row.get() == "game", Icon(zapped))
+    -- ElvUI's is offered with ElvUI alone, its "!" drawn narrow rather than stretched
+    LOADED_ADDONS.ElvUI = true
+    row.set("elvui")
+    check("elvui style", #row.choices() == 2 and row.get() == "elvui" and Icon(zapped):find("bagQuestIcon", 1, true) ~= nil
+        and zapped.qgpsMark.icon.w_ < zapped.qgpsMark.icon.h_, zapped.qgpsMark.icon.w_)
+    LOADED_ADDONS.ElvUI = nil
+    NS.db.nameplates.style = "game"
     GetItemIcon, ITEM_COUNTS[18904] = saved, nil
 end
 -- An item used on any of several creatures names them all: the Aspect of Neptulon makes a Discordant Surge (13279)

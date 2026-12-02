@@ -115,6 +115,21 @@ local function Dropdown(label, tip, settings, field, choices, default, apply, en
     }
 end
 
+-- The nameplate icons' look: the styles on offer depend on which UIs are loaded, so they're asked for when shown, and
+-- one whose addon is gone reads as the game's icons
+local function PlateStyle()
+    local NP = NS.Nameplates
+    local row = Dropdown("Icon Style", "The game's own icons, or those of another UI you have loaded.",
+        function() return NS.db.nameplates, NP.defaults end, "style", nil, "game", function() NP.Refresh() end,
+        function() return NS.db.nameplates.enabled and #NP.StyleChoices() > 1 end)
+    row.choices = NP.StyleChoices
+    row.get = function()
+        local style = NP.Style()
+        return style and style.value or "game"
+    end
+    return row
+end
+
 -- A row of two checks under a section's Map and Minimap columns
 local function Grid(label, tip, settings, mapField, minimapField, apply, enabledIf)
     local mapGet, mapSet, mapReset = Field(settings, mapField, apply)
@@ -260,6 +275,7 @@ O.PAGES = {
                 NameplatesChanged, PlatesOn)),
             Indent(Check("Only on Your Target", "The count shows on your target's nameplate alone.", Nameplates,
                 "textTargetOnly", NameplatesChanged, PlateTextOn)),
+            PlateStyle(),
             Section("Place"),
             Dropdown("Position", "Where the icon sits on the nameplate.", Nameplates, "anchor", {
                 { value = "right", text = "Right Side" },

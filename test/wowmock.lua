@@ -104,6 +104,9 @@ INDOORS = nil
 function IsIndoors() return INDOORS end
 function IsInInstance() return nil, "none" end
 function GetInstanceInfo() return "", "none" end
+-- the addons loaded besides QuestGPS: LOADED_ADDONS[name] = true
+LOADED_ADDONS = {}
+function IsAddOnLoaded(name) return LOADED_ADDONS[name] and 1 or nil end
 function GetRealZoneText() return "" end
 function GetSubZoneText() return "" end
 function GetMinimapZoneText() return "" end
