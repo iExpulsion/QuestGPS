@@ -87,6 +87,27 @@ root.GetChildren = function() return cast, hiddenHp, dragonHp end
 kobold.GetChildren = function() return kobold.bar, root end
 NP.Refresh()
 check("mirroring bar", placed[2] == dragonHp and placed[4] == 4)
+-- It's on that bar itself, so it fades and scales with it
+check("icon on the drawn bar", kobold.qgpsMark:GetParent() == dragonHp)
+-- The plate shown for another creature: DragonUI's bar still has the last one's range, and the icon stays beside it
+kobold.bar.GetMinMaxValues = function() return 0, 5000 end
+NP.Update(kobold)
+check("kept while the range catches up", placed[2] == dragonHp)
+-- With DragonUI's bar hidden (a name alone), it's back on the plate at Blizzard's bar
+dragonHp:Hide()
+NP.Watch(nil, 0.3)
+check("hidden bar left", placed[2] == kobold.bar and kobold.qgpsMark:GetParent() == kobold)
+dragonHp:Show()
+NP.Watch(nil, 0.3)
+check("back on the bar once drawn", placed[2] == dragonHp)
+-- A plate shown for the first time, before its bar has the creature's range: placed again on the next frame
+kobold.qgpsMirror = nil
+kobold.scripts.OnShow(kobold)
+local early = placed[2] == kobold.bar
+dragonHp.GetMinMaxValues = function() return 0, 5000 end
+NP.Watch(nil, 0.001)
+check("first showing catches up", early and placed[2] == dragonHp)
+kobold.qgpsMirror = nil
 kobold.GetChildren = function() return kobold.bar end
 kobold.bar.GetMinMaxValues, kobold.level.GetAlpha, kobold.level.GetWidth = nil, nil, nil
 check("no icon for others", wolf.qgpsMark == false and rawget(named, "qgpsName") == nil)

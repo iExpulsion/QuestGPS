@@ -131,16 +131,18 @@ end
 -- What the icon is placed against, and the room its border takes: ElvUI's own bar (plate.UnitFrame.Health) or
 -- another addon's bar mirroring the plate's when one is drawn, else the plate's bar, or on its right side the level
 -- badge past the bar's end. Looked up each time, since those addons may set up their bars after QuestGPS takes the
--- plate on, and hide or move Blizzard's parts.
+-- plate on, and hide or move Blizzard's parts. The last mirroring bar found is kept for the plate: one shown for a new
+-- creature still has the last one's range at first. Returns that other bar too, nil for Blizzard's parts.
 local function VisibleBar(plate, anchor)
     local elv = rawget(plate, "UnitFrame")
     local stock = plate.qgpsBar
     local _, top = stock:GetMinMaxValues()
-    local over = (type(elv) == "table" and rawget(elv, "Health"))
-        or (top and MirrorBar(stock, top, false, plate:GetChildren()))
+    local mirror = top and MirrorBar(stock, top, false, plate:GetChildren()) or plate.qgpsMirror
+    plate.qgpsMirror = mirror
+    local over = (type(elv) == "table" and rawget(elv, "Health")) or (mirror and Drawn(mirror) and mirror) or nil
     local level = anchor == "right" and plate.qgpsLevel
     local blizzard = (level and Drawn(level) and level) or stock
-    return over or blizzard, over and 0 or BLIZZARD_BORDER
+    return over or blizzard, over and 0 or BLIZZARD_BORDER, over
 end
 
 local plates = {}
@@ -172,7 +174,14 @@ function NP.Update(plate)
         local a = NP.ANCHORS[anchor]
         m:ClearAllPoints()
         -- the anchor's nudge points away from the bar; the border adds to it the same way
-        local bar, border = VisibleBar(plate, anchor)
+        local bar, border, over = VisibleBar(plate, anchor)
+        -- on another addon's bar itself, so it fades, scales and layers with it: those addons fade their own parts
+        -- and not the plate
+        local parent = over or plate
+        if m:GetParent() ~= parent then
+            m:SetParent(parent)
+        end
+        m.bar = bar
         local bx = a[3] == 0 and 0 or (a[3] > 0 and border or -border)
         local by = a[4] == 0 and 0 or (a[4] > 0 and border or -border)
         m:SetPoint(a[1], bar, a[2], a[3] + bx + s.x, a[4] + by + s.y)
@@ -192,8 +201,22 @@ function NP.Update(plate)
     end
 end
 
+-- A plate just shown is looked at again on the next frame, once an addon drawing its own bar has filled it in
+local justShown = false
 local function OnPlateShow(plate)
     NP.Update(plate)
+    justShown = true
+end
+
+-- Places again the icons whose plate now draws another bar than the one they're on
+local function FollowBars()
+    local s = Settings()
+    for _, plate in ipairs(s and s.enabled and plates or NONE) do
+        local m = plate.qgpsMark
+        if m and m:IsShown() and plate:IsShown() and VisibleBar(plate, s.anchor) ~= m.bar then
+            NP.Update(plate)
+        end
+    end
 end
 
 -- Takes a WorldFrame child on as a nameplate if it is one
@@ -229,6 +252,10 @@ end
 local wait = 0
 function NP.Watch(_, elapsed)
     wait = wait - elapsed
+    if justShown or wait <= 0 then
+        justShown = false
+        FollowBars()
+    end
     if wait <= 0 then
         wait = 0.25
         local count = WorldFrame:GetNumChildren()
