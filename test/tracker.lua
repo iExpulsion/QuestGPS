@@ -461,6 +461,36 @@ external = { title = "Deadmines", right = "25 yd", where = "Boss 3 of 6" }
 NS.TrackerFrame.RefreshCards()
 check("card redrawn alone", refreshes == 0 and CardRow().card.distance:GetText() == "25 yd"
     and CardRow().card.where:GetText() == "Boss 3 of 6")
+-- A card gaining a last line grows for it, which moves the rows under it: the whole tracker is redrawn
+local shortH = CardRow().h
+external = { title = "Deadmines", right = "25 yd", where = "Boss 3 of 6", later = "Then: Mr. Smite" }
+NS.TrackerFrame.RefreshCards()
+check("card grows for its last line", refreshes == 1 and CardRow().h > shortH, shortH .. " " .. CardRow().h)
+refreshes = 0
+-- An open heading under a card stands off from it and near its own cards: as tall as a closed one between headings,
+-- with the closed one under a card taller
+do
+    local heights = {}
+    local function Read()
+        for _, f in ipairs(CREATED_FRAMES) do
+            if rawget(f, "row") and f.shown and f.row.kind == "header" then
+                heights[(f.row.collapsed and "closed" or "open") .. (f.row.below and " below" or "")] = f.h
+            end
+        end
+    end
+    local collapsed = NS.db.collapsed
+    Read()
+    NS.db.collapsed = { Westfall = true }
+    realRefresh()
+    Read()
+    NS.db.collapsed = { Westfall = true, ["Elwynn Forest"] = true }
+    realRefresh()
+    Read()
+    NS.db.collapsed = collapsed
+    realRefresh()
+    check("heading spacing", heights["open below"] == heights.closed and heights.open < heights.closed
+        and heights["closed below"] > heights.closed, heights.closed)
+end
 -- ...and the whole tracker when the card goes
 external = nil
 NS.TrackerFrame.RefreshCards()

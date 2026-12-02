@@ -11,8 +11,11 @@ local TF = {}
 NS.TrackerFrame = TF
 
 local TITLE_H, PAD, SCROLL_STEP = 24, 6, 16
--- The route card's height and an objective's progress bar
-local CARD_H, BAR_H = 52, 3
+-- The route card's height, with its third line and without, and an objective's progress bar
+local CARD_H, SHORT_CARD_H, BAR_H = 56, 43, 3
+-- How much nearer an open heading sits to its first card, and how much farther one below a card sits from it, so a
+-- heading reads as its own cards' and not the ones above
+local HEADER_SHIFT = 4
 -- A quest card: the gap above it, the padding under its last line, its difficulty edge, and its level badge and
 -- title, where its objectives line up too (with badges off as well, leaving the badge's column for its item button)
 local CARD_GAP, CARD_PAD, EDGE_W = 4, 4, 3
@@ -225,7 +228,8 @@ end
 
 -- Cards other addons put on top of the tracker: fn() returns { title, right, where, later, menu } while it has
 -- something to show (menu() returns the right-click menu's items, { text, action, disabled, danger }), else nil.
--- Call TF.RefreshCards when what it shows changes, which redraws the whole tracker only when a card comes or goes.
+-- Call TF.RefreshCards when what it shows changes, which redraws the whole tracker only when a card comes or goes
+-- or its last line does.
 TF.cardHooks = {}
 function TF.AddCard(fn)
     TF.cardHooks[#TF.cardHooks + 1] = fn
@@ -535,18 +539,18 @@ local function NewCard(b)
     card.arrow:SetVertexColor(unpack(C.accent))
     card.distance = S.Text(card, "small", C.muted)
     card.distance:SetJustifyH("RIGHT")
-    card.distance:SetPoint("TOPRIGHT", -6, -5)
+    card.distance:SetPoint("TOPRIGHT", -4, -5)
     card.title = S.Text(card, "normal", C.accent)
     card.title:SetPoint("TOPLEFT", TITLE_X - PAD, -4)
     card.title:SetPoint("RIGHT", card.distance, "LEFT", -4, 0)
     card.title:SetHeight(14)
     card.where = S.Text(card, "small", C.muted)
     card.where:SetPoint("TOPLEFT", TITLE_X - PAD, -20)
-    card.where:SetPoint("RIGHT", -6, 0)
+    card.where:SetPoint("RIGHT", -4, 0)
     card.where:SetHeight(12)
     card.later = S.Text(card, "small", C.muted)
     card.later:SetPoint("TOPLEFT", TITLE_X - PAD, -33)
-    card.later:SetPoint("RIGHT", -6, 0)
+    card.later:SetPoint("RIGHT", -4, 0)
     card.later:SetHeight(12)
     return card
 end
@@ -600,7 +604,6 @@ local function NewRow()
     b.toggle = S.Text(b, "normal", C.muted)
     b.toggle:SetWidth(12)
     b.toggle:SetJustifyH("CENTER")
-    b.toggle:SetPoint("LEFT", PAD, 0)
     b.rule, b.ruleH = S.Divider(b, "heading")
     b.text = S.Text(b, "normal")
     b.right = S.Text(b, "small", C.muted)
@@ -633,14 +636,26 @@ local function QuestItem(qid)
     return link, icon, itemId
 end
 
+-- Whether a route card or another addon's card has no third line to show. One with an item button keeps its full
+-- height, for the button under the arrow.
+local function IsShort(r)
+    local short
+    if r.kind == "card" then
+        short = (r.card.later or "") == ""
+    else
+        short = r.kind == "route" and (r.done or #r.later == 0) and not r.item and not (r.qid and QuestItem(r.qid))
+    end
+    return short
+end
+
 -- r.last marks a card's last line, which takes the card's bottom padding; r.pad is room added under it for the
--- card's item button
+-- card's item button; r.below marks a heading right under a card
 local function RowHeight(r, rowH)
     local height = rowH
     if r.kind == "route" or r.kind == "card" then
-        height = CARD_H
+        height = r.short and SHORT_CARD_H or CARD_H
     elseif r.kind == "header" then
-        height = rowH + 6
+        height = rowH + 6 + (r.below and HEADER_SHIFT or 0) - (r.collapsed and 0 or HEADER_SHIFT)
     elseif r.kind == "quest" or r.kind == "entry" then
         height = CARD_GAP + rowH + 6
     elseif r.kind == "objective" then
@@ -724,19 +739,22 @@ end
 
 -- A zone heading: + or - toggle, name, a rule to its count
 local function DrawHeader(b, r, s, width, rowH)
+    local mid = -(rowH + 6) / 2 - (r.below and HEADER_SHIFT or 0)
     b.toggle:SetText(r.collapsed and "+" or "-")
+    b.toggle:ClearAllPoints()
+    b.toggle:SetPoint("LEFT", b, "TOPLEFT", PAD, mid)
     b.toggle:Show()
     S.SetFont(b.text, "small")
     b.text:SetTextColor(unpack(r.here and C.heading or C.muted))
     b.text:SetText(r.text)
     b.text:SetHeight(rowH)
-    b.text:SetPoint("LEFT", HEADER_X, 0)
+    b.text:SetPoint("LEFT", b, "TOPLEFT", HEADER_X, mid)
     b.right:SetText(r.count)
     b.right:SetHeight(rowH)
-    b.right:SetPoint("RIGHT", -PAD, 0)
+    b.right:SetPoint("RIGHT", b, "TOPRIGHT", -PAD, mid)
     b.rule:ClearAllPoints()
     b.rule:SetHeight(b.ruleH)
-    b.rule:SetPoint("LEFT", HEADER_X + b.text:GetStringWidth() + 6, 0)
+    b.rule:SetPoint("LEFT", b, "TOPLEFT", HEADER_X + b.text:GetStringWidth() + 6, mid)
     b.rule:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
     b.rule:Show()
 end
@@ -1005,6 +1023,8 @@ local function BuildRows(s, rowH)
         local nextRow = list[i + 1]
         r.last = (r.kind == "quest" or r.kind == "entry" or r.kind == "objective")
             and not (nextRow and nextRow.kind == "objective")
+        r.below = r.kind == "header" and i > 1 and list[i - 1].last
+        r.short = IsShort(r)
     end
     MakeRoomForItems(list, rowH)
     return list
@@ -1109,13 +1129,15 @@ end
 
 function TF.RefreshCards()
     local cards = TF.Cards()
-    local shownCount = 0
+    local shownCount, sameHeights = 0, true
     for _, r in ipairs(rows) do
         if r.kind == "card" then
             shownCount = shownCount + 1
+            local c = cards[shownCount]
+            sameHeights = sameHeights and c ~= nil and r.short == ((c.later or "") == "")
         end
     end
-    if frame and frame:IsShown() and shownCount == #cards then
+    if frame and frame:IsShown() and shownCount == #cards and sameHeights then
         for i, b in ipairs(visible) do
             if b.row.kind == "card" then
                 b.row.card = cards[i]
