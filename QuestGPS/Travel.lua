@@ -517,17 +517,23 @@ end)
 ------------------------------------------------------------------------ the Dungeon Finder
 
 -- Queues for one Dungeon Finder entry (a dungeon, or one wing of one), as the Dungeon Finder's own Find Group does
--- for a single dungeon. Returns whether it queued: not while the Dungeon Finder says the entry is locked.
+-- for a single dungeon. Returns whether it queued: not for a raid, which is entered at its door, nor while the
+-- Dungeon Finder says the entry is locked.
+function TR.CanQueue(wing)
+    return wing ~= nil and wing[8] == nil
+end
+
 function TR.Queue(wing)
     local locked = LFGLockList and LFGLockList[wing[1]]
-    if locked then
-        NS.Print(("You can't queue for %s yet."):format(wing[2]))
-    else
+    local queued = TR.CanQueue(wing) and not locked
+    if queued then
         ClearAllLFGDungeons()
         SetLFGDungeon(wing[1])
         JoinLFG()
+    elseif TR.CanQueue(wing) then
+        NS.Print(("You can't queue for %s yet."):format(wing[2]))
     end
-    return not locked
+    return queued
 end
 
 -- The Dungeon Finder entry for the instance a quest's next unfinished objective is inside, or nil

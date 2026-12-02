@@ -198,7 +198,7 @@ end
 -- (docs/DATA.md), and to change only through Patch; its hooks through Provide; Changed to say what changed; and the
 -- queries and actions below. `version` goes up when something is added. Looked up when used, so load order doesn't
 -- matter.
-local Module = { version = 2 }
+local Module = { version = 3 }
 NS.Module = Module
 
 -- The data and its layouts, to read (Patch changes them). Set at load: NS.Data's tables are filled after Core.
@@ -339,5 +339,6 @@ function Module.RouteGoal() return NS.Router.active and NS.Router.goal or nil en
 function Module.Focus(qid, goal) NS.Tracker.SetFocus(qid, goal) end
 function Module.StopRoute() NS.Router.Stop() end
 function Module.StartChain(goal) NS.Router.StartChain(goal) end
+function Module.CanQueue(wing) return NS.Travel.CanQueue(wing) end
 function Module.QueueWing(wing) return NS.Travel.Queue(wing) end
 function Module.RefreshTracker() NS.TrackerFrame.Refresh() end

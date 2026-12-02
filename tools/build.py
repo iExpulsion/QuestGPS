@@ -62,6 +62,8 @@ GO_SPELL_FOCUS = 8
 GO_CHEST = 3
 # LFGDungeons.dbc's flag for a holiday boss's queue (the Headless Horseman), left out of the wings
 LFG_HOLIDAY = 4
+# LFGDungeons.dbc's type for a raid: listed, but the Dungeon Finder can't queue for one (it's entered at its door)
+LFG_RAID = 2
 # Continents with flight paths, how far a node's flight master may stand from it (yards), and taxi speed
 # (yards per second) for turning a path's length into flight time
 TAXI_MAPS = {0, 1, 530, 571}
@@ -2520,7 +2522,7 @@ def main():
     # Each instance's Dungeon Finder entries, its wings where it has several (Scarlet Monastery's four): the entry's
     # ID and name (LFGDungeons.dbc, normal dungeons and raids, no holiday ones), where its teleporter puts you
     # inside (areatrigger_teleport, matched by name) and where that teleporter stands outside (AreaTrigger.dbc), else
-    # the instance's own entrance. An objective inside is in the wing whose inside point is nearest it.
+    # the instance's own entrance, and 1 for a raid. An objective inside is in the wing whose inside point is nearest it.
     lfg_fmt = ["x"] * 49
     for i, c in ((0, "i"), (1, "s"), (23, "i"), (24, "i"), (25, "i"), (26, "i")):
         lfg_fmt[i] = c
@@ -2530,7 +2532,7 @@ def main():
     teleports, tpc = T("areatrigger_teleport")
     by_map = collections.Counter(r[2] for r in entries)
     out_wings = collections.defaultdict(list)
-    for lid, name, m, _, _, _ in entries:
+    for lid, name, m, _, _, kind in entries:
         own = overrides.WING_TELEPORT.get(lid)
         tps = [t for t in teleports if t[tpc["target_map"]] == m
                and (t[tpc["ID"]] == own[0] if own else (t[tpc["Name"]].split(" (")[0] == name or by_map[m] == 1))]
@@ -2543,7 +2545,10 @@ def main():
                                    (r[crc["id1"]], r[crc["id2"]], r[crc["id3"]])), None)
         if stand_in:
             inside = (round(stand_in[crc["position_x"]]), round(stand_in[crc["position_y"]]))
-        out_wings[m].append([lid, name, inside[0], inside[1], outside[0], round(outside[1]), round(outside[2])])
+        wing = [lid, name, inside[0], inside[1], outside[0], round(outside[1]), round(outside[2])]
+        if kind == LFG_RAID:
+            wing.append(1)
+        out_wings[m].append(wing)
     report.append("dungeon finder entries: %d, in %d instances" % (len(entries), len(out_wings)))
 
     # Holidays as the game's calendar shows them (English name and texture), with the AzerothCore events

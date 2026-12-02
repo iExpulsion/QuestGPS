@@ -3,7 +3,7 @@
 QuestGPS is built from AzerothCore's data and rules. A server that changes them (quests turned off, custom
 quest givers, its own reward systems) gets a module: an addon of its own, `QuestGPS_<Server>`, in its own repo,
 that lists `## Dependencies: QuestGPS` and uses `QuestGPS.Module`, and nothing else of QuestGPS's. QuestGPS itself
-stays free of any one server's details. `QuestGPS.Module.version` is 2 (2 added `Skipping()`); it goes up when something is added.
+stays free of any one server's details. `QuestGPS.Module.version` is 3 (2 added `Skipping()`, 3 `CanQueue()`); it goes up when something is added.
 
 ## Reading
 
@@ -26,7 +26,9 @@ stays free of any one server's details. `QuestGPS.Module.version` is 2 (2 added 
   - `RouteGoal()`: the quest a chain route leads to, while one runs.
 - Actions:
   - `Focus(questID, goal)`, `StopRoute()` and `StartChain(questID)`: below.
-  - `QueueWing(wing)`: queues for that entry, as the route's own queue stops do.
+  - `CanQueue(wing)`: whether the Dungeon Finder can queue for that entry at all: not for a raid, which is entered
+    at its door (whether it's locked for the character is `LFGLockList`'s to say).
+  - `QueueWing(wing)`: queues for that entry, as the route's own queue stops do; never for a raid.
   - `RefreshTracker()`.
 
 ## Changing

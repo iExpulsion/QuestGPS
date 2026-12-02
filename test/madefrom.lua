@@ -153,6 +153,14 @@ check("queued", table.concat(calls, ",") == "clear,set 165,join", table.concat(c
 -- A locked entry isn't queued for
 calls, LFGLockList = {}, { [165] = 1 }
 check("locked", NS.Travel.Queue(door.wing) == false and #calls == 0)
+LFGLockList = {}
+-- A raid is listed in the Dungeon Finder but entered at its door: Molten Core is never queued for
+local moltenCore
+for _, w in ipairs(NS.Data.wings[409] or {}) do moltenCore = w end
+check("raid can't queue", moltenCore and not NS.Travel.CanQueue(moltenCore) and NS.Travel.CanQueue(door.wing),
+    moltenCore and moltenCore[2])
+calls = {}
+check("raid not queued", moltenCore and NS.Travel.Queue(moltenCore) == false and #calls == 0)
 LFGLockList = nil
 
 -- A credit bunny an item's use credits: Poached, Scrambled, Or Raw? counts Silithid Eggs fed to a Venomhide

@@ -1034,7 +1034,7 @@ NS.On("PLAYER_LOGIN", function()
                 RT.CommitTrip(RV.ShownPlan())
                 stop.cast()
                 RT.Soon(15, true)
-            elseif stop and stop.wing then
+            elseif stop and NS.Travel.CanQueue(stop.wing) then
                 RT.CommitTrip(RV.ShownPlan())
                 NS.Travel.Queue(stop.wing)
             end
@@ -1050,7 +1050,7 @@ NS.On("PLAYER_LOGIN", function()
             tip:AddLine(NS.Window.Title())
             if target and target.stop and target.stop.cast then
                 tip:AddLine("Click: Cast It", unpack(hint))
-            elseif target and target.stop and target.stop.wing then
+            elseif target and target.stop and NS.Travel.CanQueue(target.stop.wing) then
                 tip:AddLine("Click: Queue for " .. target.stop.wing[2], unpack(hint))
             end
             tip:AddLine("Right-Click: Skip or Stop", unpack(hint))

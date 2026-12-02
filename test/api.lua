@@ -56,7 +56,7 @@ check("entry shape", entry ~= nil and entry.id == "7067:1" and entry.qid == 7067
 
 -- QuestGPS.Module, what a server module may use (docs/MODULES.md): versioned, the data and layouts to read
 local Module = QuestGPS.Module
-check("module api", Module.version == 2 and Module.Data == NS.Data and Module.Q == NS.Q and Module.REASON ~= nil
+check("module api", Module.version == 3 and Module.CanQueue ~= nil and Module.Data == NS.Data and Module.Q == NS.Q and Module.REASON ~= nil
     and Module.Options == NS.Options)
 -- Skipping follows the Hold to Skip key (Alt by default)
 do
