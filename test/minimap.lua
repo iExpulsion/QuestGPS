@@ -83,3 +83,30 @@ MM.Tick(MM.frame, 1)
 NS.Router.PlannedQuests = realPlanned
 NS.Objectives.Collect = realCollect
 check("route change, same plan: no rebuild", sameBuilds == 0 and builds == 1, sameBuilds .. " " .. builds)
+
+-- Objective spawns aren't clustered on the minimap: at Revantusk Village with Whiskey Slim's Lost Grog, the bottles
+-- along the shore each get a marker where the world map has one marker for a stretch of them
+local function ShownObjectives()
+    local n = 0
+    for _, f in ipairs(CREATED_FRAMES) do
+        if rawget(f, "pin") and f.shown and rawget(f, "giver") == false then n = n + 1 end
+    end
+    return n
+end
+function GetPlayerMapPosition() return 0.777, 0.778 end
+function GetCurrentMapAreaID() return 27 end
+function GetCurrentMapZone() return 9 end
+st.level = 50
+st.log = { [580] = NS.STATUS.INCOMPLETE }
+st.objectives = { [580] = { { text = "Pupellyverbos Port: 3/12", type = "item", done = false } } }
+NS.MapPins.Invalidate()
+MM.Tick(MM.frame, 1)
+local _, _, _, key = NS.Position.Player()
+local area = NS.Spawns.MapArea(key)
+local clustered = 0
+for _, pin in ipairs(NS.Objectives.Collect(st, area, key, st.events)) do
+    local wx, wy = NS.Position.ToWorld(area, pin.x, pin.y)
+    local px, py = NS.Position.Player()
+    clustered = clustered + (((wx - px) ^ 2 + (wy - py) ^ 2 < 233 ^ 2) and 1 or 0)
+end
+check("minimap spawns unclustered", ShownObjectives() > clustered * 2, ShownObjectives() .. " vs " .. clustered)

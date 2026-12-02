@@ -1324,14 +1324,15 @@ local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "
 
 -- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
 -- each quest gets markers of its own, in its color. With trackedOnly, only for tracked or focused quests.
--- Points join a marker of their quest (areas apart from the rest) whose middle so far is within O.CELL, the
--- nearest such; a fixed grid instead split packs that straddle its lines into markers side by side
-local function NearestCell(group, x, y)
+-- Points join a marker of their quest (areas apart from the rest) whose middle so far is within the cell size
+-- (O.CELL on the world map), the nearest such; a fixed grid instead split packs that straddle its lines into
+-- markers side by side
+local function NearestCell(group, x, y, size)
     local best, bestD
     for _, cell in ipairs(group) do
         local dx, dy = cell.sx / cell.count - x, cell.sy / cell.count - y
         local d = dx * dx + dy * dy
-        if d < O.CELL * O.CELL and (not bestD or d < bestD) then
+        if d < size * size and (not bestD or d < bestD) then
             best, bestD = cell, d
         end
     end
@@ -1355,14 +1356,14 @@ local function Merge(a, b)
 end
 
 -- Markers whose middles ended up closer than most of a cell (a pack reached from two sides) become one
-local function MergeClose(group)
+local function MergeClose(group, size)
     local out = {}
     for _, cell in ipairs(group) do
         local into
         for _, kept in ipairs(out) do
             local dx = kept.sx / kept.count - cell.sx / cell.count
             local dy = kept.sy / kept.count - cell.sy / cell.count
-            if not into and dx * dx + dy * dy < (O.CELL * 0.8) ^ 2 then
+            if not into and dx * dx + dy * dy < (size * 0.8) ^ 2 then
                 into = kept
             end
         end
@@ -1381,8 +1382,10 @@ function O.EntryText(state, e)
     return line and line.text or e.text
 end
 
-function O.Collect(state, area, mapKey, events, trackedOnly)
+-- cellSize: how close points join one marker, as a share of the map's width (O.CELL when not given)
+function O.Collect(state, area, mapKey, events, trackedOnly, cellSize)
     local groups, list = {}, {}
+    local size = cellSize or O.CELL
     -- the objective the entries added now are for, so a tooltip reads its count when shown (O.EntryText)
     local target
     local function Add(x, y, kind, qid, text, sourceName, note)
@@ -1392,7 +1395,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
             group = {}
             groups[key] = group
         end
-        local cell = NearestCell(group, x, y)
+        local cell = NearestCell(group, x, y, size)
         if not cell then
             cell = { sx = 0, sy = 0, count = 0, kind = kind, qid = qid, sources = {}, entries = {}, seen = {} }
             group[#group + 1] = cell
@@ -1489,7 +1492,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly)
         end
     end
     for _, group in pairs(groups) do
-        for _, cell in ipairs(MergeClose(group)) do
+        for _, cell in ipairs(MergeClose(group, size)) do
             cell.x, cell.y = cell.sx / cell.count, cell.sy / cell.count
             cell.seen = nil
             list[#list + 1] = cell

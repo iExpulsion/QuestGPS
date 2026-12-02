@@ -10,6 +10,9 @@ local sin, cos, abs = math.sin, math.cos, math.abs
 -- Minimap diameter in yards per zoom level, indoors and outdoors
 MM.INDOOR = { [0] = 300, 240, 180, 120, 80, 50 }
 MM.OUTDOOR = { [0] = 466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 6, 200, 133 + 1 / 3 }
+-- Objective spawns closer than this (yards) share a minimap marker; the world map's clusters span a zone's share
+-- (Objectives.CELL), too wide at minimap scale, where they put a marker between spawns with nothing there
+MM.SPAWN_MERGE = 4
 
 -- World point -> pixels from the minimap's center (x right, y up). With rotation on, the map turns
 -- so the way the player faces is up.
@@ -75,7 +78,8 @@ local function Build(key)
         local P = NS.MapPins
         local size = 12 * (s.minimapScale or 1)
         if s.miniObjectives then
-            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events, s.trackedOnly)) do
+            local cell = MM.SPAWN_MERGE / math.max(abs(area[4] - area[5]), 1)
+            for _, pin in ipairs(NS.Objectives.Collect(state, area, key, state.events, s.trackedOnly, cell)) do
                 Mark(area, pin, P.OBJECTIVE_LOOK[pin.kind], false, size)
             end
         end
