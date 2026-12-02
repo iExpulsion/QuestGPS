@@ -48,6 +48,7 @@ FrameMethods.IsMouseEnabled = function(self) return rawget(self, "mouse_") and 1
 FrameMethods.SetText = function(self, text) self.text_ = text end
 FrameMethods.GetText = function(self) return rawget(self, "text_") end
 FrameMethods.SetParent = function(self, p) self.parent_ = p end
+FrameMethods.GetParent = function(self) return rawget(self, "parent_") end
 FrameMethods.HookScript = function(self, k, fn)
     local old = self.scripts[k]
     self.scripts[k] = old and function(...) old(...) fn(...) end or fn
@@ -55,8 +56,8 @@ end
 FrameMethods.GetVerticalScroll = function(self) return rawget(self, "vscroll") or 0 end
 FrameMethods.SetVerticalScroll = function(self, v) self.vscroll = v end
 FrameMethods.GetVerticalScrollRange = function() return 0 end
-function CreateFrame(kind, name, _, template)
-    local f = setmetatable({ scripts = {} }, FrameMeta)
+function CreateFrame(kind, name, parent, template)
+    local f = setmetatable({ scripts = {}, parent_ = parent }, FrameMeta)
     -- a one-line edit box has no frame of its own around it (the style kit's tall ones do)
     if kind == "EditBox" then
         f.box = false

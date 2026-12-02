@@ -29,6 +29,10 @@ end
 local frame = CreateFrame("Frame", "QuestGPSMinimap", Minimap)
 frame:SetAllPoints(Minimap)
 frame:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+-- The markers sit a frame deeper: minimap button collectors and skinners (DragonUI's) take the Buttons on the
+-- minimap and on its child frames for launcher icons, and resized, faded and retextured the markers
+local layer = CreateFrame("Frame", nil, frame)
+layer:SetAllPoints(frame)
 
 -- Markers for the player's zone, in world yards: { wx, wy, texture, desaturated, r, g, b, size, pin, giver }
 local marks, markCount = {}, 0
@@ -94,7 +98,7 @@ local function Button()
     used = used + 1
     local b = pool[used]
     if not b then
-        b = CreateFrame("Button", nil, frame)
+        b = CreateFrame("Button", nil, layer)
         b.icon = b:CreateTexture(nil, "OVERLAY")
         b.icon:SetAllPoints()
         b.ring = b:CreateTexture(nil, "ARTWORK")

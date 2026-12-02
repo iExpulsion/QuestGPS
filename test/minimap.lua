@@ -109,4 +109,11 @@ for _, pin in ipairs(NS.Objectives.Collect(st, area, key, st.events)) do
     local px, py = NS.Position.Player()
     clustered = clustered + (((wx - px) ^ 2 + (wy - py) ^ 2 < 233 ^ 2) and 1 or 0)
 end
+-- Markers sit two frames under the minimap, out of reach of button collectors that scan its children and theirs
+local marker
+for _, f in ipairs(CREATED_FRAMES) do
+    if rawget(f, "pin") and rawget(f, "giver") == false then marker = marker or f end
+end
+check("markers out of collectors' reach", marker and marker:GetParent() ~= MM.frame
+    and marker:GetParent():GetParent() == MM.frame)
 check("minimap spawns unclustered", ShownObjectives() > clustered * 2, ShownObjectives() .. " vs " .. clustered)
