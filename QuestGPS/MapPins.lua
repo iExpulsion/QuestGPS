@@ -477,6 +477,33 @@ local function RoutingZone(zone, key)
     return RT.active and RT.goal == nil and ((RT.area ~= nil and RT.area[2] == zone) or RT.zoneKey == key)
 end
 
+-- The button keeps one size while the map's own scale changes (windowed, maximized, zoomed). With DragonUI's map it
+-- sits beside that map's round filter button, on the same parent, so both keep the same scale and place; else it's on
+-- the map at the window's scale.
+P.ROUTE_BUTTON_GAP = 6
+function P.PlaceRouteButton()
+    if routeButton then
+        local filter = _G.DragonUIWorldMapFilterButton
+        local window = filter and filter:GetParent()
+        local beside = window and window:IsShown()
+        local parent = beside and window or WorldMapButton
+        if routeButton:GetParent() ~= parent then
+            routeButton:SetParent(parent)
+        end
+        routeButton:ClearAllPoints()
+        if beside then
+            routeButton:SetScale(filter:GetScale())
+            routeButton:SetPoint("RIGHT", filter, "LEFT", -P.ROUTE_BUTTON_GAP, 0)
+        else
+            routeButton:SetScale(WorldMapFrame:GetEffectiveScale() / WorldMapButton:GetEffectiveScale())
+            routeButton:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", -44, -8)
+        end
+        -- SetParent leaves it on the new parent's layer at that parent's level
+        routeButton:SetFrameStrata(parent:GetFrameStrata())
+        routeButton:SetFrameLevel(beside and filter:GetFrameLevel() or WorldMapButton:GetFrameLevel() + PIN_TOP + 2)
+    end
+end
+
 function P.RouteButton(area, mapId)
     local zone = area and area[2] ~= 0 and area[2] or nil
     if zone and not routeButton then
@@ -489,11 +516,11 @@ function P.RouteButton(area, mapId)
             end
             P.RouteButton(NS.Spawns.MapArea(GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()), GetCurrentMapAreaID())
         end, "Plans a route through the zone shown, traveling there first.")
-        routeButton:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", -44, -8)
+        hooksecurefunc(WorldMapButton, "SetScale", P.PlaceRouteButton)
     end
     if routeButton then
         routeButton.zone, routeButton.key = zone, zone and NS.Spawns.ZoneKey(mapId) or nil
-        routeButton:SetFrameLevel(WorldMapButton:GetFrameLevel() + PIN_TOP + 2)
+        P.PlaceRouteButton()
         routeButton:SetLabel(zone and RoutingZone(zone, routeButton.key) and "Stop Route" or "Route This Zone")
         if zone then
             routeButton:Show()

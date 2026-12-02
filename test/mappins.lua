@@ -174,6 +174,31 @@ routeButton:GetScript("OnClick")(routeButton, "LeftButton")
 local routing = NS.Router.active and NS.Router.zoneKey == 31 and routeButton.label:GetText() == "Stop Route"
 routeButton:GetScript("OnClick")(routeButton, "LeftButton")
 check("route this zone on the map", offered and routing and not NS.Router.active, routeButton.label:GetText())
+-- It keeps one size while the map's scale changes, and with DragonUI's map it sits beside that map's filter button, on
+-- its parent; back on the map when that window is put away
+do
+    local scale, point
+    routeButton.SetScale = function(_, v) scale = v end
+    routeButton.SetPoint = function(_, ...) point = { ... } end
+    local realScale = rawget(WorldMapButton, "GetEffectiveScale")
+    WorldMapButton.GetEffectiveScale = function() return 1.6 end
+    NS.MapPins.PlaceRouteButton()
+    check("route button unscaled", math.abs(scale * 1.6 - WorldMapFrame:GetEffectiveScale()) < 0.001
+        and routeButton:GetParent() == WorldMapButton, scale)
+    local window = CreateFrame("Frame")
+    window:Show()
+    DragonUIWorldMapFilterButton = CreateFrame("Button", nil, window)
+    DragonUIWorldMapFilterButton.GetScale = function() return 1 end
+    NS.MapPins.PlaceRouteButton()
+    check("route button beside the filter", scale == 1 and routeButton:GetParent() == window
+        and point[2] == DragonUIWorldMapFilterButton)
+    window:Hide()
+    NS.MapPins.PlaceRouteButton()
+    check("route button back on the map", routeButton:GetParent() == WorldMapButton and point[2] == WorldMapButton)
+    DragonUIWorldMapFilterButton = nil
+    routeButton.SetScale, routeButton.SetPoint = nil, nil
+    WorldMapButton.GetEffectiveScale = realScale
+end
 -- With several quests the clicks go through them in tooltip order, then stop
 local several = { quests = { [7] = 1, [NS.Availability.Available(st)[1]] = 1 } }
 local order = NS.MapPins.PinQuests(several)
