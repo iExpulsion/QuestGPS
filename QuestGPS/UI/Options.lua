@@ -222,7 +222,7 @@ O.PAGES = {
             Indent(Check("On Continent and World Maps", "Every zone's markers when the map is zoomed out.", Markers,
                 "zoomedOut", MarkersChanged, MarkersOn)),
             Indent(Check("Only Tracked Quests",
-                "Turn-ins and objectives only for the quests you track and the one you focus.",
+                "Turn-ins and objectives only for the quests you track, the one you focus and those on your route.",
                 Markers, "trackedOnly", MarkersChanged, MarkersOn)),
             Section("Quest Givers", { "Map", "Minimap" }),
             Grid("Available Quests", "Quest givers with a quest for you.", Markers, "mapAvailable", "miniAvailable",

@@ -369,6 +369,21 @@ function RT.PlannedQuests(state, out)
     return out
 end
 
+local function HasStop(plan, qid)
+    local found = false
+    for i = 1, plan and plan.route and #plan.route or 0 do
+        found = found or plan.route[i].qid == qid
+    end
+    return found
+end
+
+-- Whether a quest's markers show on the maps with Only Tracked Quests on: tracked, focused, or with a stop on the
+-- route or the plan the arrow follows
+function RT.MarkersShown(state, qid)
+    return NS.Tracker.MarkersShown(state, qid) or (RT.active and HasStop(RT, qid))
+        or HasStop(NS.RouteView and NS.RouteView.ShownPlan(), qid)
+end
+
 local function Relabel()
     RT.RefreshLabels(NS.Player.state)
     -- the focused quest's own plan shows its counts on the arrow just the same

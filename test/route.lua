@@ -1684,3 +1684,20 @@ end)()
     NS.Spawns.looted = {}
     GetTime, NS.Position.Player, RT.active, RT.route = unpack(saved)
 end)()
+
+-- At Thorium Point with the Lava Spiders still to kill: Taskmaster Scrange, 28 yards off, is ready to turn in to. The
+-- route comes back to the camp for the spiders' turn-in, so handing in now or then is about the same length; what's
+-- beside the player goes first. One waiting on an objective, and one farther than RT.AT_HAND, keep their places.
+;(function()
+    local stops = {
+        { key = "o1", kind = "objective", qid = 1, x = -400, y = 0, stay = 0 },
+        { key = "t1", kind = "turnin", qid = 1, x = 10, y = 5, stay = 0, after = { "o1" } },
+        { key = "t2", kind = "turnin", qid = 2, x = 28, y = 0, stay = 0 },
+        { key = "p3", kind = "pickup", qid = 3, x = 45, y = 0, stay = 0, after = { "t2" } },
+        { key = "t4", kind = "turnin", qid = 4, x = 300, y = 0, stay = 0 },
+    }
+    local at = {}
+    for i, s in ipairs(RT.Order(stops, 0, 0)) do at[s.key] = i end
+    check("turn-ins at hand first", at.t2 == 1 and at.p3 == 2 and at.t1 > at.o1 and at.t4 > 2,
+        at.t2, at.p3, at.o1, at.t1, at.t4)
+end)()

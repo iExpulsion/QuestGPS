@@ -156,6 +156,44 @@ local function PassBy(out, px, py)
     return out
 end
 
+-- The pickups and turn-ins around the start, nearest first, before the route sets off: a camp it comes back to later
+-- costs little more then, so PassBy left Taskmaster Scrange, 28 yards off, for the way back to Thorium Point. Those
+-- within RT.AT_HAND yards' walk of (px, py), and waiting on nothing but each other.
+RT.AT_HAND = 60
+local function AtHandFirst(out, px, py, map, zone)
+    local walk = map and zone and NS.Passes.Applies(map)
+    local inRoute, placed, near = {}, {}, {}
+    for _, s in ipairs(out) do
+        inRoute[s.key] = true
+        local ready = (s.kind == "turnin" or s.kind == "pickup")
+            and NS.Route.Distance(px, py, s.x, s.y) <= RT.AT_HAND
+        near[s.key] = ready and (not walk or NS.Regions.Yards(map, px, py, s.x, s.y, zone) <= RT.AT_HAND) or nil
+    end
+    local k, cx, cy = 1, px, py
+    while k <= #out do
+        local best, bestD
+        for j = k, #out do
+            local s = out[j]
+            local ready = near[s.key]
+            for _, a in ipairs(ready and s.after or NONE) do
+                ready = ready and (placed[a] or not inRoute[a])
+            end
+            local d = ready and NS.Route.Distance(cx, cy, s.x, s.y)
+            if d and (not bestD or d < bestD) then
+                best, bestD = j, d
+            end
+        end
+        if not best then
+            break
+        end
+        local s = table.remove(out, best)
+        table.insert(out, k, s)
+        placed[s.key] = true
+        k, cx, cy = k + 1, s.x, s.y
+    end
+    return out
+end
+
 -- Orders the stops from (px, py); stops whose `after` names a stop that isn't there are free of that rule. With
 -- the continent `map` and AreaTable `zone`, legs go around the zone's cliffs (NS.Regions).
 function RT.Order(stops, px, py, map, zone)
@@ -174,7 +212,7 @@ function RT.Order(stops, px, py, map, zone)
     for _, i in ipairs(NS.Route.Order(list, px, py, #list > 50 and 2 or 4, legs)) do
         out[#out + 1] = stops[i]
     end
-    return PassBy(out, px, py)
+    return AtHandFirst(PassBy(out, px, py), px, py, map, zone)
 end
 
 ------------------------------------------------------------------------ the active route

@@ -116,4 +116,31 @@ for _, f in ipairs(CREATED_FRAMES) do
 end
 check("markers out of collectors' reach", marker and marker:GetParent() ~= MM.frame
     and marker:GetParent():GetParent() == MM.frame)
-check("minimap spawns unclustered", ShownObjectives() > clustered * 2, ShownObjectives() .. " vs " .. clustered)
+-- Only Tracked Quests: the game restores the tracked list after a /reload, once the markers were built without it, and
+-- nothing else about the log changes; the markers show as soon as the quest counts as tracked (Searing Gorge's spiders)
+local unclustered = ShownObjectives()
+st.entries = { [580] = { index = 1, title = "Whiskey Slim's Lost Grog", tracked = false } }
+NS.db.markers.trackedOnly = true
+NS.MapPins.Invalidate()
+NS.Fire("QGPS_STATE_CHANGED")
+MM.Tick(MM.frame, 1)
+local untracked = ShownObjectives()
+st.entries[580].tracked = true
+NS.Fire("QGPS_STATE_CHANGED")
+MM.Tick(MM.frame, 1)
+check("tracked quest's markers come in", untracked == 0 and ShownObjectives() == unclustered, untracked,
+    ShownObjectives())
+-- ...and untracked again, while the route has a stop of it
+st.entries[580].tracked = false
+NS.Fire("QGPS_STATE_CHANGED")
+MM.Tick(MM.frame, 1)
+local gone = ShownObjectives()
+NS.Router.active, NS.Router.route = true, { { key = "o580:1", kind = "objective", qid = 580, x = 0, y = 0, radius = 40 } }
+NS.Fire("QGPS_ROUTE_CHANGED")
+MM.Tick(MM.frame, 1)
+check("route's quest shows untracked", gone == 0 and ShownObjectives() == unclustered, gone, ShownObjectives())
+NS.Router.active, NS.Router.route, NS.db.markers.trackedOnly = false, {}, false
+NS.Fire("QGPS_ROUTE_CHANGED")
+NS.MapPins.Invalidate()
+MM.Tick(MM.frame, 1)
+check("minimap spawns unclustered",ShownObjectives() > clustered * 2, ShownObjectives() .. " vs " .. clustered)

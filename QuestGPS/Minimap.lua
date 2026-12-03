@@ -185,16 +185,24 @@ end
 MM.frame = frame
 frame:SetScript("OnUpdate", NS.Timed(MM.Tick))
 
--- a new route can mark a quest it plans before it's taken (NS.Router.PlannedQuests): only a change in those builds
--- the markers again; the focused quest's plan reports a change on most kills, and each build made ~45 KB. Two tables
--- swapped, so comparing makes no garbage.
+-- A new route can mark a quest it plans before it's taken (NS.Router.PlannedQuests), and with Only Tracked Quests a
+-- route changes which of the log's are marked, as tracking one does (the game restores the tracked list after a
+-- /reload, once the markers were built without it): only a change in those builds the markers again; the focused
+-- quest's plan reports a change on most kills, and each build made ~45 KB. Two tables swapped, so comparing makes no
+-- garbage.
 local planned, plannedBefore = {}, {}
-NS.On("QGPS_ROUTE_CHANGED", function()
+local function CheckQuests()
     for k in pairs(plannedBefore) do
         plannedBefore[k] = nil
     end
     planned, plannedBefore = plannedBefore, planned
-    NS.Router.PlannedQuests(NS.Player.state, planned)
+    local state = NS.Player.state
+    NS.Router.PlannedQuests(state, planned)
+    if NS.db and NS.db.markers and NS.db.markers.trackedOnly then
+        for qid in pairs(state.log) do
+            planned[qid] = NS.Router.MarkersShown(state, qid) or nil
+        end
+    end
     local same = true
     for qid in pairs(planned) do
         same = same and plannedBefore[qid] == true
@@ -203,7 +211,9 @@ NS.On("QGPS_ROUTE_CHANGED", function()
         same = same and planned[qid] == true
     end
     dirty = dirty or not same
-end)
+end
+NS.On("QGPS_ROUTE_CHANGED", CheckQuests)
+NS.On("QGPS_STATE_CHANGED", CheckQuests)
 NS.On("QGPS_MARKERS_CHANGED", function()
     dirty = true
 end)

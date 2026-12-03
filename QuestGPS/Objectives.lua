@@ -1469,7 +1469,8 @@ local Centroid = NS.Spawns.Centroid
 local DEFAULT_TEXT = { [K.KILL] = "Kill %s", [K.OBJECT] = "Use %s", [K.LOOT] = "Collect %s", [K.EXPLORE] = "Explore the area", [K.AREA] = "Objective area" }
 
 -- Markers for one zone map: { {x, y, kind, qid, count, sources = {name = note}, entries = { {qid, text, kind} }} };
--- each quest gets markers of its own, in its color. With trackedOnly, only for tracked or focused quests.
+-- each quest gets markers of its own, in its color. With trackedOnly, only for tracked or focused quests
+-- and the route's (NS.Router.MarkersShown).
 -- Points join a marker of their quest (areas apart from the rest) whose middle so far is within the cell size
 -- (O.CELL on the world map), the nearest such; a fixed grid instead split packs that straddle its lines into
 -- markers side by side
@@ -1564,7 +1565,7 @@ function O.Collect(state, area, mapKey, events, trackedOnly, cellSize)
     -- shards, collected before it's picked up)
     local quests = {}
     for qid, status in pairs(hasBounds and state.log or NONE) do
-        quests[qid] = status == STATUS.INCOMPLETE and not (trackedOnly and not NS.Tracker.MarkersShown(state, qid)) or nil
+        quests[qid] = status == STATUS.INCOMPLETE and (not trackedOnly or NS.Router.MarkersShown(state, qid)) or nil
     end
     if hasBounds then
         NS.Router.PlannedQuests(state, quests)
