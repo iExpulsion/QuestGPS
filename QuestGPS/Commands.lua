@@ -206,6 +206,9 @@ local function DebugRegions()
         NS.Print(("Region %d of %d in %s, %d ways out%s%s, at %d, %d.")
             :format(region, count, area[8] or "this zone", ways, under and ", under the ground" or "",
                 cut and ", ground no one walks to" or "", x, y))
+        local height, ground = NS.Walk.Heights()
+        NS.Print(height and ("  Your height is %d, on ground at %d."):format(height, ground)
+            or "  Your height isn't known: the client doesn't give it.")
         local t = NS.RouteView.ShownTarget()
         if t and t.way then
             NS.Print(("  The arrow leads first to %d, %d (%s), %d yards on foot to the stop.")

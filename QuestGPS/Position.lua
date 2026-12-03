@@ -39,9 +39,25 @@ local function OffTheMap(zoneKey)
     return held
 end
 
+-- The player's exact x, y and height on continent `map`, from GetPlayerWorldPosition() (x, y, z, map ID), which a client
+-- patch can add; nil without it or on another map
+local function Exact(map)
+    local x, y, z, at
+    if GetPlayerWorldPosition then
+        x, y, z, at = GetPlayerWorldPosition()
+    end
+    if at and at == map then
+        return x, y, z
+    end
+end
+-- Yards the map's position and the exact one can differ and still both count: past that (one read a moment before a
+-- teleport) the height isn't taken
+Pos.AGREE = 20
+
 -- x, y, continent map ID and the zone's map key, or nil when the game gives no position (instances
 -- without a map). Only a zone map the player is on counts: while the world map shows a continent or
--- another zone, this is where the player was last seen on their own zone's map.
+-- another zone, this is where the player was last seen on their own zone's map, unless the client gives
+-- their exact position.
 function Pos.Player()
     local zx, zy = GetPlayerMapPosition("player")
     local mapShown = WorldMapFrame:IsShown()
@@ -57,14 +73,26 @@ function Pos.Player()
     local onZone = area and area[2] ~= 0 and area[4] ~= area[5] and zx and (zx ~= 0 or zy ~= 0)
         and NS.Spawns.Placeable(apiKey, floor)
     local offMap = not onZone and not mapShown and area and area[2] ~= 0 and zx == 0 and zy == 0
-    if onZone then
-        last.x, last.y = Pos.ToWorld(area, zx, zy)
-        last.map, last.key = area[1], NS.Spawns.ZoneKey(apiKey)
+    -- off their zone's map (past its edge, or the world map on another), the exact position is in the zone they're in
+    -- or were last seen in
+    local there = onZone or offMap
+    local map = there and area[1] or (mapShown and last.key and last.map) or nil
+    local ex, ey, ez = Exact(map)
+    if onZone or ex then
+        if onZone then
+            last.x, last.y = Pos.ToWorld(area, zx, zy)
+            if ex and (ex - last.x) ^ 2 + (ey - last.y) ^ 2 > Pos.AGREE ^ 2 then
+                ez = nil
+            end
+        else
+            last.x, last.y = ex, ey
+        end
+        last.map, last.key = map, there and NS.Spawns.ZoneKey(apiKey) or last.key
         -- indoors (where mounts can't go) or on one of WDM's cave maps, the player is in the cave under the ground
         -- the terrain shows
         NS.Regions.SetPlayer(last.x, last.y, IsIndoors() ~= nil
-            or (NS.Data.caves ~= nil and NS.Data.caves[apiKey - 1] ~= nil))
-        NS.Walk.Track(last.map, last.x, last.y, area[2])
+            or (there and NS.Data.caves ~= nil and NS.Data.caves[apiKey - 1] ~= nil))
+        NS.Walk.Track(last.map, last.x, last.y, there and area[2] or Pos.LastZone(), ez)
     elseif not (offMap and OffTheMap(NS.Spawns.ZoneKey(apiKey))) and not mapShown then
         last.x, last.y, last.map, last.key = nil, nil, nil, nil
         NS.Regions.SetPlayer(nil, nil, false)

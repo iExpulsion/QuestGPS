@@ -26,6 +26,9 @@ local _, plans = RG.At(0, PLANS_X, PLANS_Y, GORGE)
 local _, maltorius = RG.At(0, MALTORIUS_X, MALTORIUS_Y, GORGE)
 check("secret plans in the mine", plans == maltorius, plans, maltorius)
 
+-- The walk nodes' heights take no memory on a client that doesn't give the player's
+check("no heights kept", NS.Data.walkHeights == nil)
+
 -- With nothing to follow (a /reload), the player indoors reads the pit and outdoors the ground over it
 W.Reset()
 local pit = Stand(PIT_X, PIT_Y, true)

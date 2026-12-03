@@ -21,6 +21,7 @@ Data\NPCs.lua
 Data\Objects.lua
 Data\Items.lua
 Data\Misc.lua
+Data\Heights.lua
 Spawns.lua
 Availability.lua
 Player.lua

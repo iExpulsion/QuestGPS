@@ -12,7 +12,10 @@ ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import luawrite, regions
 
-TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "madefrom.lua", "handins.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "zonemap.lua", "chainroute.lua", "tail.lua", "patrols.lua", "caves.lua", "mines.lua", "travel.lua", "passes.lua", "regions.lua", "zonequests.lua", "sides.lua", "questitems.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "agreement.lua", "api.lua", "replan.lua", "memory.lua", "chardb.lua"]
+TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "madefrom.lua", "handins.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "zonemap.lua", "chainroute.lua", "tail.lua", "patrols.lua", "caves.lua", "mines.lua", "height.lua", "travel.lua", "passes.lua", "regions.lua", "zonequests.lua", "sides.lua", "questitems.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "agreement.lua", "api.lua", "replan.lua", "memory.lua", "chardb.lua"]
+# Tests run as on a client with the patch that gives the player's height: the function is there before the addon loads,
+# so Data/Heights.lua keeps its data
+PATCHED = {"height.lua"}
 # A server module's tests run here too: QGPS_MODULE is the module addon's folder; its files load after QuestGPS's,
 # in its .toc order, with an addon table of their own, and test paths may then point at the module's tests.
 MODULE = os.environ.get("QGPS_MODULE")
@@ -26,11 +29,13 @@ def toc_files(folder):
             yield line.replace("\\", os.sep)
 
 
-def addon_runtime():
+def addon_runtime(patched=False):
     """A Lua runtime with the mocked API and QuestGPS's files loaded, its namespace in NS (tools/coverage.py too)."""
     L = lua51.LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf8").read())
     L.execute("NS = {}")
+    if patched:
+        L.execute("function GetPlayerWorldPosition() end")
     loader = L.eval("function(src, name) local f, err = loadstring(src, name) if not f then error(err) end "
                     "f('QuestGPS', NS) end")
     t = time.time()
@@ -41,7 +46,7 @@ def addon_runtime():
 
 
 def run(test):
-    L = addon_runtime()
+    L = addon_runtime(os.path.basename(test) in PATCHED)
     if MODULE:
         L.execute("MODULE_NS = {}")
         name = os.path.basename(os.path.normpath(MODULE))

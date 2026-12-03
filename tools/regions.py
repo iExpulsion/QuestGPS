@@ -967,6 +967,23 @@ def record(r, spawns=(), served_points=(), rooms=None):
     return out
 
 
+def pack_heights(r):
+    """The heights of a zone's walk nodes (raw()) for the addon, in their order and HEIGHT_UNIT yards (Data/Heights.lua):
+    each cell's top node counted on from the last cell's, as a packed number of twice the step (down: less one, of its
+    size), and each node under it as the units it lies under the one before."""
+    out, cell, top, last = [], None, 0, 0
+    for (i, j, *_), z in zip(r["nodes"], r["node_z"]):
+        h = round(z / HEIGHT_UNIT)
+        if (i, j) != cell:
+            step = h - top
+            out.append(_num(2 * step if step >= 0 else -2 * step - 1))
+            cell, top = (i, j), h
+        else:
+            out.append(_num(last - h))
+        last = h
+    return "".join(out)
+
+
 def pack_vias(r):
     """A city's links' corners (raw()'s vias) packed: each link as its first node's place counted on from the last
     link's, its second's counted on from one past its first (packed numbers), how many corners (a packed number),

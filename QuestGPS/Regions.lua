@@ -106,7 +106,7 @@ local function Grids(map)
     if list == nil then
         list = {}
         for _, rec in ipairs(NS.Data.regions and NS.Data.regions[map] or {}) do
-            list[#list + 1] = { zone = rec[ZONE], x0 = rec[X0], y0 = rec[Y0], w = rec[WIDTH], h = rec[HEIGHT],
+            list[#list + 1] = { map = map, zone = rec[ZONE], x0 = rec[X0], y0 = rec[Y0], w = rec[WIDTH], h = rec[HEIGHT],
                 rec = rec }
         end
         grids[map] = list

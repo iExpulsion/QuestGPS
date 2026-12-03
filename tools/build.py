@@ -2983,6 +2983,12 @@ def main():
                                 "killAfterUse": {m: True for m in sorted(kill_after_use)},
                                 "itemQuests": out_item_quests, "repKills": out_rep_kills,
                                 "repRivals": out_rep_rivals, "sideLines": out_side_lines})
+    # The walk nodes' heights, for clients that give the player's
+    heights = {mid: {z: zone_regions.pack_heights(r) for z, r in sorted(zones.items())}
+               for mid, zones in region_zones.items()}
+    luawrite.write_heights(os.path.join(a.out, "Heights.lua"), heights)
+    report.append("walk node heights: %d zones, %d KB" % (
+        sum(len(v) for v in heights.values()), sum(len(s) for v in heights.values() for s in v.values()) // 1024))
     report.append("triggers: %d, skills: %d, factions: %d" % (len(out_triggers), len(out_skills), len(out_factions)))
     report.append("quests with POI areas: %d" % len(poi_for))
     # Hand-written overrides whose creature, object, item or quest AzerothCore no longer has (after an update): each

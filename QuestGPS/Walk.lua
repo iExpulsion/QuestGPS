@@ -50,6 +50,9 @@ W.MAX_EXPAND = 40000
 -- edgeFirst[n + 1] - 1 in edgeTo)
 local grid, nodes, rooms = nil, 0, nil
 local nodeCell, nodeX, nodeY, nodeRegion, nodeRoom = {}, {}, {}, {}, {}
+-- Each node's height in yards, where the client gives the player's (NS.Data.walkHeights), and whether they're known
+local nodeZ, heights = {}, false
+local HEIGHT_UNIT = 2
 local edgeFirst, edgeTo, fill = {}, {}, {}
 -- A city's link corners by link (the earlier node times 65536 plus the later): where they start in cornerX and
 -- cornerY, how many, and the yards they add over the straight line; and its spawns' nodes (Unpack)
@@ -195,6 +198,24 @@ local function Unpack(g)
             nodeRoom[m] = 1
         end
         k = k + gap + length
+    end
+    -- heights: a cell's top node's counted on from the last cell's (twice the step, or less one of its size down), the
+    -- others' from the one above
+    local zones = NS.Data.walkHeights and NS.Data.walkHeights[g.map]
+    local tall = zones and zones[g.zone] or ""
+    heights = #tall > 0
+    local top, z = 0, 0
+    pos = 1
+    for m = 1, heights and nodes or 0 do
+        local v
+        v, pos = Num(tall, pos)
+        if m == 1 or nodeCell[m] ~= nodeCell[m - 1] then
+            top = top + (v % 2 == 0 and v / 2 or -(v + 1) / 2)
+            z = top
+        else
+            z = z - v
+        end
+        nodeZ[m] = z * HEIGHT_UNIT
     end
     -- a city's links whose straight line would cross a wall: the corners on the way, from the earlier node to the
     -- later, and the yards they add
@@ -343,9 +364,13 @@ end
 -- and from the room they're in or whether they're indoors. A followed node indoors while they're out (or the other
 -- way) for W.ROOM_SETTLE seconds, with one in the cell fitting their room wholly, is given up for that one: the
 -- tracking began on the ground above (a warp's landing) or took the wrong layer on a ramp or at a mine's mouth.
-local tracked, trackedGrid, trackX, trackY, locating = nil, nil, nil, nil, false
+-- Where the client gives the player's height (trackZ), that picks the layer instead (NodeByHeight).
+local tracked, trackedGrid, trackX, trackY, trackZ, locating = nil, nil, nil, nil, nil, false
 W.ROOM_SETTLE = 1.5
 local misfitSince = nil
+-- Counts the times the player's node became one no link leads to from the last (a lift, the layer put right): paths
+-- and distances from the old one are worked out again
+local jumps = 0
 
 -- Whether node b is node a or linked to it, directly or through one node between
 local function Near(a, b)
@@ -369,70 +394,136 @@ local function Linked(a, b)
     return found
 end
 
-local function Follow(map, x, y, zone)
+-- The node the player at (x, y), in grid g's cell (i, j), walked onto from `last` (nil with nothing to follow), by the
+-- links and by their room
+local function NodeByLinks(map, g, i, j, x, y, last)
+    local index = i * g.w + j
+    local first = FirstOf(index)
+    local pick
+    local place, indoors = 0, false
+    if rooms then
+        place, indoors = PlayerRoom()
+    end
+    if last and nodeCell[last] == index then
+        pick = last
+    elseif last and first then
+        -- of the cell's nodes linked to the last, the one fitting their room best, then one linked straight to it
+        -- before one through a node between (where a mine's mouth meets the hill over it), then the top one
+        local k, fit = first, -1
+        while k <= nodes and nodeCell[k] == index do
+            local f = Near(last, k) and (rooms and RoomFit(k, place, indoors) * 2 or 0)
+                + (Linked(last, k) and 1 or 0) or -1
+            if f > fit then
+                pick, fit = k, f
+            end
+            k = k + 1
+        end
+    elseif last then
+        -- a cell with no ground of its own (between polygons): still on the last while near it
+        local dx, dy = nodeX[last] - x, nodeY[last] - y
+        pick = dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH and last or nil
+    end
+    local misfit = false
+    if pick and rooms and (nodeRoom[pick] % 2 == 1) ~= indoors then
+        local k = first
+        while k and k <= nodes and nodeCell[k] == index do
+            misfit = misfit or RoomFit(k, place, indoors) == 3
+            k = k + 1
+        end
+    end
+    if misfit then
+        local now = GetTime()
+        misfitSince = misfitSince or now
+        pick = now - misfitSince < W.ROOM_SETTLE and pick or nil
+    end
+    misfitSince = misfit and pick and misfitSince or nil
+    if not pick then
+        locating = true
+        local _, r = NS.Regions.At(map, x, y, g.zone)
+        locating = false
+        pick = PlayerNodeAt(g, i, j, x, y, r)
+    end
+    return pick
+end
+
+-- What a node counts against it as the player's, in NodeByHeight: W.HEIGHT_COST for each yard it's off their height
+-- past W.SLOPE (a node's height is its cell's mean), W.UNLINKED where no link leads to it from their last node (half
+-- of it through a node between), up to 3 for another room, and a tenth of its distance. Nodes of the cells around are
+-- looked at only when the cell's best counts more than W.AROUND (a mine floor that all counts for the next cell),
+-- and count that much more.
+W.SLOPE, W.HEIGHT_COST, W.UNLINKED, W.AROUND = 3, 2, 6, 10
+
+local function HeightOff(n, z)
+    local off = math.abs(nodeZ[n] - z) - W.SLOPE
+    return off > 0 and off * W.HEIGHT_COST or 0
+end
+
+-- The node of grid cell `cell` with the least against it, `extra` for being in it counted in, and how much: `found`
+-- and `best` where none beats that
+local function BestInCell(cell, extra, x, y, z, last, place, indoors, found, best)
+    local m = FirstOf(cell)
+    while m and m <= nodes and nodeCell[m] == cell do
+        local dx, dy = nodeX[m] - x, nodeY[m] - y
+        local cost = extra + HeightOff(m, z) + sqrt(dx * dx + dy * dy) / 10
+            + (rooms and 3 - RoomFit(m, place, indoors) or 0)
+        if cost < best and last and m ~= last and not Linked(last, m) then
+            cost = cost + (Near(last, m) and W.UNLINKED / 2 or W.UNLINKED)
+        end
+        if cost < best then
+            found, best = m, cost
+        end
+        m = m + 1
+    end
+    return found, best
+end
+
+-- The node the player at (x, y), height z, stands on in grid g's cell (i, j) or the cells around, coming from `last`
+local function NodeByHeight(g, i, j, x, y, z, last)
+    local cell = i * g.w + j
+    local found, best = nil, math.huge
+    if last and nodeCell[last] == cell and HeightOff(last, z) == 0 then
+        found = last
+    else
+        local place, indoors = 0, false
+        if rooms then
+            place, indoors = PlayerRoom()
+        end
+        found, best = BestInCell(cell, 0, x, y, z, last, place, indoors, found, best)
+        if best > W.AROUND then
+            for ci = i > 0 and i - 1 or 0, i < g.h - 1 and i + 1 or g.h - 1 do
+                for cj = j > 0 and j - 1 or 0, j < g.w - 1 and j + 1 or g.w - 1 do
+                    if ci ~= i or cj ~= j then
+                        found, best = BestInCell(ci * g.w + cj, W.AROUND, x, y, z, last, place, indoors, found, best)
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function Follow(map, x, y, zone, z)
     local g = NS.Regions.GridAt(map, x, y, zone)
     local pick
     if g and g.rec[NODES] and #g.rec[NODES] > 0 then
         if grid ~= g then
             Unpack(g)
         end
-        local w = g.w
         local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
-        local index = i * w + j
-        local first = FirstOf(index)
         local last = trackedGrid == g and tracked or nil
-        local place, indoors = 0, false
-        if rooms then
-            place, indoors = PlayerRoom()
-        end
-        if last and nodeCell[last] == index then
-            pick = last
-        elseif last and first then
-            -- of the cell's nodes linked to the last, the one fitting their room best, then one linked straight to it
-            -- before one through a node between (where a mine's mouth meets the hill over it), then the top one
-            local k, fit = first, -1
-            while k <= nodes and nodeCell[k] == index do
-                local f = Near(last, k) and (rooms and RoomFit(k, place, indoors) * 2 or 0)
-                    + (Linked(last, k) and 1 or 0) or -1
-                if f > fit then
-                    pick, fit = k, f
-                end
-                k = k + 1
-            end
-        elseif last then
-            -- a cell with no ground of its own (between polygons): still on the last while near it
-            local dx, dy = nodeX[last] - x, nodeY[last] - y
-            pick = dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH and last or nil
-        end
-        local misfit = false
-        if pick and rooms and (nodeRoom[pick] % 2 == 1) ~= indoors then
-            local k = first
-            while k and k <= nodes and nodeCell[k] == index do
-                misfit = misfit or RoomFit(k, place, indoors) == 3
-                k = k + 1
-            end
-        end
-        if misfit then
-            local now = GetTime()
-            misfitSince = misfitSince or now
-            pick = now - misfitSince < W.ROOM_SETTLE and pick or nil
-        end
-        misfitSince = misfit and pick and misfitSince or nil
-        if not pick then
-            locating = true
-            local _, r = NS.Regions.At(map, x, y, g.zone)
-            locating = false
-            pick = PlayerNodeAt(g, i, j, x, y, r)
+        pick = heights and z and NodeByHeight(g, i, j, x, y, z, last) or NodeByLinks(map, g, i, j, x, y, last)
+        if last and pick and pick ~= last and not Near(last, pick) then
+            jumps = jumps + 1
         end
     end
-    tracked, trackedGrid, trackX, trackY = pick, pick and g or nil, x, y
+    tracked, trackedGrid, trackX, trackY, trackZ = pick, pick and g or nil, x, y, heights and z or nil
 end
 
--- Follows the player to (x, y) in zone `zone` of continent `map` (NS.Position, after NS.Regions.SetPlayer); nothing
--- to do where they haven't moved
-function W.Track(map, x, y, zone)
-    if x ~= trackX or y ~= trackY then
-        Follow(map, x, y, zone)
+-- Follows the player to (x, y) in zone `zone` of continent `map` (NS.Position, after NS.Regions.SetPlayer), at height
+-- z where the client gives it; nothing to do where they haven't moved
+function W.Track(map, x, y, zone, z)
+    if x ~= trackX or y ~= trackY or (z and heights and z ~= trackZ) then
+        Follow(map, x, y, zone, z)
     end
 end
 
@@ -442,11 +533,20 @@ function W.PlayerRegion(g, i, j)
     if not locating and tracked and trackedGrid == g and grid == g then
         local index = i * g.w + j
         local dx, dy = nodeX[tracked] - trackX, nodeY[tracked] - trackY
-        if nodeCell[tracked] == index or (not FirstOf(index) and dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH) then
+        -- in a cell around theirs when theirs has no ground, or by their height none of its own
+        if nodeCell[tracked] == index
+            or ((trackZ or not FirstOf(index)) and dx * dx + dy * dy < W.OFF_PATH * W.OFF_PATH) then
             r = nodeRegion[tracked]
         end
     end
     return r
+end
+
+-- For /qgps debug regions: the player's height and that of the ground they're taken to be on, or nil where the client
+-- doesn't give it
+function W.Heights()
+    local known = tracked and trackZ
+    return known and trackZ or nil, known and nodeZ[tracked] or nil
 end
 
 -- The search's state, kept between searches: best yards found to each node, the node before it, which search last
@@ -637,7 +737,7 @@ end
 -- W.SPREAD_MOVE yards onto another node, at most every W.SPREAD_EVERY seconds
 W.REACH, W.SPREAD_MOVE, W.SPREAD_EVERY = 2000, 60, 2
 local spreadYards, spreadReached, spreadClosed, spreadStamp = {}, {}, {}, 0
-local spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = nil, nil, -math.huge, 0, 0
+local spreadFrom, spreadGrid, spreadAt, spreadX, spreadY, spreadJumps = nil, nil, -math.huge, 0, 0, 0
 
 local function Spread(from)
     spreadStamp = spreadStamp + 1
@@ -667,11 +767,12 @@ function W.FromPlayer(g, x, y, r)
     if tracked and trackedGrid == g and grid == g then
         local now = GetTime()
         local mx, my = trackX - spreadX, trackY - spreadY
-        local stale = spreadGrid ~= g or (spreadFrom ~= tracked and mx * mx + my * my
-            > W.SPREAD_MOVE * W.SPREAD_MOVE and now - spreadAt > W.SPREAD_EVERY)
+        local moved = spreadJumps ~= jumps or mx * mx + my * my > W.SPREAD_MOVE * W.SPREAD_MOVE
+        local stale = spreadGrid ~= g or (spreadFrom ~= tracked and moved and now - spreadAt > W.SPREAD_EVERY)
         if stale then
             Spread(tracked)
             spreadFrom, spreadGrid, spreadAt, spreadX, spreadY = tracked, g, now, trackX, trackY
+            spreadJumps = jumps
         end
         local to = TargetNodeAt(g, x, y, r)
         local sx, sy = x - trackX, y - trackY
@@ -692,7 +793,7 @@ end
 -- the nearest point on the legs either side of it), and when it was last searched
 local goalX, goalY, goalGrid, progress, placeAlong, searchedAt = nil, nil, nil, 1, 0, -math.huge
 -- where the player was at that search: a path is searched again once they've walked W.RESEARCH_YARDS from there
-local searchX, searchY = 0, 0
+local searchX, searchY, searchJumps = 0, 0, 0
 
 -- The point of the path's legs either side of point `progress` nearest (x, y): its yards along the path and from
 -- (x, y). A node behind the player (the walk's nodes sit up to 20 yards from them) then isn't walked back to.
@@ -758,11 +859,13 @@ function W.Ahead(map, x, y, tx, ty, zone)
         end
         local now = GetTime()
         local same = goalGrid == g and goalX == tx and goalY == ty
-        -- where along the path the player is: the nearest of its nodes from the last place on
+        -- where along the path the player is: the nearest of its nodes from the last place on, their height counted
+        -- where it's known (a path that comes back over itself)
         local near, nearD = progress, math.huge
+        local z = trackedGrid == g and trackZ or nil
         for k = same and progress or 1, same and pathCount or 0 do
-            local dx, dy = pathX[k] - x, pathY[k] - y
-            local d = dx * dx + dy * dy
+            local dx, dy, dz = pathX[k] - x, pathY[k] - y, z and HeightOff(pathNode[k], z) or 0
+            local d = dx * dx + dy * dy + dz * dz
             if d < nearD then
                 near, nearD = k, d
             end
@@ -771,9 +874,9 @@ function W.Ahead(map, x, y, tx, ty, zone)
         -- at most every W.RESEARCH
         local off = pathCount == 0 or nearD > W.OFF_PATH * W.OFF_PATH
         local sx, sy = x - searchX, y - searchY
-        local moved = sx * sx + sy * sy > W.RESEARCH_YARDS * W.RESEARCH_YARDS
+        local moved = searchJumps ~= jumps or sx * sx + sy * sy > W.RESEARCH_YARDS * W.RESEARCH_YARDS
         if not same or ((off or moved) and now - searchedAt > W.RESEARCH) then
-            searchX, searchY = x, y
+            searchX, searchY, searchJumps = x, y, jumps
             local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
             local from = trackedGrid == g and tracked or NodeAt(g, i, j, x, y, r)
             local to = TargetNodeAt(g, tx, ty, rb)
@@ -868,6 +971,6 @@ end
 -- For tests: forget the zone unpacked, the player's node and the path
 function W.Reset()
     grid, nodes, pathCount, goalGrid, progress, placeAlong, searchedAt = nil, 0, 0, nil, 1, 0, -math.huge
-    tracked, trackedGrid, trackX, trackY, spreadGrid, spreadFrom = nil, nil, nil, nil, nil, nil
+    tracked, trackedGrid, trackX, trackY, trackZ, spreadGrid, spreadFrom = nil, nil, nil, nil, nil, nil, nil
     misfitSince = nil
 end
