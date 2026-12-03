@@ -4,7 +4,8 @@ cites where it was read. Hand-kept from here: when a general rule in tools/build
 entry, remove it; the build only uses an entry for something still without a place.
 
 PLACED_AT: spots for a creature or object no spawn, summon or script the build follows places:
-    (kind, id) -> ([(map, x, y), ...], where read)
+    (kind, id) -> ([(map, x, y), ...], where read); (map, x, y, z) where floors lie over each other (a mine, a
+    city's rooms), else the spot reads the top one
 GIVEN_BY: who hands over an item no table gives: item -> [((kind, id), where read), ...]
 CREDIT_AT: what an objective creature (a credit bunny) is earned at: creature -> [((kind, id), where read)]
 TARGET_NOTES: what to do, for a creature, object or item: (kind, id) -> (note, where read)
@@ -55,9 +56,9 @@ PLACED_AT = {
         'Same Lesser Wind Stones (data/sql/base/db_world/gameobject.sql:35244, :35172, :35173, :35177, :35178); src/server/scripts/Kalimdor/zone_silithus.cpp:1170'),
     ('n', 15517): ([(531, -9173.09, 2107.33)],
         'data/sql/base/db_world/creature.sql:84928 (Ouro Spawner 15957); src/server/scripts/Kalimdor/TempleOfAhnQiraj/boss_ouro.cpp:41,85 (spawner casts Summon Ouro 2606'),
-    ('n', 16431): ([(0, -8578.15, 886.38)],
+    ('n', 16431): ([(0, -8578.15, 886.38, 87.3)],
         'src/server/game/World/WorldState.cpp:1404-1413 (Stormwind Pallid Horror start); src/server/scripts/World/scourge_invasion.cpp:920 (Pallid Horror death casts 284'),
-    ('n', 16531): ([(0, 1595.87, 440.54), (0, 1659.2, 265.99)],
+    ('n', 16531): ([(0, 1595.87, 440.54, -46.3), (0, 1659.2, 265.99, -62.2)],
         'src/server/game/World/WorldState.cpp:1395-1401 (Undercity Pallid Horror starts); src/server/scripts/World/scourge_invasion.cpp:920 (death casts 28699 -> 16531 i'),
     ('n', 17767): ([(534, 4936.22, -1513.44)],
         'data/sql/base/db_world/creature_summon_groups.sql:798 (map 534 summon group 8); src/server/scripts/Kalimdor/CavernsOfTime/BattleForMountHyjal/instance_hyjal.cpp'),
@@ -75,7 +76,7 @@ PLACED_AT = {
         'data/sql/base/db_world/creature.sql:85576,28674'),
     ('n', 24265): ([(0, -5200.16, -491.55), (1, 1279.69, -4411.26)],
         'data/sql/base/db_world/creature.sql:85576,28674'),
-    ('n', 25324): ([(1, 3934.86, 748.96), (1, 3882.19, 787.57), (1, 3908.08, 823.66)],
+    ('n', 25324): ([(1, 3934.86, 748.96, 6.6), (1, 3882.19, 787.57), (1, 3908.08, 823.66)],
         "summoned by the player's Totemic Beacon totem (26534, an unspawned owner) wherever it is used; coordinates are the Zoram Strand Twilight camp the quests send yo"),
     ('n', 28016): ([(600, -236.77, -614.77)],
         "data/sql/base/db_world/gameobject.sql:341 (Drakuru's Brazier); src/server/scripts/Spells/spell_quest.cpp:192-196 (Drakuru's Elixir 47110 near -236,-614 casts 50"),
@@ -109,11 +110,11 @@ PLACED_AT = {
         'Summoned by 174606: data/sql/base/db_world/smart_scripts.sql:38659, owner data/sql/base/db_world/gameobject.sql:34908'),
     ('o', 174625): ([(1, 5333.33, -833.33)],
         'Summoned by 174607: data/sql/base/db_world/smart_scripts.sql:38662, owner data/sql/base/db_world/gameobject.sql:34876'),
-    ('o', 174685): ([(1, 4874.41, -377.05)],
+    ('o', 174685): ([(1, 4874.41, -377.05, 351.3)],
         'Summoned by 174684 on quest reward: data/sql/base/db_world/smart_scripts.sql:38668, owner data/sql/base/db_world/gameobject.sql:34880'),
-    ('o', 174687): ([(1, 4824.34, -316.8)],
+    ('o', 174687): ([(1, 4824.34, -316.8, 358.8)],
         'Summoned by 174686: data/sql/base/db_world/smart_scripts.sql:38671, owner data/sql/base/db_world/gameobject.sql:34873'),
-    ('o', 175322): ([(1, -5103.36, -3949.53)],
+    ('o', 175322): ([(1, -5103.36, -3949.53, 41.5)],
         'data/sql/base/db_world/creature.sql:30910 (Emberstrife 10321, casts 16054 via creature_template_spell.sql:3543); conditions.sql:5753 (16054 targets placed Unfor'),
     ('o', 177491): ([(0, 2449.61, -1662.36)],
         'Summoned (SmartAI action 50, target type 8 position) by gossip on Northridge Lumber Mill Crate 177490: data/sql/base/db_world/smart_scripts.sql:38822, :38824; c'),
@@ -121,7 +122,7 @@ PLACED_AT = {
         'AV object AV_OPLACE_FROSTWOLF_BANNER = index 159 of BG_AV_ObjectPos (src/server/game/Battlegrounds/Zones/BattlegroundAV.h:377, :564, id :165), spawned in src/se'),
     ('o', 179438): ([(30, -1181.1, -370.75)],
         'BG_AV_GenericObjectPos "Wanted: DWARVES!" (src/server/game/Battlegrounds/Zones/BattlegroundAV.h:569, :656)'),
-    ('o', 179832): ([(0, -6539.3, -1347.27)],
+    ('o', 179832): ([(0, -6539.3, -1347.27, 209.0)],
         'Dropped where Chambermaid Pillaclencher 14636 dies (on death casts 23408, data/sql/base/db_world/smart_scripts.sql:15741; spell_dbc.sql:705 effect 76 summon obj'),
     ('o', 185541): ([(530, -4180.95, 3124.89), (530, -4116.41, 3212.79), (530, -4088.1, 3247.53), (530, -4189.13, 3257.78), (530, -4056.92, 3349.51)],
         'data/sql/base/db_world/creature.sql:125479-125483 (Skettis - Invis Raven Stone 22986, 45 spawns); smart_scripts.sql:46924 (Sparrowhawk flies to nearest 22986); '),
@@ -284,6 +285,8 @@ CREDIT_AT = {
 }
 
 TARGET_NOTES = {
+    ('o', 179832): ('Its Owner Comes as You Open the 20th Dark Iron Pillow',
+        'smart_scripts 179828 (phase 1 summons 14636 as a pillow opens); conditions.sql 22/13/179828 (with exactly 19 of item 18943 held)'),
     ('o', 180375): ('Use Any Hakkari Bijou at the Altar of Zanza',
         'Spell.dbc 24377 (the Hakkari Bijous 19707-19715 cast it; RequiresSpellFocus 1344, quest-complete effect 8240); gameobject_template 180375 (focus 1344)'),
     ('i', 6265): ('Drain Soul an Enemy to Make a Soul Shard',

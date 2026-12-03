@@ -127,7 +127,23 @@ end
 -- behind Maraudon's door, five heals to go).
 RT.CAMP_WALK, RT.CAMP_SHORT = 150, 600
 local REGION_SPAN, ROW_SPAN = 8192, 8192 * 8192
--- The cells of a set of points, worked out once per set (PointSet): { { x, y, around }, ... }, each cell's center
+-- The middle of a cell's points; on a continent, where that reads another region than they stand in (a mine's
+-- creatures, whose middle is no spawn and so reads the hill over it), the point of theirs nearest it
+local function CellMiddle(c, map, zone, walk)
+    local x, y = c.sx / c.n, c.sy / c.n
+    if walk and (select(2, NS.Regions.At(map, x, y, zone)) or 0) ~= c.region then
+        local mx, my, best = x, y, math.huge
+        for i = 1, #c.points, 2 do
+            local d = (c.points[i] - mx) ^ 2 + (c.points[i + 1] - my) ^ 2
+            if d < best then
+                x, y, best = c.points[i], c.points[i + 1], d
+            end
+        end
+    end
+    return x, y
+end
+
+-- The cells of a set of points, worked out once per set (PointSet): { { x, y, around }, ... }, each cell's middle
 -- and how many points are in it and the eight cells next to it, in the same region
 local function Cells(pts, map, zone, walk)
     local cells, list = {}, {}
@@ -138,11 +154,12 @@ local function Cells(pts, map, zone, walk)
             * REGION_SPAN + region
         local c = cells[key]
         if not c then
-            c = { n = 0, sx = 0, sy = 0, key = key }
+            c = { n = 0, sx = 0, sy = 0, key = key, region = region, points = {} }
             cells[key] = c
             list[#list + 1] = c
         end
         c.n, c.sx, c.sy = c.n + 1, c.sx + pts[i], c.sy + pts[i + 1]
+        c.points[#c.points + 1], c.points[#c.points + 2] = pts[i], pts[i + 1]
     end
     local out = {}
     for _, c in ipairs(list) do
@@ -153,7 +170,8 @@ local function Cells(pts, map, zone, walk)
                 around = around + (other and other.n or 0)
             end
         end
-        out[#out + 1] = { c.sx / c.n, c.sy / c.n, around }
+        local x, y = CellMiddle(c, map, zone, walk)
+        out[#out + 1] = { x, y, around }
     end
     return out
 end

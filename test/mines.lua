@@ -55,3 +55,36 @@ for id, n in pairs(NS.Data.taxiNodes) do
 end
 local stop = RT.TravelStop(NS.Player.state, 0, PIT_X + 2, PIT_Y, 0, PLANS_X, PLANS_Y, false, gorge, gorge, RT.NewPlan())
 check("no warp out of the pit", stop == nil, stop and stop.label)
+
+-- Pillaclencher's Ornate Pillow, placed by hand (tools/overrides_found.py) on the upper floor, is walked to from Thorium
+-- Point through the mine's mouth in the southwest, not over the hill above it
+local POINT_X, POINT_Y = -6521, -1168.5
+local PILLOW = 179832
+local packed = NS.Data.objects[PILLOW][NS.OBJ.SPAWNS][0]
+local pillow = NS.Spawns.Unpack(packed)
+W.Reset()
+RG.Reset()
+Stand(POINT_X, POINT_Y, false)
+local _, _, yards = W.Ahead(0, POINT_X, POINT_Y, pillow[1], pillow[2], GORGE)
+check("pillow through the mine's mouth", yards and yards > 700 and yards < 900
+    and RG.HeightAt(0, pillow[1], pillow[2], GORGE) < 220, yards)
+
+-- ...and its stop says how its owner is called up, as it's not there to be found otherwise
+local starts = {}
+RT.LootStartStop(starts, 7704, NS.Data.quests[7704], NS.Spawns.MapArea(gorge), {}, POINT_X, POINT_Y, nil)
+check("pillow's note", starts[1] and starts[1].note == NS.Data.targetNotes["o" .. PILLOW], starts[1] and starts[1].note)
+
+-- A camp of the mine's creatures stands on their floor: its middle is no spawn, so it read the hill, and a route from
+-- Thorium Point had the Taskmasters 179 yards off and left the Incendosaurs for a second trip
+local TASKMASTER, INCENDOSAUR = 5846, 9318
+for _, npc in ipairs({ TASKMASTER, INCENDOSAUR }) do
+    local pts = NS.Spawns.Unpack(NS.Data.npcs[npc][NS.NPC.SPAWNS][0])
+    local low = {}
+    for i = 1, #pts, 2 do
+        if pts[i] > -6660 and pts[i] < -6400 and pts[i + 1] < -1260 and pts[i + 1] > -1480 then
+            low[#low + 1], low[#low + 2] = pts[i], pts[i + 1]
+        end
+    end
+    local cx, cy = RT.Camp(low, POINT_X, POINT_Y, 0, GORGE)
+    check("camp on its floor", RG.HeightAt(0, cx, cy, GORGE) < 220, npc, cx, cy, RG.HeightAt(0, cx, cy, GORGE))
+end

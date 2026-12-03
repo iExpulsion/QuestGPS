@@ -612,7 +612,7 @@ function RT.BackText(seconds)
 end
 
 function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
-    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource, bchance, bspawns, bback
+    local best, bx, by, bitem, bname, binstance, bwing, bboard, bsource, bchance, bspawns, bback, bhint
     local dropMin = RT.StartDropMin(qid)
     local now, objects = GetTime(), nil
     for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
@@ -640,6 +640,7 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
                             best, bx, by, bitem, bname = d, x, y, rec, giver and giver[1]
                             binstance, bwing, bboard, bsource = instance, wing, board, giver
                             bchance, bspawns, bback = list[i + 1], spawns, back
+                            bhint = NS.Data.targetNotes and NS.Data.targetNotes[gkind .. list[i]]
                         end
                     end
                 end
@@ -650,7 +651,8 @@ function RT.LootStartStop(stops, qid, q, area, events, px, py, after)
     if best then
         key = "p" .. qid
         local label = RT.LootText(bitem, bsource)
-        local note = "Use it to start " .. q[Q.NAME]
+        -- how to get at the source where it isn't simply there (Pillaclencher's Ornate Pillow) matters more
+        local note = bhint or "Use it to start " .. q[Q.NAME]
         if bchance > 0 and bchance < RT.FARM_CHANCE and bspawns > 1 then
             note = ("%d%% chance  ·  %s"):format(math.floor(bchance + 0.5), note)
         end

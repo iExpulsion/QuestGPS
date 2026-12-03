@@ -787,6 +787,21 @@ def below(r, spawns=()):
     return cells, points
 
 
+def over_floors(zones, spots):
+    """The names of the (name, x, y) spots standing in a cell of `zones` ({zone: raw()}) with walk nodes more than
+    LOW_NEAR yards over each other, sorted."""
+    cells = {(math.floor(x / CELL), math.floor(y / CELL)) for _, x, y in spots}
+    low, high = {}, {}
+    for r in zones.values():
+        x0, y0 = r["grid"][:2]
+        for (i, j, *_), z in zip(r.get("nodes", ()), r.get("node_z") or ()):
+            cell = (x0 + i, y0 + j)
+            if cell in cells:
+                low[cell], high[cell] = min(z, low.get(cell, z)), max(z, high.get(cell, z))
+    stacked = {cell for cell in low if high[cell] - low[cell] > LOW_NEAR}
+    return sorted({name for name, x, y in spots if (math.floor(x / CELL), math.floor(y / CELL)) in stacked})
+
+
 def spawn_cells(points):
     """(x, y, z) spawn points bucketed by world cell, for below(), at the whole yards the addon reads them at (a
     spawn at x 1919.9 is in the cell of 1920)."""

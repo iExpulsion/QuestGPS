@@ -2163,9 +2163,9 @@ def main():
         spawns, heights = (npc_spawns, npc_heights) if kind == "n" else (obj_spawns, obj_heights)
         if eid in (need_npcs if kind == "n" else need_objects) and not any(spawns.get(eid, {}).values()):
             found_placed += 1
-            for m, x, y in spots:
+            for m, x, y, *z in spots:
                 spawns[eid][m].append((x, y))
-                heights[eid][m].append(0)
+                heights[eid][m].append(z[0] if z else 0)
     for target, ways in overrides_found.CREDIT_AT.items():
         for (kind, eid), _ in ways if target in need_npcs and not any(npc_spawns.get(target, {}).values()) else []:
             for m, pts in (obj_spawns.get(eid, {}) if kind == "o" else {}).items():
@@ -2541,13 +2541,15 @@ def main():
         redo = {int(z) for z in os.environ.get("QGPS_REGION_ZONES", "").split(",") if z.strip()}
         for mid in zone_regions.MAPS:
             # what's under the ground: spawns nearer a lower layer than the top
-            points = []
-            for by_kind, heights in ((npc_spawns, npc_heights), (obj_spawns, obj_heights)):
+            points, flat = [], []
+            for kind, by_kind, heights in (("n", npc_spawns, npc_heights), ("o", obj_spawns, obj_heights)):
                 for eid, by_map in by_kind.items():
                     pts, zs = by_map.get(mid, ()), heights.get(eid, {}).get(mid, ())
                     # only heights that line up with their points (copied spawns can come with none)
                     if len(pts) == len(zs):
                         points += [(x, y, z) for (x, y), z in zip(pts, zs)]
+                    flat += [("%s%d" % (kind, eid), x, y) for k, (x, y) in enumerate(pts)
+                             if len(pts) != len(zs) or not zs[k]]
             # NPCs players deal with (any NPC flag: quest givers, vendors, trainers) stand where players can walk
             served = [(r[crc["position_x"]], r[crc["position_y"]], r[crc["position_z"]]) for r in cr
                       if r[crc["map"]] == mid and (creature_tpl.get(r[crc["id1"]]) or [0] * (cc["npcflag"] + 1))
@@ -2562,6 +2564,10 @@ def main():
                                          out_passes.get(mid), region_zones, rooms if rooms and rooms.ok else None)
             if found:
                 out_regions[mid] = found
+                # a spot with no height over a mine or a city's lower floor reads the top one: give it one
+                unsure = zone_regions.over_floors(region_zones[mid], flat)
+                report.append("spots without a height where floors lie over each other on map %d: %d%s" % (
+                    mid, len(unsure), unsure and " (%s)" % ", ".join(unsure) or ""))
     else:
         report.append("zone passes: none, AC_MMAPS isn't set (tools/paths.py)")
     # WorldMapContinent: where each continent map sits on the world map (offset in tiles, scale), keyed by the
