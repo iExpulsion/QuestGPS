@@ -18,6 +18,9 @@ MOD_M2, MOD_HAS_BOUND = 1, 4
 MID = 0.5 * 64 * 533.3333
 # MOGP flags: the group is indoors (IsIndoors() is true there)
 MOGP_INDOOR = 0x2000
+# Yards over a walk node's height its floor is looked for from, and how far under the node it can lie (Rooms.indoors):
+# a node's height is its polygons' middle one, so on a slope the floor at its place is some yards off
+FLOOR_LIFT, FLOOR_NEAR = 3.0, 8.0
 
 
 def to_internal(p):
@@ -223,3 +226,9 @@ class Rooms:
             name = self.names.get((root, name_set, group)) or self.names.get((root, name_set, -1))
             room = (name, bool(flags & MOGP_INDOOR)) if name else None
         return room
+
+    def indoors(self, x, y, z):
+        """Whether the ground at (x, y, z) is the floor of an indoor WMO group, named or not: a floor within
+        FLOOR_NEAR yards under it, so the hills over a mine are outdoors though the mine's bounds hold them."""
+        found = self.vmap.area((x, y, z + FLOOR_LIFT))
+        return bool(found and found[3] & MOGP_INDOOR and z - found[4] < FLOOR_NEAR)

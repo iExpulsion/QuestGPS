@@ -12,7 +12,7 @@ ADDON = os.path.join(ROOT, "QuestGPS")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import luawrite, regions
 
-TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "madefrom.lua", "handins.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "zonemap.lua", "chainroute.lua", "tail.lua", "patrols.lua", "caves.lua", "travel.lua", "passes.lua", "regions.lua", "zonequests.lua", "sides.lua", "questitems.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "agreement.lua", "api.lua", "replan.lua", "memory.lua", "chardb.lua"]
+TESTS = ["availability.lua", "fixtures.lua", "spawns.lua", "player.lua", "markers.lua", "mappins.lua", "objectives.lua", "madefrom.lua", "handins.lua", "events.lua", "minimap.lua", "tooltips.lua", "tracker.lua", "route.lua", "zonemap.lua", "chainroute.lua", "tail.lua", "patrols.lua", "caves.lua", "mines.lua", "travel.lua", "passes.lua", "regions.lua", "zonequests.lua", "sides.lua", "questitems.lua", "options.lua", "hooks.lua", "commands.lua", "sounds.lua", "automation.lua", "nameplates.lua", "agreement.lua", "api.lua", "replan.lua", "memory.lua", "chardb.lua"]
 # A server module's tests run here too: QGPS_MODULE is the module addon's folder; its files load after QuestGPS's,
 # in its .toc order, with an addon table of their own, and test paths may then point at the module's tests.
 MODULE = os.environ.get("QGPS_MODULE")

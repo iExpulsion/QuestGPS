@@ -13,7 +13,7 @@ local floor, sqrt, byte = math.floor, math.sqrt, string.byte
 -- of its cell; bit SAME_REGION of its links says its region is the node before's
 local CELL, NODE_STEPS, SAME_REGION = 30, 8, 16
 local NODE_STEP = CELL / NODE_STEPS
-local LAYERS, NODES, ROOM_NAMES, ROOM_TAGS, CORNERS, SPAWN_NODES = 14, 15, 16, 17, 18, 19
+local LAYERS, NODES, ROOM_NAMES, ROOM_TAGS, CORNERS, SPAWN_NODES, INDOOR = 14, 15, 16, 17, 18, 19, 20
 -- Nodes of one cell a link can reach, as tools/regions.py packs them (MAX_LAYERS); a spawn's key in the spawns'
 -- nodes, as NS.Regions keys its low spawns: its yards from the grid's corner, x times this plus y
 local MAX_LAYERS, SPAWN_KEY = 18, 262144
@@ -46,7 +46,7 @@ W.OFF_PATH, W.RESEARCH, W.RESEARCH_YARDS = 45, 1, 15
 W.MAX_EXPAND = 40000
 
 -- The unpacked zone: each node's cell (its index in the grid), x, y, region and room (a city's: its name's place in
--- the zone's room names times two, plus one indoors; 0 elsewhere), and its links (edgeFirst[n] up to
+-- the zone's room names times two, plus one indoors; elsewhere 1 indoors, 0 out), and its links (edgeFirst[n] up to
 -- edgeFirst[n + 1] - 1 in edgeTo)
 local grid, nodes, rooms = nil, 0, nil
 local nodeCell, nodeX, nodeY, nodeRegion, nodeRoom = {}, {}, {}, {}, {}
@@ -70,6 +70,9 @@ local function FirstOf(index)
     end
     return (lo <= nodes and nodeCell[lo] == index) and lo or nil
 end
+
+-- The room names of a zone that only says which nodes are indoors
+local NO_NAMES = {}
 
 local function Unpack(g)
     local rec = g.rec
@@ -171,15 +174,27 @@ local function Unpack(g)
             edgeFirst[nodes + 1] = at
         end
     end
-    local tags = rec[ROOM_TAGS]
-    rooms = tags and #tags > 0 and rec[ROOM_NAMES] or nil
+    local tags, inside = rec[ROOM_TAGS] or "", rec[INDOOR] or ""
+    rooms = #tags > 0 and rec[ROOM_NAMES] or (#inside > 0 and NO_NAMES or nil)
     pos = 1
     for k = 1, nodes do
         local tag = 0
-        if rooms and pos <= #tags then
+        if pos <= #tags then
             tag, pos = Num(tags, pos)
         end
         nodeRoom[k] = tag
+    end
+    -- outside the cities, the runs of nodes indoors, each the nodes outdoors before it and its length
+    local k = 0
+    pos = 1
+    while pos <= #inside do
+        local gap, length
+        gap, pos = Num(inside, pos)
+        length, pos = Num(inside, pos)
+        for m = k + gap + 1, k + gap + length do
+            nodeRoom[m] = 1
+        end
+        k = k + gap + length
     end
     -- a city's links whose straight line would cross a wall: the corners on the way, from the earlier node to the
     -- later, and the yards they add
@@ -244,8 +259,9 @@ local function RoomFit(n, place, indoors)
     return ((tag % 2 == 1) == indoors and 2 or 0) + (floor(tag / 2) == place and 1 or 0)
 end
 
--- The node a point in grid cell (i, j) stands on: one of the cell's with region `r`, else the cell's top one, else
--- the nearest in the cells around (with region `r` first)
+-- The node a point in grid cell (i, j) stands on: one of the cell's with region `r`, else the nearest with it in the
+-- cells around (a spawn on a mine floor that all counts for the next cell), else the cell's top one, else the nearest
+-- around
 local function NodeAt(g, i, j, x, y, r)
     local w = g.w
     local first = (i >= 0 and i < g.h and j >= 0 and j < w) and FirstOf(i * w + j) or nil
@@ -255,9 +271,9 @@ local function NodeAt(g, i, j, x, y, r)
         found = found or (nodeRegion[k] == r and k or nil)
         k = k + 1
     end
-    found = found or first
     if not found then
-        local best, bestMatch = math.huge, false
+        local best, bestMatch = first and -1 or math.huge, false
+        found = first
         for di = -1, 1 do
             for dj = -1, 1 do
                 local ci, cj = i + di, j + dj
@@ -288,9 +304,9 @@ local function TargetNodeAt(g, x, y, r)
     return own or NodeAt(g, i, j, x, y, r)
 end
 
--- The node the player stands on in grid cell (i, j), in a city with rooms: the cell's node that fits their room best
--- (RoomFit), its region `r` breaking ties, then the top one; with none in the cell, the nearest fitting best in the
--- cells around. Elsewhere NodeAt's.
+-- The node the player stands on in grid cell (i, j), in a zone with rooms or indoor ground: the cell's node that fits
+-- their room best (RoomFit), its region `r` breaking ties, then the top one; with none in the cell, the nearest
+-- fitting best in the cells around. Elsewhere NodeAt's.
 local function PlayerNodeAt(g, i, j, x, y, r)
     local found
     if rooms then
@@ -324,9 +340,9 @@ end
 -- The player's node, followed along the links: where they stand (trackX, trackY) and the grid. Ground stacked in a
 -- cell (a cave under a hill, a road under a bridge) is told apart by which of it they walked onto; only with nothing
 -- to follow (a warp, a flight, a new zone) is it worked out from their region (NS.Regions, `locating` meanwhile),
--- and in a city with rooms from the room they're in. There, a followed node indoors while they're out (or the other
+-- and from the room they're in or whether they're indoors. A followed node indoors while they're out (or the other
 -- way) for W.ROOM_SETTLE seconds, with one in the cell fitting their room wholly, is given up for that one: the
--- tracking began on the ground above the city (a warp's landing) or took the wrong layer on a ramp.
+-- tracking began on the ground above (a warp's landing) or took the wrong layer on a ramp or at a mine's mouth.
 local tracked, trackedGrid, trackX, trackY, locating = nil, nil, nil, nil, false
 W.ROOM_SETTLE = 1.5
 local misfitSince = nil
@@ -340,6 +356,15 @@ local function Near(a, b)
         for f = edgeFirst[m], edgeFirst[m + 1] - 1 do
             found = found or edgeTo[f] == b
         end
+    end
+    return found
+end
+
+-- Whether a link joins nodes a and b
+local function Linked(a, b)
+    local found = false
+    for e = edgeFirst[a], edgeFirst[a + 1] - 1 do
+        found = found or edgeTo[e] == b
     end
     return found
 end
@@ -363,10 +388,12 @@ local function Follow(map, x, y, zone)
         if last and nodeCell[last] == index then
             pick = last
         elseif last and first then
-            -- of the cell's nodes linked to the last, the one fitting their room best (the top one elsewhere)
+            -- of the cell's nodes linked to the last, the one fitting their room best, then one linked straight to it
+            -- before one through a node between (where a mine's mouth meets the hill over it), then the top one
             local k, fit = first, -1
             while k <= nodes and nodeCell[k] == index do
-                local f = Near(last, k) and (rooms and RoomFit(k, place, indoors) or 0) or -1
+                local f = Near(last, k) and (rooms and RoomFit(k, place, indoors) * 2 or 0)
+                    + (Linked(last, k) and 1 or 0) or -1
                 if f > fit then
                     pick, fit = k, f
                 end

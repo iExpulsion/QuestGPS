@@ -47,7 +47,7 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 9
+REGIONS_VERSION = 10
 # A walk node sits where its ground has the most room from walls at its height (within CLEAR_HEIGHT yards), counted
 # up to CLEAR_CAP yards; each yard further from the node's middle costs CLEAR_TIE yards of room, so open ground keeps
 # its node near the middle. Felwood: nodes within 3 yd of a wall 3,879 -> 1,594 of 6,635; a cap of 8 gained little
@@ -57,6 +57,9 @@ CLEAR_CAP, CLEAR_HEIGHT, CLEAR_TIE = 5.0, 2.5, 0.15
 BELOW_GAP = 8.0
 # A spawn stands on a lower layer only within this many yards of its height
 LOW_NEAR = 10.0
+# A spawn with no ground at its height in its own cell stands on that of the cells around within this many yards
+# (floors_around)
+FLOOR_AROUND = 35.0
 # A piece of the continent's ground with fewer polygons than this, apart from a zone's main piece, is ground no one
 # walks to (a mesa top); a bigger one is an island reached by boat or flight
 CUT_OFF_SIZE = 3000
@@ -727,14 +730,45 @@ def renumber(r):
             "cutoff": sorted(new[region] for region in r.get("cutoff", ())),
             "fine": [[i, j] + [new[v] for v in rest[:SUB * SUB]] + rest[SUB * SUB:] for i, j, *rest in r.get("fine", ())],
             "nodes": [[i, j, x, y, new[region]] for i, j, x, y, region in r.get("nodes", ())],
-            "links": r.get("links", []), "node_z": r.get("node_z"), "vias": r.get("vias", [])}
+            "links": r.get("links", []), "node_z": r.get("node_z"), "vias": r.get("vias", []),
+            "indoor": r.get("indoor", [])}
+
+
+def floors_around(r, spawns, points):
+    """{(x, y): region} for the spawns under their cell's top with none of its ground at their height (and none in
+    `points`, which below() found a layer for): the ground at their height nearest them in the cells around, within
+    FLOOR_AROUND yards. The Secret Plans (179826) in the Slag Pit's upper mine, on a floor whose polygons all count
+    for the next cell, read the gorge's ground 40 yards over them."""
+    x0, y0, w, h = r["grid"]
+    by_cell = collections.defaultdict(list)
+    for (i, j, x, y, region), z in zip(r.get("nodes", ()), r.get("node_z") or ()):
+        by_cell[(i, j)].append((z, region, (x0 + i) * CELL + x, (y0 + j) * CELL + y))
+    fine = {(i, j): rest for i, j, *rest in r.get("fine", ())}
+    found = {}
+    for (i, j), own in by_cell.items() if spawns else ():
+        top = max(n[0] for n in own)
+        for x, y, z in spawns.get((x0 + i, y0 + j), ()):
+            heights = [n[0] for n in own]
+            rest = fine.get((i, j))
+            if rest and len(rest) > SUB * SUB:
+                a = min(SUB - 1, int((x - (x0 + i) * CELL) // (CELL / SUB)))
+                b = min(SUB - 1, int((y - (y0 + j) * CELL) // (CELL / SUB)))
+                heights.append(top + rest[SUB * SUB + a * SUB + b])
+            if (x, y) not in points and top - z > LOW_NEAR and min(abs(v - z) for v in heights) >= LOW_NEAR:
+                near = [(math.dist(n[2:], (x, y)), n[1]) for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                        for n in by_cell.get((i + di, j + dj), ()) if abs(n[0] - z) < LOW_NEAR]
+                d, region = min(near, default=(math.inf, 0))
+                if d < FLOOR_AROUND and region != r["cells"][i * w + j]:
+                    found[(x, y)] = region
+    return found
 
 
 def below(r, spawns=()):
     """What lies under the tops of a zone's cells (raw()'s layers): {cell index: region} for every cell with a lower
     layer, the region of its biggest one (a cave floor; the addon reads it for the player while the game says
     they're indoors or shows a cave map); and {(x, y): region} for the spawns nearer one of their cell's lower layers
-    than its top (`spawns`: {(cell x, cell y): [(x, y, z), ...]} in world cells, as spawn_cells() makes)."""
+    than its top, or on a floor of the cells around (floors_around). `spawns`: {(cell x, cell y): [(x, y, z), ...]}
+    in world cells, as spawn_cells() makes."""
     x0, y0, w, h = r["grid"]
     by_cell = collections.defaultdict(list)
     for i, j, z, region, n, top in r.get("layers", ()):
@@ -749,6 +783,7 @@ def below(r, spawns=()):
             # standing on it: nearer it than the top, and close to its height (a placeholder height of 0 isn't)
             if abs(z - z_) < abs(z - top) and abs(z - z_) < LOW_NEAR:
                 points[(int(round(x)), int(round(y)))] = region
+    points.update(floors_around(r, spawns, points))
     return cells, points
 
 
@@ -784,11 +819,40 @@ def node_rooms(r, rooms):
     return found
 
 
+def indoor_nodes(r, rooms):
+    """The places in raw()'s node order of the walk nodes indoors (caves, mines and buildings, where the game's
+    IsIndoors() is true), kept with the zone's cached record: a full continent takes about a minute."""
+    x0, y0 = r["grid"][0], r["grid"][1]
+    return [n for n, ((i, j, x, y, _), z) in enumerate(zip(r["nodes"], r["node_z"]))
+            if rooms.indoors((x0 + i) * CELL + x, (y0 + j) * CELL + y, z)]
+
+
+def pack_indoor(r):
+    """indoor_nodes() packed: each run of them as the nodes outdoors since the last run and its length (packed
+    numbers; a run past the biggest number goes on after a gap of 0)."""
+    out, end, k = [], 0, 0
+    inside = r.get("indoor", ())
+    biggest = SMALL + 64 + 4095
+    while k < len(inside):
+        first = k
+        while k + 1 < len(inside) and inside[k + 1] == inside[k] + 1 and k + 1 - first < biggest:
+            k += 1
+        gap = inside[first] - end
+        while gap > biggest:
+            out.append(_num(biggest) + _num(0))
+            gap -= biggest
+        out.append(_num(gap) + _num(k - first + 1))
+        end = inside[k] + 1
+        k += 1
+    return "".join(out)
+
+
 def record(r, spawns=(), served_points=(), rooms=None):
     """A zone's data for the addon (docs/DATA.md, Misc `regions`): [zone, x0, y0, width, height, cells, connections,
     walks, heights, cave cells, lower spawns, cut-off regions, split cells, walk layers, walk nodes], and for
-    ROOM_ZONES with `rooms` (a vmaps.Rooms) room names and walk node rooms, from raw(); `spawns` as below() takes
-    them, `served_points` the (x, y, z) spawns of NPCs players deal with, whose ground is never cut off."""
+    ROOM_ZONES with `rooms` (a vmaps.Rooms) room names and walk node rooms, elsewhere its indoor walk nodes
+    (pack_indoor), from raw(); `spawns` as below() takes them, `served_points` the (x, y, z) spawns of NPCs players
+    deal with, whose ground is never cut off."""
     r = renumber(r)
     x0, y0, w, h = r["grid"]
     cells = r["cells"]
@@ -883,6 +947,8 @@ def record(r, spawns=(), served_points=(), rooms=None):
     vias, spawn_nodes = (pack_vias(r), pack_spawn_nodes(r, spawns)) if city else ("", "")
     if found or vias or spawn_nodes:
         out += [found[0] if found else [], found[1] if found else "", vias, spawn_nodes]
+    elif r.get("indoor") and not city:
+        out += [[], "", "", "", pack_indoor(r)]
     return out
 
 
@@ -1137,10 +1203,14 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
         # zones whose ground is all scraps get no record, so they aren't worked out again either
         for z in todo:
             zones.setdefault(z, None)
-        if path:
-            os.makedirs(cache, exist_ok=True)
-            json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
-                       "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
+    # which walk nodes are indoors (cities have their rooms instead)
+    bare = [r for z, r in zones.items() if r and "indoor" not in r and z not in ROOM_ZONES] if rooms else []
+    for r in bare:
+        r["indoor"] = indoor_nodes(r, rooms)
+    if path and (todo or bare):
+        os.makedirs(cache, exist_ok=True)
+        json.dump({"ground": ground, "settings": _settings(), "every": sorted(every),
+                   "zones": {str(z): rec for z, rec in zones.items()}}, open(path, "w", encoding="utf8"))
     out = [record(zones[z], spawns, served, rooms) for z in sorted(zones) if zones[z]]
     if pass_list is not None:
         pass_legs({z: r for z, r in zones.items() if r}, pass_list)
@@ -1153,12 +1223,15 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
                           sum(len(r[9]) + len(r[10]) for r in out) // 1024, sum(len(r[12]) for r in out) // 1024,
                           sum(len(r[13]) + len(r[14]) for r in out) // 1024, len(todo), time.time() - t))
         for r in out:
-            if len(r) > 16:
+            if r[0] in ROOM_ZONES and len(r) > 16:
                 report.append("ROOMS zone %d (%s): %d named rooms, %d of %d walk nodes in one (%d indoors), %d B of "
                               "link corners, %d B of spawns' nodes: %s" % (
                                   r[0], ROOM_ZONES[r[0]], len(r[15]), sum(1 for c in r[16] if c != "A"), len(r[16]),
                                   sum(1 for c in r[16] if luawrite.ALPHABET.index(c) % 2), len(r[17]), len(r[18]),
                                   ", ".join(r[15])))
+        report.append("walk nodes indoors on map %d, outside the cities: %d (%d KB), looked up again for %d zones" % (
+            mid, sum(len(r.get("indoor", ())) for r in zones.values() if r),
+            sum(len(r[19]) for r in out if len(r) > 19) // 1024, len(bare)))
         if rooms is None:
             report.append("ROOMS on map %d: none, AC_VMAPS isn't set (tools/paths.py)" % mid)
     return out
