@@ -345,7 +345,7 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
         local targets = q and NS.Objectives.Targets(qid) or {}
         local rewardOf = {}
         for i, t in ipairs(targets) do
-            local line = (t.rewardedBy or t.hint) and NS.Objectives.Line(state, qid, targets, i)
+            local line = (t.rewardedBy or t.handIns or t.hint) and NS.Objectives.Line(state, qid, targets, i)
             if line then
                 rewardOf[line] = t
             end
@@ -363,10 +363,12 @@ local function QuestLines(rows, state, qid, now, doneAt, fade, finished)
                 -- "Kobold Vermin slain: 3/8" splits into its label and count, for the count column and progress bar
                 local label, have, need = line.text:match("^(.-):%s*(%d+)%s*/%s*(%d+)$")
                 local reward = rewardOf[line]
-                -- under the line: the quest that gives its item, or what to do ("Win Arathi Basin")
+                -- under the line: the quest that gives its item, the hand-in that calls up its creature, or what to do
+                -- ("Win Arathi Basin")
                 rows[#rows + 1] = { kind = "objective", qid = qid, text = label or line.text, done = line.done,
                     have = tonumber(have), need = tonumber(need), reward = reward and reward.rewardedBy and reward,
-                    from = reward and (reward.rewardedBy and NS.Objectives.FromText(state, reward) or reward.hint) }
+                    from = reward and (reward.rewardedBy and NS.Objectives.FromText(state, reward)
+                        or (not line.done and NS.Objectives.HandInText(reward)) or reward.hint) }
             end
         end
     end

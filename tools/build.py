@@ -1440,6 +1440,29 @@ def main():
         for item, chance in its.items():
             for oid in loot_objects.get(lootid, []):
                 obj_drops[item].append((chance, oid))
+    # Loot only for those with a quest for it (QuestRequired) goes by the quest log, so it never drops for a quest
+    # handed in straight away, which is never in there (QuestType 0). An item only such quests take, with an object
+    # giving it to anyone for certain, comes from the object alone: the Seal of the Earth's runestones from their
+    # pillars, not the Scalding Whelps
+    taken_by = collections.defaultdict(set)
+    for qid, r in quests.items():
+        for k in ["RequiredItemId%d" % n for n in range(1, 7)] + ["ItemDrop%d" % n for n in range(1, 5)]:
+            if r[qc[k]]:
+                taken_by[r[qc[k]]].add(qid)
+    never_logged = {i for i, ids in taken_by.items() if all(quests[q][qc["QuestType"]] == 0 for q in ids)}
+    object_rows, orc = T("gameobject_loot_template")
+    sure_objects = {r[orc["Item"]] for r in object_rows if r[orc["Item"]] in never_logged and obj_drops.get(r[orc["Item"]])
+                    and not r[orc["QuestRequired"]] and r[orc["Chance"]] == 100}
+    creature_rows, crlc = T("creature_loot_template")
+    for_quest = {(r[crlc["Item"]], r[crlc["Entry"]]) for r in creature_rows
+                 if r[crlc["Item"]] in sure_objects and r[crlc["QuestRequired"]]}
+    left_out = 0
+    for item, lootid in for_quest:
+        gone = set(loot_creatures.get(lootid, []))
+        kept = [s for s in drops[item] if s[1] not in gone]
+        left_out += len(drops[item]) - len(kept)
+        drops[item] = kept
+    report.append("droppers left out, as the quest taking their item is never in the log: %d" % left_out)
     containers = collections.defaultdict(list)
     for container, its in item_loot.items():
         for item, chance in its.items():
@@ -2099,6 +2122,26 @@ def main():
         if cid in need_npcs and not npc_bait.get(cid):
             npc_bait[cid] = bait
             npc_used_on[cid] = sorted(become_from[cid])
+    # Creatures only handing in a repeatable quest calls up (smart_scripts event 20: Hematus and Blacklash, for the
+    # three runestones Seal of the Earth takes), as [seconds they stay, quests]: that quest comes first, so there's
+    # no "use the object" bait
+    SAI_REWARDED, SUMMON_SECONDS, STAYS_FOR = 20, 300, {1, 2, 3, 4}
+    called_by, other_ways = {}, set()
+    for r in summon_rows:
+        cid = r[ssc_["action_param1"]]
+        roots = smartg.roots(r)
+        ids = {root[ssc_["event_param1"]] for root in roots if root[ssc_["event_type"]] == SAI_REWARDED}
+        if ids and len(roots) == sum(1 for root in roots if root[ssc_["event_type"]] == SAI_REWARDED) \
+                and all(q in out_quests and out_quests[q].FLAGS & F["REPEATABLE"] for q in ids):
+            stay = r[ssc_["action_param3"]] // 1000 if r[ssc_["action_param2"]] in STAYS_FOR else 0
+            entry = called_by.setdefault(cid, [stay or SUMMON_SECONDS, set()])
+            entry[1] |= ids
+        else:
+            other_ways.add(cid)
+    called_by = {cid: [stay] + sorted(ids) for cid, (stay, ids) in called_by.items() if cid not in other_ways}
+    for cid in called_by:
+        npc_bait.pop(cid, None)
+    report.append("creatures handing in a repeatable quest calls up: %d" % len(called_by))
     # heroic copies of creatures placed only now, as summons (Nazan (1), once Nazan is placed where Vazruden calls him)
     late_copies = 0
     for cid, base in base_of.items():
@@ -2264,7 +2307,8 @@ def main():
                 npc_note.get(cid), sorted(summoned_by[cid]) if summoned_by.get(cid) else None,
                 {m: paths_ for m, paths_ in sorted(npc_patrols[cid].items())} if cid in npc_patrols else None,
                 rep_faction(r[cc["faction"]]),
-                list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None, npc_used_on.get(cid)])
+                list(overrides.LED_TO[cid][:3]) if cid in overrides.LED_TO else None, npc_used_on.get(cid),
+                called_by.get(cid)])
     report.append("npcs one side only: %d Horde, %d Alliance" % (
         sum(1 for v in out_npcs.values() if v.SIDE == 1), sum(1 for v in out_npcs.values() if v.SIDE == 2)))
     # A chest with several spawns comes back this many seconds after it's looted (its spawns' most common
@@ -2736,7 +2780,8 @@ def main():
         for kind, entry in sorted(targets & set_out_from_outside):
             spawned = entry in (spawned_npcs if kind == "n" else spawned_objects)
             # a bait, a note or the items that call it up say what to do already (the Brazier of Beckoning)
-            said = kind == "n" and bool(npc_bait.get(entry) or npc_note.get(entry) or summoned_by.get(entry))
+            said = kind == "n" and bool(npc_bait.get(entry) or npc_note.get(entry) or summoned_by.get(entry)
+                                       or called_by.get(entry))
             if not spawned and not said and entry not in noted[kind]:
                 name = (creature_tpl[entry][cc["name"]] if kind == "n" and entry in creature_tpl
                         else object_tpl[entry][goc["name"]] if kind == "o" and entry in object_tpl else "?")

@@ -21,7 +21,7 @@ local function NoteItem(qid, note)
 end
 
 -- The stops of a quest done for an item another quest needs (NS.Objectives.Helper), defined below; returns the keys
--- that quest's turn-in waits on and whether any are in this zone
+-- that quest's turn-in waits on, whether any are in this zone, and the key of its own turn-in when that's planned
 local HelperStops
 -- The stops of an item a pool of repeatable hand-ins gives (NS.Objectives.Pool), defined below
 local PoolStops
@@ -178,6 +178,15 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
         -- Eridan's Supplies the quest hands over): opening it, where you stand, comes first
         local made = open and t.made
         local box = made and made.box and NS.Player.Held(made.item) < 1 and NS.Player.Held(made.box) > 0 and made.box
+        local helperKeys, placed, handedIn
+        if helper and not box then
+            helperKeys, placed, handedIn = HelperStops(stops, helper, state, area, mapKey, px, py, after,
+                NS.Objectives.HelperTimes(t, helper))
+        end
+        -- a creature handing that quest in calls up (Hematus, for Seal of the Earth) is then killed, after the hand-in;
+        -- an item it gives is had by then
+        handedIn = t.handIns and handedIn or nil
+        local after = handedIn and { handedIn } or after
         if box then
             local key = "k" .. qid .. ":" .. i
             stops[#stops + 1] = { key = key, kind = "key", qid = qid, item = made.item, count = 1, x = px, y = py,
@@ -197,9 +206,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                 unplaced[t.slot] = #poolKeys == 0 or nil
                 helperSlots[t.slot] = true
             end
-        elseif helper then
-            local helperKeys, placed = HelperStops(stops, helper, state, area, mapKey, px, py, after,
-                NS.Objectives.HelperTimes(t, helper))
+        elseif helper and not handedIn then
             for _, k in ipairs(helperKeys) do
                 keys[#keys + 1] = k
             end
@@ -245,7 +252,7 @@ local function ObjectiveStops(stops, qid, state, area, mapKey, px, py, after, ti
                 instance, wing, board = atDoor and instance or nil, atDoor and wing or nil, atDoor and board or nil
                 -- an item made from another is two steps: getting that item, then using it; each its own stop
                 -- (a bait just used up: neither, its creature is out)
-                local summoned = NS.Objectives.Summoned(t)
+                local summoned = handedIn ~= nil or NS.Objectives.Summoned(t)
                 local phase = t.made and not summoned and (sources == t.made.get and "get" or "use") or nil
                 -- and one led to its credit (a Tamed Kodo, to Smeed) is a step of its own while it follows
                 local key = "o" .. qid .. ":" .. i .. (phase or "") .. (NS.Objectives.Leading(t) and "led" or "")
@@ -744,7 +751,7 @@ HelperStops = function(stops, rq, state, area, mapKey, px, py, after, times)
     for k = before + 1, again and #stops or 0 do
         stops[k].again = stops[k].qid == rq or nil
     end
-    return keys, placed or turnIn ~= nil
+    return keys, placed or turnIn ~= nil, turnIn
 end
 
 -- A pool's item (the Argent Dawn Valor Token): until the items held make enough hand-ins, one stop among the

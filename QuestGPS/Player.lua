@@ -328,6 +328,18 @@ function P.OnTurnIn(questID)
     end
 end
 
+-- Finishing the quest window: one whose hand-in calls up a creature is never in the log, and can share its title with
+-- the quest that wants that creature dead, which isn't turned in by it (Stranglethorn Fever)
+function P.RewardTaken()
+    local title = GetTitleText()
+    local caller = NS.Objectives.CallerHandedIn(title, NS.Tooltips.NpcId(UnitGUID("npc")))
+    if caller then
+        NS.Objectives.HandedIn(caller)
+    else
+        P.OnTurnIn(P.FindLogQuest(title))
+    end
+end
+
 function P.Init()
     P.ReadIdentity()
     P.ReadLog()
@@ -337,9 +349,7 @@ function P.Init()
     -- QUEST_QUERY_COMPLETE may not come when another addon already queried this session
     P.ReadCompleted()
     QueryQuestsCompleted()
-    hooksecurefunc("GetQuestReward", function()
-        P.OnTurnIn(P.FindLogQuest(GetTitleText()))
-    end)
+    hooksecurefunc("GetQuestReward", P.RewardTaken)
     -- tracking or untracking a quest (the Quest Log's Track button, Shift-click, QuestGPS's menu) brings no event
     hooksecurefunc("AddQuestWatch", P.WatchChanged)
     hooksecurefunc("RemoveQuestWatch", P.WatchChanged)

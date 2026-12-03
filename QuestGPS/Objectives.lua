@@ -158,6 +158,29 @@ local function AllBaited(sources)
     return all and true or false
 end
 
+-- The repeatable quests whose hand-in calls up these creatures, when nothing else gives them, as NPC.CALLED_BY has it
+-- ({ seconds they stay, quests... }): Seal of the Earth's two copies for Hematus. Nil otherwise.
+local function HandInFor(sources)
+    local called = sources and #sources > 0
+    for _, s in ipairs(sources or {}) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        called = called and rec and rec[NPC.CALLED_BY] ~= nil
+    end
+    return called and NS.Data.npcs[sources[1][2]][NPC.CALLED_BY] or nil
+end
+
+-- These sources without the creatures a hand-in calls up
+local function Standing(sources)
+    local out = {}
+    for _, s in ipairs(sources) do
+        local rec = s[1] == "n" and NS.Data.npcs[s[2]]
+        if not (rec and rec[NPC.CALLED_BY]) then
+            out[#out + 1] = s
+        end
+    end
+    return out
+end
+
 -- The battleground every spawn of these NPCs and objects is in, as its name and map; false when one spawns
 -- anywhere else, nil when none spawns at all
 local NONE_TARGETS = {}
@@ -399,6 +422,15 @@ function O.Targets(qid)
                 usesMaker = focus and focus[3] > 0 and focus[3] or nil,
                 hint = focus and focus[1] > O.WIDE_REACH and ("Anywhere Within %d yd"):format(focus[1]) or nil }
         end
+        for _, t in ipairs(targets) do
+            -- called up by handing in a repeatable quest: those quests, and the seconds it stays
+            local called = not t.rewardedBy and not t.made and HandInFor(t.sources) or nil
+            t.handIns = called and { select(2, unpack(called)) }
+            t.stays = called and called[1]
+            -- with others standing there to give it, the ones called up don't count: the Gorilla Fang that calls an
+            -- Enraged Silverback Gorilla isn't got from it
+            t.sources = t.sources and not called and Standing(t.sources) or t.sources
+        end
         targetCache[qid] = targets
     end
     return targets
@@ -432,10 +464,69 @@ end
 -- calls up is out, so the step stays on it rather than sending the player off for more bait while Dagun is up
 O.SUMMON_SECONDS = 300
 local baitUsedAt = {}
+-- The same once a quest whose hand-in calls it up (t.handIns) is handed in, for as long as the server keeps it there
+local handedInAt = {}
 function O.Summoned(t)
     local made = t.made
     local at = made and made.bait and baitUsedAt[made.item]
-    return (at and NS.Player.Held(made.item) < 1 and GetTime() - at < O.SUMMON_SECONDS) and true or false
+    local out = at and NS.Player.Held(made.item) < 1 and GetTime() - at < O.SUMMON_SECONDS
+    for _, qid in ipairs(t.handIns or NONE) do
+        out = out or (handedInAt[qid] and GetTime() - handedInAt[qid] < t.stays)
+    end
+    return out and true or false
+end
+
+-- The quests whose hand-in calls a creature up, as { [quest] = seconds it stays }
+local callers
+local function Callers()
+    if not callers then
+        callers = {}
+        for _, rec in pairs(NS.Data.npcs) do
+            local called = rec[NPC.CALLED_BY]
+            for i = 2, called and #called or 0 do
+                callers[called[i]] = math.max(callers[called[i]] or 0, called[1])
+            end
+        end
+    end
+    return callers
+end
+
+-- Which of them is being handed in, by its title, to NPC `npc` (nil at an object) with its items still held: others
+-- share the title (Stranglethorn Fever to Fin Fizracket and to Witch Doctor Unbagwa, Locked Away at two objects)
+function O.CallerHandedIn(title, npc)
+    local found
+    for qid in pairs(Callers()) do
+        local q = NS.Data.quests[qid]
+        local match = q ~= nil and q[Q.NAME] == title and (npc ~= nil) == (q[Q.END_NPCS] ~= nil)
+        local here = npc == nil
+        for _, n in ipairs(match and q[Q.END_NPCS] or NONE) do
+            here = here or n == npc
+        end
+        for _, o in ipairs(match and q[Q.ITEM_OBJECTIVES] or NONE) do
+            here = here and NS.Player.Held(o[1]) >= o[2]
+        end
+        found = found or (match and here and qid) or nil
+    end
+    return found
+end
+
+-- That quest handed in: its creature is out, so the way goes to it, and back to the hand-in once it's gone again
+local goneIn = 0
+local goneTimer = CreateFrame("Frame")
+goneTimer:Hide()
+goneTimer:SetScript("OnUpdate", NS.Timed(function(self, elapsed)
+    goneIn = goneIn - elapsed
+    if goneIn <= 0 then
+        self:Hide()
+        O.StepsChanged()
+    end
+end))
+
+function O.HandedIn(qid)
+    handedInAt[qid] = GetTime()
+    goneIn = Callers()[qid] + 1
+    goneTimer:Show()
+    O.StepsChanged()
 end
 
 -- Where to go for a target now: its own sources, or for an item made from another, where that item comes from
@@ -471,6 +562,19 @@ local function Article(name)
     return name:find("^[AEIOU]") and "an " or "a "
 end
 
+-- "After a Hand-In at Seal of the Earth", "After a Hand-In to Witch Doctor Unbagwa": for a creature a hand-in calls up
+local function HandInNote(qid)
+    local q = NS.Data.quests[qid]
+    local npc, obj = q and q[Q.END_NPCS], q and q[Q.END_OBJECTS]
+    return (npc and "After a Hand-In to " .. Name("n", npc[1])) or (obj and "After a Hand-In at " .. Name("o", obj[1]))
+        or nil
+end
+
+-- ...for target t while its creature isn't out, nil otherwise
+function O.HandInText(t)
+    return t.handIns and not O.Summoned(t) and HandInNote(t.handIns[1]) or nil
+end
+
 function O.BaitNote(sources)
     local note, item
     local on, seen = {}, {}
@@ -480,6 +584,7 @@ function O.BaitNote(sources)
         local used = rec and rec[NPC.USED_ON] and bait and #bait == 1 and bait[1]:match("^(.-) on ")
         item = item or (not note and used) or nil
         note = note or (rec and rec[NPC.NOTE]) or (bait and ("Use " .. table.concat(bait, ", Then ")))
+            or (rec and rec[NPC.CALLED_BY] and HandInNote(rec[NPC.CALLED_BY][2])) or nil
         for _, name in ipairs(used and used == item and rec[NPC.USED_ON] or NONE) do
             if not seen[name] then
                 seen[name] = true
@@ -593,10 +698,11 @@ function O.Escorting(state)
 end
 
 -- For an objective item only quests reward (Venomhide Baby Teeth): those quests the character's race can do, one
--- per title (the Horde and Alliance copies of a daily share theirs)
+-- per title (the Horde and Alliance copies of a daily share theirs). The same for the quests whose hand-in calls up
+-- its creature (t.handIns).
 function O.RewardQuests(state, t)
     local list, seen = {}, {}
-    for _, id in ipairs(t.rewardedBy or NONE) do
+    for _, id in ipairs(t.rewardedBy or t.handIns or NONE) do
         local q = NS.Data.quests[id]
         local races = q and q[Q.RACES] or 0
         if q and not seen[q[Q.NAME]] and (races == 0 or bit.band(races, state.race or 0) ~= 0) then
@@ -641,11 +747,13 @@ end
 -- world (HelperCost; one whose items are held, to hand in now, first). Several quests: the Argent Dawn Valor Token
 -- comes from Minion's, Invader's or Corruptor's Scourgestones, repeatables done once a token; the Venomhide Baby
 -- Tooth from four dailies, each once a day, the next one chosen as the last is handed in.
+-- Or the quest whose hand-in calls up t's creature (Seal of the Earth, for Hematus), until it's out.
 function O.Helper(state, t)
     -- what the quest gave is still to be opened first (a Corrupt Tested Sample, which the next hand-in can't add to)
     local opened = not (t.made and NS.Player.Held(t.made.item) > 0)
+    local quests = (t.rewardedBy and opened) or (t.handIns and not O.Summoned(t))
     local best, bestCost, first
-    for _, id in ipairs(opened and t.rewardedBy and O.RewardQuests(state, t) or NONE) do
+    for _, id in ipairs(quests and O.RewardQuests(state, t) or NONE) do
         local again = bit.band(NS.Data.quests[id][Q.FLAGS] or 0, NS.QF.REPEATABLE) ~= 0
         local open = state.log[id] ~= nil
             or ((again or not state.rewarded[id]) and NS.Availability.CanTake(state, id) == true)
@@ -726,10 +834,10 @@ end
 
 -- How many times helper quest `helper` is to be done for target t: once for each of t's items still missing when it
 -- repeats (five Pure Un'Goro Samples are five hand-ins of Testing for Impurities, whose slime samples are all got
--- first), else once
+-- first), else once; once too for a creature it calls up
 function O.HelperTimes(t, helper)
     local flags = NS.Data.quests[helper] and NS.Data.quests[helper][Q.FLAGS] or 0
-    local missing = t.item and (t.count or 1) - NS.Player.Held(t.item) or 1
+    local missing = t.item and not t.handIns and (t.count or 1) - NS.Player.Held(t.item) or 1
     return bit.band(flags, NS.QF.REPEATABLE) ~= 0 and math.max(missing, 1) or 1
 end
 
@@ -1006,7 +1114,7 @@ local function Watched(t)
     -- what a quest giving the item takes (Testing for Impurities' Un'Goro Slime Sample), at every count up to what
     -- all of t's items take (O.HelperTimes): once enough are held, the way goes on to handing that quest in, in
     -- another zone
-    for _, h in ipairs(t.rewardedBy or NONE) do
+    for _, h in ipairs(t.rewardedBy or t.handIns or NONE) do
         local hq = NS.Data.quests[h]
         for _, o in ipairs(hq and hq[Q.ITEM_OBJECTIVES] or NONE) do
             for n = 1, math.min(o[2] * (t.count or 1), 40) do Add(o[1], n) end
