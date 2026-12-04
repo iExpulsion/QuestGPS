@@ -136,7 +136,8 @@ local function Options()
                 local list = label and inside or others
                 if #list < ROUTE_ROWS then
                     list[#list + 1] = { label = label or stop.label, stop = stop,
-                        place = not label and (stop.kind ~= "objective" and stop.place or stop.note) or nil,
+                        place = label and stop.innerNote
+                            or (not label and (stop.kind ~= "objective" and stop.place or stop.note)) or nil,
                         qid = stop.kind == "objective" and stop.qid or nil, item = stop.useHere and stop.item or nil }
                 end
             end

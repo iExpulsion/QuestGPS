@@ -122,7 +122,7 @@ local function FlightSeconds(seconds)
     return seconds
 end
 
--- fn(map, x, y) returns the teleports that land on continent `map` on the way to (x, y), each
+-- fn(map, x, y, wing) returns the teleports that land on continent `map` on the way to (x, y), each
 -- { key, label, seconds (casting and loading), map, x, y (where it lands), cast = function, hint, saving (seconds
 -- it must save, default TR.TELEPORT_SAVING) }, or nil
 TR.teleportHooks = {}
@@ -147,11 +147,12 @@ function TR.Shortcut(zoneKey)
     return nil
 end
 
--- Every teleport the hooks offer toward (x, y) on continent `map`
-function TR.Teleports(map, x, y)
+-- Every teleport the hooks offer toward (x, y) on continent `map`; `wing`: the Dungeon Finder entry gone there for,
+-- when it's an instance's door (Blackrock Depths' two wings share one)
+function TR.Teleports(map, x, y, wing)
     local list = {}
     for _, fn in ipairs(TR.teleportHooks) do
-        for _, t in ipairs(fn(map, x, y) or NONE) do
+        for _, t in ipairs(fn(map, x, y, wing) or NONE) do
             list[#list + 1] = t
         end
     end
@@ -432,7 +433,7 @@ function TR.Plan(map, px, py, tmap, tx, ty, opts)
     end
     best = plan and plan.seconds or best
     local chosen = math.huge
-    for _, t in ipairs(TR.Teleports(tmap, tx, ty)) do
+    for _, t in ipairs(TR.Teleports(tmap, tx, ty, opts.wing)) do
         local away = t.map ~= map or R.Distance(px, py, t.x, t.y) > TR.TELEPORT_NEAR
         local saving = t.saving or TR.TELEPORT_SAVING
         if log or (t.map == tmap and away and t.seconds < best - saving and t.seconds < chosen) then
@@ -536,10 +537,19 @@ function TR.Queue(wing)
     return queued
 end
 
--- The Dungeon Finder entry for the instance a quest's next unfinished objective is inside, or nil
+-- The Dungeon Finder entry for the instance a quest's next unfinished objective is inside, or a finished quest's
+-- turn-in; nil for neither
 function TR.QuestWing(state, qid)
-    local targets = NS.Data.quests[qid] and NS.Objectives.Targets(qid) or {}
+    local q = NS.Data.quests[qid]
+    local ready = q and state.log[qid] == NS.STATUS.COMPLETE
+    local targets = q and not ready and NS.Objectives.Targets(qid) or {}
     local wing
+    for _, npc in ipairs(ready and q[NS.Q.END_NPCS] or NONE) do
+        wing = wing or NS.Spawns.InstanceWing("n", npc)
+    end
+    for _, obj in ipairs(ready and q[NS.Q.END_OBJECTS] or NONE) do
+        wing = wing or NS.Spawns.InstanceWing("o", obj)
+    end
     for i, t in ipairs(targets) do
         local line = NS.Objectives.Line(state, qid, targets, i)
         for _, s in ipairs(not (line and line.done) and NS.Objectives.Sources(t) or NONE) do

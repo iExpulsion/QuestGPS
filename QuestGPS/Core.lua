@@ -155,17 +155,18 @@ end)
 local API = { version = 1 }
 NS.API = API
 
--- What the quests in the log have to do on instance map `mapId` (NS.Objectives.InInstance)
+-- What the quests in the log and the route have to do on instance map `mapId` (NS.Objectives.InInstance)
 function API.InstanceObjectives(mapId)
     return NS.InstanceObjectives(mapId)
 end
 
--- Runs fn() whenever InstanceObjectives may answer differently: the log or its progress, the focus, or where to go
--- (an item got, a reputation step reached)
+-- Runs fn() whenever InstanceObjectives may answer differently: the log or its progress, the focus, the route, or
+-- where to go (an item got, a reputation step reached)
 function API.OnInstanceObjectivesChanged(fn)
     local function Call() fn() end
     NS.On("QGPS_STATE_CHANGED", Call)
     NS.On("QGPS_FOCUS_CHANGED", Call)
+    NS.On("QGPS_ROUTE_CHANGED", Call)
     NS.On("QGPS_MARKERS_CHANGED", Call)
 end
 

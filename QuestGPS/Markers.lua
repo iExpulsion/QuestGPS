@@ -91,14 +91,18 @@ function M.Type(qid, kind)
     local event = (q[Q.EVENT] or 0) ~= 0 or qtype == NS.QUEST_TYPE.WORLD_EVENT or NS.EVENT_SORTS[q[Q.SORT]]
     local pvp = bit.band(q[Q.FLAGS] or 0, NS.QF.PVP) ~= 0 or qtype == NS.QUEST_TYPE.PVP
         or NS.BATTLEGROUND_SORTS[q[Q.SORT]]
-    local profession = NS.PROFESSION_SORTS[q[Q.SORT]] or NS.PROFESSION_SKILLS[q[Q.SKILL] or 0]
     return KIND_TYPE[kind] or event and "Event" or pvp and "PvP" or NS.QUEST_TYPE.DUNGEON[qtype] and "Dungeon"
-        or profession and "Profession" or kind == K.REPEATABLE and "Repeatable" or "Available"
+        or M.ForProfession(q) and "Profession" or kind == K.REPEATABLE and "Repeatable" or "Available"
+end
+
+function M.ForProfession(q)
+    return (NS.PROFESSION_SORTS[q[Q.SORT]] or NS.PROFESSION_SKILLS[q[Q.SKILL] or 0]) == true
 end
 
 -- Whether a quest gets a marker on the world map (where "map") or the minimap ("mini"): its type is on there,
 -- and with Only Tracked Quests a quest in the log is tracked, focused or on the route. A repeatable quest of another type (Bring Me Another
--- Shrubbery! is a dungeon quest) also needs Repeatable on. No where shows them all. A quest of a side the player
+-- Shrubbery! is a dungeon quest) also needs Repeatable on, and a dungeon quest for a profession (The Spectral Chalice,
+-- Mining) Profession. No where shows them all. A quest of a side the player
 -- didn't pick (NS.Sides) gets none on either, nor does one not taken that the player skipped (NS.Router.QuestSkipped,
 -- with its follow-ups).
 function M.Wanted(qid, kind, where)
@@ -106,8 +110,10 @@ function M.Wanted(qid, kind, where)
     local state = NS.Player.state
     local inLog = state.log[qid] ~= nil
     local fields = s and M.TYPE_FIELD[where]
-    return not s or (s[fields[M.Type(qid, kind)]] ~= false
+    local shownAs = s and M.Type(qid, kind)
+    return not s or (s[fields[shownAs]] ~= false
         and (kind ~= K.REPEATABLE or s[fields.Repeatable] ~= false)
+        and (shownAs ~= "Dungeon" or s[fields.Profession] ~= false or not M.ForProfession(NS.Data.quests[qid]))
         and not (s.trackedOnly and inLog and not NS.Router.MarkersShown(state, qid))
         and not NS.Sides.Excluded(state, qid)
         and (inLog or not NS.Router.QuestSkipped(qid)))

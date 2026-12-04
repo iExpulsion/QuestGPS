@@ -1701,3 +1701,55 @@ end)()
     check("turn-ins at hand first", at.t2 == 1 and at.p3 == 2 and at.t1 > at.o1 and at.t4 > 2,
         at.t2, at.p3, at.o1, at.t1, at.t4)
 end)()
+
+-- The Spectral Chalice (Mining 230), its metals and gems all held: it's handed in inside Blackrock Depths' Upper City
+-- without ever being in the log. The way there is the queue for the Upper City, though the Prison has the same door, and
+-- says what for; inside, InstanceGPS gets the turn-in and what to do first.
+;(function()
+    local DEPTHS = 230
+    local gorge
+    for id, a in pairs(NS.Data.maps) do gorge = a[2] == 51 and id + 1 or gorge end
+    local saved = { NS.Position.Player, st.level, st.log, st.rewarded, st.skills, st.entries, NS.Tracker.focus,
+        NS.db.route.pickProfession, NS.Player.Held, IsInInstance, st.race, st.class }
+    st.race, st.class = NS.RACE_BIT.BloodElf, NS.CLASS_BIT.DEATHKNIGHT
+    local hooks = #NS.Travel.teleportHooks
+    NS.Position.Player = function() return -6600, -1100, 0, gorge end
+    NS.Player.Held = function(item)
+        return (item == 7910 or item == 3577 or item == 6037) and 100 or 0
+    end
+    st.level, st.log, st.entries, st.skills, NS.Tracker.focus = 80, {}, {}, { [186] = 230 }, nil
+    st.rewarded = {}
+    for id in pairs(NS.Data.quests) do st.rewarded[id] = id ~= 4083 or nil end
+    local asked
+    NS.Travel.AddTeleports(function(map, x, y, wing)
+        asked = wing
+        return wing and { { key = "queue" .. wing[1], label = "Queue for " .. wing[2], seconds = 1, map = map, x = x,
+            y = y, saving = 0, cast = function() end } } or nil
+    end)
+    local function Plan(profession)
+        NS.db.route.pickProfession = profession
+        st.readAt = (st.readAt or 0) + 1
+        NS.MapPins.Invalidate()
+        RT.Start(gorge)
+        return RT.route[1], RT.route[2]
+    end
+    local queue, door = Plan(true)
+    check("queue for the stop's own wing", queue and queue.label == "Queue for Blackrock Depths - Upper City"
+        and door and door.wing == asked, queue and queue.label)
+    check("queue says what for", queue and queue.note == "Inside: Turn In The Spectral Chalice", queue and queue.note)
+    function IsInInstance() return 1, "party" end
+    local list = NS.InstanceObjectives(DEPTHS)
+    check("hand-in inside for InstanceGPS", #list == 1 and list[1].id == "4083:0" and list[1].kind == "turnin"
+        and list[1].note == "Ask Gloom'rel for His Secrets First" and #list[1].points == 2, #list)
+    -- skipped, it goes
+    RT.skipped[door.key] = true
+    check("skipped hand-in gone", #NS.InstanceObjectives(DEPTHS) == 0)
+    IsInInstance = saved[10]
+    -- a dungeon quest, but for a profession: Profession Quests off leaves it out
+    check("profession off leaves it out", Plan(false) == nil)
+    RT.Stop()
+    NS.Travel.teleportHooks[hooks + 1] = nil
+    NS.Position.Player, st.level, st.log, st.rewarded, st.skills, st.entries, NS.Tracker.focus = unpack(saved, 1, 7)
+    NS.db.route.pickProfession, NS.Player.Held, st.race, st.class = saved[8], saved[9], saved[11], saved[12]
+    NS.MapPins.Invalidate()
+end)()

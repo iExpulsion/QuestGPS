@@ -1260,7 +1260,9 @@ end
 -- objective's place among the quest's targets (0 for the turn-in), and `id` ("qid:index") stays the same while
 -- the quest is in the log. An objective's entry goes once it's done; a finished quest gets its turn-in if that's
 -- inside. A focused quest not taken yet that starts in here gets kind "pickup", index "start": its giver, or what
--- drops the item that starts it ("Loot Strange Water Globe" at Baron Aquanis).
+-- drops the item that starts it ("Loot Strange Water Globe" at Baron Aquanis). So do the route's own stops for quests
+-- not in the log (NS.Router.UntakenInside): one picked up in here, or one handed in without ever being in the log (The
+-- Spectral Chalice), by its items, then its turn-in.
 function O.InInstance(state, m)
     local list = {}
     local function Add(gkind, id, pts, heights)
@@ -1278,43 +1280,34 @@ function O.InInstance(state, m)
         list[#list + 1] = { id = qid .. ":" .. index, qid = qid, index = index, title = title, text = text,
             kind = kind, points = pts, heights = heights, note = note, item = item }
     end
-    for qid, status in pairs(state.log) do
-        local q = NS.Data.quests[qid]
-        local entry = state.entries and state.entries[qid]
-        local title = entry and entry.title or (q and q[Q.NAME])
-        if q and status == STATUS.COMPLETE then
-            local pts, heights = {}, {}
-            for _, npc in ipairs(q[Q.END_NPCS] or NONE) do Add("n", npc, pts, heights) end
-            for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
-            if #pts > 0 then
-                Entry(qid, 0, title, "Turn In " .. title, "turnin", pts, heights)
-            end
-        elseif q and status == STATUS.INCOMPLETE then
-            local targets = O.Targets(qid)
-            for i, t in ipairs(targets) do
-                local step = O.Step(state, qid, i)
-                local pts, heights = {}, {}
-                for _, s in ipairs(step.now) do
-                    Add(s[1], s[2], pts, heights)
-                end
-                if #pts > 0 then
-                    -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
-                    local note = step.note and step.note:find("^Use ") and step.note or nil
-                    Entry(qid, i, title, step.need and ("Get " .. step.need.name) or (step.line and step.line.text)
-                        or t.name, "objective", pts, heights, note, step.item)
-                end
-            end
+    local function TurnIn(qid, q, title)
+        local pts, heights = {}, {}
+        for _, npc in ipairs(q[Q.END_NPCS] or NONE) do Add("n", npc, pts, heights) end
+        for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
+        if #pts > 0 then
+            Entry(qid, 0, title, "Turn In " .. title, "turnin", pts, heights, O.TurnInNote(q))
         end
     end
-    -- the focused quest, not taken yet, when it starts in here: its giver, or what drops the item that starts it
-    local focus = NS.Tracker and NS.Tracker.focus
-    local fq = focus and state.log[focus] == nil and not state.rewarded[focus] and NS.Data.quests[focus]
-    if fq and NS.Availability.CanTakeSoon(state, focus) then
+    local function Objective(qid, i, t, title)
+        local step = O.Step(state, qid, i)
         local pts, heights = {}, {}
-        for _, npc in ipairs(fq[Q.START_NPCS] or NONE) do Add("n", npc, pts, heights) end
-        for _, obj in ipairs(fq[Q.START_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
-        local text = "Pick Up " .. fq[Q.NAME]
-        for _, item in ipairs(#pts == 0 and fq[Q.START_ITEMS] or NONE) do
+        for _, s in ipairs(step.now) do
+            Add(s[1], s[2], pts, heights)
+        end
+        if #pts > 0 then
+            -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
+            local note = step.note and step.note:find("^Use ") and step.note or nil
+            Entry(qid, i, title, step.need and ("Get " .. step.need.name) or (step.line and step.line.text)
+                or t.name, "objective", pts, heights, note, step.item)
+        end
+    end
+    -- a quest not taken yet that starts in here: its giver, or what drops the item that starts it
+    local function Start(qid, q)
+        local pts, heights = {}, {}
+        for _, npc in ipairs(q[Q.START_NPCS] or NONE) do Add("n", npc, pts, heights) end
+        for _, obj in ipairs(q[Q.START_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
+        local text = "Pick Up " .. q[Q.NAME]
+        for _, item in ipairs(#pts == 0 and q[Q.START_ITEMS] or NONE) do
             local rec = NS.Data.items[item]
             if rec and NS.Player.Held(item) == 0 then
                 local source
@@ -1330,10 +1323,45 @@ function O.InInstance(state, m)
             end
         end
         if #pts > 0 then
-            Entry(focus, "start", fq[Q.NAME], text, "pickup", pts, heights)
+            Entry(qid, "start", q[Q.NAME], text, "pickup", pts, heights)
+        end
+    end
+    for qid, status in pairs(state.log) do
+        local q = NS.Data.quests[qid]
+        local entry = state.entries and state.entries[qid]
+        local title = entry and entry.title or (q and q[Q.NAME])
+        if q and status == STATUS.COMPLETE then
+            TurnIn(qid, q, title)
+        elseif q and status == STATUS.INCOMPLETE then
+            for i, t in ipairs(O.Targets(qid)) do
+                Objective(qid, i, t, title)
+            end
+        end
+    end
+    local focus = NS.Tracker and NS.Tracker.focus
+    local fq = focus and state.log[focus] == nil and not state.rewarded[focus] and NS.Data.quests[focus]
+    if fq and NS.Availability.CanTakeSoon(state, focus) then
+        Start(focus, fq)
+    end
+    for _, s in ipairs(NS.Router.UntakenInside(state)) do
+        local q = NS.Data.quests[s.qid]
+        local t = s.kind == "objective" and s.target and O.Targets(s.qid)[s.target]
+        if s.kind == "turnin" then
+            TurnIn(s.qid, q, q[Q.NAME])
+        elseif s.kind == "pickup" and s.qid ~= focus then
+            Start(s.qid, q)
+        elseif t then
+            Objective(s.qid, s.target, t, q[Q.NAME])
         end
     end
     return list
+end
+
+-- What to do first to turn a quest in to its object ("Ask Gloom'rel for His Secrets First": the Spectral Chalice is
+-- there only after that), or nil
+function O.TurnInNote(q)
+    local obj = q[Q.END_OBJECTS] and q[Q.END_OBJECTS][1]
+    return obj and NS.Data.targetNotes and NS.Data.targetNotes["o" .. obj] or nil
 end
 
 function NS.InstanceObjectives(m) return O.InInstance(NS.Player.state, m) end

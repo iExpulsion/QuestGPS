@@ -285,6 +285,8 @@ CREDIT_AT = {
 }
 
 TARGET_NOTES = {
+    ('o', 164869): ("Ask Gloom'rel for His Secrets First",
+        'boss_tomb_of_seven.cpp boss_gloomrel::sGossipSelect (menu 1953 respawns the Spectral Chalice for 5 minutes); conditions 15/1945/1 (Mining 230, quest 4083 not rewarded)'),
     ('o', 179832): ('Its Owner Comes as You Open the 20th Dark Iron Pillow',
         'smart_scripts 179828 (phase 1 summons 14636 as a pillow opens); conditions.sql 22/13/179828 (with exactly 19 of item 18943 held)'),
     ('o', 180375): ('Use Any Hakkari Bijou at the Altar of Zanza',

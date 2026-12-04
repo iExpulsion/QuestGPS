@@ -153,7 +153,10 @@ end
 local function Wanted(qid, opts, low)
     local field = PICK_FIELD[NS.Markers.Type(qid, MK.AVAILABLE)]
     local state = NS.Player.state
-    local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false)
+    -- a dungeon quest for a profession (The Spectral Chalice, Mining) needs both on
+    local profession = field == "pickDungeon" and opts.pickProfession == false
+        and NS.Markers.ForProfession(NS.Data.quests[qid])
+    local wanted = not (low and opts.pickLow == false) and not (field and opts[field] == false) and not profession
         and not RT.RivalSide(qid) and not NS.Sides.Excluded(state, qid) and not RT.QuestSkipped(qid)
     for _, fn in ipairs(RT.pickupFilters) do
         wanted = wanted and fn(qid) ~= false

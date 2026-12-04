@@ -79,6 +79,24 @@ function RT.InsideLabel(stop, state)
     return label
 end
 
+-- The shown plan's stops inside an instance for quests not in the log, when they can be done now: not those waiting on
+-- another stop (a turn-in whose quest is still to pick up)
+function RT.UntakenInside(state)
+    local plan = NS.RouteView.ShownPlan()
+    local left, out = {}, {}
+    for _, s in ipairs(plan and plan.route or NONE) do
+        left[s.key] = not RT.IsDone(s, state) or nil
+    end
+    for _, s in ipairs(plan and plan.route or NONE) do
+        local free = s.inside and left[s.key] and not plan.skipped[s.key] and state.log[s.qid] == nil
+        for _, k in ipairs(free and s.after or NONE) do
+            free = free and not left[k]
+        end
+        out[#out + 1] = free and s or nil
+    end
+    return out
+end
+
 -- Getting the key an objective's objects need, or the reagents or tool using its item takes (NS.Objectives.LockNeed):
 -- a "key" stop at the nearest place in the zone it comes from, done once enough are held. Its key, or nil when it
 -- comes from nowhere in this zone.
@@ -492,6 +510,7 @@ local function TurnInStop(stops, qid, area, events, near, after)
             useItem = disguiseItem }
         if instance then
             AsDoor(stops[#stops], instance, wing, board)
+            stops[#stops].innerNote = NS.Objectives.TurnInNote(q)
         end
     else
         key = SummonedStop(stops, qid, q[Q.END_NPCS], "t", "Turn In " .. q[Q.NAME], area, events, near[1], near[2],

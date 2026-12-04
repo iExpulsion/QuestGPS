@@ -321,9 +321,14 @@ end
 -- cliffs (NS.Regions). `owner`: the plan it's for (RT.NewPlan),
 -- the route by default.
 -- With `log` (a table), how each way was weighed goes into it (TR.Plan's opts.log), for /qgps debug travel.
-function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner, log)
+-- `first`: the stop it leads to, when known: to an instance's door, the wing it's for (Blackrock Depths' two share a
+-- door, and a queue for the other wing starts far from it); a quest's plan goes by its quest.
+function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKey, owner, log, first)
     owner = owner or RT
     local TR = NS.Travel
+    local wing = first and first.wing
+        or (owner.quest and NS.Spawns.WingAt(tmap, tx, ty) and TR.QuestWing(state, owner.quest)) or nil
+    wing = wing and wing[5] == tmap and math.abs(wing[6] - tx) < 1 and math.abs(wing[7] - ty) < 1 and wing or nil
     local area = zoneKey and NS.Spawns.MapArea(zoneKey)
     local zone = area and area[2] or nil
     local here = playerKey and NS.Spawns.MapArea(playerKey)
@@ -354,7 +359,8 @@ function RT.TravelStop(state, map, x, y, tmap, tx, ty, across, zoneKey, playerKe
     -- a follower out with the character (a summoned saber) is left behind by a warp or a flight: on foot
     local plan = not flying and not NS.Objectives.Escorting(state) and TR.Plan(map, x, y, tmap, tx, ty, {
         flights = NS.db.route.flights, side = TR.Side(), speed = TR.RideSpeed(state.level or 1),
-        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards, log = log }) or nil
+        known = NS.charDB.taxi, across = across, zone = zone, fromZone = pzone, rideYards = yards, log = log,
+        wing = wing }) or nil
     NS.Regions.Coarse(false)
     if log then
         table.insert(log, 1, ("From %.0f, %.0f (map %s, zone %s) to %.0f, %.0f (map %s, zone %s), %s"):format(x, y,
@@ -409,7 +415,7 @@ function RT.DebugTravel()
         local mapKey = plan.mapKey or playerKey
         local tmap = plan.area and plan.area[1] or map
         local travel = RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey, mapKey, playerKey,
-            plan, lines)
+            plan, lines, first)
         table.insert(lines, 1, ("Next stop: %s; the plan's zone key %s, yours %s; it leads with %s"):format(
             first.label or first.key, tostring(mapKey), tostring(playerKey), tostring(plan.leadKey)))
         lines[#lines + 1] = "The way now: " .. (travel and travel.label or "riding")
@@ -531,7 +537,7 @@ function RT.Replan(plan, force, x, y, map, playerKey)
         -- from where the route started doesn't stay once the player has gone another way
         local first = not plan.quest and FirstStop(plan, state)
         travel = travel or (first and RT.TravelStop(state, map, x, y, tmap, first.x, first.y, mapKey ~= playerKey,
-            mapKey, playerKey, plan))
+            mapKey, playerKey, plan, nil, first))
         local keys = base .. (travel and ("," .. travel.key) or "")
         if force or plan.reorder or keys ~= plan.keys or mapKey ~= plan.mapKey then
             -- in the trip's zone the trip is over: the stops beside where it landed may go first
@@ -550,11 +556,15 @@ function RT.Replan(plan, force, x, y, map, playerKey)
             -- a zone route travels to its first stop when that's quicker (a warp landing across the zone)
             if not plan.quest then
                 travel = route[1] and RT.TravelStop(state, map, x, y, tmap, route[1].x, route[1].y,
-                    mapKey ~= playerKey, mapKey, playerKey, plan)
+                    mapKey ~= playerKey, mapKey, playerKey, plan, nil, route[1])
             end
             -- no stop placed where the trip goes (the quest's next point is one the route leaves out): no trip
             travel = route[1] and travel or nil
             if travel then
+                -- one straight into an instance says what for ("Inside: Turn In The Spectral Chalice")
+                local door = route[1].inside and travel.landMap == tmap and travel.landX == route[1].x
+                    and travel.landY == route[1].y
+                travel.note = door and route[1].note or travel.note
                 table.insert(route, 1, travel)
             end
             plan.route, plan.mapKey, plan.area = route, mapKey, area
@@ -591,7 +601,8 @@ local function WayKey(plan, state, x, y, map, playerKey)
     if first then
         tx, ty, tmap = first.x, first.y, plan.area and plan.area[1] or map
     end
-    local travel = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey, playerKey, plan)
+    local travel = tx and RT.TravelStop(state, map, x, y, tmap, tx, ty, mapKey ~= playerKey, mapKey, playerKey, plan,
+        nil, first or nil)
     return travel and travel.key or nil, mapKey
 end
 
