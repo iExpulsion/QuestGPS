@@ -57,6 +57,12 @@ local function Settings()
     return NS.db.tracker
 end
 
+-- How far in from the panel's edges its content starts: past a painted theme's border and corners
+local function Edge()
+    local inset = S.metrics.wellInset
+    return inset > 0 and inset + 2 or 0
+end
+
 -- With Nearest First, the zone groups' order by their nearest quest (heading -> place), worked out on entering a
 -- zone, on choosing the setting, and when a heading appears that has no place yet; held in between, so the groups
 -- don't swap while the player walks
@@ -911,7 +917,7 @@ local function PlaceItems()
         local left, top = frame:GetLeft(), frame:GetTop()
         local onLeft = TF.Corner():find("LEFT") ~= nil
         local scale = left and frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-        local viewTop = top and (top - S.metrics.edge - TITLE_H)
+        local viewTop = top and (top - Edge() - TITLE_H)
         local scrolled, viewH = scroll:GetVerticalScroll(), scroll:GetHeight()
         local below = CARD_GAP + 3 + Settings().titleSize + 4 + ITEM_GAP + ITEM_SIZE / 2
         for _, b in ipairs(frame:IsShown() and left and visible or {}) do
@@ -947,7 +953,7 @@ local function PlaceItems()
                 ib:SetFrameLevel(b:GetFrameLevel() + 1)
                 ib.onLeft = onLeft
                 ib:SetSize(ITEM_SIZE * scale, ITEM_SIZE * scale)
-                ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + S.metrics.edge + BADGE_X + BADGE_W / 2) * scale,
+                ib:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (left + Edge() + BADGE_X + BADGE_W / 2) * scale,
                     (viewTop + mid) * scale)
                 ib:Show()
             end
@@ -1045,7 +1051,7 @@ end
 -- Sizes the frame and its scroll view for the rows: the rows scroll inside a view at most the room high, with the
 -- scroll bar beside them when they don't fit. Returns the view's height, the rows' width and their total height.
 local function SizeFrame(s, folded, rowH)
-    local edge = S.metrics.edge
+    local edge = Edge()
     titleX = s.levels and TITLE_X or BADGE_X
     local room = s.maxHeight - TITLE_H - PAD - 2 * edge
     local total = 0
@@ -1214,16 +1220,10 @@ function TF.ResetPosition()
     end
 end
 
--- The background's opacity: a skin that lays a fill over its window art (Classic) fades the fill, the others the
--- window color
+-- The background is a panel of its own under the rows, so it fades alone in every theme
 function TF.ApplyOpacity()
     if frame then
-        local c, opacity = C.window, Settings().opacity
-        if type(frame.fill) == "table" then
-            frame.fill:SetAlpha(opacity)
-        else
-            frame:SetBackdropColor(c[1], c[2], c[3], opacity)
-        end
+        frame.panel:SetAlpha(Settings().opacity)
     end
 end
 
@@ -1267,17 +1267,21 @@ function TF.Build()
     frame:SetMovable(true)
     NS.PixelScale(frame, TF.Reanchor)
     PlaceFrame()
-    S.Frame(frame, "window")
+    -- always on the screen, so it's a quiet panel rather than a window
+    frame.panel = CreateFrame("Frame", nil, frame)
+    frame.panel:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+    frame.panel:SetAllPoints()
+    S.Well(frame.panel)
     TF.ApplyOpacity()
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta) TF.Scroll(-delta * 2) end)
 
-    local edge = S.metrics.edge
+    local edge = Edge()
     local bar = CreateFrame("Button", nil, frame)
     bar:SetPoint("TOPLEFT", edge, -edge)
     bar:SetPoint("TOPRIGHT", -edge, -edge)
     bar:SetHeight(TITLE_H)
-    S.Rule(bar, "BOTTOM")
+    S.Rule(bar, "BOTTOM", "header")
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function()
         if not Settings().locked then

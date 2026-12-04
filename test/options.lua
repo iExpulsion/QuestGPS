@@ -57,7 +57,7 @@ quests.items[2].scripts.OnClick(quests.items[2])
 check("quests dropdown", NS.db.tracker.mode == "zone" and quests.label:GetText() == "This Zone's Quests",
     quests.label:GetText())
 local opacity = Row(tracker, "Background Opacity").control
-check("opacity shows percent", opacity:GetValue() == 60)
+check("opacity shows percent", opacity:GetValue() == 80)
 opacity.scripts.OnValueChanged(opacity, 40)
 check("opacity written", math.abs(NS.db.tracker.opacity - 0.4) < 1e-9)
 

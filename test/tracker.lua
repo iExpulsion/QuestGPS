@@ -193,6 +193,16 @@ function IsControlKeyDown() return nil end
 NS.TrackerFrame.Build()
 local tf = NS.TrackerFrame.frame
 
+-- The background is a panel behind the rows, and the opacity setting fades it alone
+do
+    local faded
+    tf.panel.SetAlpha = function(_, alpha) faded = alpha end
+    tf.SetAlpha = function() faded = "the whole tracker" end
+    NS.TrackerFrame.ApplyOpacity()
+    check("opacity fades the panel", tf.panel.parent_ == tf and faded == NS.db.tracker.opacity, faded)
+    tf.panel.SetAlpha, tf.SetAlpha = nil, nil
+end
+
 -- With Nearest First the tracker places the zone groups by their nearest quest when it's set, and holds that order
 -- while the player walks (the groups don't swap); entering a zone places them again
 do

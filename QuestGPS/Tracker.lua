@@ -11,7 +11,7 @@ NS.Tracker = T
 -- finished: what a quest ready to turn in shows ("full" its turn-in line, "title" its title alone, "hide" nothing);
 -- inCombat, inDungeon: "show", "minimize" or "hide" the tracker then
 T.defaults = {
-    enabled = true, mode = "all", width = 260, maxHeight = 420, titleSize = 12, objectiveSize = 10, opacity = 0.6,
+    enabled = true, mode = "all", width = 260, maxHeight = 420, titleSize = 12, objectiveSize = 10, opacity = 0.8,
     locked = false, minimized = false, fade = 4, anchor = "auto", levels = true, finished = "full",
     inCombat = "show", inDungeon = "show", click = "focus", shiftClick = "link", ctrlClick = "map",
     achievements = true,
