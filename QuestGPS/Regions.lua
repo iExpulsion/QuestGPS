@@ -12,19 +12,23 @@ local floor, sqrt, byte, huge = math.floor, math.sqrt, string.byte, math.huge
 -- The packing's constants, as tools/regions.py writes them
 local CELL, CONN_UNIT, EXCESS_UNIT, HEIGHT_UNIT, HEIGHT_FLOOR = 30, 4, 8, 2, -2000
 local ZONE, X0, Y0, WIDTH, HEIGHT, CELLS, CONNS, WALKS, HEIGHTS = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local CAVE_CELLS, LOW_SPAWNS, CUT_OFF, SPLIT = 10, 11, 12, 13
+local CAVE_CELLS, LOW_SPAWNS, CUT_OFF, SPLIT, SPAWN_NODES = 10, 11, 12, 13, 19
 -- A split cell's sub-cells: SUB x SUB of them, SUB_YARDS a side
 local SUB, SUB_YARDS = 3, 10
 -- A spawn's key in a grid's lowSpawn: its yards from the grid's corner, x times this plus y
 local LOW_KEY = 262144
 local SMALL, ONE_MORE, TWO_MORE, ROW_END = 62, byte("+"), byte("/"), byte(".")
 
+local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local VALUE = {}
-do
-    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    for i = 1, #alphabet do
-        VALUE[byte(alphabet, i)] = i - 1
-    end
+for i = 1, #ALPHABET do
+    VALUE[byte(ALPHABET, i)] = i - 1
+end
+
+-- A whole number packed in three characters
+local function Letters(v)
+    local a, b, c = floor(v / 4096) + 1, floor(v / 64) % 64 + 1, v % 64 + 1
+    return ALPHABET:sub(a, a) .. ALPHABET:sub(b, b) .. ALPHABET:sub(c, c)
 end
 
 local function Two(s, i)
@@ -878,6 +882,20 @@ end
 
 -- Yards between two regions' mean heights that make a way between them a way up or down
 RG.CLIMB = 15
+
+-- Whether the spawn at (x, y) in zone `zone` has a floor of its own in the data, as its region alone gives another
+-- (NS.Walk's spawns' nodes). Looked for in the packed text, which can match across two spawns: harmless, as it only
+-- makes a camp stand at a spawn (NS.Router). For planning, not every frame.
+function RG.OwnFloor(map, x, y, zone)
+    local g = RG.At(map, x, y, zone)
+    local spawns = g and g.rec[SPAWN_NODES] or ""
+    local found = false
+    if #spawns > 0 and x % 1 == 0 and y % 1 == 0 then
+        local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
+        found = spawns:find(Letters(rx) .. Letters(ry), 1, true) ~= nil
+    end
+    return found
+end
 
 -- The mean height in yards of the region at (x, y) in zone `zone`'s grid, or nil off the grid
 function RG.HeightAt(map, x, y, zone)

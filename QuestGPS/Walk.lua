@@ -247,7 +247,7 @@ local function Unpack(g)
         walked = walked + sqrt((nodeX[b + 1] - px) ^ 2 + (nodeY[b + 1] - py) ^ 2)
         cornerExtra[key] = walked - sqrt((nodeX[b + 1] - nodeX[a + 1]) ^ 2 + (nodeY[b + 1] - nodeY[a + 1]) ^ 2)
     end
-    -- which node of its cell a city's spawn stands on, where that's not the top one, by its yards from the corner
+    -- which node a spawn stands on, where its region alone gives another, by its yards from the corner (TargetNodeAt)
     for key in pairs(spawnNode) do
         spawnNode[key] = nil
     end
@@ -314,14 +314,20 @@ local function NodeAt(g, i, j, x, y, r)
     return found
 end
 
--- The node a target at (x, y) in grid g stands on, region r there: in a city, a spawn's own node where the build
--- found it under its cell's top one (Faranell on the Apothecarium's lower floor); else NodeAt's
+-- The node a target at (x, y) in grid g stands on, region r there: a spawn's own node where the build found that its
+-- region alone gives another floor (Faranell on the Apothecarium's lower one); else NodeAt's
 local function TargetNodeAt(g, x, y, r)
     local i, j = floor(x / CELL) - g.x0, floor(y / CELL) - g.y0
     local rx, ry = x - g.x0 * CELL, y - g.y0 * CELL
-    local m = rx % 1 == 0 and ry % 1 == 0 and spawnNode[rx * SPAWN_KEY + ry]
-    local first = m and FirstOf(i * g.w + j)
-    local own = first and first + m <= nodes and nodeCell[first + m] == i * g.w + j and first + m
+    local stands = rx % 1 == 0 and ry % 1 == 0 and spawnNode[rx * SPAWN_KEY + ry]
+    local own
+    if stands then
+        -- its node's place in the node's cell, and which of the 3 x 3 cells around the spawn's that is
+        local m, around = floor(stands / 9), stands % 9
+        local cell = (i + floor(around / 3) - 1) * g.w + j + around % 3 - 1
+        local first = FirstOf(cell)
+        own = first and first + m <= nodes and nodeCell[first + m] == cell and first + m
+    end
     return own or NodeAt(g, i, j, x, y, r)
 end
 
@@ -640,6 +646,20 @@ local function Simplify()
     end
 end
 
+-- Whether (x, y) on node n can be on the player's floor: where their height is known, n's no more than W.STEP yards off
+-- it plus W.RISE for each yard to the point (a ramp two links long joins a mine's floors)
+W.STEP, W.RISE = 8, 0.5
+local function OneFloor(n, x, y)
+    local dx, dy = x - trackX, y - trackY
+    return not trackZ or math.abs(nodeZ[n] - trackZ) <= W.STEP + W.RISE * sqrt(dx * dx + dy * dy)
+end
+
+-- Whether the way from the player, on node a, to (x, y) on node b is the straight line: one region, two links apart or
+-- fewer, one floor
+local function Beside(a, b, x, y)
+    return nodeRegion[a] == nodeRegion[b] and Near(a, b) and OneFloor(b, x, y)
+end
+
 -- A node to start from, at `c` yards from the player
 local function Seed(n, c, to)
     if reached[n] ~= stamp or c < cost[n] then
@@ -648,13 +668,13 @@ local function Seed(n, c, to)
     end
 end
 
--- A node to start from when it's of region r and in the player's cell `cell` or one next to it, at its straight line
--- from the player at (x, y)
-local function SeedNear(n, r, cell, x, y, to)
+-- A node to start from when it's of the region and floor of the player's node `from` and in their cell `cell` or one
+-- next to it, at its straight line from the player at (x, y)
+local function SeedNear(n, from, cell, x, y, to)
     local w = grid.w
     local d = nodeCell[n] - cell
     local di, dj = floor((d + 1) / w), (d + 1) % w - 1
-    if nodeRegion[n] == r and di >= -1 and di <= 1 and dj <= 1 then
+    if nodeRegion[n] == nodeRegion[from] and di >= -1 and di <= 1 and dj <= 1 and OneFloor(n, nodeX[n], nodeY[n]) then
         local dx, dy = nodeX[n] - x, nodeY[n] - y
         Seed(n, sqrt(dx * dx + dy * dy), to)
     end
@@ -667,15 +687,14 @@ end
 local function Search(from, to, x, y)
     stamp = stamp + 1
     heapSize = 0
-    local r = nodeRegion[from]
     local cell = (floor(x / CELL) - grid.x0) * grid.w + floor(y / CELL) - grid.y0
     -- (not in a city with corners: the straight line there can cross a wall)
     for e = edgeFirst[from], cornered and edgeFirst[from] - 1 or edgeFirst[from + 1] - 1 do
         local m = edgeTo[e]
         for f = edgeFirst[m], edgeFirst[m + 1] - 1 do
-            SeedNear(edgeTo[f], r, cell, x, y, to)
+            SeedNear(edgeTo[f], from, cell, x, y, to)
         end
-        SeedNear(m, r, cell, x, y, to)
+        SeedNear(m, from, cell, x, y, to)
     end
     local dx, dy = nodeX[from] - x, nodeY[from] - y
     Seed(from, sqrt(dx * dx + dy * dy), to)
@@ -778,7 +797,7 @@ function W.FromPlayer(g, x, y, r)
         local sx, sy = x - trackX, y - trackY
         -- on the player's node or two links from it, the straight line: the way through the nodes and from where the
         -- search started (up to W.SPREAD_MOVE behind) would swamp a spawn 10 yards off
-        if to and Near(tracked, to) and nodeRegion[to] == nodeRegion[tracked] then
+        if to and Beside(tracked, to, x, y) then
             yards = sqrt(sx * sx + sy * sy)
         elseif to and spreadClosed[to] == spreadStamp then
             local ax, ay = nodeX[spreadFrom] - trackX, nodeY[spreadFrom] - trackY
@@ -894,7 +913,7 @@ function W.Ahead(map, x, y, tx, ty, zone)
             local last = pathNode[pathCount]
             local ex, ey = tx - pathX[pathCount], ty - pathY[pathCount]
             yards = fromPath + along[pathCount] - placeAlong + sqrt(ex * ex + ey * ey)
-            if Near(p, last) and nodeRegion[p] == nodeRegion[last] then
+            if Beside(p, last, tx, ty) then
                 local sx, sy = tx - x, ty - y
                 yards = sqrt(sx * sx + sy * sy)
             end

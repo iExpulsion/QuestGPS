@@ -128,10 +128,15 @@ end
 RT.CAMP_WALK, RT.CAMP_SHORT = 150, 600
 local REGION_SPAN, ROW_SPAN = 8192, 8192 * 8192
 -- The middle of a cell's points; on a continent, where that reads another region than they stand in (a mine's
--- creatures, whose middle is no spawn and so reads the hill over it), the point of theirs nearest it
+-- creatures, whose middle is no spawn and so reads the hill over it) or may read another floor of it, the point of
+-- theirs nearest it
 local function CellMiddle(c, map, zone, walk)
     local x, y = c.sx / c.n, c.sy / c.n
-    if walk and (select(2, NS.Regions.At(map, x, y, zone)) or 0) ~= c.region then
+    local astray = walk and (select(2, NS.Regions.At(map, x, y, zone)) or 0) ~= c.region
+    for i = 1, walk and #c.points or 0, 2 do
+        astray = astray or NS.Regions.OwnFloor(map, c.points[i], c.points[i + 1], zone)
+    end
+    if astray then
         local mx, my, best = x, y, math.huge
         for i = 1, #c.points, 2 do
             local d = (c.points[i] - mx) ^ 2 + (c.points[i + 1] - my) ^ 2

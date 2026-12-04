@@ -69,6 +69,21 @@ do
         ("%d %d, %d %d"):format(near, far, nearWalk, farWalk))
 end
 
+-- Right over a Dark Iron Slaver on the mine's lower ledge (180 yards high), the way is the walk around, not the 3 yards
+-- down through the floor; beside the slaver it's the straight line
+do
+    local tx, ty = -6521, -1281
+    W.Reset()
+    Stand(tx + 3, ty, 203)
+    local over = RG.Yards(0, tx + 3, ty, tx, ty, GORGE)
+    local _, _, overWalk = W.Ahead(0, tx + 3, ty, tx, ty, GORGE)
+    W.Reset()
+    Stand(tx + 3, ty, 181)
+    local beside = RG.Yards(0, tx + 3, ty, tx, ty, GORGE)
+    check("target under the player", over > 80 and overWalk > 30 and beside < 4,
+        ("%d %d %d"):format(over, overWalk, beside))
+end
+
 -- A jump or a slope a few yards off the floor's height stays on it
 local kept = true
 W.Reset()

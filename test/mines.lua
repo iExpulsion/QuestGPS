@@ -77,6 +77,18 @@ local starts = {}
 RT.LootStartStop(starts, 7704, NS.Data.quests[7704], NS.Spawns.MapArea(gorge), {}, POINT_X, POINT_Y, nil)
 check("pillow's note", starts[1] and starts[1].note == NS.Data.targetNotes["o" .. PILLOW], starts[1] and starts[1].note)
 
+-- Spawns on another floor of one region are walked to on their own: at Thorium Point a Lookout on the ground beside the
+-- player read the ledge over them, 111 yards' walk for 17; and a camp with such a spawn in it stands at a spawn, as its
+-- middle would read the top floor
+W.Reset()
+Stand(-6521, -1168, false)
+local lookout = RG.Yards(0, -6521, -1168, -6514, -1184, GORGE)
+check("lookout beside the player", RG.OwnFloor(0, -6514, -1184, GORGE) and lookout < 20, lookout)
+local ledge = { -6521, -1281, -6511, -1278 }
+local ledgeX, ledgeY = RT.Camp(ledge, POINT_X, POINT_Y, 0, GORGE)
+check("camp at a spawn of its floor", (ledgeX == ledge[1] and ledgeY == ledge[2])
+    or (ledgeX == ledge[3] and ledgeY == ledge[4]), ledgeX .. " " .. ledgeY)
+
 -- A camp of the mine's creatures stands on their floor: its middle is no spawn, so it read the hill, and a route from
 -- Thorium Point had the Taskmasters 179 yards off and left the Incendosaurs for a second trip
 local TASKMASTER, INCENDOSAUR = 5846, 9318

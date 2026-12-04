@@ -959,11 +959,10 @@ def record(r, spawns=(), served_points=(), rooms=None):
            lows, "".join(cutoff), "".join(fine_packed), layers_packed, nodes_packed]
     city = r["zone"] in ROOM_ZONES
     found = node_rooms(r, rooms) if rooms and city else None
-    vias, spawn_nodes = (pack_vias(r), pack_spawn_nodes(r, spawns)) if city else ("", "")
-    if found or vias or spawn_nodes:
-        out += [found[0] if found else [], found[1] if found else "", vias, spawn_nodes]
-    elif r.get("indoor") and not city:
-        out += [[], "", "", "", pack_indoor(r)]
+    vias, stands = pack_vias(r) if city else "", pack_spawn_nodes(r, spawns, low_spawns)
+    indoor = "" if city else pack_indoor(r)
+    if found or vias or stands or indoor:
+        out += [found[0] if found else [], found[1] if found else "", vias, stands, indoor]
     return out
 
 
@@ -999,24 +998,77 @@ def pack_vias(r):
     return "".join(out)
 
 
-def pack_spawn_nodes(r, spawns):
-    """Which walk node of its cell a city's spawn stands on, where that's not the cell's top one: the node nearest the
-    spawn's height (within LOW_NEAR yards), as the spawn's yards from the grid's corner (x, then y, three characters
-    each) and the node's place in its cell from the top (a packed number). Faranell stands on the Apothecarium's
-    lower floor, 28 yards under its upper one, both one region."""
-    x0, y0, w, h = r["grid"]
-    heights = r.get("node_z")
-    by_cell = collections.defaultdict(list)
-    for (i, j, *_), z in zip(r.get("nodes", ()), heights or ()):
-        by_cell[(i, j)].append(z)
-    ox, oy = int(x0 * CELL), int(y0 * CELL)
+def _pieces(count, links):
+    """How many walk nodes are joined to each of `count` nodes by `links`, itself included."""
+    parent = list(range(count))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in links:
+        parent[find(a)] = find(b)
+    size = collections.Counter(find(i) for i in range(count))
+    return [size[find(i)] for i in range(count)]
+
+
+def spawn_nodes(r, spawns, lows):
+    """{(x, y): (walk node, the one the addon would take by region alone)} for the spawns standing on another node than
+    that: the node of their cell nearest their height, or with none within LOW_NEAR yards of it, the nearest one that
+    is in the cells around, within FLOOR_AROUND yards. Faranell stands on the Apothecarium's lower floor, 28 yards under
+    its upper one, both one region. Not where fewer nodes are joined to the right one: no walk may lead there. `r` is
+    renumber()'s, `lows` below()'s spawns."""
+    x0, y0 = r["grid"][:2]
+    nodes, heights = r.get("nodes") or (), r.get("node_z") or ()
     found = {}
-    for (i, j), zs in by_cell.items() if spawns else ():
-        for x, y, z in spawns.get((x0 + i, y0 + j), ()) if len(zs) > 1 else ():
-            m = min(range(len(zs)), key=lambda k: abs(zs[k] - z))
-            if m > 0 and abs(zs[m] - z) < LOW_NEAR and 0 <= x - ox < 64 ** 3 and 0 <= y - oy < 64 ** 3:
-                found[(x - ox, y - oy)] = m
-    return "".join(_fixed(x, 3) + _fixed(y, 3) + _num(m) for (x, y), m in sorted(found.items()))
+    if spawns and heights:
+        by_cell = collections.defaultdict(list)
+        for n, (i, j, *_) in enumerate(nodes):
+            by_cell[(i, j)].append(n)
+        walker, joined = _Walker(r), _pieces(len(nodes), r.get("links", ()))
+
+        def away(n, x, y):
+            i, j, nx, ny, _ = nodes[n]
+            return math.dist(((x0 + i) * CELL + nx, (y0 + j) * CELL + ny), (x, y))
+
+        for (i, j), own in by_cell.items():
+            for x, y, z in spawns.get((x0 + i, y0 + j), ()):
+                region = lows.get((x, y)) or walker.region(x, y)
+                around = [n for di in (-1, 0, 1) for dj in (-1, 0, 1) for n in by_cell.get((i + di, j + dj), ())]
+                # as NS.Walk's NodeAt
+                taken = next((n for n in own if nodes[n][4] == region), None)
+                if taken is None:
+                    taken = min((n for n in around if nodes[n][4] == region), key=lambda n: away(n, x, y),
+                                default=own[0])
+                right = min(own, key=lambda n: abs(heights[n] - z))
+                if abs(heights[right] - z) >= LOW_NEAR:
+                    right = min((n for n in around if abs(heights[n] - z) < LOW_NEAR and away(n, x, y) < FLOOR_AROUND),
+                                key=lambda n: away(n, x, y), default=taken)
+                if right != taken and abs(heights[right] - heights[taken]) > LAYER_GAP \
+                        and joined[right] >= joined[taken]:
+                    found[(x, y)] = (right, taken)
+    return found
+
+
+def pack_spawn_nodes(r, spawns, lows):
+    """spawn_nodes() packed: each spawn's yards from the grid's corner (x, then y, three characters each), then, as a
+    packed number, its node's place in the node's cell from the top times 9 plus which cell that is of the 3 x 3 around
+    the spawn's (rows along x, 4 its own)."""
+    x0, y0 = r["grid"][:2]
+    nodes = r.get("nodes") or ()
+    first = {}
+    for n, (i, j, *_) in enumerate(nodes):
+        first.setdefault((i, j), n)
+    ox, oy = int(x0 * CELL), int(y0 * CELL)
+    out = []
+    for (x, y), (n, _) in sorted(spawn_nodes(r, spawns, lows).items()):
+        i, j = nodes[n][:2]
+        di, dj = i - (math.floor(x / CELL) - x0), j - (math.floor(y / CELL) - y0)
+        if 0 <= x - ox < 64 ** 3 and 0 <= y - oy < 64 ** 3:
+            out.append(_fixed(x - ox, 3) + _fixed(y - oy, 3) + _num((n - first[(i, j)]) * 9 + (di + 1) * 3 + dj + 1))
+    return "".join(out)
 
 
 # A node's place in its cell: one of NODE_STEPS x NODE_STEPS squares (one character)
@@ -1264,6 +1316,8 @@ def regions(mmaps, mid, report=None, cache=None, doors=(), redo=(), spawns=None,
         report.append("walk nodes indoors on map %d, outside the cities: %d (%d KB), looked up again for %d zones" % (
             mid, sum(len(r.get("indoor", ())) for r in zones.values() if r),
             sum(len(r[19]) for r in out if len(r) > 19) // 1024, len(bare)))
+        report.append("spawns walked to on a floor of their own on map %d: %d KB" % (
+            mid, sum(len(r[18]) for r in out if len(r) > 18) // 1024))
         if rooms is None:
             report.append("ROOMS on map %d: none, AC_VMAPS isn't set (tools/paths.py)" % mid)
     return out
