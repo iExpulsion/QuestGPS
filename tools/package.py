@@ -26,13 +26,13 @@ for folder, _, names in sorted(os.walk(ADDON)):
     rel = os.path.relpath(folder, ADDON).replace("\\", "/")
     files += sorted((rel + "/" if rel != "." else "") + f for f in names if f.lower().endswith((".tga", ".blp")))
 problems = [f for f in files if not os.path.isfile(os.path.join(ADDON, f))]
-# Textures the code names (MEDIA .. "Ring", or a written-out Media\\Dot path) must be in the zip
+# Textures of its own the code names (MEDIA .. "Ring", or a written-out QuestGPS\\Media\\Dot path) must be in the zip
 textures = {f.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower() for f in files if "Media/" in f}
 for f in loaded:
     path = os.path.join(ADDON, f)
     if os.path.isfile(path):
         text = open(path, encoding="utf-8").read()
-        for tex in re.findall(r'MEDIA\s*\.\.\s*"(\w+)"', text) + re.findall(r'Media\\\\(\w+)', text):
+        for tex in re.findall(r'MEDIA\s*\.\.\s*"(\w+)"', text) + re.findall(NAME + r'\\\\Media\\\\(\w+)', text):
             if tex.lower() not in textures:
                 problems.append("%s uses missing texture Media/%s" % (f, tex))
 stray = []
