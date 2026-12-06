@@ -1611,6 +1611,31 @@ end)()
     st.level, st.readAt, st.log, st.objectives, st.race, GetSpellInfo = unpack(saved)
 end)()
 
+-- The Test of Skulls, Chronalis (6584) ready to turn in: Emberstrife, a Black Dragonflight drake, takes it only from
+-- those under the Amulet of Draconic Subversion that Emberstrife (6570) handed over, so the disguise carries on to
+-- its turn-in, but not to slaying Chronalis
+;(function()
+    local dustwallow
+    for id, a in pairs(NS.Data.maps) do dustwallow = a[2] == 15 and id + 1 or dustwallow end
+    local area = NS.Spawns.MapArea(dustwallow)
+    local saved = { st.level, st.readAt, st.log, st.objectives, st.race, st.rewarded, GetSpellInfo }
+    function GetSpellInfo(id) return id == 19937 and "Draconic Subversion" or nil end
+    st.level, st.readAt, st.race = 60, (st.readAt or 0) + 1, NS.RACE_BIT.Orc
+    st.rewarded = setmetatable({ [6570] = true }, { __index = saved[6] })
+    st.log = { [6584] = S.COMPLETE }
+    st.objectives = { [6584] = { { text = "Chronalis' Skull: 1/1", type = "item", done = true } } }
+    ITEM_COUNTS[16787], ITEM_COUNTS[16871] = 1, 1
+    local found
+    for _, s in ipairs(RT.Build(st, area, dustwallow, 3000, -4000, {})) do
+        found = s.qid == 6584 and s.kind == "turnin" and s or found
+    end
+    ITEM_COUNTS[16787], ITEM_COUNTS[16871] = nil, nil
+    check("carried disguise at the turn-in", found and found.note == "Use Amulet of Draconic Subversion First"
+        and found.useItem == 16787, found and tostring(found.note))
+    check("carried disguise not at its objectives", RT.Disguise(6584) == nil)
+    st.level, st.readAt, st.log, st.objectives, st.race, st.rewarded, GetSpellInfo = unpack(saved)
+end)()
+
 -- Message in a Bottle (594) starts from the Carefully Folded Note, in 25% of Stranglethorn's 12 Half-Buried Bottles
 -- (respawn 900 s). The stop says the chance; a bottle looted moves it on to the next nearest, and with every bottle
 -- looted it waits at the one back first, counting down. Fishing or a corpse under the mouse marks nothing.

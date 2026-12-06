@@ -645,12 +645,9 @@ end
 -- only helpful ones unless told otherwise: the Kodo Kombobulator's is harmful), the names kept
 local auraNames = {}
 function O.HasAura(spell)
-    local name = auraNames[spell]
-    if name == nil then
-        name = GetSpellInfo(spell) or false
-        auraNames[spell] = name
-    end
-    return name ~= false and (UnitAura("player", name) ~= nil or UnitAura("player", name, nil, "HARMFUL") ~= nil)
+    local name = auraNames[spell] or GetSpellInfo(spell)
+    auraNames[spell] = name
+    return name ~= nil and (UnitAura("player", name) ~= nil or UnitAura("player", name, nil, "HARMFUL") ~= nil)
 end
 
 -- A reputation goal's kills left, as its stop's note ("About 150 Kills to Friendly"): the standing still to gain over

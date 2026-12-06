@@ -428,14 +428,24 @@ local function LeadAuraHeld()
     return held
 end
 
--- How many disguises of the quests in the log (Q.DISGUISE) the character wears: putting one on or losing it changes
--- what their stops say (RT.Disguise)
+-- How many of the quests' disguises (Q.DISGUISE) the character wears: putting one on or losing it changes what their
+-- stops say (RT.Disguise), pickups of quests not taken yet included
+local disguiseSpells
 local function DisguisesWorn()
+    if not disguiseSpells then
+        local seen = {}
+        disguiseSpells = {}
+        for _, q in pairs(NS.Data.quests) do
+            local d = q[NS.Q.DISGUISE]
+            if d and not seen[d[2]] then
+                seen[d[2]] = true
+                disguiseSpells[#disguiseSpells + 1] = d[2]
+            end
+        end
+    end
     local worn = 0
-    for qid in pairs(NS.Player.state.log) do
-        local q = NS.Data.quests[qid]
-        local d = q and q[NS.Q.DISGUISE]
-        worn = worn + ((d and NS.Objectives.HasAura(d[2])) and 1 or 0)
+    for _, spell in ipairs(disguiseSpells) do
+        worn = worn + (NS.Objectives.HasAura(spell) and 1 or 0)
     end
     return worn
 end

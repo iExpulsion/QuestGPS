@@ -503,7 +503,7 @@ local function TurnInStop(stops, qid, area, events, near, after)
         local x, y = Nearest(pts, near[1], near[2], area)
         key = "t" .. qid
         local patrols = not called and GiverPatrols(q[Q.END_NPCS], area) or nil
-        local disguise, disguiseItem = RT.Disguise(qid)
+        local disguise, disguiseItem = RT.Disguise(qid, 2)
         stops[#stops + 1] = { key = key, kind = "turnin", qid = qid, x = x, y = y, radius = 6, stay = 0,
             after = after, label = "Turn In " .. q[Q.NAME], place = name, patrols = patrols,
             note = disguise or RT.DeadNote(qid, name) or (patrols and "Walks a Patrol") or nil,
@@ -521,11 +521,14 @@ end
 
 -- A quest's disguise (Q.DISGUISE) while the character isn't wearing it: what its stops say ("Use Rotten Apple
 -- First", for Nathanos' Ruse, whose turn-in Crusader Lord Valdelmar attacks anyone not under Scarlet Illusion), and
--- the item for the arrow's button when it's in the bags; nil once the disguise is on
-function RT.Disguise(qid)
+-- the item for the arrow's button when it's in the bags; nil once the disguise is on. One carried on from an earlier
+-- quest counts only at the stop it names (`at`: 1 the pickup, 2 the turn-in): The Test of Skulls' turn-ins at
+-- Emberstrife, not the dragons slain for it.
+function RT.Disguise(qid, at)
     local q = NS.Data.quests[qid]
     local d = q and q[Q.DISGUISE]
-    local rec = d and not NS.Objectives.HasAura(d[2]) and NS.Data.items[d[1]]
+    local here = d and (d[3] == nil or band(d[3], at or 0) ~= 0)
+    local rec = here and not NS.Objectives.HasAura(d[2]) and NS.Data.items[d[1]]
     return rec and ("Use " .. rec[NS.ITEM.NAME] .. " First") or nil, rec and NS.Player.Held(d[1]) > 0 and d[1] or nil
 end
 
@@ -580,9 +583,11 @@ local function PickupStop(stops, qid, area, events, px, py, after)
         local x, y = Nearest(pts, px, py, area)
         key = "p" .. qid
         local patrols = not called and GiverPatrols(q[Q.START_NPCS], area) or nil
+        local disguise, disguiseItem = RT.Disguise(qid, 1)
         stops[#stops + 1] = { key = key, kind = "pickup", qid = qid, x = x, y = y, radius = 6, stay = 0, after = after,
             label = "Pick Up " .. q[Q.NAME], place = name, patrols = patrols,
-            note = RT.DeadNote(qid, name) or giverNote or (patrols and "Walks a Patrol") or nil }
+            note = disguise or RT.DeadNote(qid, name) or giverNote or (patrols and "Walks a Patrol") or nil,
+            useItem = disguiseItem }
     else
         key = RT.ItemStartStop(stops, qid, q, area, events, px, py, after)
             or SummonedStop(stops, qid, q[Q.START_NPCS], "p", "Pick Up " .. q[Q.NAME], area, events, px, py, after)

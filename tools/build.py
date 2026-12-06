@@ -832,10 +832,10 @@ def main():
     # A spell whose aura makes an item if its target dies with it on (Spell.dbc aura 86, the Burning Gem's Capture
     # Spirit, as Drain Soul does) makes it too: used on a creature, then the creature killed
     spell_fmt = ["x"] * 234
-    for i in (0, 18, 71, 72, 73, 95, 96, 97, 107, 108, 109):
+    for i in (0, 18, 71, 72, 73, 95, 96, 97, 107, 108, 109, 110, 111, 112):
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
-    suicide_spells, death_item_spells, befriending_spells = set(), set(), set()
+    suicide_spells, death_item_spells, befriending_spells = set(), set(), {}
     for r in spell_rows("".join(spell_fmt)):
         focus_of[r[0]] = r[1]
         if SPELL_INSTAKILL in r[2:5]:
@@ -845,7 +845,8 @@ def main():
         if dies:
             death_item_spells.add(r[0])
         if AURA_FORCE_REACTION in r[5:8]:
-            befriending_spells.add(r[0])
+            # the factions (Faction.dbc) it befriends, its effects' misc values
+            befriending_spells[r[0]] = {r[11 + k] for k in range(3) if r[5 + k] == AURA_FORCE_REACTION}
         if made | dies:
             creates[r[0]], spell_focus[r[0]] = made | dies, r[1]
     # what a spell's own loot gives (spell_loot_template: an Inscription tarot spell's Darkmoon cards) is made by it
@@ -978,8 +979,38 @@ def main():
                 if spell in befriending_spells and r[ic["spelltrigger_%d" % k]] == ITEM_SPELL_ON_USE \
                         and qid not in disguises:
                     disguises[qid] = [item, spell]
-    need_items.update(d[0] for d in disguises.values())
     report.append("quests whose own item disguises the character: %d" % len(disguises))
+    # ...and the quests after one whose giver or turn-in belongs to the faction it befriends (Emberstrife gives and
+    # takes The Test of Skulls quests only from those wearing The Black Dragonflight's Amulet of Draconic Subversion,
+    # handed over by Emberstrife before them): {item, spell, at}, at 1 the pickup, 2 the turn-in, 3 both. A quest's
+    # own disguise counts for all of its stops.
+    templates = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "FactionTemplate.dbc"), "i" * 14)}
+    followers = collections.defaultdict(set)
+    for qid, rec in out_quests.items():
+        for p in set(rec.PREV or []) | set(rec.PREV_CHAIN or []):
+            followers[abs(p)].add(qid)
+
+    def of_faction(npcs, factions):
+        return any(creature_tpl.get(n) is not None
+                   and templates.get(creature_tpl[n][cc["faction"]], (0, 0))[1] in factions for n in npcs or [])
+
+    carried = 0
+    for qid, (item, spell) in sorted(list(disguises.items())):
+        factions = befriending_spells[spell]
+        seen, todo = {qid}, list(followers.get(qid, ()))
+        while todo:
+            f = todo.pop()
+            if f not in seen:
+                seen.add(f)
+                todo.extend(followers.get(f, ()))
+                rec = out_quests[f]
+                at = (1 if of_faction(rec.START_NPCS, factions) else 0) | \
+                    (2 if of_faction(rec.END_NPCS, factions) else 0)
+                if at and f not in disguises:
+                    disguises[f] = [item, spell, at]
+                    carried += 1
+    need_items.update(d[0] for d in disguises.values())
+    report.append("later quests at a disguise's faction, carrying it on: %d" % carried)
     # Credit bunnies an item's on-use spell credits (Silithid Eggs fed to a Venomhide Hatchling), or the spell a
     # recipe teaches (Pilgrim's Bounty's Spice Bread Stuffing proxy, credited for learning the recipe): the objective
     # creature never spawns, so the item stands in, got from its own sources and used at its spell focus, or
@@ -2275,8 +2306,7 @@ def main():
     out_npcs = {}
     # Which faction each NPC talks to, from its faction template (FactionTemplate.dbc): hostile to a faction's group
     # (Horde 4, Alliance 2) or naming its faction (Horde 67, Alliance 469) among its enemies, it attacks that side.
-    # 1 Horde only, 2 Alliance only, 0 neither; nil for both, the usual case.
-    templates = {r[0]: r for r in dbc.load(os.path.join(a.dbc, "FactionTemplate.dbc"), "i" * 14)}
+    # 1 Horde only, 2 Alliance only, 0 neither; nil for both, the usual case. (templates: loaded for disguises)
 
     def talks_to(template):
         t = templates.get(template)

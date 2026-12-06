@@ -1,12 +1,13 @@
 local _, NS = ...
 
 -- Quest items the character is done with: every quest an item serves (its objectives, the item its giver hands over,
--- the item that starts it, what an objective item is made or crafted from, what using those takes, and items whose
--- own use leads to the quest, from the build's itemQuests) is turned in
+-- the item that starts it, what an objective item is made or crafted from, what using those takes, what its loot
+-- drops only to, the keys and summoning items of its places, its disguise, and items whose own use leads to the
+-- quest, from the build's itemQuests) is turned in
 -- for good or closed to them. Their tooltips say so, and /qgps cleanup (UI/CleanupFrame.lua) lists the ones in the
 -- bags to delete. Only items the game files as quest items are judged: a reagent such as Runecloth has other uses.
 
-local Q, QF, ITEM = NS.Q, NS.QF, NS.ITEM
+local Q, QF, ITEM, NPC, OBJ = NS.Q, NS.QF, NS.ITEM, NS.NPC, NS.OBJ
 local A = NS.Availability
 local R = A.REASON
 local band = bit.band
@@ -16,6 +17,8 @@ local QI = {}
 NS.QuestItems = QI
 
 local REPEATS = QF.DAILY + QF.WEEKLY + QF.MONTHLY + QF.REPEATABLE
+local COND_ITEM = 2
+local PLACES = { { Q.START_NPCS, "n" }, { Q.END_NPCS, "n" }, { Q.START_OBJECTS, "o" }, { Q.END_OBJECTS, "o" } }
 -- Reasons a quest is closed to the character for good; the others (level, reputation, an earlier quest, a world
 -- event) can still open it
 local CLOSED = {
@@ -34,12 +37,41 @@ local function Serve(item, qid)
     end
 end
 
+-- What reaching a creature or object takes: the keys of its lock, the items that summon it, and what the server's
+-- code checks for there
+local function ServePlace(kind, id, qid)
+    local rec = kind == "n" and NS.Data.npcs[id] or kind == "o" and NS.Data.objects[id]
+    for _, w in ipairs(kind == "o" and rec and rec[OBJ.LOCK] or NONE) do
+        if w[1] == 0 then Serve(w[2], qid) end
+    end
+    for _, item in ipairs(kind == "n" and rec and rec[NPC.SUMMONED_BY] or NONE) do
+        Serve(item, qid)
+    end
+    local byKind = NS.Data.scriptNeeds and NS.Data.scriptNeeds[kind]
+    for _, n in ipairs(byKind and byKind[id] or NONE) do
+        Serve(n[1], qid)
+    end
+end
+
 -- An item a quest uses, and what using or making it takes
 local function ServeWithParts(item, qid)
     local rec = NS.Data.items[item]
     Serve(item, qid)
     for _, n in ipairs(rec and rec[ITEM.USE_NEEDS] or NONE) do
         Serve(n[1], qid)
+    end
+    -- what its loot drops only to (the Cenarion Beacon, without which no Corrupted Soul Shard drops), and the keys of
+    -- the chests it's in
+    for _, group in ipairs(rec and rec[ITEM.LOOT_NEEDS] or NONE) do
+        for _, n in ipairs(group) do
+            for k = 2, (n[1] == NS.Objectives.LOOT.HELD and 2) or (n[1] == NS.Objectives.LOOT.AURA and #n) or 1 do
+                Serve(n[k], qid)
+            end
+        end
+    end
+    local objects = rec and rec[ITEM.OBJECTS]
+    for i = 1, objects and #objects or 0, 2 do
+        ServePlace("o", objects[i], qid)
     end
     local made = rec and rec[ITEM.MADE_FROM]
     if made then
@@ -77,6 +109,26 @@ function QI.Index()
             for _, item in ipairs(q[Q.START_ITEMS] or NONE) do
                 Serve(item, qid)
             end
+            -- what reaching its creatures and objects takes, its givers' and turn-ins' included
+            for _, o in ipairs(q[Q.NPC_OBJECTIVES] or NONE) do
+                ServePlace(o[1] > 0 and "n" or "o", math.abs(o[1]), qid)
+            end
+            for _, field in ipairs(PLACES) do
+                for _, id in ipairs(q[field[1]] or NONE) do
+                    ServePlace(field[2], id, qid)
+                end
+            end
+            -- an item it's offered only while holding, the one its giver or turn-in is seen only after using (the
+            -- Videre Elixir), and its disguise (Emberstrife's later quests need the Amulet of Draconic Subversion)
+            for _, group in ipairs(q[Q.CONDITIONS] or NONE) do
+                for _, c in ipairs(group) do
+                    if c[1] == COND_ITEM and c[4] ~= 1 then Serve(c[2], qid) end
+                end
+            end
+            for _, item in ipairs(NS.Data.deadOnly and NS.Data.deadOnly[qid] or NONE) do
+                Serve(item, qid)
+            end
+            Serve(q[Q.DISGUISE] and q[Q.DISGUISE][1], qid)
         end
         -- quest items whose use leads to a quest (the build's itemQuests: Map Fragments make a map that starts one)
         for item, quests in pairs(NS.Data.itemQuests or NONE) do
