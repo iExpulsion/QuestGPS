@@ -117,14 +117,18 @@ check("under mouse", NS.MapPins.FillUnderMouse(WorldMapTooltip, true) and lines[
 kobold.IsMouseOver = nil
 
 -- Markers take no mouse, so clicks reach the map; the hover watcher finds the one under the mouse instead, the
--- topmost when a giver and an objective overlap, and shows its tooltip
+-- topmost when a giver and an objective overlap (the objective, over a giver with a quest to take), and shows its
+-- tooltip
 local mcbridePin
 for _, f in ipairs(ShownPins()) do
     if f.pin.giverId and f.pin.giverId ~= 823 then mcbridePin = mcbridePin or f end
 end
 kobold.IsMouseOver = function() return true end
 mcbridePin.IsMouseOver = function() return true end
-check("topmost under mouse", NS.MapPins.PinUnderMouse() == mcbridePin)
+check("topmost under mouse", mcbridePin.pin.kind ~= NS.Markers.KIND.COMPLETE
+    and NS.MapPins.PinUnderMouse() == kobold)
+kobold.IsMouseOver = nil
+check("giver alone under mouse", NS.MapPins.PinUnderMouse() == mcbridePin)
 lines = {}
 NS.MapPins.Hover(nil, 1)
 check("hover shows tooltip", #lines > 0, table.concat(lines, " | "))
@@ -303,3 +307,15 @@ check("edge shown", pin.edge.shown and size == 10 * NS.MapPins.EDGE)
 NS.MapPins.SetEdge(pin, 10, "Dot", false)
 check("edge hidden", not pin.edge.shown)
 NS.db.markers.colors = "quest"
+
+-- Layers: quest givers at the bottom, objectives above them, ready turn-ins and the focused quest's markers on top
+local K = NS.Markers.KIND
+local realFocused = NS.Tracker.IsFocused
+local focused = false
+NS.Tracker.IsFocused = function() return focused end
+check("giver bottom", NS.MapPins.Layer({ kind = K.AVAILABLE }, true) == 1)
+check("objective middle", NS.MapPins.Layer({ kind = 1 }) == 2)
+check("turn-in top", NS.MapPins.Layer({ kind = K.COMPLETE }, true) == 3)
+focused = true
+check("focused top", NS.MapPins.Layer({ kind = 1 }) == 3 and NS.MapPins.Layer({ kind = K.AVAILABLE }, true) == 3)
+NS.Tracker.IsFocused = realFocused

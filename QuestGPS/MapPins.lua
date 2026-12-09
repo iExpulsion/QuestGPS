@@ -352,7 +352,14 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     f:Show()
 end
 
--- The pin under the mouse, the topmost when several overlap (givers sit above objectives), or nil
+-- Which layer a marker sits on, 1 to 3: quest givers at the bottom, objectives above them (smaller, so a giver's
+-- icon never hides one), and ready turn-ins and the focused quest's markers on top
+function P.Layer(pin, giver)
+    local top = NS.Tracker.IsFocused(pin) or (giver and pin.kind == K.COMPLETE)
+    return top and 3 or giver and 1 or 2
+end
+
+-- The pin under the mouse, the topmost when several overlap (P.Layer), or nil
 function P.PinUnderMouse()
     local top
     for i = 1, used do
@@ -370,8 +377,8 @@ end
 local hovered
 local HOVER_EVERY = 0.05
 local sinceHover = 0
--- the highest pins' level above WorldMapButton (givers, Place's levelOffset)
-local PIN_TOP = 5
+-- the highest pins' level above WorldMapButton (Place's levelOffset for P.Layer's top layer)
+local PIN_TOP = 7
 
 -- The world map's window: WorldMapButton's ancestor just under UIParent (WorldMapFrame, or a map addon's own)
 local function MapWindow()
@@ -605,11 +612,11 @@ function P.Draw()
             for _, pin in ipairs(marks) do
                 local look, c = OBJECTIVE_LOOK[pin.kind], NS.MarkerColor(pin.qid)
                 local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
-                Place(pin, w, h, size * look[2] * grow, look[1], false, c[1], c[2], c[3], 3, ShowObjectiveTooltip,
-                    nil, edge)
+                Place(pin, w, h, size * look[2] * grow, look[1], false, c[1], c[2], c[3], 1 + 2 * P.Layer(pin),
+                    ShowObjectiveTooltip, nil, edge)
             end
         end
-        -- Givers above objectives, and the important kinds last so they sit on top
+        -- Givers by P.Layer, and within one the important kinds last so they sit on top
         local pins = Gather(function(a, key) return M.Collect(classified, a, key, state.events, "map") end, mapId,
             area)
         table.sort(pins, function(a, b) return a.kind > b.kind end)
@@ -617,8 +624,8 @@ function P.Draw()
         for _, pin in ipairs(pins) do
             local look = LOOK[pin.kind]
             local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
-            Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 5, ShowTooltip,
-                P.GiverRing(pin))
+            Place(pin, w, h, size * grow, look[1], look[2], look[3], look[4], look[5], 1 + 2 * P.Layer(pin, true),
+                ShowTooltip, P.GiverRing(pin))
         end
     end
     d.used = used

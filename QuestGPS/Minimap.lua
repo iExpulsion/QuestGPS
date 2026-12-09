@@ -72,6 +72,7 @@ local function Mark(area, pin, look, giver, size)
         m.r, m.g, m.b, m.size = c[1], c[2], c[3], size * look[2]
     end
     m.edge = not giver and NS.MarkerEdge()
+    m.layer = NS.MapPins.Layer(pin, giver)
 end
 
 local function Build(key)
@@ -146,14 +147,14 @@ function MM.Place()
             local facing = GetPlayerFacing() or 0
             c, s = cos(facing), sin(facing)
         end
-        -- Objectives first so givers sit on top
+        -- stacked by NS.MapPins.Layer, as on the world map
         for i = 1, markCount do
             local m = marks[i]
             local sx, sy = MM.Screen(px, py, m.wx, m.wy, scale, c, s)
             if MM.Inside(sx, sy, radius, m.size / 2, square) then
                 local b = Button()
                 b.pin, b.giver = m.pin, m.giver
-                b:SetFrameLevel(frame:GetFrameLevel() + (m.giver and 2 or 1))
+                b:SetFrameLevel(frame:GetFrameLevel() + m.layer)
                 b:SetSize(m.size, m.size)
                 b:ClearAllPoints()
                 b:SetPoint("CENTER", frame, "CENTER", sx, sy)
