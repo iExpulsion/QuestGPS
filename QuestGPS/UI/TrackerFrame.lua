@@ -798,7 +798,7 @@ local function DrawQuest(b, r, s, width, rowH)
     -- a fixed height keeps long titles to one line, cut with an ellipsis
     b.text:SetHeight(rowH)
     b.right:SetHeight(rowH)
-    local qc = NS.QuestColor(r.qid)
+    local qc = NS.MarkerColor(r.qid)
     b.swatch:ClearAllPoints()
     b.swatch:SetPoint("RIGHT", b, "TOPRIGHT", -PAD - 4, top - rowH / 2)
     b.swatch:SetVertexColor(qc[1], qc[2], qc[3])

@@ -280,3 +280,26 @@ function GetCurrentMapAreaID() return 31 end
 NS.db.markers.enabled = false
 NS.MapPins.Draw()
 check("pins cleared", #ShownPins() == 0)
+
+-- Objective Colors: each quest its own color by default with no edge; Color-Blind Safe takes the Okabe-Ito colors by
+-- the quest's place in the log, so neighbors in the log differ; One Color gives every quest the same color; both
+-- of those draw a dark edge
+NS.db.markers.enabled = true
+check("per quest by default", NS.MarkerColor(783) == NS.QuestColor(783) and not NS.MarkerEdge())
+NS.db.markers.colors = "safe"
+st.entries = { [783] = { index = 1 }, [7] = { index = 2 } }
+local a, b = NS.MarkerColor(783), NS.MarkerColor(7)
+check("safe palette by log place", a == NS.SAFE_COLORS[2] and b == NS.SAFE_COLORS[3] and NS.MarkerEdge())
+check("safe palette off the log", NS.MarkerColor(5) == NS.SAFE_COLORS[5 % #NS.SAFE_COLORS + 1])
+NS.db.markers.colors = "cyan"
+check("one color", NS.MarkerColor(783) == NS.ONE_COLORS.cyan and NS.MarkerColor(7) == NS.ONE_COLORS.cyan)
+-- The edge is the marker's own shape in black behind it, a little bigger, and hides when off
+local pin = CreateFrame()
+pin.edge = pin:CreateTexture()
+local size
+pin.edge.SetSize = function(_, w) size = w end
+NS.MapPins.SetEdge(pin, 10, "Dot", true)
+check("edge shown", pin.edge.shown and size == 10 * NS.MapPins.EDGE)
+NS.MapPins.SetEdge(pin, 10, "Dot", false)
+check("edge hidden", not pin.edge.shown)
+NS.db.markers.colors = "quest"

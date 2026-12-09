@@ -32,6 +32,13 @@ local function MarkersChanged()
     end
 end
 
+-- Objective Colors also color the minimap's markers and the tracker's dots
+local function ColorsChanged()
+    MarkersChanged()
+    NS.Minimap.Redraw()
+    NS.TrackerFrame.RefreshSoon()
+end
+
 -- Settings tables with their defaults, for Reset This Page
 local function Markers()
     return NS.db.markers, NS.Markers.defaults
@@ -258,6 +265,17 @@ O.PAGES = {
             Slider("Quests Above Your Level", "Red markers for quests a few levels ahead.", Markers,
                 "upcomingLevels", 0, 5, 1, function(v) return v == 0 and "Off" or ("+" .. v) end, MarkersChanged,
                 MarkersOn),
+            Section("Colors"),
+            Dropdown("Objective Colors", "How objective markers and the tracker's dots are colored. Color-Blind "
+                .. "Safe uses colors that stay apart with red-green or blue-yellow color blindness; One Color shows "
+                .. "every quest alike, the marker's shape saying what to do. Both draw a dark edge around markers.",
+                Markers, "colors", {
+                    { value = "quest", text = "A Color per Quest" },
+                    { value = "safe", text = "Color-Blind Safe" },
+                    { value = "yellow", text = "One Color: Yellow" },
+                    { value = "white", text = "One Color: White" },
+                    { value = "cyan", text = "One Color: Cyan" },
+                }, "quest", ColorsChanged, MarkersOn),
             Section("Size"),
             Slider("Map Marker Size", "How big the markers are on the world map.", Markers, "scale", 50, 200, 5,
                 Percent, MarkersChanged, MarkersOn, 100),

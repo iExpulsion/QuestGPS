@@ -18,7 +18,7 @@ local K = M.KIND
 M.TYPES = { "Available", "Repeatable", "Event", "PvP", "Dungeon", "Profession", "TurnIn", "Unfinished",
     "Objectives" }
 M.defaults = { enabled = true, minimap = true, zoomedOut = true, lowRange = 100, upcomingLevels = 2, scale = 1,
-    minimapScale = 1, trackedOnly = false }
+    minimapScale = 1, trackedOnly = false, colors = "quest" }
 -- the settings field for each type and where: TYPE_FIELD.map.TurnIn is "mapTurnIn"
 M.TYPE_FIELD = { map = {}, mini = {} }
 for _, t in ipairs(M.TYPES) do

@@ -191,7 +191,7 @@ end
 local HideTooltip = P.HideTooltip
 
 local OK, MEDIA = NS.Objectives.KIND, "Interface\\AddOns\\QuestGPS\\Media\\"
--- Objective markers take their quest's color (NS.QuestColor) and a shape for what to do there: texture, size
+-- Objective markers take their quest's color (NS.MarkerColor) and a shape for what to do there: texture, size
 -- multiplier. A dot to kill, a diamond to collect, a square to use, a ring to explore or for an objective area.
 local OBJECTIVE_LOOK = {
     [OK.KILL] = { MEDIA .. "Dot", 0.7 },
@@ -211,7 +211,7 @@ function P.FillObjective(tip, pin)
     end
     table.sort(names)
     -- Targets in their marker's quest color, a little lighter so they read on the dark tooltip
-    local c = NS.QuestColor(pin.qid)
+    local c = NS.MarkerColor(pin.qid)
     local r, g, b = 0.4 + c[1] * 0.6, 0.4 + c[2] * 0.6, 0.4 + c[3] * 0.6
     for i = 1, math.min(#names, 4) do
         tip:AddLine(names[i], r, g, b)
@@ -275,6 +275,9 @@ local function NewPin()
     f:SetScript("OnClick", PinClick)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetAllPoints()
+    f.edge = f:CreateTexture(nil, "BORDER")
+    f.edge:SetPoint("CENTER")
+    f.edge:SetVertexColor(0, 0, 0)
     f.ring = f:CreateTexture(nil, "ARTWORK")
     f.ring:SetTexture(MEDIA .. "Ring")
     f.ring:SetPoint("CENTER")
@@ -293,6 +296,19 @@ local function SetRing(f, size, ring)
     end
 end
 P.SetRing = SetRing
+
+-- A dark copy of an objective marker's shape behind it, a little bigger, so it reads on any ground (NS.MarkerEdge)
+P.EDGE = 1.35
+local function SetEdge(f, size, texture, edge)
+    if edge then
+        f.edge:SetTexture(texture)
+        f.edge:SetSize(size * P.EDGE, size * P.EDGE)
+        f.edge:Show()
+    else
+        f.edge:Hide()
+    end
+end
+P.SetEdge = SetEdge
 
 -- InstanceGPS's boss rings on the map being drawn (its API's BossMarks: x, y as 0..1, size in pixels, a ring each),
 -- filled by P.Draw; a pin over one moves out to its edge, so both show (a quest's boss with its numbered ring)
@@ -313,7 +329,7 @@ local function OffRings(px, py, size, w, h)
 end
 
 -- One pooled pin: texture, desaturated, color, frame level above the map, tooltip handler, optional ring color
-local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter, ring)
+local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset, onEnter, ring, edge)
     used = used + 1
     local f = pool[used]
     if not f then
@@ -332,6 +348,7 @@ local function Place(pin, w, h, size, texture, desaturated, r, g, b, levelOffset
     f.icon:SetDesaturated(desaturated)
     f.icon:SetVertexColor(r, g, b)
     SetRing(f, size, ring)
+    SetEdge(f, size, texture, edge)
     f:Show()
 end
 
@@ -584,10 +601,12 @@ function P.Draw()
             end, mapId, area)
             table.sort(marks, function(a, b) return a.kind > b.kind end)
             d.objectives = #marks
+            local edge = NS.MarkerEdge()
             for _, pin in ipairs(marks) do
-                local look, c = OBJECTIVE_LOOK[pin.kind], NS.QuestColor(pin.qid)
+                local look, c = OBJECTIVE_LOOK[pin.kind], NS.MarkerColor(pin.qid)
                 local grow = NS.Tracker.IsFocused(pin) and 1.5 or 1
-                Place(pin, w, h, size * look[2] * grow, look[1], false, c[1], c[2], c[3], 3, ShowObjectiveTooltip)
+                Place(pin, w, h, size * look[2] * grow, look[1], false, c[1], c[2], c[3], 3, ShowObjectiveTooltip,
+                    nil, edge)
             end
         end
         -- Givers above objectives, and the important kinds last so they sit on top

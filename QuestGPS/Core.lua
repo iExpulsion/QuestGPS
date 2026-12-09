@@ -111,6 +111,29 @@ function NS.QuestColor(qid)
     return c
 end
 
+-- Objective Colors (markers.colors): "quest" for NS.QuestColor; "safe" for the Okabe-Ito colors, which stay apart
+-- for red-green and blue-yellow color blindness, by the quest's place in the log so neighbors differ; or one color
+-- for every quest
+NS.SAFE_COLORS = {
+    { 0.9, 0.62, 0 }, { 0.34, 0.71, 0.91 }, { 0, 0.62, 0.45 }, { 0.94, 0.89, 0.26 }, { 0, 0.45, 0.7 },
+    { 0.84, 0.37, 0 }, { 0.8, 0.47, 0.65 },
+}
+NS.ONE_COLORS = { yellow = { 1, 0.86, 0.1 }, white = { 1, 1, 1 }, cyan = { 0.2, 0.9, 1 } }
+
+function NS.MarkerColor(qid)
+    local mode = NS.db and NS.db.markers and NS.db.markers.colors or "quest"
+    local entry = mode == "safe" and NS.Player.state.entries and NS.Player.state.entries[qid]
+    local slot = entry and entry.index or qid
+    return NS.ONE_COLORS[mode] or (mode == "safe" and NS.SAFE_COLORS[slot % #NS.SAFE_COLORS + 1])
+        or NS.QuestColor(qid)
+end
+
+-- Whether markers get a dark edge: in every mode but the default, so they stand out on any ground
+function NS.MarkerEdge()
+    local mode = NS.db and NS.db.markers and NS.db.markers.colors or "quest"
+    return mode ~= "quest"
+end
+
 function NS.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33bbffQuestGPS|r " .. msg)
 end

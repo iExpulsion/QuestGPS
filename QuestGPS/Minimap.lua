@@ -68,9 +68,10 @@ local function Mark(area, pin, look, giver, size)
     if giver then
         m.r, m.g, m.b, m.size = look[3], look[4], look[5], size
     else
-        local c = NS.QuestColor(pin.qid)
+        local c = NS.MarkerColor(pin.qid)
         m.r, m.g, m.b, m.size = c[1], c[2], c[3], size * look[2]
     end
+    m.edge = not giver and NS.MarkerEdge()
 end
 
 local function Build(key)
@@ -101,6 +102,9 @@ local function Button()
         b = CreateFrame("Button", nil, layer)
         b.icon = b:CreateTexture(nil, "OVERLAY")
         b.icon:SetAllPoints()
+        b.edge = b:CreateTexture(nil, "BORDER")
+        b.edge:SetPoint("CENTER")
+        b.edge:SetVertexColor(0, 0, 0)
         b.ring = b:CreateTexture(nil, "ARTWORK")
         b.ring:SetTexture("Interface\\AddOns\\QuestGPS\\Media\\Ring")
         b.ring:SetPoint("CENTER")
@@ -157,6 +161,7 @@ function MM.Place()
                 b.icon:SetDesaturated(m.desaturated)
                 b.icon:SetVertexColor(m.r, m.g, m.b)
                 NS.MapPins.SetRing(b, m.size, m.ring)
+                NS.MapPins.SetEdge(b, m.size, m.texture, m.edge)
                 b:Show()
             end
         end
@@ -214,9 +219,11 @@ local function CheckQuests()
 end
 NS.On("QGPS_ROUTE_CHANGED", CheckQuests)
 NS.On("QGPS_STATE_CHANGED", CheckQuests)
-NS.On("QGPS_MARKERS_CHANGED", function()
+-- Makes the markers again on the next tick (a setting changed how they look)
+function MM.Redraw()
     dirty = true
-end)
+end
+NS.On("QGPS_MARKERS_CHANGED", MM.Redraw)
 NS.On("MINIMAP_UPDATE_ZOOM", CheckIndoors)
 NS.On("ZONE_CHANGED_INDOORS", CheckIndoors)
 NS.On("PLAYER_ENTERING_WORLD", CheckIndoors)
