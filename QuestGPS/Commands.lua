@@ -20,9 +20,24 @@ local function Why(arg)
     local id = FindQuest(arg)
     local q = id and NS.Data.quests[id]
     if q then
-        local ok, reason = NS.Availability.CanTake(NS.Player.state, id)
+        local state = NS.Player.state
+        local ok, reason = NS.Availability.CanTake(state, id)
         local name = ("%s (%d)"):format(q[Q.NAME], id)
         NS.Print(ok and (name .. " can be taken now.") or (name .. " " .. REASON_TEXT[reason] .. "."))
+        -- what QuestGPS has read of it, and of the quests before it: a wrong read sends focus down a chain too soon
+        local function Read(qid)
+            local status = state.log[qid]
+            return ("%d %s"):format(qid, status and ("in the log, status " .. status)
+                or (state.rewarded[qid] and "turned in" or "not taken"))
+        end
+        local before = {}
+        for _, p in ipairs(q[Q.PREV] or {}) do
+            before[#before + 1] = Read(math.abs(p))
+        end
+        NS.Print("  Read: " .. Read(id) .. (#before > 0 and ("; before it: " .. table.concat(before, ", ")) or ""))
+        local focus, goal = NS.Tracker.focus, NS.Tracker.goal
+        NS.Print(("  Focus: %s, goal: %s, first step to it: %s"):format(tostring(focus), tostring(goal),
+            tostring(NS.ZoneQuests.FirstStep(state, id))))
     else
         NS.Print(("No quest called %s."):format(arg))
     end

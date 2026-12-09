@@ -45,3 +45,12 @@ check("perf records", recording and NS.perf == nil and report:find("Recorded 60 
     and report:find("QuestGPS: 300 KB", 1, true) and report:find("OtherAddon: 0 KB", 1, true)
     and report:find("QGPS_STATE_CHANGED Mock.lua:1", 1, true), report)
 GetTime = function() return 0 end
+
+-- It also says what QuestGPS has read of the quest and the ones before it, and where focus would start: Kobold Camp
+-- Cleanup (7) with A Threat Within (783) in the log
+st.log = { [783] = NS.STATUS.INCOMPLETE }
+Why("7")
+check("why reads the log", said[2] and said[2]:find("7 not taken; before it: 783 in the log, status 3", 1, true) ~= nil,
+    said[2])
+check("why names the first step", said[3] and said[3]:find("first step to it: 783", 1, true) ~= nil, said[3])
+st.log = {}
