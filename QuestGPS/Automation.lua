@@ -26,8 +26,15 @@ function AU.Skipping()
 end
 
 -- The quest the NPC talking to the player offers by this title, from QuestGPS's data. Among quests sharing a
--- title (one per faction), one this NPC gives wins, then one the character can take.
+-- title (one per faction), one this NPC gives wins, then one the character can take. A server may add a note in
+-- parentheses to the title ("Corruptor's Scourgestones (low level)"): without an exact match, the title without it.
 function AU.QuestByTitle(title, npcId)
+    local found = AU.FindByTitle(title, npcId)
+    local bare = not found and title and title:match("^(.-)%s*%b()$")
+    return found or (bare and bare ~= "" and AU.FindByTitle(bare, npcId)) or nil
+end
+
+function AU.FindByTitle(title, npcId)
     local found, foundRank = nil, 0
     for id, q in pairs(NS.Data.quests) do
         if q[Q.NAME] == title then
@@ -70,6 +77,24 @@ function AU.Wanted(qid, trivial, repeatable)
     local planned = qid ~= nil and NS.Router.IsPlannedPickup(qid)
     return planned or ((s.repeatable or not repeatable) and (s.low or not trivial))
 end
+
+-- Whether a quest handed in straight from the gossip list (repeatable and auto-complete, never in the log) can be
+-- handed in now: the items it takes are held. Corruptor's Scourgestones with none left is passed over for Invader's.
+function AU.HandInReady(qid)
+    local q = qid and NS.Data.quests[qid]
+    local handIn = q ~= nil and band(q[Q.FLAGS] or 0, QF.AUTOCOMPLETE) ~= 0 and q[Q.ITEM_OBJECTIVES] ~= nil
+    return not handIn or NS.Objectives.HandIns(qid) > 0
+end
+
+-- Titles whose hand-in window opened without its items (one QuestGPS can't tell from its data), passed over in the
+-- gossip list until the bags change: picked again, the same window opened each time the NPC was talked to
+AU.short = {}
+
+NS.On("QGPS_ITEMS_CHANGED", function()
+    for title in pairs(AU.short) do
+        AU.short[title] = nil
+    end
+end)
 
 local function NpcId()
     return NS.Tooltips.NpcId(UnitGUID("npc"))
@@ -187,7 +212,9 @@ function AU.OnGossip()
             local at = (i - 1) * AVAILABLE_STRIDE
             local title, trivial = available[at + 1], available[at + 3]
             local repeatable = available[at + 4] or available[at + 5]
-            if not picked and AU.Wanted(AU.QuestByTitle(title, NpcId()), trivial and true or false,
+            local open = not picked and not AU.short[title]
+            local qid = open and AU.QuestByTitle(title, NpcId()) or nil
+            if open and AU.HandInReady(qid) and AU.Wanted(qid, trivial and true or false,
                 repeatable and true or false) then
                 SelectGossipAvailableQuest(i)
                 picked = true
@@ -208,7 +235,10 @@ function AU.OnGreeting()
         end
     end
     for i = 1, not picked and CanAccept() and GetNumAvailableQuests() or 0 do
-        if not picked and AU.Wanted(AU.QuestByTitle(GetAvailableTitle(i), NpcId())) then
+        local title = GetAvailableTitle(i)
+        local open = not picked and not AU.short[title]
+        local qid = open and AU.QuestByTitle(title, NpcId()) or nil
+        if open and AU.HandInReady(qid) and AU.Wanted(qid) then
             SelectAvailableQuest(i)
             picked = true
         end
@@ -228,6 +258,8 @@ end
 function AU.OnProgress()
     if CanTurnIn() and IsQuestCompletable() then
         CompleteQuest()
+    elseif CanTurnIn() then
+        AU.short[GetTitleText()] = true
     end
 end
 

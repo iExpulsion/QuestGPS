@@ -1663,8 +1663,15 @@ function O.Collect(state, area, mapKey, events, trackedOnly, cellSize)
             end
         end
     end
-    for _, group in pairs(groups) do
-        for _, cell in ipairs(MergeClose(group, size)) do
+    -- in quest order: two quests' markers on the same spot then stack the same way each time they're made, rather than
+    -- by the table's order, which swapped which quest's color showed on top
+    local keys = {}
+    for key in pairs(groups) do
+        keys[#keys + 1] = key
+    end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        for _, cell in ipairs(MergeClose(groups[key], size)) do
             cell.x, cell.y = cell.sx / cell.count, cell.sy / cell.count
             cell.seen = nil
             list[#list + 1] = cell

@@ -132,7 +132,9 @@ def summons(folder=None):
             who = s.group(1)
             cid = int(who) if who.isdigit() else consts.get(who)
             x, y, z = float(s.group(2)), float(s.group(3)), float(s.group(4))
-            where = map_at(path, folder, x, y)
+            # all zero is no spot: AzerothCore summons beside the caller then (the Scourge Cauldron's lords), not at
+            # the world's middle in Alterac Mountains
+            where = map_at(path, folder, x, y) if x or y or z else None
             if cid and where is not None:
                 line = text.count("\n", 0, s.start()) + 1
                 out.append((cid, where, x, y, z, "%s:%d" % (os.path.relpath(path, folder), line)))
@@ -325,8 +327,29 @@ def emotes(folder=None):
 # "o"), ScriptName, credits (creatures it gives kill credit for), summons ([(creature, (map, x, y, z) or None when
 # beside the owner)]), spells (those it casts), needs ([(item, count)] it checks the player holds), stores (items it
 # hands over), places (objects it summons, like summons), where ("file:line"), becomes (creatures it turns its owner
-# into, UpdateEntry or SetEntry).
-Act = collections.namedtuple("Act", "kind script credits summons spells needs stores places where becomes")
+# into, UpdateEntry or SetEntry), areas ({creature: area} for a summon beside the owner under a `case AREA_...:` of
+# a switch on the owner's area: the Scourge Cauldron calls a different Cauldron Lord at each of its four spawns).
+Act = collections.namedtuple("Act", "kind script credits summons spells needs stores places where becomes areas")
+AREA_CASE = re.compile(r"case\s+(AREA_\w+)\s*:")
+_areas = {}
+
+
+def area_constants(folder):
+    """AzerothCore's AREA_ constants (game/Maps/AreaDefines.h beside the scripts folder), {} when it isn't there."""
+    if folder not in _areas:
+        path = os.path.join(folder, "..", "game", "Maps", "AreaDefines.h")
+        text = open(path, encoding="utf8", errors="replace").read() if os.path.isfile(path) else ""
+        _areas[folder] = {k: v for k, v in constants(text).items() if k.startswith("AREA_")}
+    return _areas[folder]
+
+
+def area_gate(span, at, area_ids):
+    """The area of the last `case AREA_...:` before offset `at` in a span, when no break comes between, else None."""
+    gate = None
+    for c in AREA_CASE.finditer(span, 0, at):
+        gate = c
+    covered = span[gate.end():at] if gate else ""
+    return area_ids.get(gate.group(1)) if gate and "break;" not in covered else None
 BECOMES_ENTRY = re.compile(r"(?:UpdateEntry|SetEntry)\(\s*(\w+)")
 KILL_CREDIT = re.compile(r"(?:KilledMonsterCredit|RewardPlayerAndGroupAtEvent)\(\s*(\w+)")
 SUMMON_ANY = re.compile(r"SummonCreature\(\s*(\w+)\s*,([^;]*)")
@@ -357,9 +380,10 @@ def acts(folder=None):
         positions.update({p.group(1): (float(p.group(2)), float(p.group(3)), float(p.group(4)))
                           for p in POSITION.finditer(text)} if owners else {})
         value = lambda word: consts.get(word) or (int(word) if word.isdigit() else None)
+        area_ids = area_constants(folder) if owners else {}
         for n, (start, kind, script) in enumerate(owners):
             span = text[start:owners[n + 1][0] if n + 1 < len(owners) else len(text)]
-            summons, places = [], []
+            summons, places, gates = [], [], {}
             for pattern, out_list in ((SUMMON_ANY, summons), (PLACE_ANY, places)):
                 for s in pattern.finditer(span):
                     coords = re.match(r"\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM, s.group(2))
@@ -370,6 +394,9 @@ def acts(folder=None):
                     fixed = (where, x, y, z) if where is not None else None
                     if value(s.group(1)):
                         out_list.append((value(s.group(1)), fixed))
+                    gate = area_gate(span, s.start(), area_ids) if fixed is None and out_list is summons else None
+                    if gate and value(s.group(1)):
+                        gates[value(s.group(1))] = gate
             needs = [(value(h.group(2)), value(h.group(3) or "1")) for h in HOLDS.finditer(span)
                      if not h.group(1) and value(h.group(2)) and value(h.group(3) or "1")]
             spells = [value(w) for c in CAST.findall(span) for w in re.findall(r"\bSPELL_\w+", c)]
@@ -378,7 +405,7 @@ def acts(folder=None):
                            summons, [s for s in spells if s], list(dict.fromkeys(needs)),
                            [i for i in (value(k) for k in STORES.findall(span)) if i], places,
                            "%s:%d" % (rel, text.count("\n", 0, start) + 1),
-                           [c for c in (value(k) for k in BECOMES_ENTRY.findall(span)) if c]))
+                           [c for c in (value(k) for k in BECOMES_ENTRY.findall(span)) if c], gates))
     return out
 
 

@@ -44,6 +44,9 @@ SPELL_CREATE_ITEM = {24, 157}
 AURA_CHANNEL_DEATH_ITEM = 86
 # A spell aura making a faction treat the character as friendly (Force Reaction: the Rotten Apple's Scarlet Illusion)
 AURA_FORCE_REACTION = 139
+# Spell auras hiding a unit, and letting one see it, by invisibility type (their misc value): Magistrate Marduke's
+# Caer Darrow Ghosts (type 4), seen with the Spectral Essence's Visions of the Past
+AURA_INVISIBILITY, AURA_INVISIBILITY_DETECT = 18, 19
 # Spell effect 1 kills the target outright (the Videre Elixir's Quest Suicide); flags_extra 0x400 makes a creature
 # seen only by the dead (Gaeriyan)
 SPELL_INSTAKILL, FLAG_EXTRA_GHOST_VISIBILITY = 1, 0x400
@@ -836,8 +839,12 @@ def main():
         spell_fmt[i] = "i"
     creates, spell_focus, focus_of = {}, {}, {}
     suicide_spells, death_item_spells, befriending_spells = set(), set(), {}
+    hides, reveals = {}, {}
     for r in spell_rows("".join(spell_fmt)):
         focus_of[r[0]] = r[1]
+        for aura, out in ((AURA_INVISIBILITY, hides), (AURA_INVISIBILITY_DETECT, reveals)):
+            if aura in r[5:8]:
+                out[r[0]] = {r[11 + k] for k in range(3) if r[5 + k] == aura}
         if SPELL_INSTAKILL in r[2:5]:
             suicide_spells.add(r[0])
         made = {r[8 + k] for k in range(3) if r[2 + k] in SPELL_CREATE_ITEM and r[8 + k]}
@@ -1780,6 +1787,50 @@ def main():
     npc_note.update({cid: note for cid, (note, _) in overrides.NPC_NOTES.items()})
     npc_note.update({cid: note for cid, (_, note, _) in overrides.BECOMES.items()})
     npc_note.update({cid: note for cid, (_, note, _) in overrides.GIVER_STOPS.items()})
+    # Creatures hidden by an aura (creature_template_addon's or a spawn's creature_addon auras) that a worn item's
+    # aura lets the player see: Magistrate Marduke shows only to a player wearing the Spectral Essence
+    wears = collections.defaultdict(set)
+    for spell, kinds in reveals.items():
+        for iid in aura_items.get(spell, []):
+            for kind in kinds:
+                wears[kind].add(iid)
+    hidden = collections.defaultdict(set)
+    ta, tac = T("creature_template_addon")
+    for r in ta:
+        hidden[r[tac["entry"]]].update(int(s) for s in (r[tac["auras"]] or "").split() if s.isdigit())
+    sa, sac = T("creature_addon")
+    spawn_of = {r[crc["guid"]]: r[crc["id1"]] for r in cr}
+    for r in sa:
+        if r[sac["guid"]] in spawn_of:
+            hidden[spawn_of[r[sac["guid"]]]].update(int(s) for s in (r[sac["auras"]] or "").split() if s.isdigit())
+    # ...one the quests at the creature or the ones before them give or ask for: an invisibility type is shared (the
+    # Spectral Essence also sees Shattrath's spirits), so another item that happens to see it says nothing
+    quests_at = collections.defaultdict(set)
+    for qid, rec in out_quests.items():
+        for cid in (rec.START_NPCS or []) + (rec.END_NPCS or []) + [o[0] for o in rec.NPC_OBJECTIVES or []]:
+            quests_at[cid].add(qid)
+
+    rewards_of = collections.defaultdict(set)
+    for iid, qids in rewarded_by.items():
+        for qid in qids:
+            rewards_of[qid].add(iid)
+
+    def chain_items(qid, depth):
+        """The items quest `qid` asks for or hands over, and those of the quests before it, `depth` steps back."""
+        rec = out_quests.get(qid)
+        found = set(rewards_of.get(qid, ()))
+        if rec and depth >= 0:
+            found |= {o[0] for o in rec.ITEM_OBJECTIVES or []} | ({rec.SOURCE_ITEM} if rec.SOURCE_ITEM else set())
+            found |= {i for p in rec.PREV or [] for i in chain_items(abs(p), depth - 1)}
+        return found
+    worn_to_see = 0
+    for cid, auras in sorted(hidden.items()):
+        related = {i for qid in quests_at.get(cid, ()) for i in chain_items(qid, 3)}
+        items = sorted({i for s in auras for kind in hides.get(s, ()) for i in wears.get(kind, ())} & related)
+        if items and cid not in npc_note:
+            npc_note[cid] = "Wear %s to See Them" % " or ".join(items_all[i][ic["name"]] for i in items[:2])
+            worn_to_see += 1
+    report.append("creatures seen only while wearing an item: %d" % worn_to_see)
     summoned = 0
     for r in er:
         cid, eid = r[erc["datalong"]], r[erc["id"]]
@@ -2055,6 +2106,15 @@ def main():
         cid, spell = r[0], r[2] or 0
         for thing in [("n", c) for c in spell_summoned.get(spell, ())] + [("o", o) for o in spell_places.get(spell, ())]:
             edges[thing].append((("n", cid), None, None))
+    # a summon under a switch on the owner's area comes only at the owner's spawns in that area (each Scourge Cauldron
+    # calls its own Cauldron Lord)
+    spawns_of = collections.defaultdict(list)
+    for r in cr:
+        spawns_of[r[crc["id1"]]].append((r[crc["guid"]], r[crc["map"]], r[crc["position_x"]], r[crc["position_y"]]))
+
+    def gated_owners(eid, area):
+        return [("gn", g) for g, m, x, y in spawns_of.get(eid, [])
+                if area in (areas.area_at(m, x, y), areas.zone_at(m, x, y))]
     for act in script_acts:
         for eid in script_entries[act.kind].get(act.script, []):
             made = [(("n", c), fixed) for c, fixed in act.summons] + [(("o", o), fixed) for o, fixed in act.places]
@@ -2062,7 +2122,9 @@ def main():
             made += [(("o", o), None) for s in act.spells for o in spell_places.get(s, ())]
             made += [(("n", c), None) for c in act.becomes if act.kind == "n"]
             for thing, fixed in made:
-                edges[thing].append(((act.kind, eid), fixed, None))
+                gate = act.areas.get(thing[1]) if thing[0] == "n" and act.kind == "n" and not fixed else None
+                for owner in (gate and gated_owners(eid, gate)) or [(act.kind, eid)]:
+                    edges[thing].append((owner, fixed, None))
     # a vehicle's passengers (vehicle_template_accessory) ride where the vehicle is, spawned or summoned (Warlord
     # Tartek on Zeptek)
     for r in Rows("vehicle_template_accessory", a.cache):

@@ -4717,10 +4717,10 @@ t[11057]={"Apothecary Dithers","",58,58,{[0]="FT4EtG"},1,nil,{[0]="E51"},1,nil,n
 t[11058]={"Fras Siabi","",61,61,{[329]="Fu/EFG"},0,nil,nil,nil,{[329]="E6k"},{"Premium Siabi Tobacco"}}
 t[11063]={"Carlin Redpath","The Argent Dawn",58,58,{[0]="FbxDlD"},1,nil,{[0]="E6r"},nil,nil,nil,nil,nil,nil,529}
 t[11064]={"Darrowshire Spirit","",56,57,{[0]="FsWEIyFnQEDiFrPEI3FmkD86FmwEGZFmCECpFk6EG3FpKD9aFmiD/zFmjEHIFYEDyfFZoDx0FWMDx/FWcDxhFYiDwvFY4DxVFZgDw6FWdDzCFfzD+SFe6D+b"},0,nil,{[0]="E6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6rE6r"}}
-t[11075]={"Cauldron Lord Bilemaw","",53,53,{[0]="E4gE4g"},0,nil,{[0]="E5E"}}
-t[11076]={"Cauldron Lord Razarch","",56,56,{[0]="E4gE4g"},0,nil,{[0]="E5E"}}
-t[11077]={"Cauldron Lord Malvinious","",55,55,{[0]="E4gE4g"},0,nil,{[0]="E5E"}}
-t[11078]={"Cauldron Lord Soulwrath","",58,58,{[0]="E4gE4g"},0,nil,{[0]="E5E"}}
+t[11075]={"Cauldron Lord Bilemaw","",53,53,{[0]="FTfEmF"},0,nil,{[0]="E48"}}
+t[11076]={"Cauldron Lord Razarch","",56,56,{[0]="FPjEbU"},0,nil,{[0]="E48"}}
+t[11077]={"Cauldron Lord Malvinious","",55,55,{[0]="FVrEgE"},0,nil,{[0]="E48"}}
+t[11078]={"Cauldron Lord Soulwrath","",58,58,{[0]="FSxEU1"},0,nil,{[0]="E48"}}
 t[11079]={"Wynd Nightchaser","",62,62,{[1]="GnXD55"},1,nil,{[1]="FCK"},2,nil,nil,nil,nil,nil,69}
 t[11082]={"Stratholme Courier","",57,57,{[329]="Fu0EFD"},0,nil,nil,nil,{[329]="E6k"}}
 t[11103]={"Innkeeper Lyshaerya","Innkeeper",30,30,{[1]="E8gFMG"},0,nil,{[1]="E+1"},2,nil,nil,nil,nil,nil,69}
@@ -4761,7 +4761,7 @@ t[11261]={"Doctor Theolen Krastinov","The Butcher",60,60,{[289]="E7WE3B"},1,nil,
 t[11263]={"Spectral Projection","",59,60,{[289]="E7ME7NE81E66E7cE7OE71E7JE7LE6lE8HE6vE7YE6R"},0,nil,nil,nil,{[289]="E6OE6OE6OE6OE6OE6OE6O"}}
 t[11278]={"Magnus Frostwake","",50,50,{[0]="FKZERU"},1,nil,{[0]="E48"}}
 t[11284]={"Dark Shade","",58,60,{[289]="E6dE4jE6FE4mE6PE4aE6SE4ZE6eE4lE7kE6f"},0,nil,nil,nil,{[289]="E51E51E51E51E51E6n"}}
-t[11286]={"Magistrate Marduke","",57,57,{[0]="FL6EPm"},1,nil,{[0]="E48"}}
+t[11286]={"Magistrate Marduke","",57,57,{[0]="FL6EPm"},1,nil,{[0]="E48"},nil,nil,nil,"Wear Spectral Essence to See Them"}
 t[11287]={"Baker Masterson","",37,37,{[0]="FJaEQS"},1,nil,{[0]="E48"}}
 t[11317]={"Jinar'Zillen","",40,40,{[1]="EdUFq4"},1,nil,{[1]="E+1"},1,nil,nil,nil,nil,nil,530}
 t[11318]={"Ragefire Trogg","",13,15,{[389]="E2DE4KE2ME3sE2SE4aE2IE4kE1+E30E1/E3fE2GE48E1YE3aE1qE4AE1TE4fE1pE4jE07E3kE0yE34E0xE4AE1JE4QE1GE4bE0VE30E0aE4aE0aE4CE0vE4YE0hE3eE0LE3hE0SE4AE0TE3kE0CE4LEz9E3xE0YE3DEzzE4EEzuE4D"},0,nil,nil,nil,{[389]="E3nE3mE3rE33E3lE3lE35E3hE30E3iE3nE3jE3oE3nE3iE3iE3jE3gE3jE3iE3iE3kE3jE3kE3kE3jE3iE3kE3k"}}
@@ -8604,10 +8604,10 @@ t[21782]={"Timeon","",63,63,{[530]="FnSGOC"},1,nil,{[530]="Fvi"},nil,nil,nil,nil
 t[21784]={"Ghostrider of Karabor","",70,70,{[530]="EH0FFWEH2FFcEH3FFgEHsFFEEAiFEC"},0,nil,{[530]="FvgFvgFvgFvgFvg"}}
 t[21786]={"Infernal Attacker (1)","",67,68,nil,0}
 t[21787]={"Time-Lost Skettis High Priest","",71,71,{[530]="D59Fr5D7lFokD7/FuFD8SFudD7mFuzD8BFvAD3nFoDD42FqWD4fFnqD3HFoRD3UFqND4HFnlD+2FsaD+qFsND/LFtkD/fFtUD/LFtMD+5Fr4D+kF0AD7xFzoD/dFzHD8EFx8D8QFzpD+nFzsD71FxtD+RFztD67Fq2D6mFrMD5ZFraD6TFpeD4+FrpD53FpWD7YFo4D7wFopD7oFpGD7fFpND7JFnwD8xFslD8MFsED8pFs6D+2Fy6"},0,nil,{[530]="FvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvfFvf"}}
-t[21788]={"Shadowmoon Zealot","",68,69,{[530]="EJpFhcEJ2FgdEJ1FgoEJ/FgvEKqFh0EKKFgNEKsFh9EJYFgWEJLFiAEI5FhxELEFhLELIFhXEKyFh2EJEFgAEKNFf2EJ4FhGEJUFfnEJmFfrEKlFiTEIeFhSEJRFfwEJGFfkEIYFgAEIKFgZEIOFg0EIlFfgEH0FgtEH1FgdEHmFgJEHjFg6EHiFgVEHtFflEIqFe8EHrFfaEIjFgCEH1FeoEHUFgyEHEFg0EHeFe1EHYFhZEINFeC"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
+t[21788]={"Shadowmoon Zealot","",68,69,{[530]="EJpFhcEJ2FgdEJ1FgoEJ/FgvEKqFh0EKKFgNEKsFh9EJYFgWEJLFiAEI5FhxELEFhLELIFhXEKyFh2EJEFgAEKNFf2EJ4FhGEJUFfnEJmFfrEKlFiTEIeFhSEJRFfwEJGFfkEIYFgAEIKFgZEIOFg0EIlFfgEH0FgtEH1FgdEHmFgJEHjFg6EHiFgVEHtFflEIqFe8EHrFfaEIjFgCEH1FeoEHUFgyEHEFg0EHeFe1EHYFhZEINFeC"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"},nil,nil,nil,"Wear Spectrecles to See Them"}
 t[21789]={"Nakansi","",70,70,{[530]="EN6Fi5"},1,nil,{[530]="Fvg"},1}
 t[21790]={"Plexi","",70,70,{[530]="ENUFXd"},1,nil,{[530]="Fvg"},2}
-t[21795]={"Shadowmoon Harbinger","",68,69,{[530]="D5NFbjD4vFakD4pFaYD5JFcCD6AFagD46FbUD69FbRD5iFaXD4rFboD5sFZ8D41FajD6PFa2D4pFbkD6NFaJD54FaQD4kFanD6sFbeD4+FbzD6CFZ9D67FawD5dFb3D4jFapD45Fb1D4oFbAD5LFcID6ZFZpD42Fb6D68FaJD6CFZSD6yFb6D4qFb2D47FcQD4fFbyD66FaeD7VFZcD7WFZYD8OFa7D45FcVD4pFcMD4yFcaD4ZFb3D4iFcDD4SFcAD4SFcZD6qFYgD7MFYlD8iFZiD8xFZkD8fFagD8YFbpD8zFasD8xFbXD6AFXw"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"}}
+t[21795]={"Shadowmoon Harbinger","",68,69,{[530]="D5NFbjD4vFakD4pFaYD5JFcCD6AFagD46FbUD69FbRD5iFaXD4rFboD5sFZ8D41FajD6PFa2D4pFbkD6NFaJD54FaQD4kFanD6sFbeD4+FbzD6CFZ9D67FawD5dFb3D4jFapD45Fb1D4oFbAD5LFcID6ZFZpD42Fb6D68FaJD6CFZSD6yFb6D4qFb2D47FcQD4fFbyD66FaeD7VFZcD7WFZYD8OFa7D45FcVD4pFcMD4yFcaD4ZFb3D4iFcDD4SFcAD4SFcZD6qFYgD7MFYlD8iFZiD8xFZkD8fFagD8YFbpD8zFasD8xFbXD6AFXw"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvgFvg"},nil,nil,nil,"Wear Spectrecles to See Them"}
 t[21797]={"Ancient Shadowmoon Spirit","",72,72,{[530]="DxgFIe"},1,nil,{[530]="Fvg"}}
 t[21801]={"Vhel'kur","",70,70,{[530]="DoLFA6"},0,nil,{[530]="Fvg"},nil,nil,nil,nil,nil,{[530]={"DoLFA6DpoFC1DqMFDCDqrFC+DrBFCYDrQFCADreFBxDryFBNDsKFArDskFANDsqE/5DsqE/hDsiE/BDr4E97DrVE9BDrBE8YDq0E7qDqtE69DqkE6lDqZE6MDqEE5pDpbE5YDpKE5SDonE5RDnoE5hDnRE6MDnzE77DonE9NDoqE+BDonE+bDoeE+7"}}}
 t[21802]={"Elekk Demolisher","",69,69,{[530]="EDkFLKEGgFKOEE1FKbEE7FJQEF/FJHEFPFHiEDzFIPEElFGw"},0,nil,{[530]="FvgFvgFvgFvgFvgFvgFvgFvg"}}

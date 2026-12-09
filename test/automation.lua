@@ -71,6 +71,35 @@ AU.OnGossip()
 check("gossip accept skips repeatable", did[1] == "available 2", table.concat(did, ","))
 Reset()
 
+-- Scourgestone hand-ins at an Argent Dawn officer: Corruptor's, listed first, is passed over with none held, and
+-- Invader's taken; the server's "(low level)" note on the titles still finds the quests
+s.repeatable, s.low = true, true
+local held = {}
+local realHeld = NS.Player.Held
+NS.Player.Held = function(id) return held[id] or 0 end
+held[12841] = 10
+gossipAvailable = function()
+    return "Corruptor's Scourgestones (low level)", 55, 1, nil, 1, "Invader's Scourgestones (low level)", 55, 1, nil, 1
+end
+AU.OnGossip()
+check("hand-in without items passed over", did[1] == "available 2", table.concat(did, ","))
+Reset()
+-- A hand-in window that opens without its items marks its title, which gossip then passes over until the bags change
+held[12841], held[12843] = 0, 1
+title, completable = "Corruptor's Scourgestones (low level)", nil
+AU.OnProgress()
+check("short hand-in left open", #did == 0 and AU.short[title] == true)
+held[12841] = 10
+AU.OnGossip()
+check("short title passed over", did[1] == "available 2", table.concat(did, ","))
+Reset()
+NS.Fire("QGPS_ITEMS_CHANGED")
+AU.OnGossip()
+check("bags changed, tried again", did[1] == "available 1", table.concat(did, ","))
+Reset()
+NS.Player.Held, gossipAvailable, title, completable = realHeld, function() end, "A Threat Within", 1
+s.repeatable = false
+
 -- A quest greeting (no gossip) at Sage Truthseeker lists an unfinished quest first and a finished one second:
 -- the finished one is picked by the log, though another faction's quest shares its title and neither starts here
 function SelectActiveQuest(i) did[#did + 1] = "greeting active " .. i end
