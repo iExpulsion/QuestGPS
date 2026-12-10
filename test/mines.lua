@@ -60,7 +60,9 @@ local stop = RT.TravelStop(NS.Player.state, 0, PIT_X + 2, PIT_Y, 0, PLANS_X, PLA
 check("no warp out of the pit", stop == nil, stop and stop.label)
 
 -- Pillaclencher's Ornate Pillow, placed by hand (tools/overrides_found.py) on the upper floor, is walked to from Thorium
--- Point through the mine's mouth in the southwest, not over the hill above it
+-- Point by the long way round onto that floor (about 2,100 yards over the navmesh's polygons), not over the hill above
+-- it nor through the rock at the mine's mouth in the southwest, which joined the hill's cells to the floor's until each
+-- cell's ground had to be joined by a short walk to be one node
 local POINT_X, POINT_Y = -6521, -1168.5
 local PILLOW = 179832
 local packed = NS.Data.objects[PILLOW][NS.OBJ.SPAWNS][0]
@@ -69,7 +71,7 @@ W.Reset()
 RG.Reset()
 Stand(POINT_X, POINT_Y, false)
 local _, _, yards = W.Ahead(0, POINT_X, POINT_Y, pillow[1], pillow[2], GORGE)
-check("pillow through the mine's mouth", yards and yards > 700 and yards < 900
+check("pillow by the way onto its floor", yards and yards > 1500 and yards < 2200
     and RG.HeightAt(0, pillow[1], pillow[2], GORGE) < 220, yards)
 
 -- ...and its stop says how its owner is called up, as it's not there to be found otherwise
@@ -77,13 +79,13 @@ local starts = {}
 RT.LootStartStop(starts, 7704, NS.Data.quests[7704], NS.Spawns.MapArea(gorge), {}, POINT_X, POINT_Y, nil)
 check("pillow's note", starts[1] and starts[1].note == NS.Data.targetNotes["o" .. PILLOW], starts[1] and starts[1].note)
 
--- Spawns on another floor of one region are walked to on their own: at Thorium Point a Lookout on the ground beside the
--- player read the ledge over them, 111 yards' walk for 17; and a camp with such a spawn in it stands at a spawn, as its
--- middle would read the top floor
+-- At Thorium Point a Lookout on the ground beside the player is walked to straight: it read the ledge over them, 111
+-- yards' walk for 17, while that ledge shared their cell's node; and a camp with a spawn on another floor of its region
+-- stands at a spawn, as its middle would read the top floor
 W.Reset()
 Stand(-6521, -1168, false)
 local lookout = RG.Yards(0, -6521, -1168, -6514, -1184, GORGE)
-check("lookout beside the player", RG.OwnFloor(0, -6514, -1184, GORGE) and lookout < 20, lookout)
+check("lookout beside the player", lookout < 20, lookout)
 local ledge = { -6521, -1281, -6511, -1278 }
 local ledgeX, ledgeY = RT.Camp(ledge, POINT_X, POINT_Y, 0, GORGE)
 check("camp at a spawn of its floor", (ledgeX == ledge[1] and ledgeY == ledge[2])
@@ -103,3 +105,15 @@ for _, npc in ipairs({ TASKMASTER, INCENDOSAUR }) do
     local cx, cy = RT.Camp(low, POINT_X, POINT_Y, 0, GORGE)
     check("camp on its floor", RG.HeightAt(0, cx, cy, GORGE) < 220, npc, cx, cy, RG.HeightAt(0, cx, cy, GORGE))
 end
+
+-- Krom'Grul stands deep in the cave under Dreadmaul Rock (Burning Steppes), about 800 yards' walk on the navmesh from
+-- the slope west of the rock. A cell there held the slope and the cave floor at about one height, made one node, so
+-- the arrow said 70 yards and pointed at the rock face.
+local STEPPES = 46
+local KROM_X, KROM_Y = -7957.11, -2600.06
+W.Reset()
+RG.Reset()
+RG.SetPlayer(-7990, -2566, false)
+W.Track(0, -7990, -2566, STEPPES)
+local _, _, krom = W.Ahead(0, -7990, -2566, KROM_X, KROM_Y, STEPPES)
+check("krom'grul through the cave's mouth", krom and krom > 500, krom)

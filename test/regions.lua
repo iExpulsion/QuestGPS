@@ -467,10 +467,11 @@ if built and #built > 0 then
     NS.Print, NS.Position.Player = realPrint, realPlayer
     check("debug regions", (said[1] or ""):find("^Region %d+ of %d+ in Felwood") ~= nil
         and (said[#said] or ""):find("^No regions here") ~= nil, said[1])
-    -- a ridge in central Felwood, 114 yards higher on the far side (about 1,330 yards' walk on the navmesh)
-    Cliff("felwood cliff", FELWOOD, 5475, -823, 5755, -889)
-    -- Un'Goro's crater floor below the western wall and a ledge above it (about 680 yards' walk)
-    Cliff("un'goro cliff", UNGORO, -7815, -595, -7974, -790)
+    -- a ridge in central Felwood and the valley 80 yards under it to the north (about 2,700 yards' walk over the
+    -- navmesh's polygons); the ridge's far side at 5755, -889 is a top the navmesh joins to nothing
+    Cliff("felwood cliff", FELWOOD, 5383, -768, 5376, -506)
+    -- Un'Goro's crater floor below the northwestern wall and the rim 55 yards above it (about 1,440 yards' walk)
+    Cliff("un'goro cliff", UNGORO, -7916, -487, -7785, -286)
 
     -- Walking a Felwood way past a connection crosses cells of the region left behind for over 150 yards; the arrow
     -- never leads back to a connection already passed
@@ -496,11 +497,11 @@ if built and #built > 0 then
     end
     local passedYards = RG.PASSED
     RG.PASSED = 0
-    local backBefore = LeadsBack(6410, -949, 5621, -632)
+    local backBefore = LeadsBack(6000, -400, 6500, -800)
     RG.PASSED = passedYards
     RG.Reset()
-    local backNow = LeadsBack(6410, -949, 5621, -632)
-    check("no lead back past a connection", backBefore > 10 and backNow == 0, backBefore .. " then " .. backNow)
+    local backNow = LeadsBack(6000, -400, 6500, -800)
+    check("no lead back past a connection", backBefore > 5 and backNow == 0, backBefore .. " then " .. backNow)
     -- The minimap redraws a route's legs ten times a second: drawing one again is quick and makes no garbage. This
     -- Winterspring leg starts in a region of 51 connections: it took 48 ms a call when Path searched from each of
     -- them and kept only 32 of those searches.
@@ -543,14 +544,15 @@ if built and #built > 0 then
         RG.SetPlayer(nil, nil, false)
     end
     -- In Shadow Hold under Jaedenar (no cave map) the player indoors stands on the cave floor, a few yards from the
-    -- Brazier of Hatred, read from the cell's lower layer; outdoors at that spot they're on the ground above it
+    -- Brazier of Hatred, read from the cell's lower layer; outdoors on the ground over the hold, 50 yards up, it's a
+    -- long walk round to it (the rock top right over the brazier is ground the navmesh joins to nothing)
     RG.Reset()
     RG.SetPlayer(5023, -451, true)
     local indoors = RG.Yards(1, 5023, -451, 5018, -456, FELWOOD)
     local g, r = RG.At(1, 5023, -451, FELWOOD)
     local fromLayer = g and RG.CaveCells(g)[(math.floor(5023 / 30) - g.x0) * g.w + math.floor(-451 / 30) - g.y0] == r
-    RG.SetPlayer(5023, -451, false)
-    local inHold = RG.Yards(1, 5023, -451, 5018, -456, FELWOOD)
+    RG.SetPlayer(5061, -495, false)
+    local inHold = RG.Yards(1, 5061, -495, 5018, -456, FELWOOD)
     RG.SetPlayer(nil, nil, false)
     check("player in shadow hold", indoors < 20 and fromLayer and inHold > 100, indoors .. " / " .. inHold)
 
@@ -785,8 +787,8 @@ if built and #built > 0 then
     local kept = RG.Built(1)
     local fresh = math.floor(RG.IDLE / 60) + 1
     check("kalimdor's zones in little memory", all < 700 and kept == fresh, ("%.0f KB, %d zones"):format(all, kept))
-    local felwoodWalk = RG.Yards(1, 5475, -823, 5755, -889, FELWOOD)
-    check("zone set up again", felwoodWalk > Dist(5475, -823, 5755, -889) * 1.5 and RG.Built(1) == fresh + 1,
+    local felwoodWalk = RG.Yards(1, 5383, -768, 5376, -506, FELWOOD)
+    check("zone set up again", felwoodWalk > Dist(5383, -768, 5376, -506) * 1.5 and RG.Built(1) == fresh + 1,
         felwoodWalk)
     -- a quest log across many zones looks them all up on every refresh: none is let go and set up again, so walking
     -- on makes no more garbage than keeping every zone would

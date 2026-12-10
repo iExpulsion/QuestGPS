@@ -47,7 +47,7 @@ MIN_REGION = 12
 CONN_GAP, CONN_SPACING, MAX_PER_PAIR = 60.0, 250.0, 4
 # Raise when regions are worked out differently, so every zone's cached regions are made again (the numbers above
 # count by themselves)
-REGIONS_VERSION = 10
+REGIONS_VERSION = 11
 # A walk node sits where its ground has the most room from walls at its height (within CLEAR_HEIGHT yards), counted
 # up to CLEAR_CAP yards; each yard further from the node's middle costs CLEAR_TIE yards of room, so open ground keeps
 # its node near the middle. Felwood: nodes within 3 yd of a wall 3,879 -> 1,594 of 6,635; a cap of 8 gained little
@@ -77,8 +77,8 @@ ROOM_ZONES = {
 }
 # Raise when ROOM_ZONES' nodes are worked out differently, so only their cached records are made again
 CITY_VERSION = 2
-# In ROOM_ZONES, polygons of one cell at about the same height are one node only when a walk over the cells around
-# joins them within NEAR_FACTOR times the straight line plus NEAR_SLACK yards
+# Polygons of one cell at about the same height are one node only when a walk over the cells around joins them within
+# NEAR_FACTOR times the straight line plus NEAR_SLACK yards
 NEAR_FACTOR, NEAR_SLACK = 1.5, 10.0
 
 
@@ -105,7 +105,7 @@ class Zone:
     """One zone's nodes, regions and connection points, from the continent `c` (passes.Continent), its polygons
     `polys` and the links between them `links` ((a, b) pairs, both in the zone)."""
 
-    def __init__(self, c, zone, polys, links, pieces=None, piece_size=None, walls=None):
+    def __init__(self, c, zone, polys, links, pieces=None, piece_size=None):
         self.piece_size = piece_size or {}
         self.zone = zone
         pos = {p: k for k, p in enumerate(polys)}
@@ -127,22 +127,21 @@ class Zone:
         for a, b in pairs:
             if cells[a] == cells[b]:
                 union(a, b)
-        # polygons of one cell at about the same height are one stretch of ground, joined or not inside the cell; with
-        # `walls` (a city's), only where a short walk joins them (near_walk): Undercity's corridors either side of a
-        # wall, made one node, linked the walk through it, and a sunken bit of canal floor no one reaches put the
-        # node's place in the canal
+        # polygons of one cell at about the same height are one stretch of ground only where a short walk joins them
+        # (near_walk): Undercity's corridors either side of a wall, made one node, linked the walk through it, and a
+        # cave floor beside the slope outside its rock (Dreadmaul Rock) linked the slope straight to Krom'Grul
         by_cell = collections.defaultdict(list)
         for k, p in enumerate(polys):
             by_cell[cells[k]].append((c.z[p], k))
         step = collections.defaultdict(list)
-        for a, b, x, y in self.portals if walls else ():
+        for a, b, x, y in self.portals:
             w = math.hypot(c.x[polys[a]] - x, c.y[polys[a]] - y) + math.hypot(x - c.x[polys[b]], y - c.y[polys[b]])
             step[a].append((b, w))
             step[b].append((a, w))
         for (ci, cj), members in by_cell.items():
             members.sort()
             for (za, a), (zb, b) in zip(members, members[1:]):
-                if zb - za < LAYER_GAP and (walls is None or find(a) == find(b) or self._near_walk(
+                if zb - za < LAYER_GAP and (find(a) == find(b) or self._near_walk(
                         c, polys, cells, step, a, b)):
                     union(a, b)
         node_of = {}
@@ -462,7 +461,7 @@ def _prepare(c, wanted=None):
 
 def _zone(c, z, shared):
     polys, links, pieces, piece_size, walls = shared
-    zone = Zone(c, z, polys[z], links[z], pieces, piece_size, walls if z in ROOM_ZONES else None)
+    zone = Zone(c, z, polys[z], links[z], pieces, piece_size)
     zone.grow()
     zone.connect()
     zone.place(c, walls)
