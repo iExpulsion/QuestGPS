@@ -79,6 +79,19 @@ function RT.InsideLabel(stop, state)
     return label
 end
 
+-- Whether the shown plan has an open stop inside the instance named `name` (NS.Data.instances' name, which a wing's
+-- instance starts with)
+function RT.LeadsInto(state, name)
+    local plan = NS.RouteView.ShownPlan()
+    for _, s in ipairs(name and plan and plan.route or NONE) do
+        local inside = s.inside and (NS.Spawns.WingInstance(s.wing) or s.inside)
+        if inside and inside:find(name, 1, true) == 1 and not plan.skipped[s.key] and not RT.IsDone(s, state) then
+            return true
+        end
+    end
+    return false
+end
+
 -- The shown plan's stops inside an instance for quests not in the log, when they can be done now: not those waiting on
 -- another stop (a turn-in whose quest is still to pick up)
 function RT.UntakenInside(state)

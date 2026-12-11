@@ -9,12 +9,12 @@ local S = NS.STATUS
 
 -- Everything documented is there, and versioned
 local names = { "InstanceObjectives", "OnInstanceObjectivesChanged", "TrackerInDungeon", "AddCard", "RefreshCards",
-    "AddLevelHook", "SetInstanceGuide", "InstanceStopsChanged" }
+    "AddLevelHook", "SetInstanceGuide", "InstanceStopsChanged", "RouteLeadsInto" }
 local missing = {}
 for _, name in ipairs(names) do
     if type(API[name]) ~= "function" then missing[#missing + 1] = name end
 end
-check("api complete", #missing == 0 and API.version == 2, table.concat(missing, ", "))
+check("api complete", #missing == 0 and API.version == 3, table.concat(missing, ", "))
 
 -- The tracker in dungeons: shown unless it's off or set to fold or hide there
 NS.db.tracker.enabled, NS.db.tracker.inDungeon = true, "show"
@@ -65,6 +65,23 @@ local turnInAsked = asked
 API.SetInstanceGuide(nil, nil)
 check("guide covers", coversObjective and not coversTurnIn and turnInAsked == "7067:0"
     and not TF.GuideCovers({ kind = "objective", qid = 7067, target = 1 }))
+
+-- The route leads into an instance while it has a stop still to do in there (or in one of its wings), not once
+-- that stop is done or skipped, and not into another instance
+local RV = NS.RouteView
+local realShown = RV.ShownPlan
+local inside = { kind = "turnin", qid = 7067, key = "in", inside = NS.Data.instances[349][4] }
+local plan = { route = { inside }, skipped = {} }
+RV.ShownPlan = function() return plan end
+st.log = { [7067] = S.INCOMPLETE }
+local leads = API.RouteLeadsInto(349)
+local elsewhere = API.RouteLeadsInto(36)
+plan.skipped["in"] = true
+local skipped = API.RouteLeadsInto(349)
+RV.ShownPlan = function() return nil end
+local noPlan = API.RouteLeadsInto(349)
+RV.ShownPlan = realShown
+check("route leads into", leads and not elsewhere and not skipped and not noPlan)
 
 -- QuestGPS.Module, what a server module may use (docs/MODULES.md): versioned, the data and layouts to read
 local Module = QuestGPS.Module

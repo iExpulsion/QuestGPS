@@ -175,7 +175,7 @@ end)
 
 -- What other addons may use (docs/MODULES.md, "Other Addons"), looked up at use time; nothing else of QuestGPS's is
 -- theirs to touch. `version` goes up when something is added.
-local API = { version = 2 }
+local API = { version = 3 }
 NS.API = API
 
 -- What the quests in the log and the route have to do on instance map `mapId` (NS.Objectives.InInstance)
@@ -217,6 +217,12 @@ end
 -- the guide leads to itself, and the route card leaves that stop to it.
 function API.SetInstanceGuide(fn, covers)
     NS.instanceGuide, NS.instanceCovers = fn, covers
+end
+
+-- Whether the route (zone route, chain or focus) has a stop still to do inside instance map `mapId`
+function API.RouteLeadsInto(mapId)
+    local inst = NS.Data.instances and NS.Data.instances[mapId]
+    return (inst and NS.Router.LeadsInto(NS.Player.state, inst[4])) or false
 end
 
 -- The guide's covered stops changed: the tracker draws the route card again
