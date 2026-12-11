@@ -1253,7 +1253,8 @@ end
 
 -- For an addon that guides inside instances (InstanceGPS): where the quests in the log have something to do on
 -- instance map `m`, as { { id, qid, index, title, text, kind = "objective" | "turnin", points = { x1, y1, ... },
--- heights = { z1, ... } } }, the points in world yards on that map with one height per point. `index` is the
+-- heights = { z1, ... }, where } }, the points in world yards on that map with one height per point, `where` the
+-- name of the first creature or object found there (the turn-in's monument, the giver, what drops it). `index` is the
 -- objective's place among the quest's targets (0 for the turn-in), and `id` ("qid:index") stays the same while
 -- the quest is in the log. An objective's entry goes once it's done; a finished quest gets its turn-in if that's
 -- inside. A focused quest not taken yet that starts in here gets kind "pickup", index "start": its giver, or what
@@ -1262,7 +1263,8 @@ end
 -- Spectral Chalice), by its items, then its turn-in.
 function O.InInstance(state, m)
     local list = {}
-    local function Add(gkind, id, pts, heights)
+    -- adds a creature's or object's spawns on this map; returns `where`, else its name when it has any here
+    local function Add(gkind, id, pts, heights, where)
         local rec = (gkind == "n" and NS.Data.npcs or NS.Data.objects)[id]
         local spawns = rec and rec[gkind == "n" and NPC.SPAWNS or OBJ.SPAWNS]
         local zs = rec and rec[gkind == "n" and NPC.SPAWN_HEIGHTS or OBJ.SPAWN_HEIGHTS]
@@ -1272,37 +1274,38 @@ function O.InInstance(state, m)
             pts[#pts + 1], pts[#pts + 2] = found[i], found[i + 1]
             heights[#heights + 1] = foundZ[(i + 1) / 2] or 0
         end
+        return where or (#found > 0 and rec[1]) or nil
     end
-    local function Entry(qid, index, title, text, kind, pts, heights, note, item)
+    local function Entry(qid, index, title, text, kind, pts, heights, note, item, where)
         list[#list + 1] = { id = qid .. ":" .. index, qid = qid, index = index, title = title, text = text,
-            kind = kind, points = pts, heights = heights, note = note, item = item }
+            kind = kind, points = pts, heights = heights, note = note, item = item, where = where }
     end
     local function TurnIn(qid, q, title)
-        local pts, heights = {}, {}
-        for _, npc in ipairs(q[Q.END_NPCS] or NONE) do Add("n", npc, pts, heights) end
-        for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
+        local pts, heights, where = {}, {}, nil
+        for _, npc in ipairs(q[Q.END_NPCS] or NONE) do where = Add("n", npc, pts, heights, where) end
+        for _, obj in ipairs(q[Q.END_OBJECTS] or NONE) do where = Add("o", obj, pts, heights, where) end
         if #pts > 0 then
-            Entry(qid, 0, title, "Turn In " .. title, "turnin", pts, heights, O.TurnInNote(q))
+            Entry(qid, 0, title, "Turn In " .. title, "turnin", pts, heights, O.TurnInNote(q), nil, where)
         end
     end
     local function Objective(qid, i, t, title)
         local step = O.Step(state, qid, i)
-        local pts, heights = {}, {}
+        local pts, heights, where = {}, {}, nil
         for _, s in ipairs(step.now) do
-            Add(s[1], s[2], pts, heights)
+            where = Add(s[1], s[2], pts, heights, where)
         end
         if #pts > 0 then
             -- what to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
             local note = step.note and step.note:find("^Use ") and step.note or nil
             Entry(qid, i, title, step.need and ("Get " .. step.need.name) or (step.line and step.line.text)
-                or t.name, "objective", pts, heights, note, step.item)
+                or t.name, "objective", pts, heights, note, step.item, where)
         end
     end
     -- a quest not taken yet that starts in here: its giver, or what drops the item that starts it
     local function Start(qid, q)
-        local pts, heights = {}, {}
-        for _, npc in ipairs(q[Q.START_NPCS] or NONE) do Add("n", npc, pts, heights) end
-        for _, obj in ipairs(q[Q.START_OBJECTS] or NONE) do Add("o", obj, pts, heights) end
+        local pts, heights, where = {}, {}, nil
+        for _, npc in ipairs(q[Q.START_NPCS] or NONE) do where = Add("n", npc, pts, heights, where) end
+        for _, obj in ipairs(q[Q.START_OBJECTS] or NONE) do where = Add("o", obj, pts, heights, where) end
         local text = "Pick Up " .. q[Q.NAME]
         for _, item in ipairs(#pts == 0 and q[Q.START_ITEMS] or NONE) do
             local rec = NS.Data.items[item]
@@ -1317,10 +1320,11 @@ function O.InInstance(state, m)
                     end
                 end
                 text = NS.Router.LootText(rec, source)
+                where = where or (source and source[1])
             end
         end
         if #pts > 0 then
-            Entry(qid, "start", q[Q.NAME], text, "pickup", pts, heights)
+            Entry(qid, "start", q[Q.NAME], text, "pickup", pts, heights, nil, nil, where)
         end
     end
     for qid, status in pairs(state.log) do

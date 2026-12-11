@@ -110,6 +110,15 @@ function TF.StopDistance(stop, x, y, map, here)
         or NS.Route.Distance(x, y, stop.x, stop.y))) or nil
 end
 
+-- Whether an instance guide (InstanceGPS, through QuestGPS.API.SetInstanceGuide) leads to a stop inside itself, by
+-- the stop's InstanceObjectives id
+function TF.GuideCovers(stop)
+    local covers = NS.instanceCovers
+    local index = (stop.kind == "turnin" and 0) or (stop.kind == "pickup" and "start")
+        or (stop.kind == "objective" and stop.target) or nil
+    return (covers and index and stop.qid and covers(stop.qid .. ":" .. index) == true) or false
+end
+
 local function Options()
     local s = Settings()
     local state = NS.Player.state
@@ -134,11 +143,15 @@ local function Options()
         local plan = NS.RouteView.Tail() or RT
         local _, left = RT.NextOf(plan)
         route = { left = left, quests = plan == RT and RT.goal and RT.chainLeft or nil, goal = plan.goal, stops = {} }
-        -- inside an instance, what's to do in there comes first, and the rest after it
-        local inside, others = {}, {}
+        -- inside an instance, what's to do in there comes first, and the rest after it; a stop the instance guide
+        -- leads to itself (InstanceGPS's card) is left to it
+        local inside, others, coveredIn = {}, {}, nil
         for _, stop in ipairs(plan.route or {}) do
-            if not plan.skipped[stop.key] and not RT.IsDone(stop, state) then
-                local label = RT.InsideLabel(stop, state)
+            local open = not plan.skipped[stop.key] and not RT.IsDone(stop, state)
+            local label = open and RT.InsideLabel(stop, state) or nil
+            local guided = label ~= nil and TF.GuideCovers(stop)
+            coveredIn = coveredIn or (guided and stop.inside) or nil
+            if open and not guided then
                 local list = label and inside or others
                 if #list < ROUTE_ROWS then
                     list[#list + 1] = { label = label or stop.label, stop = stop,
@@ -152,6 +165,11 @@ local function Options()
             local r = inside[i] or others[i - #inside]
             r.distance = TF.StopDistance(r.stop, x, y, map, here)
             route.stops[i] = r
+        end
+        -- with the guide's card leading in here, the route card says what comes after the instance, or goes
+        route.after = coveredIn and #inside == 0 and coveredIn or nil
+        if coveredIn and #route.stops == 0 then
+            route = nil
         end
     end
     return {
@@ -721,7 +739,8 @@ local function DrawCard(card, r)
         -- the tail following a chain says which of the zone's quests it opens
         local goal = r.goal and NS.Data.quests[r.goal]
         left = goal and (left .. "  ·  For " .. goal[NS.Q.NAME]) or left
-        card.where:SetText(r.place and (r.place .. "  ·  " .. left) or left)
+        left = r.place and (r.place .. "  ·  " .. left) or left
+        card.where:SetText(r.after and ("After " .. r.after .. "  ·  " .. left) or left)
         card.later:SetText(#r.later > 0 and ("Then: " .. table.concat(r.later, "  ·  ")) or "")
     end
 end

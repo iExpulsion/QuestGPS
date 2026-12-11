@@ -175,7 +175,7 @@ end)
 
 -- What other addons may use (docs/MODULES.md, "Other Addons"), looked up at use time; nothing else of QuestGPS's is
 -- theirs to touch. `version` goes up when something is added.
-local API = { version = 1 }
+local API = { version = 2 }
 NS.API = API
 
 -- What the quests in the log and the route have to do on instance map `mapId` (NS.Objectives.InInstance)
@@ -213,9 +213,15 @@ function API.AddLevelHook(fn)
 end
 
 -- An addon that guides inside instances says while it does: fn() returns true while its arrow leads, and QuestGPS's
--- arrow and its button step aside
-function API.SetInstanceGuide(fn)
-    NS.instanceGuide = fn
+-- arrow and its button step aside. covers(id), when given, returns true for an InstanceObjectives entry's id that
+-- the guide leads to itself, and the route card leaves that stop to it.
+function API.SetInstanceGuide(fn, covers)
+    NS.instanceGuide, NS.instanceCovers = fn, covers
+end
+
+-- The guide's covered stops changed: the tracker draws the route card again
+function API.InstanceStopsChanged()
+    NS.TrackerFrame.RefreshSoon()
 end
 
 -- What a server module (docs/MODULES.md) may use: QuestGPS's data to read, by the layouts in Fields.lua

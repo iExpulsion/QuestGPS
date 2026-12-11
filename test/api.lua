@@ -9,12 +9,12 @@ local S = NS.STATUS
 
 -- Everything documented is there, and versioned
 local names = { "InstanceObjectives", "OnInstanceObjectivesChanged", "TrackerInDungeon", "AddCard", "RefreshCards",
-    "AddLevelHook", "SetInstanceGuide" }
+    "AddLevelHook", "SetInstanceGuide", "InstanceStopsChanged" }
 local missing = {}
 for _, name in ipairs(names) do
     if type(API[name]) ~= "function" then missing[#missing + 1] = name end
 end
-check("api complete", #missing == 0 and API.version == 1, table.concat(missing, ", "))
+check("api complete", #missing == 0 and API.version == 2, table.concat(missing, ", "))
 
 -- The tracker in dungeons: shown unless it's off or set to fold or hide there
 NS.db.tracker.enabled, NS.db.tracker.inDungeon = true, "show"
@@ -52,7 +52,19 @@ GetItemCount = itemCount
 check("entry shape", entry ~= nil and entry.id == "7067:1" and entry.qid == 7067 and entry.index == 1
     and type(entry.title) == "string" and type(entry.text) == "string" and entry.kind == "objective"
     and #entry.points >= 2 and #entry.heights * 2 == #entry.points
-    and entry.note == "Use Amulet of Spirits on Spirit of Maraudos" and entry.item == 17757)
+    and entry.note == "Use Amulet of Spirits on Spirit of Maraudos" and entry.item == 17757
+    and type(entry.where) == "string", tostring(entry and entry.where))
+
+-- A route stop the instance guide covers, asked by its InstanceObjectives id; nothing is covered without a guide
+local asked
+API.SetInstanceGuide(function() return true end, function(id) asked = id return id == "7067:1" end)
+local TF = NS.TrackerFrame
+local coversObjective = TF.GuideCovers({ kind = "objective", qid = 7067, target = 1 }) and asked == "7067:1"
+local coversTurnIn = TF.GuideCovers({ kind = "turnin", qid = 7067 })
+local turnInAsked = asked
+API.SetInstanceGuide(nil, nil)
+check("guide covers", coversObjective and not coversTurnIn and turnInAsked == "7067:0"
+    and not TF.GuideCovers({ kind = "objective", qid = 7067, target = 1 }))
 
 -- QuestGPS.Module, what a server module may use (docs/MODULES.md): versioned, the data and layouts to read
 local Module = QuestGPS.Module
