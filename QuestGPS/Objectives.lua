@@ -223,7 +223,7 @@ function O.Targets(qid)
     local targets = targetCache[qid]
     if not targets then
         targets = {}
-        local q = NS.Data.quests[qid]
+        local q = NS.Data.quests[qid] or NONE
         for _, o in ipairs(q[Q.NPC_OBJECTIVES] or {}) do
             local id, slot = o[1], o[3]
             if id > 0 then

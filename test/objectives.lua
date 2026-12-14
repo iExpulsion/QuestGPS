@@ -906,3 +906,11 @@ do
     -- one alone keeps its own note
     check("one used-on alone", O.BaitNote({ { "n", 14603 } }) == "Use Zorbin's Ultra-Shrinker on a Shore Strider")
 end
+
+-- A quest in the log that the data doesn't have (a server's own quest) has no targets and doesn't break the escort
+-- check
+do
+    local custom = Char({ [27012] = S.INCOMPLETE }, {})
+    check("unknown quest has no targets", NS.Data.quests[27012] == nil and #O.Targets(27012) == 0)
+    check("unknown quest not escorting", not O.Escorting(custom))
+end
