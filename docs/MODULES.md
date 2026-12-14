@@ -3,7 +3,7 @@
 QuestGPS is built from AzerothCore's data and rules. A server that changes them (quests turned off, custom
 quest givers, its own reward systems) gets a module: an addon of its own, `QuestGPS_<Server>`, in its own repo,
 that lists `## Dependencies: QuestGPS` and uses `QuestGPS.Module`, and nothing else of QuestGPS's. QuestGPS itself
-stays free of any one server's details. `QuestGPS.Module.version` is 3 (2 added `Skipping()`, 3 `CanQueue()`); it goes up when something is added.
+stays free of any one server's details. `QuestGPS.Module.version` is 4 (2 added `Skipping()`, 3 `CanQueue()`, 4 `Patch.AddQuest` and `Patch.Trigger`); it goes up when something is added.
 
 ## Reading
 
@@ -36,6 +36,13 @@ stays free of any one server's details. `QuestGPS.Module.version` is 3 (2 added 
 - `Patch.Quest(questID, { [Q field] = value })`: sets fields of a quest's record from the server's own data. QuestGPS
   keeps what follows from them in step itself: a quest's previous chain quests follow the quests that lead on to it.
   Returns true when any changed.
+- `Patch.AddQuest(questID, name, { [Q field] = value })`: adds a record for a quest the data doesn't have (a server's
+  own), named `name`, with the fields set as `Patch.Quest` sets them. Fields not given are level -1 (the player's)
+  and 0 for the minimum and maximum level, sort, races, classes and flags. Returns true when added, false when the
+  data already has the quest. A quest in the log with no record gets no markers or stops.
+- `Patch.Trigger(map, x, y, radius)`: adds an area to explore, on continent `map` at world point (x, y) with a radius
+  in yards, and returns its id for a quest's `Q.TRIGGERS` list. The quest's objective is then to go there, until the
+  quest is complete.
 - `Patch.AddStarter(questID, kind, id)`: adds a creature (`"n"`) or object (`"o"`) as one of the quest's givers.
 - `Patch.Spawns(kind, id, name, map, points, questGiver)`: adds spawns the data lacks.
   - kind is `"n"` or `"o"`, on continent `map`, with `points` as `{ x1, y1, ... }` world yards.

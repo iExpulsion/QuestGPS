@@ -219,6 +219,12 @@ end
 -- A quest's objectives, each { kind, slot, name, sources = { {gkind, id, note} }, point = {map, x, y}, made }.
 -- O.Sources gives where to go for one now.
 local targetCache = {}
+
+-- Drops a quest's objectives worked out before, for one whose record was just added
+function O.Forget(qid)
+    targetCache[qid] = nil
+end
+
 function O.Targets(qid)
     local targets = targetCache[qid]
     if not targets then

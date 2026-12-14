@@ -234,7 +234,7 @@ end
 -- (docs/DATA.md), and to change only through Patch; its hooks through Provide; Changed to say what changed; and the
 -- queries and actions below. `version` goes up when something is added. Looked up when used, so load order doesn't
 -- matter.
-local Module = { version = 3 }
+local Module = { version = 4 }
 NS.Module = Module
 
 -- The data and its layouts, to read (Patch changes them). Set at load: NS.Data's tables are filled after Core.
@@ -310,6 +310,29 @@ function Patch.Quest(qid, fields)
         end
     end
     return changed
+end
+
+-- Adds a record for quest `qid`, one the data doesn't have (a server's own quest), named `name`, with `fields`
+-- set as Patch.Quest sets them; true when added, false when the data already has it
+function Patch.AddQuest(qid, name, fields)
+    local quests, Q = NS.Data.quests, NS.Q
+    local add = quests[qid] == nil
+    if add then
+        quests[qid] = { [Q.NAME] = name, [Q.LEVEL] = -1, [Q.MIN_LEVEL] = 0, [Q.MAX_LEVEL] = 0, [Q.SORT] = 0,
+            [Q.RACES] = 0, [Q.CLASSES] = 0, [Q.FLAGS] = 0 }
+        Patch.Quest(qid, fields or {})
+        NS.Objectives.Forget(qid)
+    end
+    return add
+end
+
+-- Adds an area to explore, for a quest's field Q.TRIGGERS: continent `map`, world point (x, y) and a radius in
+-- yards; returns its id
+local lastTrigger = 0
+function Patch.Trigger(map, x, y, radius)
+    lastTrigger = lastTrigger - 1
+    NS.Data.triggers[lastTrigger] = { map, x, y, radius }
+    return lastTrigger
 end
 
 -- Adds a creature ("n") or object ("o") as one of quest `qid`'s givers

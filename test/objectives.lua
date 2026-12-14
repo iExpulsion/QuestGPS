@@ -914,3 +914,21 @@ do
     check("unknown quest has no targets", NS.Data.quests[27012] == nil and #O.Targets(27012) == 0)
     check("unknown quest not escorting", not O.Escorting(custom))
 end
+
+-- A module adds a server's own quest with an area to explore at a dungeon's door: its objective is that area, even
+-- after its objectives were looked up while the data didn't have it, and a quest the data has isn't replaced
+do
+    local P = NS.Module.Patch
+    local before = #O.Targets(990600)
+    local trigger = P.Trigger(571, 5675, 481, 30)
+    local added = P.AddQuest(990600, "Test Dungeon: Followup", { [NS.Q.MIN_LEVEL] = 80, [NS.Q.TRIGGERS] = { trigger } })
+    local t = O.Targets(990600)[1]
+    check("added quest record", before == 0 and added and NS.Data.quests[990600][NS.Q.NAME] == "Test Dungeon: Followup"
+        and NS.Data.quests[990600][NS.Q.MIN_LEVEL] == 80 and NS.Data.quests[990600][NS.Q.LEVEL] == -1)
+    check("added quest explore target", t ~= nil and t.kind == K.EXPLORE and t.point[1] == 571 and t.point[2] == 5675
+        and t.point[4] == 30)
+    check("known quest not replaced", P.AddQuest(7, "Other", {}) == false and NS.Data.quests[7][NS.Q.NAME] ~= "Other")
+    check("added quest not escorting", not O.Escorting(Char({ [990600] = S.INCOMPLETE }, {})))
+    NS.Data.quests[990600] = nil
+    O.Forget(990600)
+end
