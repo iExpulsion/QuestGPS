@@ -1,6 +1,6 @@
 name: Bug Report
 description: "Something QuestGPS gets wrong: a marker, the arrow, a route, the tracker or an error."
-labels: [bug]
+labels: [Bug]
 body:
   - type: input
     id: version

@@ -1,6 +1,6 @@
 name: Idea
 description: Something you'd like QuestGPS to do.
-labels: [enhancement]
+labels: [Enhancement]
 body:
   - type: textarea
     id: idea

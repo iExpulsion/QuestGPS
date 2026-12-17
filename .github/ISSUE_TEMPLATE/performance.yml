@@ -1,6 +1,6 @@
 name: Performance
 description: Frame drops, stutters or addon memory that keeps climbing.
-labels: [performance]
+labels: [Performance]
 body:
   - type: input
     id: version
