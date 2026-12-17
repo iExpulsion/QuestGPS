@@ -1,8 +1,19 @@
 # QuestGPS
 
-A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS will show which quests you can pick up, where their objectives are, and the route to do them.
+A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS shows which quests you can pick up, where their objectives are, and the route to do them.
 
-**Status: early development.** What works so far:
+Type `/qgps` for the options and `/qgps help` for every command.
+
+## Installing
+
+1. Download `QuestGPS-<version>.zip` from the [latest release](../../releases/latest) and extract it into `World of Warcraft\Interface\AddOns`. You should end up with `Interface\AddOns\QuestGPS\QuestGPS.toc`.
+2. Restart the game, or `/reload` if you're already logged in.
+
+Servers that change quests have a module of their own to install next to it (see [Server Modules](#server-modules)).
+
+## Features
+
+**Status: testing.** Versions before 1.0 are test releases: settings may reset between versions while things settle.
 
 - **The quest database**, and the check that decides whether your character can take a quest. It follows the server's own rules: previous quests, exclusive groups, breadcrumbs, class, race, level, skills, reputation, dailies and the server's quest conditions.
 - **World map markers** for quest givers and turn-ins:
