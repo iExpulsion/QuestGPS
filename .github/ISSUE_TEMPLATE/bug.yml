@@ -1,0 +1,52 @@
+name: Bug Report
+description: "Something QuestGPS gets wrong: a marker, the arrow, a route, the tracker or an error."
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: QuestGPS Version
+      description: From the AddOns list or the release zip's name.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Server Module
+      description: The server module you run with it and its version, if any.
+      placeholder: None
+  - type: input
+    id: quest
+    attributes:
+      label: Quest
+      description: The quest's name, and its ID if you know it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What Happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Zone and roughly where in it (coordinates help).
+  - type: textarea
+    id: why
+    attributes:
+      label: /qgps why Output
+      description: For a quest that shows up wrong or not at all, paste what `/qgps why <quest>` prints, or add a screenshot of it below.
+      render: text
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua Error
+      description: The full error text, if there was one.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. A screenshot of the map or the arrow helps most.

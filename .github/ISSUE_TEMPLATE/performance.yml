@@ -1,0 +1,38 @@
+name: Performance
+description: Frame drops, stutters or addon memory that keeps climbing.
+labels: [performance]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: QuestGPS Version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Server Module
+      description: The server module you run with it and its version, if any.
+      placeholder: None
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Zone and roughly where in it.
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: What Was Going On
+      description: A zone route, a focused quest, combat, flying, a city? Did it start after something in particular?
+    validations:
+      required: true
+  - type: textarea
+    id: perf
+    attributes:
+      label: /qgps debug perf Report
+      description: Type `/qgps debug perf`, play as usual for a minute where it happens, then type it again. Paste the report it prints in chat, or drag in a screenshot of it.
+    validations:
+      required: true
