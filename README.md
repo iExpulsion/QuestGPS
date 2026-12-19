@@ -101,6 +101,10 @@ Servers that change quests get a module of their own: an addon next to QuestGPS 
 
 See [docs/BUILDING.md](docs/BUILDING.md) for the data build and the tests, and [docs/DATA.md](docs/DATA.md) for the database layout.
 
+## Support
+
+QuestGPS is free. If it saves you time, you can [sponsor its development](https://github.com/sponsors/iExpulsion).
+
 ## License
 
 GPL-2.0 or later, like AzerothCore. See [LICENSE](LICENSE). The quest data comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) and the 3.3.5a client; the game data in `QuestGPS/Data` that comes from the client isn't covered by this license. `QuestGPS/UI/Style.lua` and its skins are [MaterialCraftUI](https://github.com/iExpulsion/MaterialCraftUI) and `QuestGPS/RouteUtils` is RouteUtils, both MIT. The Cognac art in `QuestGPS/UI/Skins/Cognac` is from [AttuneNext](https://github.com/speedyrulz/AttuneNext) and isn't covered by either license.
