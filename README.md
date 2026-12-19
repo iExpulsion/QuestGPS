@@ -1,5 +1,7 @@
 # QuestGPS
 
+![QuestGPS: your quest log, turned into a route](docs/images/promo.svg)
+
 A quest helper for WoW 3.3.5a, built on AzerothCore's data. QuestGPS shows which quests you can pick up, where their objectives are, and the route to do them.
 
 Type `/qgps` for the options and `/qgps help` for every command.
